@@ -644,15 +644,17 @@ enum LuskoClipAITests {
             add(store, "a note about the quarterly planning review")
             let recorder = Recorder()
             var finished = 0
-            let background = LuskoClipAIBackground(delay: 0.3, chosen: { true }, batch: { batch(store, recorder) }, finished: { _ in finished += 1 })
+            // Shared CI runners stall the run loop for hundreds of ms, so every interval stretches together there.
+            let k: TimeInterval = TestSuite.isCI ? 5 : 1
+            let background = LuskoClipAIBackground(delay: 0.3 * k, chosen: { true }, batch: { batch(store, recorder) }, finished: { _ in finished += 1 })
             background.noteCopy()
-            pump(0.2)
+            pump(0.2 * k)
             background.noteCopy()
-            pump(0.2)
+            pump(0.2 * k)
             suite.expect(recorder.requests.isEmpty && background.isArmed, "a second copy starts the wait again: 0.4 s after the first and 0.2 s after the second nothing has run, got \(recorder.requests.count) requests")
-            wait { finished > 0 }
+            wait(3 * k) { finished > 0 }
             suite.expect(finished == 1 && recorder.requests.count == 1 && !background.isArmed, "one run ends the burst, got \(finished) runs and \(recorder.requests.count) requests")
-            pump(0.4)
+            pump(0.4 * k)
             suite.expect(finished == 1, "and nothing follows it with no further copy, got \(finished)")
         }
     }
