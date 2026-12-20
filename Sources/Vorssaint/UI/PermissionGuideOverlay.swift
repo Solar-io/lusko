@@ -23,11 +23,9 @@ final class PermissionGuideOverlay {
     private var panel: NSPanel?
     private var grantWatcher: AnyCancellable?
     private var dismissWork: DispatchWorkItem?
-    private var staleWork: DispatchWorkItem?
+    private var tickTimer: Timer?
     private let pollingDemandID = UUID()
-    /// Long enough for the trip to System Settings and back; short enough
-    /// that someone staring at a switch that is already on is not left alone.
-    private static let staleAfter: TimeInterval = 12
+    private static let settingsBundleID = "com.apple.systempreferences"
 
     private init() {}
 
@@ -36,8 +34,7 @@ final class PermissionGuideOverlay {
         Permissions.shared.setActivePermissionSurface(pollingDemandID, visible: false)
         dismissWork?.cancel()
         dismissWork = nil
-        staleWork?.cancel()
-        staleWork = nil
+        stopTicking()
         grantWatcher = nil
         panel?.orderOut(nil)
         panel = nil
@@ -51,12 +48,17 @@ final class PermissionGuideOverlay {
         let view = PermissionGuideCard(guide: guide, permissionName: permissionName,
                                        kind: kind, model: model,
                                        onStartOver: { Permissions.shared.startOver(kind) },
+                                       onOpenSettings: {
+                                           if kind == .accessibility {
+                                               Permissions.shared.openAccessibilitySettings()
+                                           } else {
+                                               Permissions.shared.openScreenRecordingSettings()
+                                           }
+                                       },
                                        onRelaunch: { appDelegate()?.relaunchApp() }) { [weak self] in
             self?.dismiss()
         }
-        let stale = DispatchWorkItem { model.stale = true }
-        staleWork = stale
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.staleAfter, execute: stale)
+        startTicking(model)
 
         let host = NSHostingView(rootView: view)
         let size = host.fittingSize
@@ -94,7 +96,7 @@ final class PermissionGuideOverlay {
             .sink { [weak self] _ in
                 model.granted = true
                 model.stale = false
-                self?.staleWork?.cancel()
+                self?.stopTicking()
                 // Granted is the end of the wait either way, so the fast
                 // polling this card asked for stops here, whether the card
                 // leaves or stays.
@@ -116,12 +118,36 @@ final class PermissionGuideOverlay {
     func dismiss() {
         dismissWork?.cancel()
         dismissWork = nil
-        staleWork?.cancel()
-        staleWork = nil
+        stopTicking()
         grantWatcher = nil
         panel?.orderOut(nil)
         panel = nil
         Permissions.shared.setActivePermissionSurface(pollingDemandID, visible: false)
+    }
+
+    /// Once a second: is System Settings running? The card says it was opened only when it is, shows the
+    /// stale-entry advice only after a while in there, and leaves when the person never went (a Deny).
+    private func startTicking(_ model: PermissionGuideModel) {
+        stopTicking()
+        var phase = PermissionGuideSupport.Phase.awaitingAnswer
+        var since = Date()
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            let running = NSWorkspace.shared.runningApplications
+                .contains { $0.bundleIdentifier == Self.settingsBundleID }
+            let next = PermissionGuideSupport.phase(granted: model.granted, settingsRunning: running)
+            if next != phase { phase = next; since = Date() }
+            let elapsed = Date().timeIntervalSince(since)
+            model.settingsRunning = running
+            model.stale = PermissionGuideSupport.showsStaleHint(phase: phase, secondsInSettings: elapsed)
+            if PermissionGuideSupport.shouldGiveUp(phase: phase, secondsAwaiting: elapsed) { self?.dismiss() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        tickTimer = timer
+    }
+
+    private func stopTicking() {
+        tickTimer?.invalidate()
+        tickTimer = nil
     }
 }
 
@@ -131,6 +157,7 @@ final class PermissionGuideOverlay {
 private final class PermissionGuideModel: ObservableObject {
     @Published var granted = false
     @Published var stale = false
+    @Published var settingsRunning = false
 }
 
 private struct PermissionGuideCard: View {
@@ -139,8 +166,13 @@ private struct PermissionGuideCard: View {
     let kind: PermissionKind
     @ObservedObject var model: PermissionGuideModel
     let onStartOver: () -> Void
+    let onOpenSettings: () -> Void
     let onRelaunch: () -> Void
     let onClose: () -> Void
+
+    private var phase: PermissionGuideSupport.Phase {
+        PermissionGuideSupport.phase(granted: model.granted, settingsRunning: model.settingsRunning)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -164,12 +196,26 @@ private struct PermissionGuideCard: View {
                 .help(guide.closeHelp)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                stepRow(1, guide.stepOpen)
-                stepRow(2, guide.stepToggle)
-                stepRow(3, guide.stepReturn)
+            if phase == .awaitingAnswer {
+                Text(guide.awaitingAnswer)
+                    .font(.system(size: 12))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button(guide.openSettings, action: onOpenSettings)
+                        .controlSize(.small)
+                        .buttonStyle(.borderedProminent)
+                    Button(guide.notNow, action: onClose)
+                        .controlSize(.small)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    stepRow(1, guide.stepOpen)
+                    stepRow(2, guide.stepToggle)
+                    stepRow(3, guide.stepReturn)
+                }
             }
 
+            if phase != .awaitingAnswer {
             HStack(spacing: 7) {
                 if model.granted {
                     Image(systemName: "checkmark.circle.fill")
@@ -192,6 +238,7 @@ private struct PermissionGuideCard: View {
                 }
             }
             .padding(.top, 2)
+            }
 
             if model.stale, !model.granted {
                 VStack(alignment: .leading, spacing: 6) {
@@ -217,6 +264,7 @@ private struct PermissionGuideCard: View {
         )
         .animation(.easeOut(duration: 0.2), value: model.granted)
         .animation(.easeOut(duration: 0.2), value: model.stale)
+        .animation(.easeOut(duration: 0.2), value: model.settingsRunning)
     }
 
     private func stepRow(_ number: Int, _ text: String) -> some View {

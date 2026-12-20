@@ -202,7 +202,8 @@ enum LuskoCloudSurfaceStrings {
     /// The §6.2 exception, in full, before the first account exists.
     static let firstUseLines = [
         "While an account is mounted, Lusko talks to that provider: it lists folders, reads files you open, uploads what you save, and renews the sign-in about once an hour.",
-        "Signing in happens in your browser. Lusko only receives the provider's answer on this Mac.",
+        "Google Drive, OneDrive, Dropbox, Box and pCloud sign in in your browser, and Lusko only receives the provider's answer on this Mac. MEGA, S3, WebDAV, SFTP, Backblaze B2 and FTP ask for an email and password, access keys or a server password in Lusko instead.",
+        "Those credentials stay on this Mac. Lusko keeps provider secrets only in an encrypted cloud config whose key is in your login Keychain, and keeps a MEGA sign-in as a session in the Keychain, never the password.",
         "Accounts that are not mounted make no network traffic. Nothing else is sent: no analytics and no update checks.",
         "A mounted account can be reached by other apps on this Mac, the same way they can open any folder you own.",
     ]

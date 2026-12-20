@@ -37,6 +37,15 @@ enum LuskoProcessesWindowRules {
 
     static func inspectorIsOverlay(windowWidth: CGFloat) -> Bool { windowWidth < inspectorColumnMinimumWidth }
 
+    /// Below this width the full set of fixed columns (bar, Share, User) leaves the name less than ~180 points.
+    static let fullTableMinimumWidth: CGFloat = 1_000
+
+    /// The table drops its bar, Share and User columns when the inspector sits beside it or the page is narrow,
+    /// so a process is always identifiable by its name (evaluator item ztj6x4rswx7v: "L…" at 1024 points).
+    static func tableIsCompact(pageWidth: CGFloat, inspectorBeside: Bool) -> Bool {
+        inspectorBeside || pageWidth < fullTableMinimumWidth
+    }
+
     /// `frame` grown to at least `minimum`, keeping its top-left corner (AppKit frames grow upward from the
     /// origin). Applied to every frame, since `minSize` binds the user's drag but not a program's `setFrame`.
     static func clamped(_ frame: CGRect, minimum: CGSize = minimumSize) -> CGRect {

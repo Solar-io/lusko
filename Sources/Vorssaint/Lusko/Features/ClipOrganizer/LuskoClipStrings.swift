@@ -52,12 +52,21 @@ enum LuskoClipStrings {
     static let missingOpensWithShortcutOff = "The shortcut opens Clipboard History's own window."
     static let openClipboardSettings = "Open Clipboard settings"
 
-    static func missingLine(_ missing: LuskoClipDependency.Missing) -> String {
+    /// The line for a shortcut that did not register: it names the Lusko feature that holds the key when one does, and only
+    /// otherwise blames "another app".
+    static func notRegisteredLine(holder: String?) -> String {
+        guard let holder else { return missingShortcutNotRegistered }
+        return "The Clipboard History shortcut could not be registered; \(holder) already uses it."
+    }
+
+    static func missingLine(_ missing: LuskoClipDependency.Missing,
+                            holder: String? = LuskoShortcutOwners.holder(
+                                of: GlobalShortcut.saved(for: DefaultsKey.clipboardHistoryShortcut, fallback: .clipboardDefault))) -> String {
         switch missing {
         case .historyNotInstalled: return missingHistoryNotInstalled
         case .captureOff: return missingCaptureOff
         case .shortcutOff: return missingShortcutOff
-        case .shortcutNotRegistered: return missingShortcutNotRegistered
+        case .shortcutNotRegistered: return notRegisteredLine(holder: holder)
         case .opensWithShortcutOff: return missingOpensWithShortcutOff
         }
     }

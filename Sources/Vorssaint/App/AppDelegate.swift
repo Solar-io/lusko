@@ -1980,6 +1980,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         let host = NSHostingController(rootView: OnboardingView(mode: mode) { [weak self] in
             self?.markOnboardingComplete()
             self?.onboardingWindow?.close()
+            self?.openAfterSetup()  // LUSKO: "Open Lusko" must land somewhere
         })
         host.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: host)
@@ -2002,6 +2003,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         DispatchQueue.main.async { [weak self, weak window] in
             guard let self, let window, window === self.onboardingWindow else { return }
             self.centerIntroWindow(window)
+        }
+    }
+
+    /// LUSKO: after the last setup step, open the configured panel, or Settings when the icon is hidden. A short beat lets the status
+    /// item settle on a first launch before it is asked whether it is on screen.
+    private func openAfterSetup() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self else { return }
+            let notch = NotchService.shared
+            switch LuskoSetupCompletion.target(notchPanelRoutes: NotchSupport.routesAppPanel(),
+                                               notchAccepts: notch.acceptsSystemFeedback,
+                                               iconOnScreen: self.iconIsOnScreen()) {
+            case .notchPanel: notch.openAppPanel()
+            case .menuBarPanel:
+                MenuPanelFocus.shared.showNormalPanel()
+                self.showPopover()
+            case .settings: self.openSettingsWindow()
+            }
         }
     }
 

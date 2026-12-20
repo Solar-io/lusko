@@ -50,7 +50,7 @@ Reorder or hide panel sections, choose a compact layout, and export settings to 
 
 ## What Lusko adds
 
-These modules are specific to Lusko. Several start uninstalled; add them from the Features hub.
+These modules are specific to Lusko. Several start uninstalled; add them from Additional applications, at the foot of the sidebar.
 
 - **Strike.** Fixes the end of your sentences and obvious spelling mistakes as you type, in any app. The language model runs on this Mac; the only network use is a one-time model download that you start. Modes are set per app: Automatic, Sentence-end or Manual with a shortcut.
 - **Filer.** Tidies folders automatically: when a file in a watched folder matches a rule, Filer moves, renames, tags or archives it. New rules only preview what they would do, every run can be undone, and nothing is ever deleted (the Trash is as far as it goes). It includes Organizer, which renames and sorts files from what is inside them; its AI part stays off until you turn it on and choose a provider.

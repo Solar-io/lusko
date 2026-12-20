@@ -15,6 +15,8 @@ enum LuskoCapturePlusTests {
         suite.run("RegistrationTests.testBindingArmPresent") { testBindingArm(suite) }
         suite.run("RegistrationTests.testShipsUninstalledAndClaimsOnlyASettingsPage") { testDescriptorShape(suite) }
         suite.run("RegistrationTests.testInstallingCapturePlusSwitchesTheScreenshotToolOn") { testScreenshotDependency(suite) }
+        suite.run("StartTests.testStartWithoutScreenshotOffersItAndNeverGoesQuiet") { testStart(suite) }
+        suite.run("StartTests.testPermissionGuideSaysOnlyWhatHappened") { testPermissionGuide(suite) }
         suite.run("ConfigTests.testDefaultsWhenAbsent") { testDefaultsWhenAbsent(suite) }
         suite.run("ConfigTests.testRoundTripKeepsDestinationsUnknownKindsAndExtras") { testRoundTrip(suite) }
         suite.run("ConfigTests.testWrongTypesDegradeAndAreReported") { testWrongTypes(suite) }
@@ -77,6 +79,45 @@ enum LuskoCapturePlusTests {
                      "\(name): Capture+ not installed: the tool is left alone")
         suite.expect(!LuskoRegistry.needsScreenshotTool(capturePlusInstalled: true, screenshotInstalled: true),
                      "\(name): already installed: nothing to do")
+    }
+
+    /// Bug 5719frrhhaja: Start on a clean Essentials install (no Screenshot tool) did nothing at all.
+    private static func testStart(_ suite: TestSuite) {
+        let name = "StartTests.testStartWithoutScreenshotOffersItAndNeverGoesQuiet"
+        suite.expect(LuskoCaptureStart.plan(screenshotInstalled: false) == .offerScreenshot,
+                     "\(name): no Screenshot tool: Start offers to add it, it does not go quiet")
+        suite.expect(LuskoCaptureStart.plan(screenshotInstalled: true) == .capture,
+                     "\(name): Screenshot installed: Start captures")
+        suite.expect(LuskoCaptureStart.addButton == "Add Screenshot",
+                     "\(name): the offer is worded Add Screenshot")
+        suite.expect(LuskoAppLaunch.openingSentence(.overlay)
+                        == "Starts on screen, with no window of its own. Press Start, or double-click it in the sidebar.",
+                     "\(name): an overlay app does not promise a window")
+        suite.expect(!LuskoAppLaunch.openingSentence(.overlay).contains("own window.")
+                        && LuskoAppLaunch.openingSentence(.window).hasPrefix("Opens in its own window"),
+                     "\(name): only a window app promises one")
+    }
+
+    /// Bug ewh243dcahbn: the helper claimed Settings had opened over the macOS prompt, and after Deny
+    /// waited for ever with stale-entry advice.
+    private static func testPermissionGuide(_ suite: TestSuite) {
+        let name = "StartTests.testPermissionGuideSaysOnlyWhatHappened"
+        typealias G = PermissionGuideSupport
+        suite.expect(G.phase(granted: false, settingsRunning: false) == .awaitingAnswer,
+                     "\(name): Settings not running: the steps (which say it opened) are not shown")
+        suite.expect(G.phase(granted: false, settingsRunning: true) == .inSettings,
+                     "\(name): Settings running: the steps are true")
+        suite.expect(G.phase(granted: true, settingsRunning: false) == .granted,
+                     "\(name): granted wins")
+        suite.expect(!G.showsStaleHint(phase: .awaitingAnswer, secondsInSettings: 100),
+                     "\(name): no stale-entry advice for someone who never opened Settings")
+        suite.expect(!G.showsStaleHint(phase: .inSettings, secondsInSettings: 5)
+                        && G.showsStaleHint(phase: .inSettings, secondsInSettings: 12),
+                     "\(name): stale advice after 12 s in Settings")
+        suite.expect(!G.shouldGiveUp(phase: .awaitingAnswer, secondsAwaiting: 29)
+                        && G.shouldGiveUp(phase: .awaitingAnswer, secondsAwaiting: 30)
+                        && !G.shouldGiveUp(phase: .inSettings, secondsAwaiting: 300),
+                     "\(name): a refusal (30 s, Settings never opened) ends the card")
     }
 
     private static func testDescriptorShape(_ suite: TestSuite) {

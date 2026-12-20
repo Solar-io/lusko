@@ -22,6 +22,9 @@ struct LuskoWebPortalSettings: View {
     var part: LuskoAppPart = .whole
     @State private var selection: String?
     @State private var revision = 0
+    /// The list shown. Refreshed from `sessionsDidChange` (as the frame view does), because the service is
+    /// not observable and a counter nothing reads does not redraw the empty state after +.
+    @State private var sessions = LuskoWebPortalService.shared.orderedSessions
     @State private var sweepSummary: String?
 
     private var service: LuskoWebPortalService { .shared }
@@ -44,17 +47,21 @@ struct LuskoWebPortalSettings: View {
         .onReceive(NotificationCenter.default.publisher(
             for: LuskoConfigService.didChangeExternally)) { _ in
             revision += 1
+            sessions = service.orderedSessions
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: LuskoWebPortalService.sessionsDidChange)) { _ in
+            sessions = service.orderedSessions
         }
     }
 
     private var selectedSession: LuskoWebSession? {
-        guard let selection else { return service.orderedSessions.first }
-        return service.session(for: selection) ?? service.orderedSessions.first
+        guard let selection else { return sessions.first }
+        return sessions.first { $0.record.id == selection } ?? sessions.first
     }
 
     private var appsSection: some View {
         Section(LuskoWebStrings.appsSection) {
-            let sessions = service.orderedSessions
             if sessions.isEmpty {
                 Text(LuskoWebStrings.noApps)
                     .font(.callout)
@@ -68,7 +75,12 @@ struct LuskoWebPortalSettings: View {
             }
 
             HStack(spacing: 8) {
-                Button { service.addRecord(); revision += 1 } label: {
+                Button {
+                    // Select the new row at once: the editor appears and a second press is visibly a second app.
+                    selection = service.addRecord()
+                    sessions = service.orderedSessions
+                    revision += 1
+                } label: {
                     Image(systemName: "plus")
                 }
                 .help(LuskoWebStrings.addButton)

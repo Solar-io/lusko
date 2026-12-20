@@ -875,6 +875,7 @@ enum LuskoWebPortalTests {
         var completed = false
         Task { @MainActor in
             await sessionChecks(suite)
+            addRecordChecks(suite)
             completed = true
         }
         let deadline = Date().addingTimeInterval(20)
@@ -920,6 +921,37 @@ enum LuskoWebPortalTests {
     }
 
     @MainActor
+    /// Evaluator item gjwfes69sqsx: + must hand back the row it made (so the window can select it and
+    /// show its editor), and the session list the window draws from must say so through `sessionsDidChange`.
+    private static func addRecordChecks(_ suite: TestSuite) {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lusko-web-add-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LuskoConfigStore(fileURL: directory.appendingPathComponent("config.json"),
+                                     autosaveDelay: 60)
+        let scratch = UserDefaults(suiteName: "com.vorssaint.tests.lusko-web-add.\(UUID().uuidString)")!
+        let service = LuskoWebPortalService(store: store, defaults: scratch)
+        suite.expect(service.orderedSessions.isEmpty, "a fresh portal has no web apps")
+
+        var changes = 0
+        let token = NotificationCenter.default.addObserver(
+            forName: LuskoWebPortalService.sessionsDidChange, object: service, queue: nil) { _ in
+                changes += 1
+            }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        let first = service.addRecord()
+        suite.expect(first == "web.new", "the first + returns the id it made: got \(first)")
+        suite.expect(service.orderedSessions.map(\.record.id) == ["web.new"],
+                     "and its session is listed at once")
+        let second = service.addRecord()
+        suite.expect(second == "web.new2", "a second + returns a different id: got \(second)")
+        suite.expect(service.orderedSessions.map(\.record.id) == ["web.new", "web.new2"],
+                     "so two presses are two visible rows")
+        suite.expect(changes == 2, "each + announces the change once: got \(changes)")
+    }
+
     private static func sessionChecks(_ suite: TestSuite) async {
         await environmentResolution(suite)
         await warmAndCold(suite)

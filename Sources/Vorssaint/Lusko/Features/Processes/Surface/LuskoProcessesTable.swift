@@ -19,11 +19,14 @@ struct LuskoProcessesTable: View {
     @Binding var selection: LuskoProcessesSelection?
     let totalMemory: UInt64
     let hasData: Bool
-    /// The inspector is open beside the table: drop the columns that matter least so the name keeps its room.
+    /// Not enough width for every column (see `LuskoProcessesWindowRules.tableIsCompact`): drop the bar and the
+    /// columns that matter least so the name keeps its room.
     var compact = false
 
     private enum Column {
         static let memory: CGFloat = 150
+        /// Compact drops the 44-point bar and its gap, so the figure keeps its room and the name gets the rest.
+        static let memoryCompact: CGFloat = 98
         static let cpu: CGFloat = 58
         static let gpu: CGFloat = 58
         static let share: CGFloat = 70
@@ -99,7 +102,7 @@ struct LuskoProcessesTable: View {
     private var headerRow: some View {
         HStack(spacing: 10) {
             sortable(LuskoProcessesStrings.columnName, .name).frame(maxWidth: .infinity, alignment: .leading)
-            sortable(LuskoProcessesStrings.columnMemory, .memory, alignment: .trailing).frame(width: Column.memory, alignment: .trailing)
+            sortable(LuskoProcessesStrings.columnMemory, .memory, alignment: .trailing).frame(width: compact ? Column.memoryCompact : Column.memory, alignment: .trailing)
             sortable(LuskoProcessesStrings.columnCPU, .cpu, alignment: .trailing).frame(width: Column.cpu, alignment: .trailing)
                 .help(LuskoProcessesStrings.cpuHelp)
             sortable(LuskoProcessesStrings.columnGPU, .gpu, alignment: .trailing).frame(width: Column.gpu, alignment: .trailing)
@@ -137,8 +140,8 @@ struct LuskoProcessesTable: View {
         Image(systemName: query.ascending ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .bold))
     }
 
-    fileprivate static func widths() -> (memory: CGFloat, cpu: CGFloat, gpu: CGFloat, share: CGFloat, processes: CGFloat, origin: CGFloat, user: CGFloat) {
-        (Column.memory, Column.cpu, Column.gpu, Column.share, Column.processes, Column.origin, Column.user)
+    fileprivate static func widths(compact: Bool) -> (memory: CGFloat, cpu: CGFloat, gpu: CGFloat, share: CGFloat, processes: CGFloat, origin: CGFloat, user: CGFloat) {
+        (compact ? Column.memoryCompact : Column.memory, Column.cpu, Column.gpu, Column.share, Column.processes, Column.origin, Column.user)
     }
 }
 
@@ -156,7 +159,7 @@ private struct GroupRow: View {
     @State private var hovering = false
 
     var body: some View {
-        let w = LuskoProcessesTable.widths()
+        let w = LuskoProcessesTable.widths(compact: compact)
         HStack(spacing: 10) {
             HStack(spacing: 6) {
                 Button(action: toggle) {
@@ -179,7 +182,7 @@ private struct GroupRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             MemoryCell(bytes: group.footprintBytes, approximate: group.hasApproximateMemory,
-                       unreadable: group.unreadableCount == group.processCount, bold: true, peak: peak)
+                       unreadable: group.unreadableCount == group.processCount, bold: true, peak: compact ? 0 : peak)
                 .frame(width: w.memory, alignment: .trailing)
             PercentCell(value: group.hasCPUReading ? group.cpuPercent : nil).frame(width: w.cpu, alignment: .trailing)
             PercentCell(value: group.hasGPUReading ? group.gpuPercent : nil).frame(width: w.gpu, alignment: .trailing)
@@ -213,7 +216,7 @@ private struct MemberRow: View {
     @State private var hovering = false
 
     var body: some View {
-        let w = LuskoProcessesTable.widths()
+        let w = LuskoProcessesTable.widths(compact: compact)
         HStack(spacing: 10) {
             HStack(spacing: 6) {
                 if indented { Color.clear.frame(width: 38) }
@@ -223,7 +226,7 @@ private struct MemberRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             MemoryCell(bytes: member.facts.footprintBytes ?? 0, approximate: member.facts.footprintIsApproximate,
-                       unreadable: member.facts.footprintBytes == nil, bold: false, peak: peak)
+                       unreadable: member.facts.footprintBytes == nil, bold: false, peak: compact ? 0 : peak)
                 .frame(width: w.memory, alignment: .trailing)
             PercentCell(value: member.facts.cpuPercent).frame(width: w.cpu, alignment: .trailing)
             PercentCell(value: member.facts.gpuPercent).frame(width: w.gpu, alignment: .trailing)

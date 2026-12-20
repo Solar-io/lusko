@@ -270,8 +270,10 @@ struct LuskoAvailablePage: View {
             Text(title)
                 .font(.system(size: 12.5))
                 .foregroundStyle(blockedReason == nil ? LuskoTheme.ink : LuskoTheme.muted)
-                .lineLimit(1)
-                .truncationMode(.tail)
+                // The name wraps rather than truncating, and outranks the badge for space.
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
             if let tag { tag }
             Spacer(minLength: 4)
             if let blockedReason {
@@ -297,7 +299,8 @@ struct LuskoAvailablePage: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 8)
-        .frame(height: 34)
+        .padding(.vertical, 2)
+        .frame(minHeight: 34)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
             .strokeBorder(highlighted == id ? LuskoTheme.accent : Color.clear, lineWidth: 1.5)
             .padding(.horizontal, 4))
