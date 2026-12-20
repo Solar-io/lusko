@@ -600,6 +600,8 @@ enum LuskoDictationTests {
         rig.dictate(holding: 5, timeout: 150)
         if case .unavailable(let reason)? = rig.results.all.first, TestSuite.speechAssetsUnavailable(reason) {
             suite.skip("\(n): no on-device speech assets on this host (\(reason))")
+            // The privacy check still holds when the engine is missing: the recording must not be left behind.
+            suite.expect(recordingFiles().count == before && rig.audio.made.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }, "\(n): the recording is gone even when speech is unavailable")
             return
         }
         guard case .delivered(.pastedAndCopied, let characters, nil)? = rig.results.all.first, rig.results.all.count == 1 else {

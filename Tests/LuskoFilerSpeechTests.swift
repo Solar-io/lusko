@@ -242,6 +242,8 @@ enum LuskoFilerSpeechTests {
         let outcome = FilerSpeech.transcribe(path: spoken.path, language: "en-US", maxSeconds: 0, timeout: 300)
         if case .unavailable(let reason) = outcome, TestSuite.speechAssetsUnavailable(reason) {
             suite.skip("the real speech engine reads a spoken video: no on-device speech assets on this host (\(reason))")
+            // The privacy check still holds when the engine is missing: no audio copy is left in the temporary folder.
+            suite.expect(!(try! FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)).contains { $0.hasPrefix("filer-speech-") }, "the audio copy is gone even when speech is unavailable")
             return
         }
         guard case .text(let words, let language) = outcome else { suite.expect(false, "the spoken video gives words, got \(outcome)"); return }
