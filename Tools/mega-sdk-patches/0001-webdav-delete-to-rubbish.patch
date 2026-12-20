@@ -1,0 +1,25 @@
+diff --git a/src/megaapi_impl.cpp b/src/megaapi_impl.cpp
+index 0391ab09f..4bab8938c 100644
+--- a/src/megaapi_impl.cpp
++++ b/src/megaapi_impl.cpp
+@@ -37765,7 +37765,19 @@ int MegaHTTPServer::onMessageComplete(http_parser *parser)
+             return 0;
+         }
+ 
+-        httpctx->megaApi->remove(node, false, httpctx);
++        // Lusko: a WebDAV DELETE sends the node to the Rubbish Bin (the Finder "Move to Trash"
++        // expectation) instead of removing it for good. A node already in the Rubbish, or an
++        // account with no Rubbish node, still takes the original permanent path. The MOVE
++        // answer is handled by MegaHTTPContext::onRequestFinish (TYPE_MOVE, empty newname -> 204).
++        std::unique_ptr<MegaNode> luskoRubbish(httpctx->megaApi->getRubbishNode());
++        if (luskoRubbish && !httpctx->megaApi->isInRootnode(node, 2))
++        {
++            httpctx->megaApi->moveNode(node, luskoRubbish.get(), httpctx);
++        }
++        else
++        {
++            httpctx->megaApi->remove(node, false, httpctx);
++        }
+         delete node;
+         delete baseNode;
+         return 0;

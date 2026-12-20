@@ -1,0 +1,46 @@
+Strike's typo table: notice
+===========================
+
+typo-corrections.tsv is generated from a word-frequency list. It holds no list of real misspellings from anywhere: the
+misspellings are made by Lusko's own generator, and no Wikipedia text and no codespell data is used.
+
+Source (data only):
+
+  SymSpell, SymSpell/frequency_dictionary_en_82_765.txt
+  https://raw.githubusercontent.com/wolfgarbe/SymSpell/6b8efd7d5053b68013e0193357a79011aa648ce2/SymSpell/frequency_dictionary_en_82_765.txt
+  commit 6b8efd7d5053b68013e0193357a79011aa648ce2, SHA-256 c604e1121e398ae7c7fbf777f11e0a0f2fa66eda932cb9fba1321466cf3acd7b
+
+SymSpell is MIT licensed:
+
+  MIT License
+  Copyright (c) 2018 Wolf Garbe
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+  files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+  modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software
+  is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be
+  included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+  KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+  WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+  OTHER DEALINGS IN THE SOFTWARE.
+  (https://github.com/wolfgarbe/SymSpell/blob/master/LICENSE)
+
+SymSpell states that this list is the intersection of two sources (https://github.com/wolfgarbe/SymSpell#frequency-dictionary):
+
+  * Google Books Ngram data, word frequencies, licensed CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/):
+    Google Books Ngram Viewer datasets (http://storage.googleapis.com/books/ngrams/books/datasetsv2.html), (c) Google.
+  * SCOWL, Spell Checker Oriented Word Lists (http://wordlist.aspell.net/), Copyright 2000-2018 by Kevin Atkinson, used under
+    its permissive licence (https://github.com/en-wl/wordlist/blob/master/scowl/Copyright) over public-domain components
+    (Moby Words, 12Dicts and others).
+
+What Lusko did with it (Tools/lusko-writer-typos-generate.swift, Tools/lusko-writer-typos-filter.swift and
+Tools/lusko-writer-typos.sh, all in the Lusko source):
+  * took the most frequent words of five or more letters and made one slip in each (two letters swapped, one letter left
+    out, one letter doubled, one vowel replaced by another);
+  * kept a slip only when it is not a word and the intended word is its only reading (every other word one edit away is
+    at least 20 times rarer);
+  * dropped any misspelling the macOS spell checker accepts (en_US or en_GB) or that is a code identifier, any correction
+    the checker rejects, and any chain or loop.
+The result is a list of lower-case `misspelling<TAB>correction` pairs. It is not endorsed by Wolf Garbe, Google or Kevin Atkinson.
+
+typo-corrections-extra.tsv is a short list written by the Lusko project and is covered by Lusko's own licence.

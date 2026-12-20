@@ -1,0 +1,547 @@
+{
+  "releases": [
+    {
+      "version": "4335",
+      "date": "2026-12-19",
+      "features": [
+        "Lusko has colour themes. On the General page, under Appearance, pick a light theme (Lusko, Catppuccin Latte, Solarized Light, GitHub Light or Rosé Pine Dawn) and a dark theme (Lusko, Dracula, Catppuccin Mocha, Nord or Tokyo Night). Lusko shows the light one while it is light and the dark one while it is dark, and a switch shows at once in every open window. The command bar can be light or dark on its own: Command bar appearance on the Command Bar page (Match app, Light or Dark). Lusko's own warm theme stays the default, so nothing changes until you pick."
+      ],
+      "fixes": [
+        "The helper programs inside Lusko (Cloud Mount, Flash and the Writer language engine) are now named lusko-rclone, lusko-flash and lusko-llm, so nothing called Mixer shows in Activity Monitor or inside the app. A helper an older build left running after an update is still cleaned up.",
+        "Lusko no longer calls itself Mixer in a few error messages, in What's New, in the audio devices it creates (now Lusko Audio Mixer, Lusko AirPlay and so on) or in new Flash backups, which write a .lusko.json file beside the backup. Backups with an older .mixer.json file still verify and restore."
+      ]
+    },
+    {
+      "version": "4309",
+      "date": "2026-12-13",
+      "features": [],
+      "fixes": [
+        "Network dots and arrows in the menu bar now sit right next to their numbers instead of far to the left."
+      ]
+    },
+    {
+      "version": "4307",
+      "date": "2026-12-13",
+      "features": [
+        "Menu bar readings have new looks. CPU, GPU, memory, disk and network can each be a column, graph, meter, gauge or pie, disk space can show free and used, and network or disk activity can show dots, arrows, a graph or a line. One color choice (monochrome, blue, green, orange, pink, purple or by load) applies to all of them so they match. Pick them in Settings, Monitor, Indicator styles. Nothing changes until you pick a new style."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4301",
+      "date": "2026-12-12",
+      "features": [
+        "Strike has two new profiles, \"Spelling only\" and \"Spelling and Grammar\", for apps where you want typos fixed and nothing reworded. They appear in every profile picker and per-app choice, right after Improve. Existing setups get them once on the next open; profiles you edited or deleted are left alone."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4298",
+      "date": "2026-12-12",
+      "features": [],
+      "fixes": [
+        "Strike's automatic sentence check now follows the profile chosen for the app you are typing in. With Custom set to \"Only correct spelling\", it fixes spelling and leaves grammar alone; Professional, Friendly, Concise and Plain steer the check too. Apps on Improve, the default, are checked as before."
+      ]
+    },
+    {
+      "version": "4295",
+      "date": "2026-12-12",
+      "features": [
+        "The Capture+ mode bar always shows all four modes. A mode you have not installed, such as Screen recording or Copy text from screen, appears dimmed with an Add button that installs it and switches to it. If it needs a permission first, Add opens Additional applications on it instead. In the plain capture guide, the key hints no longer look like buttons, since clicking there captures the window below."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4292",
+      "date": "2026-12-12",
+      "features": [],
+      "fixes": [
+        "The Capture+ hint bar now says what each button does: Full screen, Scrolling, Zoom, Copy color, Repeat area and Timer, with the key beside each word, and Scrolling and Zoom light up while they are on. The hint line is shorter, and the timer's delay arrows sit inside the Timer button."
+      ]
+    },
+    {
+      "version": "4287",
+      "date": "2026-12-12",
+      "features": [
+        "Capture+ can wait before it captures: pick 3, 5 or 10 seconds (or press T), open your menu or dropdown while a countdown runs, and the screen is grabbed as it is at zero. Esc cancels. The keys in the hint bar are now real buttons with tooltips, and clicking the bar no longer takes a stray screenshot.",
+        "Available in the Settings sidebar is now Additional applications: a card that shows how many tools you can still add. The licence line under About is shorter and links to the GPL-3.0 text."
+      ],
+      "fixes": [
+        "In the menu bar dropdown, Open and each of the six System Monitor stats now open the one detailed System Monitor window; the second in-dropdown monitor view is gone.",
+        "The Scratchpad's rich-text menus, settings and export options are now translated into all 13 languages."
+      ]
+    },
+    {
+      "version": "4274",
+      "date": "2026-12-11",
+      "features": [
+        "Scratchpad: notes are now rich text by default, in both the floating pad and the island. Make text bold, italic, underlined or struck through, add headings, bullet, numbered and task lists, quotes, code and links, and pick a text color or highlight. Text pasted from a web page, Notes or Mail keeps its formatting. Type # , - , 1. , [] or > at the start of a line to start a heading, list, task or quote. Existing notes open with their Markdown formatting applied and nothing is lost; a copy of your notes from before the change is kept next to them. Save a note as .rtf, .md or .txt, or choose Copy as Markdown. Prefer plain Markdown? Settings > Quick Tools > Scratchpad > Text format switches back (colors and highlights are dropped when you edit in Markdown)."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4262",
+      "date": "2026-12-11",
+      "features": [
+        "Scratchpad: eight more pad colours (Coral, Apricot, Butter, Mint, Teal, Sky, Navy and Forest), and the pad's colour button now shows every colour in one grid."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4260",
+      "date": "2026-12-11",
+      "features": [],
+      "fixes": [
+        "Strike: fixed a crash when a sentence review dropped the first word or a leading space of a sentence."
+      ]
+    },
+    {
+      "version": "4258",
+      "date": "2026-12-10",
+      "features": [
+        "Scratchpad and Text Snippets: pick your own font and weight for text-editing areas in Settings > Quick Tools, with a live sample. Defaults to System Light."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4256",
+      "date": "2026-12-10",
+      "features": [],
+      "fixes": [
+        "Scratchpad: text now draws in a lighter weight, so ordinary text no longer looks bold."
+      ]
+    },
+    {
+      "version": "4254",
+      "date": "2026-12-10",
+      "features": [
+        "Dictation: choose how long a recording can run (1, 2, 5 or 10 minutes) in the Dictation settings. It still stops by itself at that length, and the default stays 2 minutes."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4252",
+      "date": "2026-12-08",
+      "features": [],
+      "fixes": [
+        "Downloader: the https fix for 9now and other Brightcove sites now also applies when Lusko has updated its download engine on its own, which is the usual case."
+      ]
+    },
+    {
+      "version": "4250",
+      "date": "2026-12-08",
+      "features": [],
+      "fixes": [
+        "Downloader: 9now and other sites that play through Brightcove now download over a VPN. Lusko asks for the video over https, as the browser does, instead of a plain-http address that some VPNs leave hanging.",
+        "Downloader: when it cannot read a browser's logins, it now says that newer macOS needs Full Disk Access for this and shows an Open Full Disk Access button, instead of only pointing at the Keychain prompt that never appeared.",
+        "Downloader: a site that sends its “not available where you are” web page instead of the video (9now outside Australia) no longer ends as a Done, unplayable file; the job fails with that reason and the page is deleted."
+      ]
+    },
+    {
+      "version": "4247",
+      "date": "2026-12-08",
+      "features": [
+        "Filer's settings are now on its page in Lusko's window, one click from the sidebar, instead of behind Open and then the gear in Filer's window; that gear now brings you to the page. Renamer and Disk Usage no longer show a second Open button on their pages.",
+        "Strike keeps all its settings on its own page in Lusko's window, one click from the sidebar, instead of behind Open Strike and then the gear in its window. The page has a strip for Overview, Behavior, Apps, Dictionary, Rewriting, Look, Model and Rules, and the gear in the Strike window and Settings in its menu bar menu bring you there."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4242",
+      "date": "2026-12-08",
+      "features": [],
+      "fixes": [
+        "Strike now makes fixes that only remove text (an extra comma, a doubled word) in browser-based editors and web apps such as web apps and Brave. Before, it skipped them."
+      ]
+    },
+    {
+      "version": "4240",
+      "date": "2026-12-07",
+      "features": [],
+      "fixes": [
+        "Strike no longer joins lines in browser-based editors such as Noet: when the text it reads does not match the field's own text, a fix is skipped instead of typing over the hidden break between lines, and manual fixes there fall back to paste."
+      ]
+    },
+    {
+      "version": "4236",
+      "date": "2026-12-07",
+      "features": [],
+      "fixes": [
+        "Strike no longer joins lines in browser-based editors: a fix to the last word on a line is skipped instead of risking the line break after it."
+      ]
+    },
+    {
+      "version": "4234",
+      "date": "2026-12-07",
+      "features": [],
+      "fixes": [
+        "Strike no longer leaves your cursor in the middle of a sentence it just fixed in Chrome-based apps, so the next words you type land where you were typing.",
+        "Strike now fixes sentences in Edge, Teams and other browser-based apps when there is text after your cursor, such as a signature, and always puts your cursor back exactly where it was."
+      ]
+    },
+    {
+      "version": "4231",
+      "date": "2026-12-07",
+      "features": [
+        "Strike: in Strike's settings (the gear), Overview › Health now has a Logs row. Save to Desktop puts Strike's status files in one zip on your Desktop for a bug report and shows it in Finder. Nothing you typed is in it."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4228",
+      "date": "2026-12-05",
+      "features": [],
+      "fixes": [
+        "Strike: when you pause in the middle of a sentence, it still fixes typos but no longer adds a question mark or period. Only you end the sentence."
+      ]
+    },
+    {
+      "version": "4226",
+      "date": "2026-12-05",
+      "features": [
+        "Strike now keeps a small timeline file, strike-events.jsonl, in its writer folder: one line per sentence review with the time, app, what happened, and how long each step took. It never contains anything you typed. If Strike misbehaves, send it along with the other files in that folder."
+      ],
+      "fixes": [
+        "Strike: after it fixes a word by paste (Safari, Messages, apps whose direct write is ignored), your cursor now returns to the end of what you were typing instead of staying in the sentence it just fixed, so the next words no longer land in the middle of it."
+      ]
+    },
+    {
+      "version": "4221",
+      "date": "2026-12-04",
+      "features": [
+        "The command bar calculator now understands 100k, 1M and 1B, converts values like 16in to ft, and shows live prices for crypto and currencies: type 1BTC, ETH or 100k USD to EUR."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4219",
+      "date": "2026-12-04",
+      "features": [
+        "Strike keeps a fix when you edit earlier text while it is being worked out: if the sentence itself is untouched it is still fixed, just where it now sits, instead of being dropped. Strike also remembers its answer for each sentence while the app runs, so the same sentence typed again, retried or reviewed in another field is fixed without asking the model a second time."
+      ],
+      "fixes": [
+        "Strike now writes its fixes in apps that let it read your text but ignore its edit, such as Safari and Messages, by selecting the mistake and pasting the fix, then putting your clipboard back."
+      ]
+    },
+    {
+      "version": "4212",
+      "date": "2026-12-02",
+      "features": [
+        "Strike now fixes a finished sentence even when you have already started typing the next one, instead of dropping the fix. Your keys wait a moment (about a tenth of a second) while the fix goes in, then carry on. Turn it off with Fix while you keep typing in Strike's Behavior settings."
+      ],
+      "fixes": [
+        "Strike now fixes sentences in editors that report a blank line after your text, such as multi-paragraph web editors, where it used to skip every fix because the cursor was not at the very end.",
+        "Strike now fixes your typing in Safari and Safari web apps, and in Chrome and Edge right after they start, instead of skipping the first sentence while the app is still waking up.",
+        "Strike now fixes sentences it used to give up on. When you kept typing while a sentence was being checked, the fix was retried only after your Pause length and then thrown away as too late, so it never landed. It now tries again as soon as you pause for a moment, with the answer it already has."
+      ]
+    },
+    {
+      "version": "4204",
+      "date": "2026-12-02",
+      "features": [],
+      "fixes": [
+        "The dictation pill shows again after a display change, without relaunching Lusko."
+      ]
+    },
+    {
+      "version": "4200",
+      "date": "2026-12-01",
+      "features": [],
+      "fixes": [
+        "Lusko no longer freezes when you change a shortcut key in the command bar."
+      ]
+    },
+    {
+      "version": "4193",
+      "date": "2026-11-30",
+      "features": [
+        "Settings export now carries your clipboard text and your scratchpad, and a backup from an earlier version still imports. Secrets and one-time code accounts stay out of the file, and this Mac's clipboard images and files are kept on import.",
+        "Lusko backs up its settings and data once a day, while it is running, to a folder you choose, and keeps the 14 most recent. Find the folder, the count and a Back up now button in Advanced.",
+        "Filer's note sync to a server is now off until you turn it on in Filer's settings and enter your own sync address and sign-in details. No server is built in.",
+        "A build without report settings now shows the report as text with Copy report text, reports can include Lusko's recent errors (shown first, and you can untick them), and a short \"About using Lusko\" notice appears on first run and in Settings > About.",
+        "The Player's playlist feed is now an address you set in the Player's settings. It is blank by default, and only that address is ever read.",
+        "Web Portal no longer comes with any preset pages. Add your own in Settings; pages you already added are kept."
+      ],
+      "fixes": [
+        "An AI server that refuses a JSON format is asked again with a plainer one, and a reply cut off at its output limit says so instead of being sent back for repair.",
+        "Lusko now checks lusko.io for updates, and the problem report window has one way to send a report; a build without report settings says so instead of opening an issue page.",
+        "Filer's time estimate shows only the times it has measured, and counts every request a staged run makes.",
+        "Filer notes no longer let a quote in a link address add attributes to the link in the note.",
+        "Filer's organize pass finishes with local models. A long answer under a strict JSON schema no longer repeats itself to the output limit, and a folder design or organize reply that does not fit says what was wrong.",
+        "Filer accepts a place by its folder name when that name is unambiguous, and its default prompt is now neutral instead of a personal one.",
+        "Filer Preview now holds a file whose own name Apply would refuse (a leading or trailing space), so the Apply count matches what moves. Old results no longer linger: the last apply message clears when you change page or start a new Preview, Inbox says Copied in Copy mode, a new Workbench folder starts clean, and the search box empties when you leave Library.",
+        "Filer organizes 100+ files with a local thinking model: the folder design reply no longer grows with the file count, a reply that runs out of room with nothing in it is asked again with reasoning off, and an OpenAI-compatible provider can set reasoningEffort (sent as reasoning_effort when set).",
+        "Filer caps each reply to the size of its batch, so a runaway reply fails in minutes, and says when the model's context window was full instead of blaming the output limit.",
+        "Filer splits a large folder into batches that fit the model's context window, so a 100-file run no longer fails. Set the window for a server with contextTokens in its provider settings.",
+        "Filer names the trailing dot when it won't rename a file, uses a file's modified date rather than the date it was added to its folder, and the Workbench recounts files when the folder changes.",
+        "The menu bar metrics no longer redraw the status item every refresh when their readings have not changed, which cuts Lusko's constant CPU use with metrics pinned.",
+        "About links go to lusko.io and the donate, Discord and X links are gone; the AI price list is no longer downloaded unless you turn on Keep prices up to date.",
+        "The Player menu bar pill no longer keeps Lusko busy: it is drawn as one view and repaints only when something it shows changes, so Lusko stays quiet with Player installed, especially with more than one display.",
+        "Strike no longer takes the cursor away while you type in Safari-style and browser editors: after a sentence fix the cursor goes back to the end in step with the fix, so the words you typed meanwhile stay after it, and a sentence is only fixed automatically when the cursor is at the end of your text.",
+        "Strike no longer keeps failing and switching Messages and web apps like these to Manual. Once it learns an app rejects direct text writes, it types the fix with keys instead.",
+        "When Strike switches an app to Manual after repeated failed fixes, the right-hand panel on Strike's Today page now shows it as \"Manual (auto)\" with a menu: Reset to let Strike try again, or pick a mode. Picking a mode now also lifts the automatic switch.",
+        "Strike no longer lets your next keystrokes land mid-text after a fix in apps that move the cursor with an accessibility write (such as Outlook): your keys now wait until the cursor is seen back at the end.",
+        "Fixing a sentence in Safari web apps no longer leaves the cursor in the middle of it: it goes back to where you were typing.",
+        "Pressing the fix or rewrite hotkey on text that needs no change now says so even with notes turned off, a rewrite that the model could not answer says that instead of \"Nothing to fix\", and the Writer status now shows the last manual run and how often the hotkeys fired.",
+        "The rewrite shortcut now fixes spelling and the usual typos first, then rewrites, so text that is already well worded no longer comes back untouched when it has typos.",
+        "Strike now splits two words typed together, such as \"Thisis\", into \"This is\" instead of turning them into a different word like \"Thesis\"."
+      ]
+    },
+    {
+      "version": "4109",
+      "date": "2026-11-23",
+      "features": [
+        "The Capture+ editor names every icon when you point at it, now on macOS 27 too, with its keyboard shortcut where there is one. Rectangles and ellipses can have a fill: pick a color and how see-through it is next to the border color, or keep No fill as before. In a text box, Shift-Return starts a new line and Return still finishes the text."
+      ],
+      "fixes": [
+        "Command Bar: typing an app's name now lists the app first instead of Lusko settings pages and files that happen to start with the same letters, from the first use. Command Bar settings has a new Source priority list where you can reorder Apps, Actions, Files and the other result kinds. What you pick often still rises on top of that order."
+      ]
+    },
+    {
+      "version": "4104",
+      "date": "2026-11-22",
+      "features": [],
+      "fixes": [
+        "Quit & Reopen after granting Screen Recording, and quitting Lusko from AppleScript, now work while a sheet such as Add an account is open. Before, Lusko kept running without the new permission until you quit it by hand.",
+        "On macOS 27 the clipboard, scratchpad, lyrics, settings, command bar and window switcher lists could stay scrolled to the wrong place after the selection jumped far, leaving it off screen. They now scroll straight to the selection there."
+      ]
+    },
+    {
+      "version": "4097",
+      "date": "2026-11-22",
+      "features": [
+        "New One-time codes module: your two-factor codes in the menu bar. Click a code to copy it and the clipboard clears itself 30 seconds later. Add accounts by scanning a setup QR code on screen, pasting a setup link or a Google Authenticator export, or typing the key. Keys stay in your login Keychain, and codes appear only after Touch ID or your password unless you turn that off."
+      ],
+      "fixes": [
+        "On macOS 27 the notch rail and the dock preview panel could stay scrolled to the far end after you wrapped to the first item, leaving the selection off screen. They now scroll straight to the selected item there.",
+        "On macOS 27 the window switcher's preview and title strips could stay scrolled to the far end after you wrapped to the first window or switched apps, leaving the selection off screen. They now scroll straight to the selected window there."
+      ]
+    },
+    {
+      "version": "4070",
+      "date": "2026-11-22",
+      "features": [
+        "Dictation can now use a specific microphone (or follow the macOS default), and keeps a list of custom words and common mishearings so names like \"Kubernetes\" come out right."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4067",
+      "date": "2026-11-22",
+      "features": [],
+      "fixes": [
+        "Setting a single key such as right Command as the dictation shortcut no longer stops Lusko's menu bar icons and windows from responding to clicks."
+      ]
+    },
+    {
+      "version": "4065",
+      "date": "2026-11-22",
+      "features": [
+        "Dictation can now use a single modifier key as its shortcut, such as Right Command, left or right Option, or fn: press and let go of it in the shortcut field. Hold it to talk; using it in a chord like Right Command+C does nothing."
+      ],
+      "fixes": [
+        "The dictation waveform is now as wide as the Nothing heard message, so the pill keeps one size."
+      ]
+    },
+    {
+      "version": "4060",
+      "date": "2026-11-21",
+      "features": [
+        "Dictation now shows only a small moving waveform while it records. When you stop, the words simply arrive, with no pasting or copied messages. A short note appears only when nothing was heard or something needs your attention, and it fades by itself."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4058",
+      "date": "2026-11-21",
+      "features": [],
+      "fixes": [
+        "Dictation clean-up now uses Strike's on-device model instead of the AI provider chosen for text, so it runs on this Mac and no longer times out when that server is unreachable."
+      ]
+    },
+    {
+      "version": "4056",
+      "date": "2026-11-21",
+      "features": [
+        "The Network Analyzer map can show \"Your Mac\": a pin at your city with a curved line to each place your connections go, and an Origin in the top strip. Lusko explains first and only then asks Location Services once, at city level; Not Now keeps the map as it was. Lusko does not save your location; Apple's geocoding service receives approximate coordinates to name the city."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4053",
+      "date": "2026-11-21",
+      "features": [],
+      "fixes": [
+        "The Network Analyzer no longer triggers the macOS Local Network prompt (it never looks up private, link-local or .local addresses), shows full process names, and keeps every Connections row the same height."
+      ]
+    },
+    {
+      "version": "4049",
+      "date": "2026-11-21",
+      "features": [
+        "Disk Usage: pick a folder or disk, scan it in the background with a live chart, and see where the space went as a ring chart, a treemap or columns beside a sortable table. Click a slice to drill in, go back and forward, reveal items in Finder, or move them to the Trash (it always asks first). Protected folders like Desktop and Documents are left out of a Home scan so macOS does not prompt; scan one directly to include it.",
+        "Processes: new CPU and GPU columns, for each process and added up for each app, and you can sort by either. CPU is percent of one core, so a busy app can pass 100%. GPU is the share of GPU time over the last refresh, read from the system without needing an admin password; it shows a dash until the second refresh.",
+        "System Monitor's Network tab has a Connections page, a network analyzer: every process's connections with the remote address and name, country, city and network, a world map with a marker per city, and Top Talkers, Recent Destinations and DNS lookups. It keeps the last 5 minutes, hour or 24 hours of destinations in memory so short connections stay visible, and shows Cloudflare, Fastly, Google and other anycast addresses as anycast instead of a wrong country. It polls only while the page is open."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4044",
+      "date": "2026-11-21",
+      "features": [
+        "Launchers in the Menu Bar: drag a launcher by its handle to reorder your menu bar icons, or drag the items inside a menu icon to reorder its list. The up and down arrows still work, and reordering does not change which scripts you have approved.",
+        "Processes > Launch items: Disable, Enable and Remove right from the list for items in your own LaunchAgents folder. Disable stops the job and keeps it from starting at login; Remove stops it and moves its file to the Trash. Both ask first and show the file. Items for all users stay read-only, and anything under /System is left alone."
+      ],
+      "fixes": [
+        "In a copy of Lusko built without the Cloud Mount helper, Cloud Mount's Show in menu bar now reads Off and cannot be changed, and Cloud Mount no longer appears in the Lusko menu or as its own icon. Your saved choice is kept for a copy that has the helper.",
+        "The Open and Start rows the Command Bar shows for Lusko modules now follow your Lusko language; they were always in English.",
+        "The snippet menu now resizes from its corners as well as its edges.",
+        "Tools/uninstall.sh now removes Lusko (and the developer build) instead of Vorssaint. Use --print to preview, and --also-mixer or --also-vorssaint to remove the old apps too."
+      ]
+    },
+    {
+      "version": "4036",
+      "date": "2026-11-21",
+      "features": [
+        "The Command Bar can now open or start each Lusko module, not only change its settings: Measure, Capture+, Filer, Flash, Downloader, Player, Web Portal, Strike, Clipboard Organizer, Cloud Mount, Camera & Mic, Processes, System Monitor and the rest. A module that is hidden or not installed shows no row.",
+        "The command bar opens at 650 × 650 and you can resize it: drag its sides or bottom, or set Width and Height on the Command Bar settings page. Lusko keeps the size you pick (at least 480 × 360), and on a screen too small for it the bar shrinks to fit.",
+        "Dictation: hold a shortcut (Control-Option-D by default), speak, and let go to have what you said pasted into the app you are in, copied to the clipboard, or both. Speech is read on your Mac by Apple's engine; an optional switch tidies the words with the AI model you picked. Install it from Clipboard & Text, or start it from the Command Bar.",
+        "Slovak and Turkish are no longer offered. If either was your language, Lusko now follows your Mac language, or English when that is not available.",
+        "New Jiggler module in Mouse & Keyboard: a mouse jiggle and a keyboard jiggle, each with its own switch and interval, a configurable key (F13 to F20, Shift, Control or Option; F15 by default), and an optional Only while I am idle mode. Quick on/off from the menu bar and the Command Bar. It needs Accessibility and says so when it is missing. Keep Awake's old mouse-jiggle option moved here, and your setting carries over.",
+        "Launchers in the menu bar: make your own icons that run one thing on click, or open a menu of apps, scripts, files, folders and links you choose. Set them up under Monitor in Settings. Scripts run as you, show their output if they fail, and any script that came from an imported backup asks before it first runs.",
+        "New Renamer module: rename many files and folders at once. Drop them on its window, pick them, or add the Finder selection, then find and replace (plain text or regular expression), add text before or after, number them (start, step, digits), change case, or add a date (created, modified or today, in the format you choose). The preview shows every new name before anything changes and blocks the rename while a name is empty, too long, contains / or :, or would collide. Extensions are kept unless you opt in, nothing is ever overwritten, a failure part way puts everything back, and Undo Last Rename restores the exact original names. Open it from the Command Bar with Open Renamer.",
+        "Snippets no longer need a trigger. Save any text you paste often, like a long command or a paragraph, and pick it from the snippet menu. The menu is larger and resizable, shows the whole text, and can paste into the app you were using or copy to the clipboard. Add from clipboard saves what you just copied as a snippet."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4014",
+      "date": "2026-11-21",
+      "features": [
+        "Lusko is now Lusko: new name, new app (Lusko.app, cloud.noet.lusko), and lusko:// links, with mixer:// links still working. The first time Lusko opens it copies your Lusko settings, data and saved sign-ins across; Lusko is left untouched. macOS asks for camera, microphone, screen and accessibility access again, and for permission to read your saved keys."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4008",
+      "date": "2026-11-21",
+      "features": [
+        "Capture+, Player and Scratchpad each get their own window design. The screenshot editor fills its window with every tool in the title bar, warm backdrops in a side panel and a floating bar for zoom, drag and drop, sharing, pinning, copying and uploading; it now follows light and dark. The Player is a Now Playing panel tinted from the artwork, with the queue beside it and a mini player at small sizes. Scratchpads are small coloured notepads with tabs on top, a colour menu, the format bar at the bottom and a word count.",
+        "Filer, Strike and web apps have windows of their own design. Filer is an inbox: files grouped by how sure it is, each showing the old name, the new name and where it goes, with a detail pane that says what is in the file and why before you approve. Strike opens on a record of today's fixes set like a proof, the struck word and then what it became (a dashed strike for a rewrite), with how Strike acts in each app and its shortcuts beside it; the record is kept in memory only and forgotten on pause, lock and quit. A web app window is now a thin Lusko frame around the page: back, reload, Work and Home, open in a browser and show in the menu bar in the title bar, and a rail of your web apps with their unread counts in place of tabs.",
+        "Flash and the Downloader have windows of their own design. Flash puts the image, the drive and Write side by side, says in red which drive will be erased, and turns into a progress screen while it writes: a big percentage, speed, time left, what comes next and the write speed over the last minute. The Downloader is a tall, narrow transfer list: a paste bar at the top that offers a link you just copied, then Downloading, Waiting, Needs you and Done, with the total speed in the title bar.",
+        "Apps now open in their own windows, from the sidebar (double-click), the Open button on their page, the Lusko menu, their own menu bar icon or a mixer:// link. Each app window has a gear that takes you to that app's settings page in the Lusko window.",
+        "Every app and utility now has a \"Show in menu bar\" choice with three options: its own icon, a line in the Lusko menu, or off. The choice sits on the item's page and in the Lusko menu's Edit view.",
+        "System Monitor has its own look: tabs in the title bar, and each tab a wall of cards with the big number and its recent history as coloured bars. CPU, Memory, Disk, Network and Battery are card walls, and Processes is a table with Quit and Force kill. The Lusko menu opens with six small monitor cards above one row per item, each with a status dot. The window now keeps measuring while it is open, even with no menu bar readouts on.",
+        "Lusko's sidebar is reorganised: Favorites on top (star any app or utility, drag to reorder), then categories that fold, and an Available page that lists everything you have not installed yet with an Install button. Clicking an app or utility shows its page with its settings; the new \"Search Lusko\" field finds any of them.",
+        "Lusko's windows, settings pages, app windows and menu bar dropdown now share one warm palette in light and dark: a cream or warm near-black background, soft rounded cards and amber for switches, selections and buttons, with no grey panels or leftover blue. The clipboard windows keep their own look.",
+        "System Monitor is now one app with CPU, Memory, Disk, Network, Battery, Fans, Processes and more as tabs, and the Lusko menu bar dropdown is a short list: System Monitor with its live numbers, then one line for each app or utility you chose to show there. Click a menu bar readout to open System Monitor on that tab.",
+        "You can now report a problem or suggest an idea from Lusko's menu (Report a Problem or Idea…), with a screenshot of the Lusko window and an optional email for follow-up. Reports made while offline are sent later.",
+        "Export Settings and Import Settings (Advanced, Backup) now also carry Lusko's own settings, Filer prompts, Strike profiles and the Lusko config file, so you can move them across a rename or to another Mac. API keys are never saved; enter them again after importing.",
+        "Strike's Prompt and Rules page is now a workbench: type a sentence under Try a sentence to see what the model answers with your prompt and which check took out which change. Switching a check updates the result at once, and each check has a short name and a plain line saying what it does."
+      ],
+      "fixes": [
+        "AI providers on your own network (Tailscale, home or office LAN) no longer demand an API key, and Filer stops showing \"No API key is saved\" right after you save one.",
+        "Lusko's own controls show an amber keyboard focus ring instead of a blue one, and the What's New window, Cloud Mount setup, Flash's log, Strike's preview, Downloader, Player, Float, Capture+, Camera & Mic and the report window lost their last grey and blue fills for Lusko's warm palette.",
+        "Settings pages and Lusko's own windows draw their option sections on Lusko's warm cards instead of the system's grey boxes, their text fields as warm wells with an amber focus ring instead of a slate field with a blue one, and the Cleaner, Uninstaller, App updates and Homebrew panels and the shortcut keycaps lose their last grey tiles for the warm palette."
+      ]
+    },
+    {
+      "version": "3958",
+      "date": "2026-11-20",
+      "features": [],
+      "fixes": [
+        "Updating Lusko no longer hangs or times out on slower connections: updates download from a much faster server, can take up to an hour, and show their progress (Updating… 42%)."
+      ]
+    },
+    {
+      "version": "3954",
+      "date": "2026-11-15",
+      "features": [],
+      "fixes": [
+        "In the clipboard panel, when it is pinned open, clicking a row now copies it to the clipboard instead of pasting, and moving the pointer over the panel gives it the keyboard: hover plus Space previews, Space again closes the preview, and Esc closes the preview first, then the panel. An open Space preview also closes when the panel loses the keyboard."
+      ]
+    },
+    {
+      "version": "3946",
+      "date": "2026-11-15",
+      "features": [],
+      "fixes": [
+        "In the clipboard panel, Space now previews the row under the mouse every time (not just the first time), switches to the row you last pointed at or arrowed to, and always closes an open preview, even when the mouse has moved off the list."
+      ]
+    },
+    {
+      "version": "3942",
+      "date": "2026-11-15",
+      "features": [],
+      "fixes": [
+        "In the clipboard panel, Space now previews the item you clicked or are hovering over, like Finder, instead of only beeping until you had moved with the arrow keys. Space no longer beeps when there is nothing to preview."
+      ]
+    },
+    {
+      "version": "3937",
+      "date": "2026-11-05",
+      "features": [
+        "New Processes window shows how much memory each app really uses, with all of its helper processes added together (Brave's 30 processes are one row), next to a memory summary that matches Activity Monitor. Open any row to see where it starts from: the app, the LaunchAgent or LaunchDaemon and its file, or the program that started it, and spot processes whose parent has quit. A second page lists every launch item installed in your LaunchAgents and LaunchDaemons folders, running or not, with the app each belongs to. You can quit an app or force kill a process or a whole group."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "3930",
+      "date": "2026-11-05",
+      "features": [
+        "Filer can organize by names and dates only. Turn on Names and dates only in Workbench or a template and Filer reads nothing inside your files: it sends each file's name, created and modified dates and size, so a prompt like keep the latest copy and archive the rest by date can work."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "3927",
+      "date": "2026-11-04",
+      "features": [],
+      "fixes": [
+        "Filer can watch folders in OneDrive, Google Drive, Dropbox and Box, which macOS keeps in Library/CloudStorage. Before, it refused them as being inside your Library folder."
+      ]
+    },
+    {
+      "version": "3925",
+      "date": "2026-11-03",
+      "features": [
+        "Filer can use Strike's on-device model: add \"On-device: Strike's model\" as the provider, in settings or in First Run, and files are read and sorted on this Mac with no key, address or agreement. It reads text only, so a picture is read from the text Filer finds in it.",
+        "Strike's Ornith 1.5 9B model can now read pictures too. If you already downloaded it, Strike only fetches its small picture-reading part, not the whole model again.",
+        "Strike has a new download option, Qwen3.5 4B, that can read pictures: the Clipboard Organizer's on-device option can now describe a screenshot or an image it is given, where the other on-device model cannot.",
+        "Filer and the Clipboard Organizer can now show pictures to Strike's on-device model when the model you chose in Strike can read pictures (Qwen3.5 4B or Ornith). Filer sends a picture file itself, and a copied picture is filed by what it shows. Nothing leaves your Mac, and with a text-only model they work from text as before."
+      ],
+      "fixes": [
+        "Camera & Mic now remembers your camera's zoom and pan/tilt. Change them on the Camera & Mic page and Lusko puts them back when Lusko starts, the Mac wakes, the camera is replugged, or an app starts the camera. Colour presets still never move the camera."
+      ]
+    },
+    {
+      "version": "3915",
+      "date": "2026-11-03",
+      "features": [
+        "The Clipboard Organizer's AI can use Strike's on-device model: pick \"On-device: Strike's model\" as the provider and your copies are sorted on this Mac, with no address, key or agreement needed.",
+        "Web apps now look like installed apps: the title bar takes the site's own colour (and follows it between light and dark), shows the app's icon and name, and keeps back, reload and the rest small and out of the way. Zoom moved into the More menu; every shortcut still works."
+      ],
+      "fixes": [
+        "Opening a Lusko link no longer shows an \"Install Capture+\" message when Capture+ isn't installed.",
+        "The Raycast extension you installed from Lusko now updates itself after a Lusko update, so new commands (such as Clipboard Organizer) show up without reinstalling. If it cannot update, Settings says it is out of date and offers an Update button."
+      ]
+    },
+    {
+      "version": "3904",
+      "date": "2026-11-03",
+      "features": [
+        "Copied code is coloured in one of eight readable themes, copied colours can be converted between formats, and a double-tap of a modifier key can open the clipboard panel (off by default).",
+        "The Clipboard Organizer opens as a frosted panel with columns, pins you can label and reorder, a preview card for each item, and view modes for lists or tiles.",
+        "Clipboard settings are split into tabs, including History, Exclusions and a list of keyboard shortcuts, and copies from sites you exclude are no longer kept.",
+        "Filer replaces the old Organizer and Rules. You describe in plain words where things go, Filer reads each new file in your watched folders and shows what it would move before anything moves, and every move can be undone. Your AI providers carry over, and the Clipboard Organizer uses the same list.",
+        "Raycast has commands for opening the Clipboard Organizer panel and its settings.",
+        "Scratchpad remembers its size and whether it was pinned.",
+        "Settings has a What's New page listing every Lusko build, with new features and bug fixes shown separately, and the first launch of a new build shows what changed since the one you last used."
+      ],
+      "fixes": [
+        "Clearing clipboard history no longer leaves pasted image files behind, and a pinned paste no longer flickers.",
+        "Dragging a clipboard item onto an empty column now makes its first pin, and Tab moves through the snippet form and the columns as expected."
+      ]
+    }
+  ]
+}

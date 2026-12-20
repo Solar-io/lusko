@@ -1,0 +1,458 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mixer-float",
+  "title": "Lusko",
+  "description": "Lusko's Float windows and Capture+ screenshots, driven through Lusko's AppleScript commands.",
+  "icon": "icon.png",
+  "author": "lusko",
+  "private": true,
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "appId",
+      "type": "textfield",
+      "required": false,
+      "title": "Lusko bundle id",
+      "description": "cloud.noet.lusko for Lusko. Use cloud.noet.lusko.dev for the Developer build.",
+      "default": "cloud.noet.lusko"
+    }
+  ],
+  "commands": [
+    {
+      "name": "pin-frontmost",
+      "title": "Float Frontmost Window",
+      "description": "Pin the window you were just using as an always-on-top float.",
+      "mode": "no-view"
+    },
+    {
+      "name": "pin-window",
+      "title": "Float Window",
+      "description": "Choose a window to pin, optionally for 15, 30 or 60 minutes.",
+      "mode": "view"
+    },
+    {
+      "name": "open-module",
+      "title": "Open Lusko Module",
+      "description": "Open one of Lusko's web apps, tools or settings pages.",
+      "mode": "view"
+    },
+    {
+      "name": "toggle-keep-awake",
+      "title": "Toggle Keep Awake",
+      "description": "Turn Lusko's Keep Awake on or off.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-mic-mute",
+      "title": "Toggle Microphone Mute",
+      "description": "Mute or unmute the microphone through Lusko.",
+      "mode": "no-view"
+    },
+    {
+      "name": "list-floats",
+      "title": "Manage Floats",
+      "description": "Show the current floats; bring one forward or release it.",
+      "mode": "view"
+    },
+    {
+      "name": "release-frontmost",
+      "title": "Release Float",
+      "description": "Release the frontmost window's float, or the newest one.",
+      "mode": "no-view"
+    },
+    {
+      "name": "release-all",
+      "title": "Release All Floats",
+      "description": "Release every float.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-area",
+      "title": "Capture+ Area",
+      "description": "Take an area screenshot with Lusko Capture+.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-fullscreen",
+      "title": "Capture+ Full Screen",
+      "description": "Capture the display under the pointer.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-window",
+      "title": "Capture+ Window",
+      "description": "Capture the window you were just using.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-last-area",
+      "title": "Capture+ Last Area Again",
+      "description": "Repeat the last selected area without drawing it again.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-scrolling",
+      "title": "Capture+ Scrolling",
+      "description": "Start a scrolling capture: pick the area, scroll it, press Done.",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-delayed",
+      "title": "Capture+ After Delay",
+      "description": "Capture an area, the full screen or a window after a number of seconds.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "What",
+          "required": true,
+          "data": [
+            {
+              "title": "Full screen",
+              "value": "fullscreen"
+            },
+            {
+              "title": "Area",
+              "value": "area"
+            },
+            {
+              "title": "Window",
+              "value": "window"
+            }
+          ]
+        },
+        {
+          "name": "seconds",
+          "type": "text",
+          "placeholder": "Seconds (1-300)",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "send-last-capture",
+      "title": "Capture+ Send Last",
+      "description": "Send the last capture to one of your Capture+ destinations.",
+      "mode": "view"
+    },
+    {
+      "name": "recent-captures",
+      "title": "Capture+ Recent",
+      "description": "Show the latest captures from Lusko's history.",
+      "mode": "view"
+    },
+    {
+      "name": "open-image",
+      "title": "Open Image in Lusko",
+      "description": "Open an image file, or the image on the clipboard, in Lusko's screenshot editor.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "path",
+          "type": "text",
+          "placeholder": "Full path (empty: clipboard)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "downloader",
+      "title": "Downloader",
+      "description": "Queue a link in Lusko's Downloader. Format Default uses the Downloader's configured format.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "Link (http or https)",
+          "required": true
+        },
+        {
+          "name": "format",
+          "type": "dropdown",
+          "placeholder": "Format",
+          "required": false,
+          "data": [
+            {
+              "title": "Default",
+              "value": "default"
+            },
+            {
+              "title": "MP3",
+              "value": "mp3"
+            },
+            {
+              "title": "M4A",
+              "value": "m4a"
+            },
+            {
+              "title": "Opus",
+              "value": "opus"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "downloader-mp3",
+      "title": "Downloader MP3",
+      "description": "Queue a link in Lusko's Downloader as MP3 audio.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "Link (http or https)",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "measure",
+      "title": "Measure",
+      "description": "Start Lusko's Measure overlay.",
+      "mode": "no-view"
+    },
+    {
+      "name": "writer-fix",
+      "title": "Strike: Fix Text",
+      "description": "Strike: fix spelling and the sentence ending of the selected text, or the whole field, in the app in front.",
+      "mode": "no-view"
+    },
+    {
+      "name": "writer-pause",
+      "title": "Strike: Pause/Resume",
+      "description": "Strike: pause for an hour, or resume if it is paused.",
+      "mode": "no-view"
+    },
+    {
+      "name": "portal",
+      "title": "Portal",
+      "description": "Open one of the web apps in Lusko's web portal.",
+      "mode": "view"
+    },
+    {
+      "name": "clipboard",
+      "title": "Clipboard (Lusko)",
+      "description": "Open Lusko's clipboard history.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-scratchpad",
+      "title": "Scratchpad",
+      "description": "Open Lusko's floating Scratchpad window.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-config",
+      "title": "Lusko Config",
+      "description": "Open Lusko Config as a panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-cloudmount",
+      "title": "Cloud Mount",
+      "description": "Open the Cloud Mount panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-downloader",
+      "title": "Downloader Panel",
+      "description": "Open the Downloader panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-clipboardorganizer",
+      "title": "Clipboard Organizer",
+      "description": "Open the Clipboard Organizer panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-processes",
+      "title": "Processes",
+      "description": "Open the Processes window.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-jiggler",
+      "title": "Jiggler",
+      "description": "Open the Jiggler switches.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-folderrules",
+      "title": "Filer",
+      "description": "Open the Filer panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-float",
+      "title": "Float",
+      "description": "Open the Float panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-measure",
+      "title": "Measure Panel",
+      "description": "Open the Measure panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-writer",
+      "title": "Strike Panel",
+      "description": "Open the Strike (sentence-end and spelling fixer) panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-cameramic",
+      "title": "Camera & Mic",
+      "description": "Open the Camera & Mic panel.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-config",
+      "title": "Lusko Config Settings",
+      "description": "Open the Lusko Config settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-cloudmount",
+      "title": "Cloud Mount Settings",
+      "description": "Open the Cloud Mount settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-captureplus",
+      "title": "Capture+ Settings",
+      "description": "Open the Capture+ settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-downloader",
+      "title": "Downloader Settings",
+      "description": "Open the Downloader settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-clipboardorganizer",
+      "title": "Clipboard Organizer Settings",
+      "description": "Open the Clipboard Organizer settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-processes",
+      "title": "Processes Settings",
+      "description": "Open the Processes settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-jiggler",
+      "title": "Jiggler Settings",
+      "description": "Open the Jiggler settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-dictation",
+      "title": "Dictation Settings",
+      "description": "Open the Dictation settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-folderrules",
+      "title": "Filer Settings",
+      "description": "Open the Filer settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-float",
+      "title": "Float Settings",
+      "description": "Open the Float settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-measure",
+      "title": "Measure Settings",
+      "description": "Open the Measure settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-writer",
+      "title": "Strike Settings",
+      "description": "Open the Strike (sentence-end and spelling fixer) settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-player",
+      "title": "Player Settings",
+      "description": "Open the audio player settings page: menu bar pill, saved sources and the full player.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-flash",
+      "title": "Flash Settings",
+      "description": "Open the Flash (disk image writer) settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-otp",
+      "title": "One-time Codes Settings",
+      "description": "Open the One-time codes settings page to add, edit or reorder accounts. Codes stay in the menu bar.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-renamer",
+      "title": "Renamer Settings",
+      "description": "Open the Renamer (batch file renamer) settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-diskusage",
+      "title": "Disk Usage Settings",
+      "description": "Open the Disk Usage (folder and disk size browser) settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-cameramic",
+      "title": "Camera & Mic Settings",
+      "description": "Open the Camera & Mic settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-webportal",
+      "title": "Web Portal Settings",
+      "description": "Open the Web Portal settings page.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.100.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.4.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "generate": "node scripts/generate-modules.mjs",
+    "test": "node --test src/lusko.test.ts src/capture.test.ts src/modules.test.ts"
+  },
+  "overrides": {
+    "minimatch": "^11.0.1",
+    "esbuild": "^0.28.2"
+  }
+}

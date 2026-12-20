@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Lusko - Faders, monochrome template mark</title>
+  <!--
+    Black on clear, no tile. macOS uses only the alpha of a template image, so
+    the tracks are drawn at reduced alpha and cut back 48 px around each cap (about 2 px at @2x): at
+    menu bar size (12.5 pt tall in MakeIcon's 26 x 20 pt canvas) the caps stay
+    separate shapes instead of merging into the tracks. Feeds MenuBarIcon*.png
+    and BrandMark.png through upstream's Tools/MakeIcon.swift.
+  -->
+  <g fill="#000" fill-opacity="0.55">
+    <rect x="257" y="196" width="70" height="302" rx="35"/>
+    <rect x="257" y="710" width="70" height="118" rx="35"/>
+    <rect x="477" y="196" width="70" height="46" rx="23"/>
+    <rect x="477" y="454" width="70" height="374" rx="35"/>
+    <rect x="697" y="196" width="70" height="198" rx="35"/>
+    <rect x="697" y="606" width="70" height="222" rx="35"/>
+  </g>
+  <g fill="#000">
+    <rect x="192" y="546" width="200" height="116" rx="36"/>
+    <rect x="412" y="290" width="200" height="116" rx="36"/>
+    <rect x="632" y="442" width="200" height="116" rx="36"/>
+  </g>
+</svg>

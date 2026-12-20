@@ -1,0 +1,12 @@
+FFmpeg and ffprobe
+==================
+Lusko's Downloader runs the FFmpeg programs ffmpeg and ffprobe (https://ffmpeg.org) as separate
+processes. The binaries are the static macOS arm64 builds published by Martin Riedl at
+https://ffmpeg.martin-riedl.de, which are built with GPL-licensed components and are therefore
+distributed under the GNU General Public License, version 3 or later
+(https://www.gnu.org/licenses/gpl-3.0.txt). Lusko itself is GPL-3.0-or-later; see the LICENSE file
+of the Lusko source.
+
+The corresponding source code, the exact build configuration (`ffmpeg -version` prints it) and the
+build scripts are available from https://ffmpeg.martin-riedl.de and https://ffmpeg.org/download.html.
+FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.

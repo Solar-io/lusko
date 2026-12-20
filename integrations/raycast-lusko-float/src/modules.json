@@ -1,0 +1,157 @@
+[
+  {
+    "address": "tool/scratchpad",
+    "title": "Scratchpad",
+    "description": "Open Lusko's floating Scratchpad window."
+  },
+  {
+    "address": "tool/config",
+    "title": "Lusko Config",
+    "description": "Open Lusko Config as a panel."
+  },
+  {
+    "address": "tool/cloudMount",
+    "title": "Cloud Mount",
+    "description": "Open the Cloud Mount panel."
+  },
+  {
+    "address": "tool/downloader",
+    "title": "Downloader Panel",
+    "description": "Open the Downloader panel."
+  },
+  {
+    "address": "tool/clipboardOrganizer",
+    "title": "Clipboard Organizer",
+    "description": "Open the Clipboard Organizer panel."
+  },
+  {
+    "address": "tool/processes",
+    "title": "Processes",
+    "description": "Open the Processes window."
+  },
+  {
+    "address": "tool/jiggler",
+    "title": "Jiggler",
+    "description": "Open the Jiggler switches."
+  },
+  {
+    "address": "tool/folderRules",
+    "title": "Filer",
+    "description": "Open the Filer panel."
+  },
+  {
+    "address": "tool/float",
+    "title": "Float",
+    "description": "Open the Float panel."
+  },
+  {
+    "address": "tool/measure",
+    "title": "Measure Panel",
+    "description": "Open the Measure panel."
+  },
+  {
+    "address": "tool/writer",
+    "title": "Strike Panel",
+    "description": "Open the Strike (sentence-end and spelling fixer) panel."
+  },
+  {
+    "address": "tool/cameraMic",
+    "title": "Camera & Mic",
+    "description": "Open the Camera & Mic panel."
+  },
+  {
+    "address": "settings/config",
+    "title": "Lusko Config Settings",
+    "description": "Open the Lusko Config settings page."
+  },
+  {
+    "address": "settings/cloudMount",
+    "title": "Cloud Mount Settings",
+    "description": "Open the Cloud Mount settings page."
+  },
+  {
+    "address": "settings/capturePlus",
+    "title": "Capture+ Settings",
+    "description": "Open the Capture+ settings page."
+  },
+  {
+    "address": "settings/downloader",
+    "title": "Downloader Settings",
+    "description": "Open the Downloader settings page."
+  },
+  {
+    "address": "settings/clipboardOrganizer",
+    "title": "Clipboard Organizer Settings",
+    "description": "Open the Clipboard Organizer settings page."
+  },
+  {
+    "address": "settings/processes",
+    "title": "Processes Settings",
+    "description": "Open the Processes settings page."
+  },
+  {
+    "address": "settings/jiggler",
+    "title": "Jiggler Settings",
+    "description": "Open the Jiggler settings page."
+  },
+  {
+    "address": "settings/dictation",
+    "title": "Dictation Settings",
+    "description": "Open the Dictation settings page."
+  },
+  {
+    "address": "settings/folderRules",
+    "title": "Filer Settings",
+    "description": "Open the Filer settings page."
+  },
+  {
+    "address": "settings/float",
+    "title": "Float Settings",
+    "description": "Open the Float settings page."
+  },
+  {
+    "address": "settings/measure",
+    "title": "Measure Settings",
+    "description": "Open the Measure settings page."
+  },
+  {
+    "address": "settings/writer",
+    "title": "Strike Settings",
+    "description": "Open the Strike (sentence-end and spelling fixer) settings page."
+  },
+  {
+    "address": "settings/player",
+    "title": "Player Settings",
+    "description": "Open the audio player settings page: menu bar pill, saved sources and the full player."
+  },
+  {
+    "address": "settings/flash",
+    "title": "Flash Settings",
+    "description": "Open the Flash (disk image writer) settings page."
+  },
+  {
+    "address": "settings/otp",
+    "title": "One-time Codes Settings",
+    "description": "Open the One-time codes settings page to add, edit or reorder accounts. Codes stay in the menu bar."
+  },
+  {
+    "address": "settings/renamer",
+    "title": "Renamer Settings",
+    "description": "Open the Renamer (batch file renamer) settings page."
+  },
+  {
+    "address": "settings/diskUsage",
+    "title": "Disk Usage Settings",
+    "description": "Open the Disk Usage (folder and disk size browser) settings page."
+  },
+  {
+    "address": "settings/cameraMic",
+    "title": "Camera & Mic Settings",
+    "description": "Open the Camera & Mic settings page."
+  },
+  {
+    "address": "settings/webPortal",
+    "title": "Web Portal Settings",
+    "description": "Open the Web Portal settings page."
+  }
+]

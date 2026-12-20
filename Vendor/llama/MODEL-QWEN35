@@ -1,0 +1,14 @@
+# WP-W (docs/lusko/WPW-WRITER.md §3.1). The vision model Qwen3.5 4B, Q4_K_M, with its F16 vision projector. Strike downloads it only when
+# the person selects it and presses Download. MODEL_* repeat the facts in LuskoWriterModelManifest.qwen35_4b and a Swift test pins the two
+# together. Values are what Hugging Face reported on 2026-11-03 (api/models/unsloth/Qwen3.5-4B-GGUF/tree/<revision>): the repository
+# revision, the LFS oid (SHA-256) and the size of each file. Licence: Apache-2.0 (the repository's cardData).
+MODEL_ID=qwen3.5-4b-q4_k_m
+MODEL_URL=https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf
+MODEL_SIZE=2740937888
+MODEL_SHA256=00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+MODEL_LICENSE=Apache-2.0
+MODEL_CONTEXT=4096
+MODEL_PROJECTOR_FILE=qwen3.5-4b-q4_k_m-mmproj.gguf
+MODEL_PROJECTOR_URL=https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/mmproj-F16.gguf
+MODEL_PROJECTOR_SIZE=672423616
+MODEL_PROJECTOR_SHA256=cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864

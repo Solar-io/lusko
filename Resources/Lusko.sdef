@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Lusko -->
+<!--
+  Lusko's scripting dictionary (Float, and Capture+ from WP-G G4). Not an upstream file: it is copied into
+  the staged bundle, and OSAScriptingDefinition is added to the STAGED
+  Info.plist, by Tools/lusko-scripting-bundle.sh. Resources/Info.plist is not
+  edited.
+
+  Every command returns text. Failures raise an AppleScript error (number 1)
+  with a plain sentence, so `osascript` exits non-zero and prints it.
+-->
+<dictionary title="Lusko Terminology">
+  <suite name="Lusko Float Suite" code="MxFl" description="Pin windows as always-on-top floats, and release them.">
+
+    <class name="application" code="capp" description="Lusko.">
+      <cocoa class="NSApplication"/>
+    </class>
+
+    <command name="list floats" code="MxFlList" description="List the floats as JSON text: an array of objects with id, app, bundleID, title, state, autoUnpinMinutes and (when a timer is running) minutesLeft.">
+      <cocoa class="LuskoFloatListCommand"/>
+      <result type="text" description="A JSON array."/>
+    </command>
+
+    <command name="list windows" code="MxFlLsWn" description="List the windows that can be floated, as JSON text: an array of objects with windowID, app, bundleID, title and onScreen. Windows Lusko would refuse (password managers, its own) are left out. Needs Screen Recording.">
+      <cocoa class="LuskoFloatWindowsCommand"/>
+      <result type="text" description="A JSON array."/>
+    </command>
+
+    <command name="pin window" code="MxFlPinW" description="Float a window. With no parameters, the frontmost window. Give either a window id, or an app (name or bundle id) and optionally part of a title.">
+      <cocoa class="LuskoFloatPinCommand"/>
+      <parameter name="app" code="MxAp" type="text" optional="yes" description="App name or bundle identifier.">
+        <cocoa key="app"/>
+      </parameter>
+      <parameter name="title" code="MxTi" type="text" optional="yes" description="The window title; an exact match wins over a partial one.">
+        <cocoa key="title"/>
+      </parameter>
+      <parameter name="window id" code="MxWi" type="integer" optional="yes" description="A CoreGraphics window number.">
+        <cocoa key="windowID"/>
+      </parameter>
+      <parameter name="unpin after" code="MxUp" type="integer" optional="yes" description="Release the float after this many minutes.">
+        <cocoa key="unpinAfter"/>
+      </parameter>
+      <result type="text" description="The new float's id."/>
+    </command>
+
+    <command name="release float" code="MxFlRels" description="Release a float by id. With no id, the frontmost window's float, or else the newest.">
+      <cocoa class="LuskoFloatReleaseCommand"/>
+      <direct-parameter type="text" optional="yes" description="The float id, such as f1."/>
+      <result type="text" description="The id that was released."/>
+    </command>
+
+    <command name="release all floats" code="MxFlRlAl" description="Release every float.">
+      <cocoa class="LuskoFloatReleaseAllCommand"/>
+      <result type="text" description="The number of floats released."/>
+    </command>
+
+    <command name="show float" code="MxFlShow" description="Bring a float to the front of its Space.">
+      <cocoa class="LuskoFloatShowCommand"/>
+      <direct-parameter type="text" description="The float id, such as f1."/>
+      <result type="text" description="The id that was shown."/>
+    </command>
+
+  </suite>
+  <suite name="Lusko Capture Suite" code="MxCp" description="Capture+ : take screenshots, open an image, send the last capture to a destination. Off until Capture+ is installed and Allow scripts and Raycast is turned on in its settings.">
+
+    <command name="capture area" code="MxCpArea" description="Take an area screenshot: the selection overlay opens and the command waits until you finish or cancel. Returns JSON text with id, kind, width, height, actions and (when an action produced them) path, format (png or jpeg, from the saved file) and link.">
+      <cocoa class="LuskoCaptureAreaCommand"/>
+      <parameter name="delay" code="MxDl" type="integer" optional="yes" description="Wait this many seconds (0 to 300) before starting.">
+        <cocoa key="delay"/>
+      </parameter>
+      <parameter name="then" code="MxTh" optional="yes" description="What to do with the picture, in order: copy, save, edit, pin, thumbnail, send. Any other word is an error.">
+        <cocoa key="then"/>
+        <type type="text" list="yes"/>
+      </parameter>
+      <parameter name="destination" code="MxDs" type="text" optional="yes" description="The id of a destination, for send. See list destinations. Defaults to the default destination.">
+        <cocoa key="destination"/>
+      </parameter>
+      <result type="text" description="JSON."/>
+    </command>
+
+    <command name="capture full screen" code="MxCpFull" description="Capture the display under the pointer.">
+      <cocoa class="LuskoCaptureFullScreenCommand"/>
+      <parameter name="delay" code="MxDl" type="integer" optional="yes" description="Wait this many seconds (0 to 300) before starting.">
+        <cocoa key="delay"/>
+      </parameter>
+      <parameter name="then" code="MxTh" optional="yes" description="What to do with the picture, in order: copy, save, edit, pin, thumbnail, send.">
+        <cocoa key="then"/>
+        <type type="text" list="yes"/>
+      </parameter>
+      <parameter name="destination" code="MxDs" type="text" optional="yes" description="The id of a destination, for send.">
+        <cocoa key="destination"/>
+      </parameter>
+      <result type="text" description="JSON."/>
+    </command>
+
+    <command name="capture window" code="MxCpWind" description="Capture one window. With no parameters, the frontmost window. Give either a window id (from list windows), or an app (name or bundle id) and optionally part of a title. Lusko's own windows and password managers are refused.">
+      <cocoa class="LuskoCaptureWindowCommand"/>
+      <parameter name="app" code="MxAp" type="text" optional="yes" description="App name or bundle identifier.">
+        <cocoa key="app"/>
+      </parameter>
+      <parameter name="title" code="MxTi" type="text" optional="yes" description="The window title; an exact match wins over a partial one.">
+        <cocoa key="title"/>
+      </parameter>
+      <parameter name="shadow" code="MxSh" type="text" optional="yes" description="with or without: keep or drop the window's drop shadow. Defaults to the Capture+ setting (system leaves capture as it is).">
+        <cocoa key="shadow"/>
+      </parameter>
+      <parameter name="window id" code="MxWi" type="integer" optional="yes" description="A CoreGraphics window number.">
+        <cocoa key="windowID"/>
+      </parameter>
+      <parameter name="delay" code="MxDl" type="integer" optional="yes" description="Wait this many seconds (0 to 300) before starting.">
+        <cocoa key="delay"/>
+      </parameter>
+      <parameter name="then" code="MxTh" optional="yes" description="What to do with the picture, in order: copy, save, edit, pin, thumbnail, send.">
+        <cocoa key="then"/>
+        <type type="text" list="yes"/>
+      </parameter>
+      <parameter name="destination" code="MxDs" type="text" optional="yes" description="The id of a destination, for send.">
+        <cocoa key="destination"/>
+      </parameter>
+      <result type="text" description="JSON."/>
+    </command>
+
+    <command name="capture scrolling" code="MxCpScrl" description="Start a scrolling capture: pick the area and Lusko scrolls it for you (needs Accessibility), or scroll it yourself and press Done. Waits until it finishes or is cancelled.">
+      <cocoa class="LuskoCaptureScrollingCommand"/>
+      <parameter name="reverse" code="MxRv" type="boolean" optional="yes" description="true: scroll toward the start of the page (start at the bottom). Implies automatic.">
+        <cocoa key="reverse"/>
+      </parameter>
+      <parameter name="automatic" code="MxAu" type="boolean" optional="yes" description="false: do not scroll for me (scroll it yourself, then press Done). Defaults to the Capture+ setting.">
+        <cocoa key="automatic"/>
+      </parameter>
+      <parameter name="height cap" code="MxHc" type="integer" optional="yes" description="The tallest picture to build, in pixels (2000 to 200000). Defaults to the Capture+ setting.">
+        <cocoa key="heightCap"/>
+      </parameter>
+      <parameter name="delay" code="MxDl" type="integer" optional="yes" description="Wait this many seconds (0 to 300) before starting.">
+        <cocoa key="delay"/>
+      </parameter>
+      <parameter name="then" code="MxTh" optional="yes" description="What to do with the picture, in order: copy, save, edit, pin, thumbnail, send.">
+        <cocoa key="then"/>
+        <type type="text" list="yes"/>
+      </parameter>
+      <parameter name="destination" code="MxDs" type="text" optional="yes" description="The id of a destination, for send.">
+        <cocoa key="destination"/>
+      </parameter>
+      <result type="text" description="JSON."/>
+    </command>
+
+    <command name="capture last area" code="MxCpRept" description="Capture the area you last selected, without drawing it again. An error if there is none.">
+      <cocoa class="LuskoCaptureRepeatCommand"/>
+      <parameter name="delay" code="MxDl" type="integer" optional="yes" description="Wait this many seconds (0 to 300) before starting.">
+        <cocoa key="delay"/>
+      </parameter>
+      <parameter name="then" code="MxTh" optional="yes" description="What to do with the picture, in order: copy, save, edit, pin, thumbnail, send.">
+        <cocoa key="then"/>
+        <type type="text" list="yes"/>
+      </parameter>
+      <parameter name="destination" code="MxDs" type="text" optional="yes" description="The id of a destination, for send.">
+        <cocoa key="destination"/>
+      </parameter>
+      <result type="text" description="JSON."/>
+    </command>
+
+    <command name="send last capture" code="MxCpSend" description="Send the most recent capture to a destination. Needs Allow scripts to send. Returns the public link when the destination made one, otherwise where the file went. A MEGA destination still asks before it makes its first link.">
+      <cocoa class="LuskoCaptureSendLastCommand"/>
+      <parameter name="destination" code="MxDs" type="text" optional="yes" description="The id of a destination. Defaults to the default destination.">
+        <cocoa key="destination"/>
+      </parameter>
+      <result type="text" description="A link or a path."/>
+    </command>
+
+    <command name="open image" code="MxCpOpen" description="Open an image in Lusko's screenshot editor, or in the inspector (colour picker and ruler). Give the full path of a file, or say clipboard.">
+      <cocoa class="LuskoCaptureOpenImageCommand"/>
+      <direct-parameter type="text" optional="yes" description="The full path of the image file."/>
+      <parameter name="clipboard" code="MxCb" type="boolean" optional="yes" description="Open the image on the clipboard instead.">
+        <cocoa key="clipboard"/>
+      </parameter>
+      <parameter name="inspector" code="MxIn" type="boolean" optional="yes" description="Open it in the inspector instead of the editor.">
+        <cocoa key="inspector"/>
+      </parameter>
+      <result type="text" description="The path that was opened, or clipboard."/>
+    </command>
+
+    <command name="list destinations" code="MxCpDest" description="List the Send destinations as JSON text: an array of objects with id, label, kind, default and a path or MEGA folder. No account address or credential is ever included.">
+      <cocoa class="LuskoCaptureListDestinationsCommand"/>
+      <result type="text" description="A JSON array."/>
+    </command>
+
+    <command name="list captures" code="MxCpRcnt" description="List recent captures from the history as JSON text, newest first: id, kind, created, width and height.">
+      <cocoa class="LuskoCaptureListCapturesCommand"/>
+      <parameter name="limit" code="MxLm" type="integer" optional="yes" description="How many (1 to 50, default 10).">
+        <cocoa key="limit"/>
+      </parameter>
+      <result type="text" description="A JSON array."/>
+    </command>
+
+  </suite>
+  <suite name="Lusko Modules Suite" code="MxMd" description="List Lusko's modules (web apps, tools, settings pages) and bring one to the front. Read and open only: neither command changes any setting.">
+
+    <command name="list modules" code="MxMdList" description="List the modules that can be opened, as JSON text: an array of objects with address, kind, id, title and symbol. No URLs.">
+      <cocoa class="LuskoModulesListCommand"/>
+      <result type="text" description="A JSON array."/>
+    </command>
+
+    <command name="open module" code="MxMdOpen" description="Bring a module to the front. The address is kind/id (web, tool or settings), for example web/web.solve. Opens an existing module only; installs and enables nothing.">
+      <cocoa class="LuskoModulesOpenCommand"/>
+      <direct-parameter type="text" description="The module address, such as web/web.solve."/>
+      <result type="text" description="The address that was opened."/>
+    </command>
+
+  </suite>
+  <suite name="Lusko Toggles Suite" code="MxTg" description="Flip Keep Awake or Mic Mute. These change state, so they are AppleScript only: there is no lusko:// link for them, and macOS asks before another app may send them.">
+
+    <command name="toggle feature" code="MxTgFlip" description="Toggle keepAwake or micMute. Returns the state that was asked for: on or off for keepAwake, muted or unmuted for micMute. Refuses a feature that is not installed.">
+      <cocoa class="LuskoToggleFeatureCommand"/>
+      <direct-parameter type="text" description="keepAwake or micMute."/>
+      <result type="text" description="The requested state."/>
+    </command>
+
+  </suite>
+  <suite name="Lusko Actions Suite" code="MxAc" description="Queue a download, start Measure, open the clipboard history. AppleScript only: there is no lusko:// link for any of these, so a web page cannot trigger them.">
+
+    <command name="download url" code="MxAcDlUr" description="Queue a link in the Downloader with its saved folder. Only http and https links are accepted. The format defaults to the Downloader's saved format. Refuses when the Downloader is not installed.">
+      <cocoa class="LuskoDownloadURLCommand"/>
+      <direct-parameter type="text" description="The http or https link."/>
+      <parameter name="format" code="MxAf" type="text" optional="yes" description="mp3, m4a or opus. Leave out for the saved format.">
+        <cocoa key="format"/>
+      </parameter>
+      <result type="text" description="The link that was queued."/>
+    </command>
+
+    <command name="start measuring" code="MxAcMeas" description="Open the Measure overlay, unless it is already open.">
+      <cocoa class="LuskoStartMeasuringCommand"/>
+      <result type="text" description="measuring."/>
+    </command>
+
+    <command name="show clipboard" code="MxAcClip" description="Open Lusko's clipboard history window.">
+      <cocoa class="LuskoShowClipboardCommand"/>
+      <result type="text" description="clipboard."/>
+    </command>
+
+  </suite>
+  <suite name="Lusko Strike Suite" code="MxWr" description="Strike, Lusko's on-device spelling and sentence-end fixer. Fix the text in front, pause or resume it, read its state, or try it on a string. These change state or run a model, so they are AppleScript only: there is no lusko:// link for them, and macOS asks before another app may send them. They refuse when Strike is not installed.">
+
+    <command name="writer fix" code="MxWrFixT" description="Strike: fix the selected text in the frontmost app, or the whole field when nothing is selected (the same as the Manual shortcut). Returns JSON text with result (fixed or unchanged), method (ax or paste), scope and edits; never the text itself. An error says why nothing was written: Strike is paused or off for that app, a password field is active, the text changed while Strike worked, or it took longer than three seconds.">
+      <cocoa class="LuskoWriterFixCommand"/>
+      <result type="text" description="A JSON object."/>
+    </command>
+
+    <command name="writer pause" code="MxWrPaus" description="Strike: pause for a number of minutes (60 if you give none; at most 1440). Strike stops watching keys and the Manual shortcut answers that it is paused. Returns JSON text with paused, minutes and until.">
+      <cocoa class="LuskoWriterPauseCommand"/>
+      <direct-parameter type="integer" optional="yes" description="Minutes to pause for."/>
+      <result type="text" description="A JSON object."/>
+    </command>
+
+    <command name="writer resume" code="MxWrResm" description="Strike: end a pause now. Returns JSON text.">
+      <cocoa class="LuskoWriterResumeCommand"/>
+      <result type="text" description="A JSON object."/>
+    </command>
+
+    <command name="player pill status" code="MxPlPill" description="Player: how often the menu bar pill has drawn since launch, as JSON text: drawPasses, fullInvalidations, progressInvalidations, spinnerInvalidations, artworkInvalidations, refreshes and lengthWrites. Read it twice and subtract to count a window. Never any track or title.">
+      <cocoa class="LuskoPlayerPillStatusCommand"/>
+      <result type="text" description="A JSON object."/>
+    </command>
+
+    <command name="writer status" code="MxWrStat" description="Strike: its state as JSON text: installed, enabled, paused and pausedUntil, engine (ready, starting, stopped, no model or rules-only), modelReady, tapRunning, and the frontmost app with the mode Strike uses there. Never any text you typed.">
+      <cocoa class="LuskoWriterStatusCommand"/>
+      <result type="text" description="A JSON object."/>
+    </command>
+
+    <command name="writer check text" code="MxWrChck" description="Strike: run the fixer on a string and return JSON text with text (the fixed string), changed, edits (kind, old, new), rejected and engine (model or rules-only). It reads no app, no field and no clipboard, so a script can test Strike. At most 20000 characters.">
+      <cocoa class="LuskoWriterCheckTextCommand"/>
+      <direct-parameter type="text" description="The text to check."/>
+      <result type="text" description="A JSON object."/>
+    </command>
+
+  </suite>
+
+</dictionary>

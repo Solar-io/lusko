@@ -1,0 +1,22 @@
+# WP-W / WPW-2 (docs/lusko/WPW-WRITER.md §3.1, §9). Lusko's pin of the llama.cpp server, built from
+# SOURCE by Tools/lusko-writer-helper.sh build into Vendor/llama/build/ (gitignored). The model is
+# NOT part of the helper: the app downloads it (MODEL_* below mirrors LuskoWriterModelManifest.swift,
+# and a Swift test pins the two together).
+LLAMA_VERSION=v0.7.0
+#   SOURCE_REVISION is the revision the tag pointed at on 2026-10-25 (releases API target_commitish).
+SOURCE_REVISION=620d2225cc436ab0b001e3200e590e3b286ef9ab
+#   Bump LUSKO_VERSION whenever the compiled flags or the source change.
+LUSKO_VERSION=v0.7.0-lusko.1
+SOURCE_URL=https://github.com/ggml-org/llama.cpp/archive/refs/tags/v0.7.0.tar.gz
+SOURCE_SHA256=55d67acf3ad2ad747a9bbeb75f9f0e173dbcc0d1753a471038a90c819421c5e1
+# The helper cannot download anything: HTTPS support is compiled out (LLAMA_OPENSSL=OFF) and the web UI,
+# tests, tools and examples are not built. Tools/lusko-writer-helper.sh build asserts this on the result.
+CMAKE_FLAGS='-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_NATIVE=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_APP=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0'
+# Model Writer downloads on the user's say-so (Qwen3-4B-Instruct-2507, Apache-2.0). URL pinned to a repository revision.
+MODEL_ID=qwen3-4b-instruct-2507-q4_k_m
+MODEL_URL=https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+MODEL_SIZE=2497281120
+MODEL_SHA256=3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597
+# The model's licence text (Apache-2.0), copied into the shipped notices. Hash-pinned like the source.
+APACHE_URL=https://www.apache.org/licenses/LICENSE-2.0.txt
+APACHE_SHA256=cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30

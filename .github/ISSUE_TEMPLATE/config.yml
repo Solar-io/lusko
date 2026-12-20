@@ -1,0 +1,13 @@
+# Public issues are off on the public repository. Problems are reported from inside the app.
+blank_issues_enabled: false
+
+contact_links:
+  - name: Report a problem or idea
+    about: In Lusko, choose "Report a Problem or Idea…". The report is redacted and nothing is sent unless you choose to.
+    url: https://github.com/Solar-io/lusko/blob/main/SUPPORT.md
+  - name: Troubleshooting guide
+    about: The usual fixes for permissions, Gatekeeper and a feature that stopped responding.
+    url: https://github.com/Solar-io/lusko/blob/main/docs/TROUBLESHOOTING.md
+  - name: Security vulnerability
+    about: Please report security vulnerabilities privately, by email, as SECURITY.md describes.
+    url: https://github.com/Solar-io/lusko/blob/main/SECURITY.md

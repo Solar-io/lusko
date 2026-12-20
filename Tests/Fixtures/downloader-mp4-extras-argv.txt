@@ -1,0 +1,32 @@
+--ignore-config
+--no-colors
+--ffmpeg-location
+__FFMPEG__
+--no-playlist
+--continue
+--newline
+--progress-template
+download:LUSKODL %(progress)j
+--progress-template
+postprocess:LUSKOPP {"p":%(progress.postprocessor)j,"s":%(progress.status)j,"f":%(info.filepath)j}
+--restrict-filenames
+-P
+__DEST__
+-o
+%(title).120B [%(id)s].%(ext)s
+-f
+bv*[height<=1080]+ba/b[height<=1080]
+-S
+vcodec:h264,acodec:aac,res,ext:mp4:m4a
+--merge-output-format
+mp4
+--write-subs
+--sub-langs
+en,fr
+--embed-subs
+--convert-thumbnails
+jpg
+--embed-thumbnail
+--embed-metadata
+--
+__URL__

@@ -1,0 +1,15 @@
+# WP-W / WPW-8 (spec 4): the "Best" language model, Ornith 1.5 9B, Q4_K_M. Strike downloads it only when the person selects it and
+# presses Download. MODEL_* repeat the facts in LuskoWriterModelManifest.ornith15_9b and a Swift test pins the two together.
+# Values are what Hugging Face reported on 2026-10-25 (api/models/ornith-ai/Ornith-1.5-9B-GGUF): repository revision, the LFS oid
+# (SHA-256) and the size of Ornith-1.5-9B-Q4_K_M.gguf. Licence: MIT (the repository's cardData). The spec called this file "6.7 GB";
+# that is the Q5_K_M file, the Q4_K_M one is 5.78 GB.
+MODEL_ID=ornith-1.5-9b-q4_k_m
+MODEL_URL=https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF/resolve/abdd624b12ebf020b767fff532ff44fe552b28c3/Ornith-1.5-9B-Q4_K_M.gguf
+MODEL_SIZE=5780090816
+MODEL_SHA256=70c112196e0b7023803c9762752e46d29e612a92c83f995bc3ba1ceb07e8fab6
+MODEL_LICENSE=MIT
+MODEL_CONTEXT=4096
+MODEL_PROJECTOR_FILE=ornith-1.5-9b-q4_k_m-mmproj.gguf
+MODEL_PROJECTOR_URL=https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF/resolve/abdd624b12ebf020b767fff532ff44fe552b28c3/mmproj-Ornith-1.5-9B-BF16.gguf
+MODEL_PROJECTOR_SIZE=921704672
+MODEL_PROJECTOR_SHA256=626f9f90627402a6bf4a999111d0fbd69b5fcca7aa8ba089d69e5f10e8858e1d

@@ -1,0 +1,45 @@
+# Secret-scan config for this tree (gitleaks reads .gitleaks.toml from the scan root).
+# Default rules, plus one allowlist for values that are provably not credentials: the exact fake strings the
+# redaction, import and credential-handling tests need. The match is on the secret VALUE, whole-value only,
+# and there are no path ignores, so a real secret next to a fixture is still found.
+[extend]
+useDefault = true
+
+# Interface text, not a credential: the generic-password rule fires on a string-table entry whose key ends in
+# "Password" ("Will ask for the administrator password once", in every translation). Only a positive prose
+# shape is excused: four or more words made of letters (a passphrase with digits or symbols is still found),
+# or a run of six or more CJK characters. A value with a space and a digit, or a single word, is still a finding.
+[[allowlists]]
+description = "natural-language interface strings (4+ letter-only words, or a CJK run)"
+targetRules = ["generic-password"]
+regexTarget = "secret"
+regexes = [
+  '''^\p{L}[\p{L}'-]*(?: [\p{L}'-]+[,.]?){3,}$''',
+  '''^[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\x{30FC}]{6,}$''',
+  '''^Password$''',
+]
+
+# Placeholder userinfo in test URLs that check credentials are stripped or rejected (https://user:pw@host).
+[[allowlists]]
+description = "placeholder userinfo in URL fixtures"
+targetRules = ["generic-credential-uri"]
+regexTarget = "secret"
+regexes = ['''^(?:pw|pass|80|\\\(password\))$''']
+
+[[allowlists]]
+description = "known fake credentials in test fixtures (exact values)"
+targetRules = ["generic-password", "generic-api-key", "curl-auth-header", "jwt"]
+regexTarget = "secret"
+regexes = [
+  '''^(?:hunter2|hunter2-pw|other-password|right-password|not-the-password|x-password|wrong|required|s3cr3t-value|pw-CANARY-7f3|Zx9-correct-horse-battery|exampleCredential)$''',
+  '''^(?:api_key=)?(?:abcd1234efgh5678|0a1b2c3d4e5f6a7b8c9d|abcdef123456|abcdef1234567890)$''',
+  # sequential-hex placeholder tokens (SwiftUI preview and URL-parsing tests) and obvious "test/secret" literals
+  '''^(?:0123456789abcdef){4}$''',
+  '''^(?:sk-test-SECRET-1234|hunter2-SECRET|sk-LIVE-SECRET-0123456789)$''',
+  # RFC 6238 / 4226 test secrets ("12345678901234567890" in base32), the standard one-time-code fixtures
+  '''^GEZDGNBVGY3TQOJ[Q]?(?:GEZDGNBVGY3TQOJQ)*(?:GEZA====)?$''',
+  # the standard sample token of jwt.io-style documentation (subject "1234567890")
+  '''^eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.dozjgNryP4J3jVmNHl0w5N$''',
+  # the first 32 characters of any PKCS#8 RSA key (a header, not key material), used to test that a key is recognised
+  '''^MIIEvQIBADANBgkqhkiG9w0BAQEFAASC$''',
+]

@@ -1,0 +1,57 @@
+# The ONE list of what every shipped Lusko.app must contain (solar.io, 2026-10-23: every build contains
+# everything; a new build never loses something the last one had). Read by Tools/lusko-check-required.sh,
+# which Tools/lusko-release.sh and Tools/lusko-publish.sh both call. Paths are relative to Lusko.app.
+# Derived from the build scripts: lusko-rclone-helper.sh, lusko-writer-helper.sh, lusko-e2fs-helper.sh, lusko-flash-helper.sh,
+# lusko-downloader-helper.sh, lusko-raycast-bundle.sh, lusko-scripting-bundle.sh, lusko-mega-licenses.sh,
+# and build.sh (fan helper, now-playing adapter, MEGA SDK link).
+#
+#   exec  <path>            non-empty regular file with the executable bit
+#   file  <path>            non-empty regular file
+#   dir   <path>            directory holding at least one file
+#   sym   <path> <string>   file whose bytes contain <string> (proves a static link, e.g. the MEGA SDK)
+#
+# Adding a helper to a build script means adding its line here; there is no second list.
+
+exec Contents/MacOS/Lusko
+file Contents/Info.plist
+sym  Contents/MacOS/Lusko MEGASdk
+
+# What's New: the release notes Settings and the first-launch popup read (build.sh)
+file Contents/Resources/changelog.json
+
+# WP-H H0 Cloud Mount
+exec Contents/Helpers/lusko-rclone
+dir  Contents/Resources/Licenses/rclone
+
+# I8 Shrink and Expand
+exec Contents/Helpers/e2fs/e2fsck
+exec Contents/Helpers/e2fs/resize2fs
+dir  Contents/Resources/Licenses/e2fsprogs
+
+# WP-I Flash
+exec Contents/Helpers/lusko-flash
+
+# WP-I D0 Downloader
+exec Contents/Helpers/ffmpeg
+exec Contents/Helpers/ffprobe
+exec Contents/Resources/Downloader/yt-dlp/yt-dlp_macos
+file Contents/Resources/Licenses/downloader/yt-dlp-NOTICE.txt
+file Contents/Resources/Licenses/downloader/ffmpeg-NOTICE.txt
+file Contents/Resources/Downloader/plugins/lusko/yt_dlp_plugins/extractor/lusko_brightcove_https.py
+
+# WP-W WPW-2 Writer language engine (llama.cpp server, no download ability, never the model)
+exec Contents/Helpers/lusko-llm
+dir  Contents/Resources/Licenses/writer
+
+# WP-G MEGA SDK notices
+file Contents/Resources/Licenses/MEGA-SDK-THIRD-PARTY.txt
+
+# Raycast extension source and AppleScript dictionary
+file Contents/Resources/raycast-extension/package.json
+file Contents/Resources/raycast-extension/package-lock.json
+file Contents/Resources/Lusko.sdef
+
+# Fan control daemon and now-playing adapter
+exec Contents/Library/LaunchServices/com.vorssaint.utils.fan-control
+file Contents/Library/LaunchDaemons/com.vorssaint.utils.fan-control.plist
+file Contents/Frameworks/libVorssaintNowPlaying.dylib

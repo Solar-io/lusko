@@ -1,0 +1,32 @@
+Network Analyzer: third-party notices
+=====================================
+
+Nolvi (https://github.com/Solar-io/nolvi), Apache License 2.0
+-------------------------------------------------------------
+Lusko's Network Analyzer is a Swift port of Nolvi's Network Analyzer: the netstat and nettop parsing, the table rows,
+direction rules, filters, counts, Top Talkers, Recent Destinations, the resolver's limits (reverse lookups only while the
+view is open, kept ten minutes, at most four at once), the map's zoom and the poll loop. Nolvi is another project of the
+same author. Its license text is at https://www.apache.org/licenses/LICENSE-2.0 and its notice is carried here.
+
+IP Geolocation by DB-IP (https://db-ip.com), Creative Commons Attribution 4.0
+-----------------------------------------------------------------------------
+The Network Analyzer finds the city, country and network of a connection's remote address in the "IP to City Lite" and
+"IP to ASN Lite" databases from DB-IP.com. They ship inside the app (dbip-city.bin, dbip-asn.bin); the lookup happens
+on this Mac and no address is sent anywhere.
+
+The databases are licensed under the Creative Commons Attribution 4.0 International License:
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: the CSV files from DB-IP were converted to compact binary range tables by Tools/lusko-build-net-geo.py.
+Latitude and longitude are rounded to half a degree, neighbouring ranges with the same country and point are merged,
+IPv6 ranges are kept to their first 64 bits, and the tables are compressed. No ranges were otherwise altered.
+Source: https://download.db-ip.com/free/dbip-city-lite-2026-11.csv.gz and
+https://download.db-ip.com/free/dbip-asn-lite-2026-11.csv.gz.
+
+Natural Earth (https://www.naturalearthdata.com), public domain
+----------------------------------------------------------------
+The world outline and the country label points (world.json) are built from Natural Earth's 1:110m and 1:50m
+"Admin 0 - Countries" vector data. Natural Earth's terms of use: "All versions of Natural Earth raster + vector map data
+found on this website are in the public domain. You may use the maps in any manner, including modifying the content and
+design, electronic dissemination, and offset printing. ... No permission is needed to use Natural Earth. Crediting the
+authors is unnecessary." (https://www.naturalearthdata.com/about/terms-of-use/)

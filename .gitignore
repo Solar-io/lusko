@@ -1,0 +1,49 @@
+# Build artifacts
+build/
+dist/
+.build/
+*.dmg
+!Tests/Fixtures/**/*.dmg
+
+# Signing material: never commit private keys or notary credentials
+*.p12
+*.pem
+*.cer
+*.p8
+*.key
+*.mobileprovision
+*.keychain-db
+
+# Local-only working notes
+AGENTS.md
+CLAUDE.md
+
+# macOS noise
+.DS_Store
+
+# Xcode / SwiftPM user state
+*.xcodeproj
+xcuserdata/
+.swiftpm/
+
+# WP-G S1
+Vendor/build-macos
+.scratch/
+
+# WP-H H0: built rclone helper (Tools/lusko-build-rclone.sh)
+Vendor/build-rclone
+# I8.0: built e2fsprogs helpers (Tools/lusko-build-e2fsprogs.sh)
+Vendor/build-e2fsprogs
+# Strike live-harness results and python caches (results carry the harness's own synthetic corpus text; keep them out of git)
+logs/live-harness/
+Tools/__pycache__/
+
+# Local run and verification logs: hostnames and ssh output, never committed
+logs/
+
+# Release export log (local record of private-to-public exports)
+release/exports.log
+
+# Private release config (see release/release.example.env)
+release/release.local.env
+__pycache__/

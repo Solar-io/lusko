@@ -1,0 +1,18 @@
+# Keys kept although /usr/share/dict/words lists them: archaic or rare entries there that the macOS spell checker flags
+# and that are typos in practice. One per line. Chosen from the generated candidates (the list-only log of a build), not from any
+# third-party typo list.
+caracter
+equiped
+frist
+orignal
+pannel
+prehaps
+propper
+stright
+strenth
+tecnology
+untill
+unvailable
+wheneer
+withen
+witess
