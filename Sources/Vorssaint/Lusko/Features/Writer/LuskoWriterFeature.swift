@@ -113,8 +113,9 @@ enum LuskoWriterDefaults {
     /// is what the review cannot afford. It still unloads when nothing has asked it for a quarter of an hour.
     static let defaultUnloadAfter = 900
 
-    /// Control-Option-Command-V (answer to Q4: configurable, and not Option-Command-V).
-    static let defaultHotkey = GlobalShortcut(keyCode: Int64(kVK_ANSI_V), modifiers: [.control, .option, .command])
+    /// Control-Option-Command-G (configurable, Q4). It was Control-Option-Command-V, which is Clipboard History's (and so the
+    /// Organizer's) shortcut. A person who recorded a key keeps it; only the unrecorded default moved.
+    static let defaultHotkey = GlobalShortcut(keyCode: Int64(kVK_ANSI_G), modifiers: [.control, .option, .command])
 
     /// T3 pause length: plan default 1.2 s, bounded so a typo in the store cannot disable or flood the trigger.
     static let defaultT3Pause = 1.2

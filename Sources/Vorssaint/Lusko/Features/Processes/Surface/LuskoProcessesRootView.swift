@@ -219,7 +219,9 @@ struct LuskoProcessesRootView: View {
                                                 query: $query, expanded: $expanded, selection: $selection,
                                                 totalMemory: snapshot.ledger?.totalBytes ?? ProcessInfo.processInfo.physicalMemory,
                                                 hasData: snapshot.takenAt != .distantPast,
-                                                compact: !overlay && selected != nil && !inspectorHidden)
+                                                compact: LuskoProcessesWindowRules.tableIsCompact(
+                                                    pageWidth: geometry.size.width,
+                                                    inspectorBeside: !overlay && selected != nil && !inspectorHidden))
                         }
                         if !overlay, let selected, !inspectorHidden {
                             LuskoProcessesInspector(selected: selected, onClose: { inspectorHidden = true })

@@ -250,9 +250,9 @@ enum LuskoWriterAppTests {
         suite.expect(fresh == LuskoWriterSettings(), "an empty store loads the defaults")
         suite.expect(fresh.ask == .whenWordsChange && fresh.t2Enabled && fresh.hud && fresh.enabled, "default switches")
         suite.expect(fresh.t3Pause == 1.2, "the T3 pause defaults to 1.2 s")
-        suite.expect(GlobalShortcut(storageValue: fresh.hotkey)?.keyCode == 9
+        suite.expect(GlobalShortcut(storageValue: fresh.hotkey)?.keyCode == 5
                         && GlobalShortcut(storageValue: fresh.hotkey)?.modifiers == [.control, .option, .command],
-                     "the Manual hotkey defaults to Control-Option-Command-V (Q4)")
+                     "the Manual hotkey defaults to Control-Option-Command-G (G is key code 5; V, 9, is Clipboard History's)")
 
         defaults.set("never", forKey: LuskoWriterDefaults.askKey)
         defaults.set("manual", forKey: LuskoWriterDefaults.defaultModeKey)

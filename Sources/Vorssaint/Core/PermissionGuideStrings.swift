@@ -21,6 +21,11 @@ struct PermissionGuideStrings {
     let staleHint: String
     let startOver: String
     let relaunch: String
+    /// Before System Settings is open: the macOS prompt is still the person's to answer. English only
+    /// for now; the other languages fall back to it.
+    var awaitingAnswer = "Waiting for your answer to the macOS prompt."
+    var openSettings = "Open System Settings"
+    var notNow = "Not now"
 }
 
 extension FeatureStrings {

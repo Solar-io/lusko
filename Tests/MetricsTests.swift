@@ -250,6 +250,8 @@ struct MetricsTests {
             ("lusko-capture-plus", { LuskoCapturePlusTests.run(suite) }),
             // LUSKO: report sender (report-intake phase 6). `--test-suite=lusko-report` runs just it.
             ("lusko-report", { LuskoReportTests.run(suite) }),
+            // LUSKO: build 4353 evaluation fixes (shortcut defaults, setup completion). `--test-suite=lusko-shortcut-defaults`.
+            ("lusko-shortcut-defaults", { LuskoShortcutDefaultsTests.run(suite) }),
             ("lusko-flash-shrink", { LuskoFlashShrinkTests.run(suite) }),  // LUSKO: I8.1, `--test-suite=lusko-flash-shrink` runs just the shrink core
             // LUSKO: WP-H. `--test-suite=lusko-cloud-mount` runs just Cloud Mount's pure core.
             ("lusko-cloud-mount", { LuskoCloudMountTests.run(suite) }),

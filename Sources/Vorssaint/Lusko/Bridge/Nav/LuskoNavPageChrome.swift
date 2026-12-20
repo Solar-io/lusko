@@ -154,6 +154,9 @@ struct LuskoNavPageHeader: View {
                     Text(item.title)
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(LuskoTheme.ink)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
                     if item.isApp { LuskoNavTag(text: "App") }
                     if LuskoNavFeatures.isBeta(item.primary) { LuskoNavTag(text: "Beta", tone: .warn) }
                 }
@@ -162,8 +165,8 @@ struct LuskoNavPageHeader: View {
                     Text(summary)
                         .font(.system(size: 12.5))
                         .foregroundStyle(LuskoTheme.muted)
+                        // Whole text: the privacy sentence is the last one and must never be cut.
                         .fixedSize(horizontal: false, vertical: true)
-                        .lineLimit(3)
                 }
             }
             Spacer(minLength: 12)
@@ -246,9 +249,8 @@ struct LuskoNavPageHeader: View {
         case .monitor:
             return "On. Live readouts stay in the menu bar; the full monitor opens in its own window." + needsSentence
         case .app:
-            let opens = LuskoAppLaunch.canOpen(item.id)
-                ? "Opens in its own window. Double-click it in the sidebar to open it."
-                : "Its settings are below."
+            let opens = LuskoAppLaunch.openingSentence(
+                LuskoAppLaunch.canOpen(item.id) ? LuskoAppLaunch.opening(for: item.id) : nil)
             return opens + needsSentence
         case .utility:
             let energy = LuskoNavFeatures.energyText(for: item)

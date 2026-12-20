@@ -220,7 +220,9 @@ final class LuskoWebPortalService {
         return "\(base)\(suffix)"
     }
 
-    func addRecord() {
+    /// Returns the new record's id so the caller can select it at once.
+    @discardableResult
+    func addRecord() -> String {
         let id = unusedRecordID()
         let record = LuskoWebAppRecord(
             id: id,
@@ -235,6 +237,7 @@ final class LuskoWebPortalService {
         }
         store.saveNow()
         rebuildSessions()
+        return id
     }
 }
 

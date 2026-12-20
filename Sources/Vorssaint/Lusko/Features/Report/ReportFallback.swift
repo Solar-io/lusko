@@ -30,7 +30,7 @@ enum ReportFallback {
             "",
             trimmed.isEmpty ? "(no notes)" : trimmed,
             "",
-            "App: \(app.app) \(app.appVersion) (\(app.commit))",
+            "App: \(ReportConfig.displayName) \(app.appVersion) (\(app.commit))",
             "Platform: \(app.platform)",
         ]
         if let errors = recentErrors, !errors.isEmpty {

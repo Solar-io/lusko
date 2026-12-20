@@ -3,7 +3,7 @@
 //
 // WP-W / WPW-6 (docs/lusko/WPW-WRITER.md §5.3), extended in RW3 (plan section 7, decision 1). APP-ONLY. Strike's hotkeys:
 //
-//   fix      the Manual fix (default Control-Option-Command-V, stored in `mixer.writer.hotkey`). A chord, a double tap, or none.
+//   fix      the Manual fix (default Control-Option-Command-G, stored in `mixer.writer.hotkey`). A chord, a double tap, or none.
 //   rewrite  the Manual rewrite (default Control-Option-Command-R). A chord, or a double tap of one modifier.
 //   toggle   Strike on or off. A chord, a double tap, or none.
 //

@@ -685,6 +685,11 @@ enum LuskoProcessesTests {
         suite.expect(fitted.maxX == 1_440, "moved back on screen")
         suite.expect(LuskoProcessesWindowRules.inspectorIsOverlay(windowWidth: 900) && !LuskoProcessesWindowRules.inspectorIsOverlay(windowWidth: 1_040),
                      "inspector overlays below 980 points")
+        suite.expect(LuskoProcessesWindowRules.tableIsCompact(pageWidth: 780, inspectorBeside: false),
+                     "a page narrower than 1000 points drops the bar and the secondary columns, so the name survives")
+        suite.expect(!LuskoProcessesWindowRules.tableIsCompact(pageWidth: 1_200, inspectorBeside: false)
+                        && LuskoProcessesWindowRules.tableIsCompact(pageWidth: 1_200, inspectorBeside: true),
+                     "a wide page keeps every column until the inspector sits beside the table")
     }
 
     // MARK: Defaults and registration

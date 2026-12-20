@@ -68,4 +68,35 @@ enum LuskoAppLaunch {
         action.perform()
         return true
     }
+
+    /// The page's status sentence for an app: what opening it does. A window only where one appears.
+    static func openingSentence(_ opening: Opening?) -> String {
+        switch opening {
+        case .window:
+            return "Opens in its own window. Double-click it in the sidebar to open it."
+        case .overlay:
+            return "Starts on screen, with no window of its own. Press Start, or double-click it in the sidebar."
+        case nil:
+            return "Its settings are below."
+        }
+    }
+}
+
+/// What "Start" on Capture+ does. It drives upstream's Screenshot tool, which the Essentials preset does not
+/// install, and the capture service returns without a word when that tool is missing: so Start did nothing
+/// at all. With the tool missing the person is told and offered Add Screenshot instead.
+enum LuskoCaptureStart {
+    enum Plan: Equatable {
+        case capture
+        case offerScreenshot
+    }
+
+    static func plan(screenshotInstalled: Bool) -> Plan {
+        screenshotInstalled ? .capture : .offerScreenshot
+    }
+
+    static let alertTitle = "Capture+ needs the Screenshot tool"
+    static let alertBody = "Capture+ takes its pictures with Screenshot, which is not added to Lusko yet. Add it and the capture starts right away."
+    static let addButton = "Add Screenshot"
+    static let cancelButton = "Not Now"
 }

@@ -42,6 +42,8 @@ struct ReportConfig: Equatable {
     static let signingKeyInfoPlistKey = "MixerReportSigningKey"
 
     static let appName = "mixer"
+    /// What a person reads. `appName` is the intake routing ID and must never change; this is only the label in copied report text.
+    static let displayName = "Lusko"
 
     /// Nil unless every setting is present and valid: an https endpoint, a 32-byte public key, a key ID and a 64-hex signing key.
     static func make(signingKeyHex: String?, endpoint: String?, publicKeyBase64: String?, keyID: Int?) -> ReportConfig? {

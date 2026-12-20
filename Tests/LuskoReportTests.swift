@@ -408,7 +408,8 @@ enum LuskoReportTests {
         suite.expect(ReportRoute.resolve(config: nil) == .copyText, "nil config: copy text")
 
         let text = ReportFallback.text(app: appInfo, kind: .bug, category: "Menu bar", notes: "  it crashed  ")
-        suite.expect(text == "Bug: Menu bar\n\nit crashed\n\nApp: mixer 3.4.1 (abc1234)\nPlatform: macOS 26.1 arm64", "text: \(text)")
+        suite.expect(text == "Bug: Menu bar\n\nit crashed\n\nApp: Lusko 3.4.1 (abc1234)\nPlatform: macOS 26.1 arm64", "text: \(text)")
+        suite.expect(ReportConfig.appName == "mixer" && appInfo.app == "mixer", "the routing id stays mixer while the text says Lusko")
         suite.expect(!text.contains("@") && !text.lowercased().contains("email") && !text.contains("http"), "no email, no link in the text")
         suite.expect(ReportFallback.text(app: appInfo, kind: .feature, category: "Other", notes: "").hasPrefix("Feature request: Other\n\n(no notes)"), "feature, empty notes")
         let withErrors = ReportFallback.text(app: appInfo, kind: .bug, category: "Other", notes: "x", recentErrors: "2026-11-25T10:00:00Z [a] boom")

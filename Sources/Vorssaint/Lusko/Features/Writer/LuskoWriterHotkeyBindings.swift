@@ -4,7 +4,7 @@
 // Strike RW3 (the Strike design notes section 7, decision 1). PURE and TEST-LINKED. What a Strike hotkey IS, how it
 // is stored, and whether two of Strike's own bindings collide. Three actions can be bound:
 //
-//   fix     the existing Manual fix (default Control-Option-Command-V, `mixer.writer.hotkey`)
+//   fix     the existing Manual fix (default Control-Option-Command-G, `mixer.writer.hotkey`)
 //   rewrite the Manual rewrite of the selection, else the paragraph, else the whole field (default Control-Option-Command-R)
 //   toggle  Strike on or off
 //   accept  accept the pending rewrite offer (decision 9; default Option-Tab). Registered ONLY while an offer is pending.

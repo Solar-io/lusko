@@ -104,8 +104,27 @@ enum LuskoAppWindows {
         case "measure": return { LuskoMeasureService.shared.startIfIdle() }
         case "float": return { LuskoFloatPickerWindow.show() }
         case "dictation": return { LuskoDictationService.shared.startToggled() }
-        case "capturePlus": return { ScreenshotService.shared.capture() }
+        case "capturePlus": return { startCapturePlus() }
         default: return nil
+        }
+    }
+
+    /// Capture+ Start. Without the Screenshot tool the capture service returns without a word, so say so,
+    /// offer to add it, and capture once it is added.
+    private static func startCapturePlus() {
+        switch LuskoCaptureStart.plan(screenshotInstalled: AppFeature.screenshot.isAvailable) {
+        case .capture:
+            ScreenshotService.shared.capture()
+        case .offerScreenshot:
+            let alert = NSAlert()
+            alert.messageText = LuskoCaptureStart.alertTitle
+            alert.informativeText = LuskoCaptureStart.alertBody
+            alert.addButton(withTitle: LuskoCaptureStart.addButton)
+            alert.addButton(withTitle: LuskoCaptureStart.cancelButton)
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            FeatureRuntime.shared.setAvailable([.screenshot], true)
+            ScreenshotService.shared.capture()
         }
     }
 

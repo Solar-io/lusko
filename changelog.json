@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "version": "4370",
+      "date": "2026-12-19",
+      "features": [],
+      "fixes": [
+        "Capture+ Start no longer does nothing when the Screenshot tool is not added. Lusko now says Capture+ needs it and offers Add Screenshot, then starts the capture. Capture+'s page also no longer says it opens in its own window: it starts on screen.",
+        "Cloud Mount now says which providers sign in through your browser and which ask for credentials in Lusko (MEGA, S3, WebDAV, SFTP, B2, FTP), and where those credentials are kept.",
+        "The README and privacy notes now point to Additional applications, the name the app uses, instead of the old Features hub.",
+        "Additional applications and each app page now show full names and the whole description, including the privacy sentence, instead of cutting them off with an ellipsis.",
+        "The permission helper card no longer says System Settings opened while the macOS prompt is still waiting for your answer. It offers Open System Settings or Not now, shows its steps only once System Settings is really open, and closes by itself if you deny and never go there, so it stops covering Start.",
+        "System Monitor, Processes: in a narrower window the table drops the memory bar and the Share and User columns, so each process name stays readable next to the inspector.",
+        "Copy report text now says Lusko instead of mixer in the app line.",
+        "Finishing setup with Open Lusko now opens the Lusko panel instead of leaving the desktop empty. If the menu bar icon is hidden, Settings opens instead.",
+        "Strike and Clipboard History no longer ship the same shortcut. Strike's fix key now defaults to Control-Option-Command-G, so both work on a fresh install. A shortcut you recorded yourself is untouched, and when Clipboard History's shortcut cannot register because another Lusko feature uses it, Lusko names that feature.",
+        "Web Portal: pressing + now shows the new web app and its editor at once, instead of leaving the window saying there are no apps while the entry was saved. Pressing + again adds a second, visible app."
+      ]
+    },
+    {
       "version": "4353",
       "date": "2026-12-19",
       "features": [
