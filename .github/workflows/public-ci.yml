@@ -25,6 +25,8 @@ jobs:
         run: swift --version
       - name: Build and test
         run: ./build.sh --test
+        env:
+          LUSKO_CI: "1"
 
   secrets:
     if: github.repository == 'Solar-io/lusko'

@@ -598,6 +598,10 @@ enum LuskoDictationTests {
         rig.audio.samples = voice.samples
         rig.audio.sampleRate = voice.sampleRate
         rig.dictate(holding: 5, timeout: 150)
+        if case .unavailable(let reason)? = rig.results.all.first, TestSuite.speechAssetsUnavailable(reason) {
+            suite.skip("\(n): no on-device speech assets on this host (\(reason))")
+            return
+        }
         guard case .delivered(.pastedAndCopied, let characters, nil)? = rig.results.all.first, rig.results.all.count == 1 else {
             suite.expect(false, "\(n): a spoken sentence is delivered, got \(rig.results.all)")
             return
