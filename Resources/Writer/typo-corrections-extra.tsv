@@ -1,0 +1,23 @@
+# Strike's own supplement to the generated typo table (WPW-8): contractions typed without the apostrophe, none of which is a
+# word, and three spec words the generator cannot reach (teh, tommorow, finishs). Hand-written by the Lusko project, not derived from any other list. Entries here win over typo-corrections.tsv.
+# `misspelling<TAB>correction`, lower case. A test asks the macOS spell checker that every misspelling below is flagged.
+dont	don't
+doesnt	doesn't
+didnt	didn't
+isnt	isn't
+wasnt	wasn't
+couldnt	couldn't
+wouldnt	wouldn't
+shouldnt	shouldn't
+havent	haven't
+hasnt	hasn't
+arent	aren't
+werent	weren't
+youre	you're
+oclock	o'clock
+# Typos the macOS word list ACCEPTS (so the spell checker never offers a fix and a forced entry is the only way).
+# Tests/LuskoWriterPanelTests names each one and asserts the checker really does accept it, so an entry cannot go stale.
+whaat	what
+teh	the
+tommorow	tomorrow
+finishs	finishes

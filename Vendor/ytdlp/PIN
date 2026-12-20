@@ -1,0 +1,19 @@
+# WP-I D0/D1 (docs/lusko/WPI-DOWNLOADER.md §4.1, §7). Lusko's pinned download engine.
+# Read by Tools/lusko-downloader-helper.sh. Bumping a version means: change the URL AND the SHA-256
+# together, run `Tools/lusko-downloader-helper.sh fetch`, and re-run the live test and notarization.
+#
+# yt-dlp: the ONEDIR release (yt-dlp_macos.zip), universal. NOT the onefile yt-dlp_macos: onefile
+# re-extracts itself on every launch (~6.5 s) where onedir starts in ~0.2 s (spec §7, finding 1).
+# SHA-256 is the line for yt-dlp_macos.zip in the release's SHA2-256SUMS (checked 2026-10-17).
+YTDLP_VERSION=2026.08.19
+YTDLP_URL=https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_macos.zip
+YTDLP_SHA256=07e54b0865303c864006925913bce2604f8ee8cc6f18699bac9c309f9328a6d8
+#
+# ffmpeg + ffprobe: martin-riedl.de static arm64 builds (GPL builds; fine for GPL-3.0 Lusko, spec §7
+# finding 4). The URLs are the versioned download paths (the site's "latest" redirect resolved on
+# 2026-10-17), so they do not move. SHA-256 values match the site's published .sha256 files.
+FFMPEG_VERSION=9.0.2
+FFMPEG_URL=https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip
+FFMPEG_SHA256=c8ed4c4e6978a03c485edbfe4e0a5dc2380f8a30bba5150531b31b094492d924
+FFPROBE_URL=https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip
+FFPROBE_SHA256=fcbe839537485eaee7a7a8bc5cbc0f90d53617e80943e8a5b2e31cb851197ea6

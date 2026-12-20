@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleAllowMixedLocalizations</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Lusko</string><!-- LUSKO: user-facing rename, docs/lusko/BRANDING.md -->
+	<!-- LUSKO: WP-G G5, Open With: an Alternate-rank viewer for image types, so Finder offers Lusko without making it the default -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Image</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.png</string>
+				<string>public.jpeg</string>
+				<string>public.tiff</string>
+				<string>public.heic</string>
+				<string>com.compuserve.gif</string>
+				<string>com.microsoft.bmp</string>
+				<string>org.webmproject.webp</string>
+			</array>
+		</dict>
+	</array>
+	<!-- LUSKO: WP-I D6, the lusko:// scheme (mixer:// still accepted) for the browser extension. Every link is validated and confirmed unless it carries the pairing token (docs/lusko/WPI-DOWNLOADER.md) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>Lusko download link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>lusko</string>
+				<string>mixer</string><!-- LUSKO: legacy alias, so mixer:// links in existing pages and the browser extension keep working -->
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>Lusko</string><!-- LUSKO: not `Vorssaint`, so no pkill -x/pgrep -x can hit the official app -->
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<!-- LUSKO: our own bundle identifier, not upstream's. TCC grants, prefs,
+	     the login item and LaunchServices all key off this string, so an
+	     install under com.vorssaint.utils would fight the official app on any
+	     Mac that has both. Changed once, never again: every
+	     permission a person grants is bound to it. build.sh copies this file
+	     verbatim for a release build (it only rewrites the identifier for
+	     --dev), so this line IS the release identity. -->
+	<string>cloud.noet.lusko</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>pt-BR</string>
+		<string>es</string>
+		<string>de</string>
+		<string>fr</string>
+		<string>it</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>zh-Hans</string>
+		<string>ru</string>
+		<string>uk</string>
+		<string>zh-TW</string>
+		<string>zh-HK</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>Lusko</string><!-- LUSKO: user-facing rename, docs/lusko/BRANDING.md -->
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>3.4.2</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>MacOSX</string>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>104</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Lusko uses Automation to move files, send items to the Trash, open requested commands and control playback in your media apps.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Lusko uses each app's audio to adjust its volume in the mixer, to move Dynamic Island's music bars and to include the Mac's sound in the screen recordings you start. Nothing leaves your Mac.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Lusko uses Bluetooth only to read the battery level of connected peripherals. Nothing leaves your Mac.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Lusko records your microphone when you turn it on for a screen recording, and while Camera &amp; Mic's level meter or 10-second mic check runs, or while Dictation listens. The audio stays on your Mac unless you choose to create a temporary link for a recording.</string><!-- LUSKO: WP-E Q1, the meter and mic check use the mic too. -->
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Lusko Dictation turns what you say into text. Before macOS 26 it uses Apple's speech recognition on this Mac, and the audio is not sent anywhere.</string><!-- LUSKO: Dictation, macOS before 26 only -->
+	<key>NSLocationUsageDescription</key>
+	<string>The Network Analyzer asks once, at city level, where this Mac is so it can draw "Your Mac" and a line to each place your connections go. The position stays in memory and is never saved or sent by Lusko.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>The Network Analyzer asks once, at city level, where this Mac is so it can draw "Your Mac" and a line to each place your connections go. The position stays in memory and is never saved or sent by Lusko.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Show your upcoming appointments in the notch. Calendar events stay on this Mac.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Lusko shows your camera in the preview window you open, so you can check how you look before a call, and Camera &amp; Mic's Fix my color briefly reads a few frames to correct the white balance. Nothing is recorded or leaves your Mac.</string><!-- LUSKO: WP-E Q1, Fix my color reads frames. -->
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Lusko checks local metadata in Downloads to review, organize or trash only confirmed WhatsApp files you choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<key>NSCameraUseContinuityCameraDeviceType</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Vorssaint</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+</dict>
+</plist>

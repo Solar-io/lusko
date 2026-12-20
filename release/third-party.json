@@ -1,0 +1,204 @@
+{
+  "_about": "Every third-party component Lusko ships, bundles, builds from a pinned source or downloads on request. scripts/release/check-licences reads this file: each component needs an SPDX licence allowed for its kind (linked = in the app, program = a separate process), its licence text in the tree, and a mention in NOTICE.",
+  "components": [
+    {
+      "id": "vorssaint",
+      "name": "Vorssaint",
+      "kind": "linked",
+      "licence": "GPL-3.0-or-later",
+      "licenceFiles": [
+        "LICENSE"
+      ],
+      "source": "https://github.com/vorssaint/vorssaint-utils"
+    },
+    {
+      "id": "rclone",
+      "name": "rclone",
+      "kind": "program",
+      "licence": "MIT",
+      "paths": [
+        "Vendor/rclone/"
+      ],
+      "licenceFiles": [
+        "LICENSES/rclone-MIT.txt"
+      ],
+      "source": "https://github.com/rclone/rclone, pinned in Vendor/rclone/PIN"
+    },
+    {
+      "id": "llama-cpp",
+      "name": "llama.cpp",
+      "kind": "program",
+      "licence": "MIT",
+      "paths": [
+        "Vendor/llama/"
+      ],
+      "licenceFiles": [
+        "LICENSES/llama.cpp-MIT.txt"
+      ],
+      "source": "https://github.com/ggml-org/llama.cpp, pinned in Vendor/llama/PIN"
+    },
+    {
+      "id": "yt-dlp",
+      "name": "yt-dlp",
+      "kind": "program",
+      "licence": "Unlicense",
+      "paths": [
+        "Vendor/ytdlp/"
+      ],
+      "licenceFiles": [
+        "LICENSES/yt-dlp-Unlicense.txt",
+        "Vendor/ytdlp/licenses/yt-dlp-NOTICE.txt"
+      ],
+      "source": "https://github.com/yt-dlp/yt-dlp, pinned in Vendor/ytdlp/PIN"
+    },
+    {
+      "id": "ffmpeg",
+      "name": "FFmpeg",
+      "kind": "program",
+      "licence": "GPL-3.0-or-later",
+      "licenceFiles": [
+        "LICENSE",
+        "Vendor/ytdlp/licenses/ffmpeg-NOTICE.txt"
+      ],
+      "sourceOffer": "https://ffmpeg.martin-riedl.de and https://ffmpeg.org/download.html; builds pinned in Vendor/ytdlp/PIN"
+    },
+    {
+      "id": "e2fsprogs",
+      "name": "e2fsprogs",
+      "kind": "program",
+      "licence": "GPL-2.0-only",
+      "paths": [
+        "Vendor/e2fsprogs/"
+      ],
+      "licenceFiles": [
+        "LICENSES/GPL-2.0.txt",
+        "LICENSES/e2fsprogs-NOTICE.txt"
+      ],
+      "sourceOffer": "unmodified upstream tarball named in Vendor/e2fsprogs/PIN (URL and SHA-256)"
+    },
+    {
+      "id": "qwen3-model",
+      "name": "Qwen3-4B-Instruct-2507",
+      "kind": "program",
+      "licence": "Apache-2.0",
+      "licenceFiles": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "source": "downloaded on request, pinned in Vendor/llama/MODEL-QWEN35"
+    },
+    {
+      "id": "ornith-model",
+      "name": "Ornith 1.5 9B",
+      "kind": "program",
+      "licence": "MIT",
+      "licenceNote": "MIT per the model repository's card data (Vendor/llama/MODEL-ORNITH); downloaded on request, never shipped",
+      "source": "downloaded on request"
+    },
+    {
+      "id": "mega-sdk",
+      "name": "MEGA SDK",
+      "kind": "linked",
+      "licence": "BSD-2-Clause",
+      "licenceFiles": [
+        "LICENSES/mega-sdk-BSD-2-Clause.txt"
+      ],
+      "source": "https://github.com/meganz/sdk, fetched at the pinned commit by Tools/build-mega-sdk-macos.sh; optional"
+    },
+    {
+      "id": "tweetnacl",
+      "name": "TweetNaCl",
+      "kind": "linked",
+      "licence": "LicenseRef-PublicDomain",
+      "paths": [
+        "Vendor/sealedbox/"
+      ],
+      "licenceNote": "public domain; see Vendor/sealedbox/README.md",
+      "source": "https://tweetnacl.cr.yp.to/"
+    },
+    {
+      "id": "blake2",
+      "name": "BLAKE2",
+      "kind": "linked",
+      "licence": "CC0-1.0",
+      "paths": [
+        "Vendor/sealedbox/blake2b-ref.c"
+      ],
+      "licenceFiles": [
+        "Vendor/sealedbox/COPYING-BLAKE2"
+      ],
+      "source": "https://github.com/BLAKE2/BLAKE2 (ref/)"
+    },
+    {
+      "id": "nolvi-network-analyzer",
+      "name": "Nolvi",
+      "kind": "linked",
+      "licence": "Apache-2.0",
+      "licenceFiles": [
+        "LICENSES/Apache-2.0.txt",
+        "Resources/NetworkAnalyzer/NOTICES.txt"
+      ],
+      "source": "Nolvi's Network Analyzer, ported to Swift"
+    },
+    {
+      "id": "uvc-catalog",
+      "name": "Jeffrey Frey",
+      "kind": "linked",
+      "licence": "MIT",
+      "paths": [
+        "Sources/Vorssaint/Lusko/Features/CameraMic/LuskoUVCControlCatalog.swift"
+      ],
+      "licenceNote": "MIT notice in the header of the source file",
+      "source": "UVC control catalog"
+    },
+    {
+      "id": "dbip",
+      "name": "DB-IP",
+      "kind": "linked",
+      "licence": "CC-BY-4.0",
+      "paths": [
+        "Resources/NetworkAnalyzer/dbip-city.bin",
+        "Resources/NetworkAnalyzer/dbip-asn.bin"
+      ],
+      "licenceFiles": [
+        "Resources/NetworkAnalyzer/NOTICES.txt"
+      ],
+      "source": "https://db-ip.com (IP to City Lite, IP to ASN Lite)"
+    },
+    {
+      "id": "natural-earth",
+      "name": "Natural Earth",
+      "kind": "linked",
+      "licence": "LicenseRef-PublicDomain",
+      "paths": [
+        "Resources/NetworkAnalyzer/world.json"
+      ],
+      "licenceNote": "public domain, https://www.naturalearthdata.com",
+      "source": "Natural Earth"
+    },
+    {
+      "id": "typo-wordlist",
+      "name": "SymSpell",
+      "kind": "linked",
+      "licence": "MIT",
+      "licenceNote": "The table is generated from SymSpell's frequency_dictionary_en_82_765.txt (MIT), itself Google Books Ngram counts (CC-BY-3.0, attribution given) intersected with SCOWL (permissive). No Wikipedia or codespell data. Notice with all three: Resources/Writer/typo-corrections-NOTICE.txt.",
+      "paths": [
+        "Resources/Writer/typo-corrections.tsv"
+      ],
+      "licenceFiles": [
+        "Resources/Writer/typo-corrections-NOTICE.txt"
+      ],
+      "source": "https://github.com/wolfgarbe/SymSpell (frequency_dictionary_en_82_765.txt only)"
+    },
+    {
+      "id": "raycast-extension-deps",
+      "name": "Raycast extension dependencies",
+      "kind": "linked",
+      "licence": "MIT",
+      "licenceNote": "integrations/raycast-lusko-float/package-lock.json: every runtime package is MIT, ISC, Apache-2.0 or BlueOak-1.0.0; scripts/release/check-licences verifies each one. npm ci runs on the user's Mac when they install the extension.",
+      "paths": [
+        "integrations/raycast-lusko-float/"
+      ],
+      "source": "npm registry"
+    }
+  ]
+}

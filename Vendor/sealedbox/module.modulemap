@@ -1,0 +1,4 @@
+module LuskoSealedBox {
+    header "lusko_sealedbox.h"
+    export *
+}

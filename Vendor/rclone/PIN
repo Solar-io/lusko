@@ -1,0 +1,24 @@
+# WP-H H0 (docs/lusko/WPH-CLOUD-MOUNT.md §4.1). Lusko's own pin of a trimmed rclone.
+# Provenance: the recipe is a FILE COPY adapted from Stash, same owner:
+#   projects/stash/desktop/app/rclone/{PIN,main.go,go.mod,go.sum} and
+#   projects/stash/desktop/app/scripts/build-rclone.sh, read at 7cf0fca0 (WP-R1 / ADR-1).
+# Same v1.75.1 source tarball + SHA-256 and same Go as Stash. Differences: Lusko's own import
+# list (+ sftp, + cmd/serve/nfs; - box b2 ftp smb mega iclouddrive protondrive), own
+# LUSKO_VERSION, and Stash's patches/ are NOT carried (no-crypt.patch dropped: Lusko wants
+# crypt for H7; ftp-pin.patch is Stash-only). Add a backend here and its single import in main.go.
+VERSION=1.75.1
+#   LUSKO_VERSION changes whenever the compiled backend set does.
+#   .1 = first Lusko build: v1 backends + nfs server (2026-10-13).
+LUSKO_VERSION=v1.75.1-lusko.2
+GO_VERSION=1.26.5
+SOURCE_URL=https://github.com/rclone/rclone/archive/refs/tags/v1.75.1.tar.gz
+SOURCE_SHA256=fcc9351ab3976c73b4824cf7919f98f911f2442a606e2910fc2bd562111da220
+# The exact `rclone help backends` set. crypt is linked transitively (operations/lsjson imports
+# it) because Stash's no-crypt.patch is not carried; it is listed so the check is exact.
+# local and memory are for tests only; the UI never offers them.
+BACKENDS='b2 box crypt drive dropbox ftp local memory onedrive pcloud s3 sftp webdav'
+# SHA-256 of the UNSIGNED arm64 helper a distributor ships for this PIN (Tools/lusko-build-rclone.sh
+# prints it). Builds are NOT bit-reproducible (measured: two builds, two hashes), so this is the
+# hash of one published artifact, recorded by whoever publishes it. It lets people without Go use
+# LUSKO_RCLONE_PREBUILT=<dir> (holding `lusko-rclone` and `licenses/`). Empty means prebuilt is refused.
+PREBUILT_SHA256=

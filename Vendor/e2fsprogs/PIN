@@ -1,0 +1,16 @@
+# I8.0 (docs/plans/LUSKO_FLASH_SHRINK_DESIGN.md §1). Lusko's pin of upstream e2fsprogs, built from
+# the release tarball with NO patches, so "unmodified upstream" stays true for the GPL source offer.
+# SOURCE_SHA256 is the SHA-256 Homebrew pins for the same sourceforge tarball (checked 2026-10-16).
+VERSION=1.47.4
+SOURCE_URL=https://downloads.sourceforge.net/project/e2fsprogs/e2fsprogs/v1.47.4/e2fsprogs-1.47.4.tar.gz
+SOURCE_SHA256=2cec05f39c20ee621f14926195664e66e6017190ac8e4bbdb16d86082e43c5da
+# build.sh's TARGET is arm64-apple-macosx14.0, so the app has no x86_64 slice. Set ARCHS="arm64 x86_64"
+# for a universal helper if the app ever goes universal.
+ARCHS="arm64"
+DEPLOYMENT_TARGET=14.0
+# Bumped whenever the configure flags or ARCHS change, so a stale Vendor/build-e2fsprogs is rebuilt.
+LUSKO_BUILD=1
+# Staged into the app and exec'd by the unprivileged shrink runner (and, in I8.4, by the root tool).
+STAGED='e2fsck resize2fs'
+# Built for tests only (fixtures); never staged.
+TEST_ONLY='mke2fs debugfs'

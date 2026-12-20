@@ -1,0 +1,39 @@
+# Paths (inside the zip, e.g. Lusko.app/Contents/Helpers/foo) or prefixes ending in '/' that a new build
+# may drop relative to the live build on purpose, such as a removed launcher app. Empty by default:
+# anything the live build has, the next build keeps. Read by Tools/lusko-zip-regression.sh.
+# raycast-env.d.ts is a gitignored file `ray build` generates (types only, not used at runtime).
+# It leaked into build 3178 because the extension had been built in that worktree.
+Lusko.app/Contents/Resources/raycast-extension/raycast-env.d.ts
+# Organizer merged into Filer (2026-10-24): its two Raycast commands were removed with the separate feature.
+Lusko.app/Contents/Resources/raycast-extension/src/module-settings-aiorganizer.ts
+Lusko.app/Contents/Resources/raycast-extension/src/module-tool-aiorganizer.ts
+# Lusko renamed to Lusko (2026-11-21): the executable is Contents/MacOS/Lusko now; the first Lusko release compares against the Lusko feed.
+Lusko.app/Contents/MacOS/Lusko
+# Slovak and Turkish dropped (solar.io, 2026-11-21): machine-translated, removed before the public release.
+Lusko.app/Contents/Resources/sk.lproj/InfoPlist.strings
+Lusko.app/Contents/Resources/tr.lproj/InfoPlist.strings
+# Web Portal ships no preset pages (8f2f1f1f, 2026-11-25): their Raycast commands went with them.
+Lusko.app/Contents/Resources/raycast-extension/src/module-web-web-solve.ts
+Lusko.app/Contents/Resources/raycast-extension/src/module-web-web-thunk.ts
+# Helper rename (2026-12-18): mixer-* helpers are lusko-* now; Mixer.sdef is Lusko.sdef; the Raycast mixer.ts is lusko.ts.
+Lusko.app/Contents/Helpers/mixer-flash
+Lusko.app/Contents/Helpers/mixer-llm
+Lusko.app/Contents/Helpers/mixer-rclone
+Lusko.app/Contents/Resources/Mixer.sdef
+Lusko.app/Contents/Resources/raycast-extension/src/mixer.test.ts
+Lusko.app/Contents/Resources/raycast-extension/src/mixer.ts
+# rclone dependency bumps (2026-12-19): each licence moved to the new version's directory.
+Lusko.app/Contents/Resources/Licenses/rclone/github.com/go-chi/chi/v5@v5.3.1/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/github.com/go-logr/logr@v1.4.3/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/github.com/pkg/sftp@v1.13.11/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/go.opentelemetry.io/otel/metric@v1.44.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/go.opentelemetry.io/otel/trace@v1.44.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/go.opentelemetry.io/otel@v1.44.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/crypto@v0.56.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/net@v0.57.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/sync@v0.22.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/sys@v0.47.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/term@v0.45.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/text@v0.41.0/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/google.golang.org/grpc@v1.84.0-dev.0.20260723093437-b6eac429d7b6/LICENSE
+Lusko.app/Contents/Resources/Licenses/rclone/google.golang.org/grpc@v1.84.0-dev.0.20260723093437-b6eac429d7b6/NOTICE.txt

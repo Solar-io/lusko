@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download with Lusko</title>
+  <style>
+    body { font: 13px system-ui, sans-serif; margin: 16px; width: 420px; }
+    input { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; padding: 6px; }
+    button { margin-top: 8px; padding: 6px 14px; }
+    #status { margin-top: 8px; min-height: 1.4em; }
+    .hint { color: #555; }
+  </style>
+</head>
+<body>
+  <h3>Pairing token</h3>
+  <p class="hint">Copy the token from Lusko (Downloader settings, "Browser extension token") and paste it here.
+     With a token, downloads start without a confirmation in Lusko. Without one, Lusko asks every time.</p>
+  <input id="token" spellcheck="false" autocomplete="off" placeholder="64 characters, 0-9 and a-f">
+  <button id="save">Save</button> <button id="clear">Clear</button>
+  <div id="status" role="status"></div>
+  <script src="lib/lusko-url.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

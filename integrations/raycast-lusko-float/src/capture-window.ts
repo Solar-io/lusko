@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Lusko
+
+import { getPreferenceValues, showHUD } from "@raycast/api";
+import { capture, summarize } from "./capture";
+
+export default async function Command() {
+  const { appId } = getPreferenceValues<Preferences>();
+  try {
+    // Raycast closes first, so the capture sees what you were looking at.
+    const result = await capture(appId, "window");
+    await showHUD(summarize(result));
+  } catch (e) {
+    await showHUD(e instanceof Error ? e.message : String(e));
+  }
+}

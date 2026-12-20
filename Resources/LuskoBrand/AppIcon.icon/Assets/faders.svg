@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Lusko - Faders glyph layer (no tile; the icon fill is the ground)</title>
+  <g fill="#534C43">
+    <rect x="262" y="196" width="60" height="632" rx="30"/>
+    <rect x="482" y="196" width="60" height="632" rx="30"/>
+    <rect x="702" y="196" width="60" height="632" rx="30"/>
+  </g>
+  <rect x="192" y="546" width="200" height="116" rx="36" fill="#F4F1E6"/>
+  <rect x="412" y="290" width="200" height="116" rx="36" fill="#FFB23A"/>
+  <rect x="632" y="442" width="200" height="116" rx="36" fill="#F4F1E6"/>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Lusko - Faders, on the macOS icon grid</title>
+  <!--
+    Source: concept A "Faders" (lusko-faders.svg, 1024 full-bleed, tile rx 225),
+    chosen by the maintainer 2026-10-10. Inset onto Apple's macOS icon grid: the tile is
+    the 824 x 824 rounded square centred on the 1024 canvas (100 px margin), so
+    the icon sits at the same size as every other app in the Dock and Finder.
+    Rendered to AppIcon.png (the .icns master); AppIcon.icon is the adaptive
+    twin. See docs/lusko/BRANDING.md.
+  -->
+  <defs>
+    <linearGradient id="ground" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024">
+      <stop offset="0" stop-color="#29251F"/>
+      <stop offset="1" stop-color="#151310"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(100 100) scale(0.8046875)">
+    <rect width="1024" height="1024" rx="225" fill="url(#ground)"/>
+    <g fill="#534C43">
+      <rect x="262" y="196" width="60" height="632" rx="30"/>
+      <rect x="482" y="196" width="60" height="632" rx="30"/>
+      <rect x="702" y="196" width="60" height="632" rx="30"/>
+    </g>
+    <rect x="192" y="546" width="200" height="116" rx="36" fill="#F4F1E6"/>
+    <rect x="412" y="290" width="200" height="116" rx="36" fill="#FFB23A"/>
+    <rect x="632" y="442" width="200" height="116" rx="36" fill="#F4F1E6"/>
+  </g>
+</svg>
