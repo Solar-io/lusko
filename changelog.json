@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "4353",
+      "date": "2026-12-19",
+      "features": [
+        "Lusko now gets its updates from GitHub Releases. Nothing changes for you: Check for updates works as before, and every download is still checked (size, SHA-256, Lusko's signature and Apple notarization) before it can install. On the About page, Include pre-release builds (off by default) also offers test builds before they reach everyone."
+      ],
+      "fixes": []
+    },
+    {
       "version": "4335",
       "date": "2026-12-19",
       "features": [

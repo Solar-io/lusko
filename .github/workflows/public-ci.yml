@@ -1,0 +1,47 @@
+# Build, test and secret-scan every push to main and every pull request on the public repo.
+# Runs only on Solar-io/lusko, so it costs nothing on private copies.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.repository == 'Solar-io/lusko'
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: swift --version
+      - name: Build and test
+        run: ./build.sh --test
+
+  secrets:
+    if: github.repository == 'Solar-io/lusko'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # .gitleaks.toml uses betterleaks rule names, so the scan uses betterleaks (pinned, checksum-verified).
+      - name: Secret scan
+        env:
+          BL_VERSION: 1.10.1
+          BL_SHA256: c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
+        run: |
+          f="betterleaks_${BL_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$f" "https://github.com/betterleaks/betterleaks/releases/download/v${BL_VERSION}/$f"
+          echo "${BL_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" betterleaks
+          ./betterleaks git . --config .gitleaks.toml --redact --no-banner --exit-code 1
