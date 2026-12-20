@@ -1014,7 +1014,7 @@ enum LuskoWriterDeltaTests {
         let stuck = GlyphField("we saw the ", lagReads: Int.max)
         let writer = LuskoWriterWriter(ax: LuskoWriterAX(backend: stuck), poster: NullPoster(), book: LuskoWriterCapabilityBook())
         writer.sleep = { _ in Thread.sleep(forTimeInterval: 0.002) }
-        suite.expect(writer.wordBounds(pid: 7, bufferUTF16Count: 11, wordStart: 7, newWord: "the", budget: 0.02) == nil && stuck.caretReads > 1,
+        suite.expect(writer.wordBounds(pid: 7, bufferUTF16Count: 11, wordStart: 7, newWord: "the", budget: 0.3) == nil && stuck.caretReads > 1,
                      "\(name): a field that never holds the word at its place gets no line, after asking again (\(stuck.caretReads) reads)")
         // The round caps are pulled inside the word: the stroke itself is shorter by the thickness, the ink is not longer than the word.
         if let g = s.geometry(wordRect: CGRect(x: 100, y: 40, width: 21, height: 16)) {

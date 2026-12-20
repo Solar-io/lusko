@@ -9,6 +9,28 @@ final class TestSuite {
     private let lock = NSLock()
     private(set) var checks = 0
     private(set) var failures: [String] = []
+    private(set) var skips: [String] = []
+
+    /// True on the public CI runner (`LUSKO_CI=1`), a shared VM with no speech assets and a different system dictionary.
+    /// Never export it for a local run: it loosens the host-dependent checks.
+    static var isCI: Bool { ProcessInfo.processInfo.environment["LUSKO_CI"] == "1" }
+
+    /// A timing budget in milliseconds: as written locally, three times as long on the CI runner.
+    static func budget(ms: Double) -> Double { isCI ? ms * 3 : ms }
+
+    /// Whether a speech engine's reason says this Mac has no on-device speech assets (macOS reports "Cannot check the download
+    /// status, <app> is not subscribed to transcription.en"). Detected on every host, not only in CI.
+    static func speechAssetsUnavailable(_ reason: String) -> Bool {
+        let r = reason.lowercased()
+        return r.contains("not subscribed") || r.contains("cannot check the download status")
+    }
+
+    /// Records a check that cannot run on this host. Visible in the output and counted; never a pass or a failure.
+    func skip(_ reason: @autoclosure () -> String, file: StaticString = #filePath, line: UInt = #line) {
+        let text = "\(file):\(line): \(reason())"
+        lock.withLock { skips.append(text) }
+        print("SKIPPED: \(text)")
+    }
 
     func expect(_ condition: Bool, _ message: @autoclosure () -> String,
                 file: StaticString = #filePath, line: UInt = #line) {
@@ -28,18 +50,19 @@ final class TestSuite {
 
     func run(_ name: String, _ body: () -> Void) {
         let before = checks
+        let skipsBefore = skips.count
         let previousFailures = failures.count
         let started = ProcessInfo.processInfo.systemUptime
         body()
-        if checks == before { expect(false, "\(name) executed no assertions") }
+        if checks == before && skips.count == skipsBefore { expect(false, "\(name) executed no assertions") }
         let elapsed = ProcessInfo.processInfo.systemUptime - started
         let status = failures.count == previousFailures ? "OK" : "FAILED"
-        print("\(name): \(status) (\(checks - before) checks, \(String(format: "%.2f", elapsed))s)")
+        print("\(name): \(status) (\(checks - before) checks\(skips.count == skipsBefore ? "" : ", \(skips.count - skipsBefore) skipped"), \(String(format: "%.2f", elapsed))s)")
     }
 
     func finish() -> Never {
         if failures.isEmpty {
-            print("TESTS OK (\(checks) checks)")
+            print("TESTS OK (\(checks) checks\(skips.isEmpty ? "" : ", \(skips.count) skipped"))")
             exit(0)
         }
         print("TESTS FAILED (\(failures.count) of \(checks)):")

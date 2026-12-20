@@ -240,6 +240,10 @@ enum LuskoFilerSpeechTests {
         guard let spoken = spokenVideo(in: dir) else { suite.expect(false, "the spoken video fixture could not be made (needs /usr/bin/say)"); return }
         let started = Date()
         let outcome = FilerSpeech.transcribe(path: spoken.path, language: "en-US", maxSeconds: 0, timeout: 300)
+        if case .unavailable(let reason) = outcome, TestSuite.speechAssetsUnavailable(reason) {
+            suite.skip("the real speech engine reads a spoken video: no on-device speech assets on this host (\(reason))")
+            return
+        }
         guard case .text(let words, let language) = outcome else { suite.expect(false, "the spoken video gives words, got \(outcome)"); return }
         let lower = words.lowercased()
         suite.expect(lower.contains("repository") && lower.contains("github") && lower.contains("flour"), "what was said comes back: \(words)")

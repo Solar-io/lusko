@@ -323,7 +323,8 @@ enum LuskoCapturePlusColorTests {
         let b = LuskoPixelBuffer(image: img)
         let ms = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
         suite.expect(b?.width == 5120 && b?.height == 2880, "\(name): decoded at full size")
-        suite.expect(ms < 300, "\(name): opened in \(Int(ms)) ms, budget 300")
+        let budget = TestSuite.budget(ms: 300)  // 3x on the CI runner (LUSKO_CI=1), 300 elsewhere
+        suite.expect(ms < budget, "\(name): opened in \(Int(ms)) ms, budget \(Int(budget))")
     }
 
     // MARK: Inspector decisions
