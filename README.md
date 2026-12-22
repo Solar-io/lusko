@@ -50,22 +50,39 @@ Reorder or hide panel sections, choose a compact layout, and export settings to 
 
 ## What Lusko adds
 
-These modules are specific to Lusko. Several start uninstalled; add them from Additional applications, at the foot of the sidebar.
+Most of these do a job people otherwise buy a separate app for. They are specific to Lusko. Several start uninstalled; add them from Additional applications, at the foot of the sidebar.
+
+### Writing and speaking
 
 - **Strike.** Fixes the end of your sentences and obvious spelling mistakes as you type, in any app. The language model runs on this Mac by default; nothing goes over the network except a model download you start, or a server you choose and agree to in Lusko settings › AI Models. Modes are set per app: Automatic, Sentence-end or Manual with a shortcut.
+- **Dictation.** Hold a shortcut, speak, let go: what you said is typed into the app you are in, copied, or both. Speech is recognised on this Mac.
+- **Ask AI** (pre-release builds). Select text in any app, then translate, shorten or explain it with the AI model you chose. Nothing is replaced until you press Replace. The selected text goes to that model, so it leaves this Mac if you chose an online one.
+
+### Files and clipboard
+
 - **Filer.** Tidies folders automatically: when a file in a watched folder matches a rule, Filer moves, renames, tags or archives it. New rules only preview what they would do, every run can be undone, and nothing is ever deleted (the Trash is as far as it goes). It includes Organizer, which renames and sorts files from what is inside them; its AI part stays off until you turn it on and choose a provider.
-- **Flash.** Writes a disk image to a USB stick or SD card. It asks for your administrator password each time and nothing stays running afterwards.
+- **Clipboard Organizer.** Keeps far more clipboard history than the built-in list, sorts it into columns by type, and keeps favorites in permanent collections. Everything stays on this Mac.
 - **Cloud Mount.** Connects cloud accounts and mounts them as folders in Finder, including MEGA. Mounted accounts are reached over the network, and other apps on this Mac can reach them too.
 - **Downloader.** Downloads videos and audio from web pages into a folder you choose, using yt-dlp and ffmpeg, which run only while a download is active. A Chrome extension in [Extensions/chrome](Extensions/chrome) sends the current page to it through a `lusko://` link.
-- **Player.** Plays the audio of a YouTube video, playlist or live stream from the menu bar. Audio only.
+- **Renamer.** Renames many files and folders at once: find and replace, added text, numbering, case and dates, with a preview before anything changes and an undo for the last batch.
+- **Disk Usage.** Scans a folder or disk and shows what fills it as a ring chart, a treemap or columns. Reveal items in Finder or move them to the Trash.
+- **Flash.** Writes a disk image to a USB stick or SD card. It asks for your administrator password each time and nothing stays running afterwards.
+
+### Screen and windows
+
 - **Web Portal.** Pins web apps in their own windows, each environment with its own separate login. Adding one is an edit to Lusko's config file.
-- **Capture+.** Extends screenshots with annotation tools and sends a capture straight to a folder you choose or to your MEGA account. The built-in cloud share link can be hidden. Nothing is sent anywhere until you pick a destination.
 - **Measure.** Press a shortcut and measure anything on screen: hover for the size of the space under the pointer, or drag a box that snaps to the object inside it.
 - **Float.** Pins any window as a small always-on-top view that keeps updating while you work in something else. Needs Screen Recording; protected streaming video appears black. A Raycast extension for it lives in [integrations/raycast-lusko-float](integrations/raycast-lusko-float).
-- **Clipboard Organizer.** Keeps far more clipboard history than the built-in list, sorts it into columns by type, and keeps favorites in permanent collections. Everything stays on this Mac.
+- **Capture+.** Extends screenshots with annotation tools and sends a capture straight to a folder you choose or to your MEGA account. The built-in cloud share link can be hidden. Nothing is sent anywhere until you pick a destination.
+- **Desk setups** (pre-release builds). Saves which windows go where across your monitors and brings it all back with one shortcut.
+
+### Everyday
+
+- **One-time codes.** Keeps the two-factor codes for your websites in the menu bar: click a code to copy it, and the clipboard clears itself 30 seconds later. Add accounts by scanning a setup QR code on screen, pasting a setup link or typing the key, including a Google Authenticator export. The keys stay in your login Keychain, and by default the codes appear only after Touch ID or your password.
 - **Camera & Mic.** Keeps your webcam's settings after a replug or a wake, pins the microphone your calls use, and checks whether it is ready for a call.
 - **Processes.** Shows how much memory each app really uses, with all of its helper processes added together, and where each process starts from.
-- **One-time codes.** Keeps the two-factor codes for your websites in the menu bar: click a code to copy it, and the clipboard clears itself 30 seconds later. Add accounts by scanning a setup QR code on screen, pasting a setup link or typing the key, including a Google Authenticator export. The keys stay in your login Keychain, and by default the codes appear only after Touch ID or your password.
+- **Player.** Plays the audio of a YouTube video, playlist or live stream from the menu bar. Audio only.
+- **Jiggler.** Keeps your Mac and your chat status awake by nudging the pointer or tapping a harmless key now and then, each with its own switch and interval.
 - **Menu bar apps and Lusko Config.** Place Lusko tools, or other apps, as their own menu bar icons. Lusko Config is the settings page for Lusko's config file.
 - **Feedback reports.** Send a redacted problem report from inside the app. Nothing is sent unless you choose to.
 
