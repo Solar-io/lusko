@@ -16,7 +16,7 @@ struct FilerRuleDraft: Equatable, Identifiable, Sendable {
     var id: String { text + "|" + actions.map { $0.kind + ":" + $0.values.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",") }.joined(separator: ";") }
 
     /// Why a row cannot be made a rule, in words for the button's tooltip.
-    static let noFolderWords = "This file has no folder yet. Choose one with Change, then make it a rule."
+    static var noFolderWords: String { LuskoToolWords.text("This file has no folder yet. Choose one with Change, then make it a rule.") }
 
     /// Characters of the description the sentence quotes. A rule is a sentence, not a paste of the file.
     static let quotedCharacters = 110
@@ -40,7 +40,7 @@ struct FilerRuleDraft: Equatable, Identifiable, Sendable {
             shown = folder.hasPrefix("~/") ? String(folder.dropFirst(2)) : folder
         }
         let what = quoted(row)
-        return FilerRuleDraft(text: "Files like \u{201C}\(what)\u{201D} go in \(shown).", actions: [FilerRuleAction(kind: FilerFileAction.id, values: values)])
+        return FilerRuleDraft(text: String(format: LuskoToolWords.text("Files like \u{201C}%@\u{201D} go in %@."), "\(what)", "\(shown)"), actions: [FilerRuleAction(kind: FilerFileAction.id, values: values)])
     }
 
     /// The first sentence of the description (or the file's own name when it has none), short, with nothing in it that could close the quote.

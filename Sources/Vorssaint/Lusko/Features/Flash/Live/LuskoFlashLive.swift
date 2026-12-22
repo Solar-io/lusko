@@ -367,8 +367,8 @@ final class LuskoFlashLive: ObservableObject {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
-        panel.message = "Choose the folder the backup is saved in. It must be on a different drive from the one being backed up."
+        panel.prompt = LuskoToolWords.text("Choose")
+        panel.message = LuskoToolWords.text("Choose the folder the backup is saved in. It must be on a different drive from the one being backed up.")
         if let folder = backup.snapshot.folder { panel.directoryURL = URL(fileURLWithPath: folder) }
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url {
@@ -383,7 +383,7 @@ final class LuskoFlashLive: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = "Choose an uncompressed disk image (.img, .raw, .dd, .bin or .dump)."
+        panel.message = LuskoToolWords.text("Choose an uncompressed disk image (.img, .raw, .dd, .bin or .dump).")
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url { tool.chooseInput(path: url.path) } else if tool.snapshot.inputPath == nil { tool.close() }
     }
@@ -411,7 +411,7 @@ final class LuskoFlashLogWindow {
         let host = NSHostingView(rootView: LuskoFlashLogPanel())
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 460),
                          styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        w.title = "Flash Log"
+        w.title = LuskoToolWords.text("Flash Log")
         w.contentView = host
         w.isReleasedWhenClosed = false
         w.center()
@@ -494,15 +494,15 @@ enum LuskoFlashQuitPrompt {
         if case .confirm(let text) = FlashQuitGate.decide(isWriting: coordinator.isWriting) {
             message = text
         } else if backingUp {
-            message = "Quitting stops the backup. The drive is unchanged."
+            message = LuskoToolWords.text("Quitting stops the backup. The drive is unchanged.")
         } else {
             return false
         }
         let alert = NSAlert()
         alert.alertStyle = .critical
-        alert.messageText = backingUp && !coordinator.isWriting ? "A drive is being backed up" : LuskoFlashStrings.quitTitle
+        alert.messageText = backingUp && !coordinator.isWriting ? LuskoToolWords.text("A drive is being backed up") : LuskoFlashStrings.quitTitle
         alert.informativeText = message
-        alert.addButton(withTitle: backingUp && !coordinator.isWriting ? "Keep Backing Up" : LuskoFlashStrings.quitKeep)
+        alert.addButton(withTitle: backingUp && !coordinator.isWriting ? LuskoToolWords.text("Keep Backing Up") : LuskoFlashStrings.quitKeep)
         alert.addButton(withTitle: LuskoFlashStrings.quitAnyway)
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertFirstButtonReturn { return true }

@@ -11,14 +11,14 @@ import Foundation
 
 @MainActor
 extension FilerService {
-    private static func files(_ count: Int) -> String { "\(count.formatted()) file\(count == 1 ? "" : "s")" }
+    private static func files(_ count: Int) -> String { FilerBenchLook.plural(count, "file") }
 
     /// Move to Trash: the Ready for Trash rows a person clicked. Each is judged again from the file as it is now, and a row that cannot go says why on its own row.
     func moveToTrash(proposalIDs ids: [Int64]) {
         guard let store, !applyBusy else { return }
         actionNotice = nil
         let settings = FilerTrashSettings(config.whenNothingFits)
-        let approval = FilerPersonCommands.approval(what: "Moved \(Self.files(ids.count)) to the Trash")
+        let approval = FilerPersonCommands.approval(what: String(format: LuskoToolWords.text("Moved %@ to the Trash"), "\(Self.files(ids.count))"))
         var items: [FilerApplyItem] = []
         var byFile: [Int64: Int64] = [:]
         for id in ids {
@@ -30,9 +30,9 @@ extension FilerService {
                 if why.text == FilerTrashBuilder.touched { store.returnToLook(id: id, why: why.text) } else { store.setProposalProblem(id: id, words: why.text) }
             }
         }
-        guard !items.isEmpty else { proposalsChanged(); actionNotice = "Nothing was moved to the Trash."; return }
+        guard !items.isEmpty else { proposalsChanged(); actionNotice = LuskoToolWords.text("Nothing was moved to the Trash."); return }
         applyBusy = true
-        let title = "Moved \(Self.files(items.count)) to the Trash"
+        let title = String(format: LuskoToolWords.text("Moved %@ to the Trash"), "\(Self.files(items.count))")
         Task.detached(priority: .userInitiated) {
             let result = FilerApplier(store: store).trash(items, approval: approval, title: title, source: "inbox")
             await MainActor.run { [weak self] in
@@ -40,7 +40,7 @@ extension FilerService {
                 self.applyBusy = false
                 for fileID in result.moved { try? store.closeProposal(fileID: fileID, state: "moved") }
                 for (fileID, why) in result.refused.merging(result.failed, uniquingKeysWith: { first, _ in first }) { if let proposal = byFile[fileID] { store.setProposalProblem(id: proposal, words: why) } }
-                var text = result.moved.isEmpty ? "Nothing was moved to the Trash." : "Moved \(Self.files(result.moved.count)) to the Trash. History can put \(result.moved.count == 1 ? "it" : "them") back."
+                var text = result.moved.isEmpty ? LuskoToolWords.text("Nothing was moved to the Trash.") : String(format: result.moved.count == 1 ? LuskoToolWords.text("Moved %@ to the Trash. History can put it back.") : LuskoToolWords.text("Moved %@ to the Trash. History can put them back."), Self.files(result.moved.count))
                 if let reason = result.refused.merging(result.failed, uniquingKeysWith: { first, _ in first }).values.first { text += " \(reason)" }
                 self.actionNotice = text
                 self.proposalsChanged()

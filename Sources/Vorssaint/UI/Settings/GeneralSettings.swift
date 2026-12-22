@@ -157,6 +157,7 @@ struct GeneralSettings: View {
                 }
             }
         }
+        .settingsSectionAnchor(.luskoReport, cornerRadius: 16)  // LUSKO: where the search result for it lands
     }
 
     // Reads come with every visit and activation, so they update the switch

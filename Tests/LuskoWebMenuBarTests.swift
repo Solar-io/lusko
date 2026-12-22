@@ -16,7 +16,11 @@ enum LuskoWebMenuBarTests {
         iconFallback(suite)
         clickRouting(suite)
         menuModel(suite)
+        iconChoice(suite)
         panelPlacement(suite)
+        panelSizes(suite)
+        keepOnTop(suite)
+        pinnedPanels(suite)
         urlEntry(suite)
         MainActor.assumeIsolated { itemSet(suite) }
     }
@@ -109,6 +113,168 @@ enum LuskoWebMenuBarTests {
                      "no screens at all still yields a sized frame")
     }
 
+    // MARK: Panel sizes (solar.io, 2026-12-21)
+
+    private static func panelSizes(_ suite: TestSuite) {
+        typealias S = LuskoWebPanelSize
+        suite.expect(S.allCases == [.compact, .medium, .large, .wide], "four sizes, smallest first: \(S.allCases)")
+        suite.expect(S.compact.size == CGSize(width: 420, height: 640)
+                        && S.medium.size == CGSize(width: 800, height: 600)
+                        && S.large.size == CGSize(width: 1024, height: 768)
+                        && S.wide.size == CGSize(width: 1280, height: 800),
+                     "the presets are 420x640, 800x600, 1024x768 and 1280x800")
+        suite.expect(S.default == .compact, "a site with no size gets Compact, the nearest to the old 440x600 panel")
+
+        let icon = CGRect(x: 700, y: 880, width: 30, height: 24)
+        func frame(_ size: S, on screen: P.Screen) -> CGRect {
+            P.frame(icon: icon, screens: [screen], size: size.size)
+        }
+
+        // 1440x900 (24 pt menu bar, visible to y=876): every preset fits at its own size, top edge 4 pt under the bar.
+        let main = mainScreen
+        suite.expect(frame(.compact, on: main) == CGRect(x: 505, y: 232, width: 420, height: 640),
+                     "Compact on 1440x900: \(frame(.compact, on: main))")
+        suite.expect(frame(.medium, on: main) == CGRect(x: 315, y: 272, width: 800, height: 600),
+                     "Medium on 1440x900: \(frame(.medium, on: main))")
+        suite.expect(frame(.large, on: main) == CGRect(x: 203, y: 104, width: 1024, height: 768),
+                     "Large on 1440x900: \(frame(.large, on: main))")
+        // Wide, centred on an icon at x 715, would start at 75 and end at 1355: inside, so it stays centred.
+        suite.expect(frame(.wide, on: main) == CGRect(x: 75, y: 72, width: 1280, height: 800),
+                     "Wide on 1440x900: \(frame(.wide, on: main))")
+
+        // 1280x800 (visible 1280x775): Wide is cut to the screen's width and to the room under the menu bar.
+        let laptop = P.Screen(frame: CGRect(x: 0, y: 0, width: 1280, height: 800),
+                              visibleFrame: CGRect(x: 0, y: 0, width: 1280, height: 775))
+        let wideOnLaptop = frame(.wide, on: laptop)
+        suite.expect(wideOnLaptop == CGRect(x: 0, y: 0, width: 1280, height: 771),
+                     "Wide on 1280x800 shrinks to 1280x771: \(wideOnLaptop)")
+        suite.expect(laptop.visibleFrame.contains(wideOnLaptop), "and stays on the screen")
+        suite.expect(frame(.large, on: laptop).size == CGSize(width: 1024, height: 768),
+                     "Large still fits 1280x800 whole: \(frame(.large, on: laptop))")
+
+        // 1024x768, the test VM's screen (visible 1024x743): Large and Wide both become the whole visible width and the
+        // room under the bar; Medium and Compact are untouched.
+        let small = P.Screen(frame: CGRect(x: 0, y: 0, width: 1024, height: 768),
+                             visibleFrame: CGRect(x: 0, y: 0, width: 1024, height: 743))
+        for size in [S.large, .wide] {
+            let placed = P.frame(icon: CGRect(x: 600, y: 745, width: 30, height: 22), screens: [small], size: size.size)
+            suite.expect(placed == CGRect(x: 0, y: 0, width: 1024, height: 739),
+                         "\(size) on 1024x768 shrinks to 1024x739: \(placed)")
+            suite.expect(small.visibleFrame.contains(placed), "\(size) stays on the 1024x768 screen")
+        }
+        let mediumSmall = P.frame(icon: CGRect(x: 600, y: 745, width: 30, height: 22), screens: [small],
+                                  size: S.medium.size)
+        suite.expect(mediumSmall.size == CGSize(width: 800, height: 600) && small.visibleFrame.contains(mediumSmall),
+                     "Medium fits 1024x768 whole: \(mediumSmall)")
+    }
+
+    // MARK: Keep on top (solar.io, 2026-12-21)
+
+    private static func keepOnTop(_ suite: TestSuite) {
+        typealias M = LuskoWebMenuBarModel
+        // Clicking away: an unpinned panel closes, a pinned one stays.
+        suite.expect(M.closesWithoutKey(isPinned: false, hasSheet: false, isHeld: false),
+                     "unpinned, a panel closes when you click away")
+        suite.expect(!M.closesWithoutKey(isPinned: true, hasSheet: false, isHeld: false),
+                     "pinned, it stays when you click away")
+        suite.expect(!M.closesWithoutKey(isPinned: false, hasSheet: true, isHeld: false)
+                        && !M.closesWithoutKey(isPinned: false, hasSheet: false, isHeld: true),
+                     "a sign-in sheet or a held panel still stays, as before")
+
+        // Its layer: a drop-down unpinned, floating above other apps' windows when pinned.
+        suite.expect(M.layer(isPinned: false) == .dropDown && M.layer(isPinned: true) == .floating,
+                     "pinned floats; unpinned is a drop-down")
+
+        // The icon click: a pinned panel that is showing closes, even while another app has the keyboard.
+        suite.expect(M.panelState(isVisible: true, isKey: false, isPinned: true) == .front,
+                     "a pinned panel without the keyboard counts as in front")
+        suite.expect(M.route(.left, panel: M.panelState(isVisible: true, isKey: false, isPinned: true)) == .hide,
+                     "so a click on its icon hides it")
+        suite.expect(M.panelState(isVisible: true, isKey: false, isPinned: false) == .behind
+                        && M.panelState(isVisible: true, isKey: true, isPinned: false) == .front
+                        && M.panelState(isVisible: false, isKey: false, isPinned: true) == .closed,
+                     "unpinned panels keep today's states; a hidden panel is closed whatever its pin")
+    }
+
+    // MARK: Pinned panels: dragging and reopening at launch
+
+    private static func pinnedPanels(_ suite: TestSuite) {
+        typealias M = LuskoWebMenuBarModel
+        let main = mainScreen   // 1440x900, visible 0,0 to 1440x876
+        let icon = CGRect(x: 700, y: 880, width: 30, height: 24)
+        let medium = LuskoWebPanelSize.medium.size
+        let anchored = P.frame(icon: icon, screens: [main], size: medium)
+
+        // Dragged: a pinned panel opens where it was left, top-left on the saved point.
+        let high = P.pinnedFrame(savedTopLeft: CGPoint(x: 300, y: 860), icon: icon, screens: [main], size: medium)
+        suite.expect(high == CGRect(x: 300, y: 260, width: 800, height: 600),
+                     "a saved spot with room keeps the whole size, top edge on the saved y: \(high)")
+        let low = P.pinnedFrame(savedTopLeft: CGPoint(x: 100, y: 500), icon: icon, screens: [main], size: medium)
+        suite.expect(low == CGRect(x: 100, y: 0, width: 800, height: 500),
+                     "near the bottom the height shrinks to the room left: \(low)")
+        suite.expect(P.pinnedFrame(savedTopLeft: nil, icon: icon, screens: [main], size: medium) == anchored,
+                     "no saved position: the default anchored frame")
+
+        // Off-screen positions fall back to the default, which is inside the visible frame.
+        for (name, point) in [("far right", CGPoint(x: 5000, y: 700)), ("far left", CGPoint(x: -4000, y: 700)),
+                              ("above the menu bar", CGPoint(x: 300, y: 2000)),
+                              ("below the screen", CGPoint(x: 300, y: -50)),
+                              ("hanging off the right edge", CGPoint(x: 1300, y: 700)),
+                              ("top bar under the menu bar", CGPoint(x: 300, y: 890))] {
+            let placed = P.pinnedFrame(savedTopLeft: point, icon: icon, screens: [main], size: medium)
+            suite.expect(placed == anchored && main.visibleFrame.contains(placed),
+                         "\(name): back to the default, inside the visible frame: \(placed)")
+        }
+        let nan = P.pinnedFrame(savedTopLeft: CGPoint(x: Double.nan, y: 700), icon: icon, screens: [main], size: medium)
+        suite.expect(nan == anchored, "a non-finite position is ignored")
+
+        // A second screen unplugged: a position that was on it falls back; while it is attached it stays.
+        let second = P.Screen(frame: CGRect(x: 1440, y: 0, width: 1920, height: 1080),
+                              visibleFrame: CGRect(x: 1440, y: 0, width: 1920, height: 1056))
+        let onSecond = P.pinnedFrame(savedTopLeft: CGPoint(x: 1600, y: 900), icon: icon,
+                                     screens: [main, second], size: medium)
+        suite.expect(onSecond == CGRect(x: 1600, y: 300, width: 800, height: 600),
+                     "on the second screen while it is attached: kept: \(onSecond)")
+        let gone = P.pinnedFrame(savedTopLeft: CGPoint(x: 1600, y: 900), icon: icon, screens: [main], size: medium)
+        suite.expect(gone == anchored, "the same position once that screen is gone: default on the main screen: \(gone)")
+        let tiny = P.Screen(frame: CGRect(x: 0, y: 0, width: 700, height: 500),
+                            visibleFrame: CGRect(x: 0, y: 0, width: 700, height: 476))
+        let shrunk = P.pinnedFrame(savedTopLeft: CGPoint(x: 0, y: 400), icon: nil, screens: [tiny], size: medium)
+        suite.expect(shrunk == CGRect(x: 0, y: 0, width: 700, height: 400),
+                     "wider than its screen: shrunk to the width, top kept: \(shrunk)")
+
+        // The record decides which rule applies: an unpinned panel ignores a saved position.
+        func site(_ id: String, pinned: Bool, open: Bool, at point: LuskoWebPanelPoint? = nil) -> LuskoWebAppRecord {
+            LuskoWebAppRecord(id: id, displayName: id,
+                              environments: [LuskoWebEnvironment(id: "d", name: "D",
+                                                                 url: URL(string: "https://\(id).example")!)],
+                              panelSize: .medium, keepOnTop: pinned, panelTopLeft: point, panelOpen: open)
+        }
+        let spot = LuskoWebPanelPoint(x: 300, y: 860)
+        suite.expect(M.openFrame(for: site("web.a", pinned: true, open: true, at: spot), icon: icon, screens: [main])
+                        == CGRect(x: 300, y: 260, width: 800, height: 600),
+                     "pinned: opens at the saved position")
+        suite.expect(M.openFrame(for: site("web.a", pinned: false, open: true, at: spot), icon: icon, screens: [main])
+                        == anchored,
+                     "unpinned: anchored under its icon as before, whatever is saved")
+        let offScreen = LuskoWebPanelPoint(x: 9000, y: 9000)
+        suite.expect(M.openFrame(for: site("web.a", pinned: true, open: true, at: offScreen), icon: icon, screens: [main])
+                        == anchored,
+                     "pinned with an off-screen position: the default anchored frame")
+
+        // Reopen at launch: pinned and open only.
+        let all = [site("web.a", pinned: true, open: true), site("web.b", pinned: true, open: false),
+                   site("web.c", pinned: false, open: true), site("web.d", pinned: false, open: false),
+                   site("web.e", pinned: true, open: true)]
+        suite.expect(M.reopenAtLaunch(all) == ["web.a", "web.e"],
+                     "only pinned-and-open sites reopen, in file order: \(M.reopenAtLaunch(all))")
+        suite.expect(M.reopenAtLaunch([]).isEmpty, "no sites, nothing to reopen")
+        suite.expect(M.reopensAtLaunch(site("web.a", pinned: true, open: true))
+                        && !M.reopensAtLaunch(site("web.a", pinned: true, open: false))
+                        && !M.reopensAtLaunch(site("web.a", pinned: false, open: true)),
+                     "reopen needs both the pin and the open flag")
+    }
+
     // MARK: URL entry
 
     private static func urlEntry(_ suite: TestSuite) {
@@ -133,7 +299,7 @@ enum LuskoWebMenuBarTests {
         let json = Data(#"{"id":"yt","name":"YT","url":"youtube.com"}"#.utf8)
         let env = try? JSONDecoder().decode(LuskoWebEnvironment.self, from: json)
         suite.expect(env?.url.absoluteString == "https://youtube.com", "decoded url is normalized")
-        suite.expect(env?.allowedHosts == ["youtube.com"],
+        suite.expect(env?.allowedHosts == ["*.youtube.com"],
                      "allowedHosts derive from the normalized url: \(String(describing: env?.allowedHosts))")
         let rec = LuskoWebAppRecord(id: "web.yt", displayName: "YT",
                                     environments: env.map { [$0] } ?? [])
@@ -177,39 +343,61 @@ enum LuskoWebMenuBarTests {
                      "an empty symbol falls back even if the validator accepts everything")
     }
 
+    /// WEB-PORTAL-REDESIGN §0: a site opens only in the panel under its icon. Left click toggles it; right click and
+    /// Control-click show the menu whatever the panel is doing.
     private static func clickRouting(_ suite: TestSuite) {
         typealias M = LuskoWebMenuBarModel
-        suite.expect(M.route(.left, windowIsOpen: false) == .togglePopover,
-                     "left click toggles the popover")
-        suite.expect(M.route(.left, windowIsOpen: true) == .focusWindow,
-                     "left click with the window open focuses the window")
-        suite.expect(M.route(.right, windowIsOpen: false) == .showMenu, "right click shows the menu")
-        suite.expect(M.route(.controlLeft, windowIsOpen: false) == .showMenu,
-                     "control-click shows the menu")
-        suite.expect(M.route(.right, windowIsOpen: true) == .showMenu,
-                     "right click shows the menu even with the window open")
+        suite.expect(M.route(.left, panel: .closed) == .open, "left click with no panel opens it")
+        suite.expect(M.route(.left, panel: .behind) == .bringForward, "left click on a panel behind brings it forward")
+        suite.expect(M.route(.left, panel: .front) == .hide, "left click on the panel in front hides it")
+        for state in [M.PanelState.closed, .behind, .front] {
+            suite.expect(M.route(.right, panel: state) == .showMenu, "right click shows the menu (\(state))")
+            suite.expect(M.route(.controlLeft, panel: state) == .showMenu, "control-click shows the menu (\(state))")
+        }
     }
 
+    /// §6.7: Open, Reload, Open in Browser, the Address submenu only for 2+ addresses, then Edit in Settings.
+    /// No "Open in Window" and no "Quit".
     private static func menuModel(_ suite: TestSuite) {
         typealias M = LuskoWebMenuBarModel
         let single = M.menu(for: record(environments: 1), selectedEnvironmentID: "work")
-        suite.expect(single == [.reload, .openInWindow, .openInDefaultBrowser, .separator, .quit],
-                     "one environment: no environment submenu: got \(single)")
+        suite.expect(single == [.open, .reload, .openInBrowser, .separator, .editInSettings],
+                     "one address: no submenu: got \(single)")
         let multi = M.menu(for: record(environments: 3), selectedEnvironmentID: "home")
-        suite.expect(multi == [.reload, .openInWindow,
+        suite.expect(multi == [.open, .reload, .openInBrowser,
                                .environments([
                                    .init(id: "work", name: "Work", isSelected: false),
                                    .init(id: "home", name: "Home", isSelected: true),
                                    .init(id: "lab", name: "Lab", isSelected: false)]),
-                               .openInDefaultBrowser, .separator, .quit],
-                     "several environments: submenu marks the selected one: got \(multi)")
-        suite.expect(M.MenuEntry.reload.title == "Reload"
-                        && M.MenuEntry.openInWindow.title == "Open in Window"
-                        && M.MenuEntry.openInDefaultBrowser.title == "Open in Default Browser"
-                        && M.MenuEntry.quit.title == "Quit Lusko"
-                        && M.MenuEntry.separator.title == nil,
-                     "menu titles")
+                               .separator, .editInSettings],
+                     "several addresses: the submenu marks the selected one: got \(multi)")
+        suite.expect(M.MenuEntry.open.title(siteName: "ABC") == "Open ABC"
+                        && M.MenuEntry.reload.title(siteName: "ABC") == "Reload"
+                        && M.MenuEntry.openInBrowser.title(siteName: "ABC") == "Open in Browser"
+                        && M.MenuEntry.editInSettings.title(siteName: "ABC") == "Edit ABC in Settings…"
+                        && M.MenuEntry.separator.title(siteName: "ABC") == nil,
+                     "menu titles name the site")
     }
+
+    /// §6.4/§6.7: a config symbol wins, then the logo when there is one and the row asks for it, else a letter.
+    private static func iconChoice(_ suite: TestSuite) {
+        typealias M = LuskoWebMenuBarModel
+        var site = record(environments: 1)
+        site.displayName = "Tally X"
+        let anySymbol: (String) -> Bool = { _ in true }
+        suite.expect(M.icon(for: site, hasLogo: true, isValidSymbol: anySymbol) == .logo, "a logo shows when there is one")
+        suite.expect(M.icon(for: site, hasLogo: false, isValidSymbol: anySymbol) == .letter("TX"),
+                     "no logo yet: the letters")
+        site.iconStyle = .letter
+        suite.expect(M.icon(for: site, hasLogo: true, isValidSymbol: anySymbol) == .letter("TX"),
+                     "Letter is used even when a logo exists")
+        site.symbolName = "note.text"
+        suite.expect(M.icon(for: site, hasLogo: true, isValidSymbol: anySymbol) == .symbol("note.text"),
+                     "a symbol named in the config file wins")
+        suite.expect(M.icon(for: site, hasLogo: true, isValidSymbol: { _ in false }) == .letter("TX"),
+                     "an unknown symbol is ignored")
+    }
+
 
     @MainActor
     private static func itemSet(_ suite: TestSuite) {

@@ -125,11 +125,11 @@ enum LuskoWebDataStores {
     /// case looks like on screen.
     static func summary(of result: SweepResult) -> String {
         if !result.failed.isEmpty {
-            return "\(result.failed.count) store(s) still in use and could not be removed"
+            return String(format: LuskoToolWords.text("%@ store(s) still in use and could not be removed"), "\(result.failed.count)")
         }
         if result.removed.isEmpty {
-            return "No unused storage. \(result.keptInUse) in use."
+            return String(format: LuskoToolWords.text("No unused storage. %@ in use."), "\(result.keptInUse)")
         }
-        return "Removed \(result.removed.count) unused store(s)."
+        return String(format: LuskoToolWords.text("Removed %@ unused store(s)."), "\(result.removed.count)")
     }
 }

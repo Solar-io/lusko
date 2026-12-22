@@ -310,6 +310,11 @@ enum LuskoUpdateTests {
                      "\(name): no TeamIdentifier line fails")
         suite.expect(!LuskoUpdateSupport.teamIDMatches(codesignOutput: good + "TeamIdentifier=ABCDE12345\n"),
                      "\(name): two conflicting TeamIdentifier lines fail")
+        suite.expect(LuskoUpdateSupport.notarizationTool == "/usr/bin/codesign",
+                     "\(name): the notarization check uses a tool every Mac has, not xcrun")
+        suite.expect(LuskoUpdateSupport.notarizationArguments(appPath: "/x/Lusko.app")
+                        == ["--verify", "--check-notarization", "-R=notarized", "/x/Lusko.app"],
+                     "\(name): codesign is asked to require notarization")
         guard case let .success(feed) = parse([:]) else { suite.expect(false, "\(name): fixture feed"); return }
         let info: [String: Any] = ["CFBundleIdentifier": "cloud.noet.lusko", "CFBundleVersion": "1234"]
         suite.expect(LuskoUpdateSupport.bundleMatches(infoDictionary: info, feed: feed),

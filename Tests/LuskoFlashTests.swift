@@ -9,7 +9,7 @@ import Foundation
 enum LuskoFlashTests {
     /// How many named cases the suite must run. A runner that silently skips a group (or a
     /// refactor that drops one) fails here instead of reporting a smaller green.
-    static let expectedCases = 285  // +1 legacy .mixer.json sidecar,  +1 FlashSync fallback, +4 the Flash window
+    static let expectedCases = 287  // +1 legacy .mixer.json sidecar,  +1 FlashSync fallback, +4 the Flash window, +2 disk images apart from drives
 
     static func run(_ suite: TestSuite) {
         var total = 0

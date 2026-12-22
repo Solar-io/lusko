@@ -70,6 +70,30 @@ enum LuskoWebPanelPlacement {
         return CGRect(x: x, y: visible.maxY - topGap - height, width: width, height: height)
     }
 
+    /// Height of the panel's top bar, the part a pinned panel is dragged by. It has to stay on a screen.
+    static let barHeight: CGFloat = 38
+
+    /// Where a PINNED panel goes: where the user left it (`savedTopLeft`) when its top bar is still wholly on a
+    /// screen, otherwise where an unpinned panel would go (`frame(icon:screens:size:)`), which is always inside the
+    /// visible frame. The size is the wanted size, shrunk to that screen's visible frame; the top edge stays put, so a
+    /// new size grows the panel downwards.
+    static func pinnedFrame(savedTopLeft: CGPoint?, icon: CGRect?, screens: [Screen],
+                            size: CGSize = preferredSize) -> CGRect {
+        let fallback = frame(icon: icon, screens: screens, size: size)
+        guard let saved = savedTopLeft, saved.x.isFinite, saved.y.isFinite, size.width > 0 else { return fallback }
+        let usable = screens.filter { !$0.visibleFrame.isEmpty && Self.isFinite($0.visibleFrame) }
+        for screen in usable {
+            let visible = screen.visibleFrame
+            let width = min(size.width, visible.width)
+            let bar = CGRect(x: saved.x, y: saved.y - barHeight, width: width, height: barHeight)
+            guard visible.contains(bar) else { continue }
+            let room = max(0, saved.y - visible.minY)
+            let height = max(min(size.height, room), min(minHeight, room))
+            return CGRect(x: saved.x, y: saved.y - height, width: width, height: height)
+        }
+        return fallback
+    }
+
     private static func isFinite(_ r: CGRect) -> Bool {
         r.origin.x.isFinite && r.origin.y.isFinite && r.size.width.isFinite && r.size.height.isFinite
     }

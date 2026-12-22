@@ -128,18 +128,18 @@ final class FilerSyncAuth: @unchecked Sendable {
 
     /// Signs in. `open` shows the page and returns the callback address; the app gives it an `ASWebAuthenticationSession`. Only a click in settings calls this.
     func signIn(open: (URL) async throws -> URL) async throws -> FilerSyncAccount {
-        if let problem = LuskoAIEndpoints.baseURLProblem(signInURL) { throw FilerSyncFailure.refused("the sign-in address cannot be used. \(problem)") }
+        if let problem = LuskoAIEndpoints.baseURLProblem(signInURL) { throw FilerSyncFailure.refused(String(format: LuskoToolWords.text("the sign-in address cannot be used. %@"), problem)) }
         let verifier = Self.newVerifier()
         guard let url = authorizeURL(verifier: verifier) else { throw FilerSyncFailure.refused("the sign-in address is not valid") }
         let callback: URL
         do { callback = try await open(url) } catch let failure as FilerSyncFailure { throw failure } catch {
             // The sheet's own reason (cancelled, no window, ...), so a failed sign-in can be told apart from the sync server saying no.
             let made = error as NSError
-            throw FilerSyncFailure(kind: .refused, words: "The sign-in did not finish: \(made.localizedDescription) (\(made.domain) \(made.code))")
+            throw FilerSyncFailure(kind: .refused, words: String(format: LuskoToolWords.text("The sign-in did not finish: %@ (%@ %d)"), made.localizedDescription, made.domain, made.code))
         }
         let parsed = Self.parseCallback(callback)
         guard let code = parsed.code else {
-            throw FilerSyncFailure.refused(parsed.error?.isEmpty == false ? "sign-in failed: \(parsed.error ?? "")" : "the sign-in came back without a code")
+            throw FilerSyncFailure.refused(parsed.error?.isEmpty == false ? String(format: LuskoToolWords.text("sign-in failed: %@"), parsed.error ?? "") : "the sign-in came back without a code")
         }
         let (data, response) = try await post("/auth/v1/token", query: "grant_type=pkce", body: .object(["auth_code": .string(code), "code_verifier": .string(verifier)]), bearer: nil)
         guard (200..<300).contains(response.statusCode) else { throw Self.statusFailure(response.statusCode, data: data) }
@@ -198,7 +198,7 @@ final class FilerSyncAuth: @unchecked Sendable {
     // MARK: HTTP
 
     private func post(_ path: String, query: String, body: LuskoJSONValue?, bearer: String?) async throws -> (Data, HTTPURLResponse) {
-        if let problem = LuskoAIEndpoints.baseURLProblem(signInURL) { throw FilerSyncFailure.refused("the sign-in address cannot be used. \(problem)") }
+        if let problem = LuskoAIEndpoints.baseURLProblem(signInURL) { throw FilerSyncFailure.refused(String(format: LuskoToolWords.text("the sign-in address cannot be used. %@"), problem)) }
         guard let url = URL(string: signInURL.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path + "?" + query) else {
             throw FilerSyncFailure.refused("the sign-in address is not valid")
         }
@@ -213,11 +213,11 @@ final class FilerSyncAuth: @unchecked Sendable {
 
     /// A refusal from the sign-in service, in our own words. A dead grant is `signInExpired`; a 5xx or 429 is a service that did not answer.
     static func statusFailure(_ status: Int, data: Data) -> FilerSyncFailure {
-        if status == 429 || status >= 500 { return .unreachable("sign-in service, HTTP \(status)") }
+        if status == 429 || status >= 500 { return .unreachable(String(format: LuskoToolWords.text("sign-in service, HTTP %d"), status)) }
         let object = (try? JSONDecoder().decode(LuskoJSONValue.self, from: data))?.objectValue ?? [:]
         let names = ["error", "error_code", "code", "msg"].compactMap { object[$0]?.stringValue }
         if names.contains(where: { deadGrants.contains($0) }) { return .signInExpired }
-        return .refused("the sign-in service said no (HTTP \(status))")
+        return .refused(String(format: LuskoToolWords.text("the sign-in service said no (HTTP %d)"), status))
     }
 
     static func session(from data: Data, previous: FilerSyncSession?, now: Date) -> FilerSyncSession? {

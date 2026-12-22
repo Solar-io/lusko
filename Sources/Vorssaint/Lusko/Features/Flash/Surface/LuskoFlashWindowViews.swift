@@ -156,9 +156,9 @@ struct LuskoFlashWindowView: View {
 
     @ViewBuilder private var imageSlot: some View {
         if state.kind == .clone {
-            FlashSlot(number: 1, title: "Drive to copy", reached: true,
-                      change: state.step == .image ? (title: "Back", action: actions.changeImage)
-                                                   : (title: "Change", action: actions.beginClone)) {
+            FlashSlot(number: 1, title: LuskoToolWords.text("Drive to copy"), reached: true,
+                      change: state.step == .image ? (title: LuskoToolWords.text("Back"), action: actions.changeImage)
+                                                   : (title: LuskoToolWords.text("Change"), action: actions.beginClone)) {
                 if state.step == .image {
                     LuskoFlashCloneSourceList(state: state, actions: actions, compact: true)
                 } else if let source = state.cloneSource {
@@ -166,7 +166,7 @@ struct LuskoFlashWindowView: View {
                 }
             }
         } else if state.step == .image {
-            FlashSlot(number: 1, title: isRestore ? "Backup" : "Image", reached: true) {
+            FlashSlot(number: 1, title: isRestore ? LuskoToolWords.text("Backup") : LuskoToolWords.text("Image"), reached: true) {
                 switch state.imageStatus {
                 case .reading(let bytes):
                     readingView(bytes: bytes)
@@ -176,8 +176,8 @@ struct LuskoFlashWindowView: View {
                 default:
                     if case .failed(let why) = state.imageStatus {
                         FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking,
-                                                           title: isRestore ? "This backup cannot be used"
-                                                               : (screen.url.open ? "The download did not work" : "This image cannot be used"),
+                                                           title: isRestore ? LuskoToolWords.text("This backup cannot be used")
+                                                               : (screen.url.open ? LuskoToolWords.text("The download did not work") : LuskoToolWords.text("This image cannot be used")),
                                                            detail: why))
                     }
                     if isRestore {
@@ -190,8 +190,8 @@ struct LuskoFlashWindowView: View {
                 }
             }
         } else {
-            FlashSlot(number: 1, title: isRestore ? "Backup" : "Image", reached: true,
-                      change: (title: "Change", action: actions.changeImage)) {
+            FlashSlot(number: 1, title: isRestore ? LuskoToolWords.text("Backup") : LuskoToolWords.text("Image"), reached: true,
+                      change: (title: LuskoToolWords.text("Change"), action: actions.changeImage)) {
                 if let image = state.image { imageSummary(image) }
             }
         }
@@ -202,7 +202,7 @@ struct LuskoFlashWindowView: View {
             ProgressView().controlSize(.small)
             Text(isRestore ? LuskoFlashStrings.readingBackup : LuskoFlashStrings.readingImage)
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(LuskoTheme.ink)
-            Text(bytes > 0 ? "\(FlashFormat.bytes(bytes)) read"
+            Text(bytes > 0 ? String(format: LuskoToolWords.text("%@ read"), FlashFormat.bytes(bytes))
                            : (isRestore ? LuskoFlashStrings.readingBackupDetail : LuskoFlashStrings.readingImageDetail))
                 .font(.system(size: 12)).foregroundStyle(LuskoTheme.muted).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
@@ -232,7 +232,7 @@ struct LuskoFlashWindowView: View {
             }
             Spacer(minLength: 0)
             if image.notices.isEmpty {
-                Text("Flash read the whole image before offering a drive.")
+                Text(LuskoToolWords.text("Flash read the whole image before offering a drive."))
                     .font(.system(size: 12)).foregroundStyle(LuskoTheme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -248,7 +248,7 @@ struct LuskoFlashWindowView: View {
                 Text(source.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(LuskoTheme.ink)
                 Text(FlashDriveMeta.line(source)).font(.system(size: 12.5)).foregroundStyle(LuskoTheme.muted)
             }
-            FlashTag(text: "Read, not changed", color: LuskoTheme.ok)
+            FlashTag(text: LuskoToolWords.text("Read, not changed"), color: LuskoTheme.ok)
             Spacer(minLength: 0)
         }
     }
@@ -259,11 +259,11 @@ struct LuskoFlashWindowView: View {
 
     @ViewBuilder private var driveSlot: some View {
         let count = state.selectedDrives.count
-        FlashSlot(number: 2, title: count > 1 ? "Drives · \(count) chosen" : "Drive", reached: driveReached,
+        FlashSlot(number: 2, title: count > 1 ? String(format: LuskoToolWords.text("Drives · %d chosen"), count) : LuskoToolWords.text("Drive"), reached: driveReached,
                   trailing: driveReached ? AnyView(refreshButton) : nil) {
             if !driveReached {
-                Text(state.kind == .clone ? "Choose the drive to copy first. Then the drives it can be copied onto appear here."
-                                          : "Choose \(isRestore ? "a backup" : "an image") first. Then the drives you can write to appear here.")
+                Text(state.kind == .clone ? LuskoToolWords.text("Choose the drive to copy first. Then the drives it can be copied onto appear here.")
+                                          : String(format: LuskoToolWords.text("Choose %@ first. Then the drives you can write to appear here."), isRestore ? LuskoToolWords.text("a backup") : LuskoToolWords.text("an image")))
                     .font(.system(size: 12.5)).foregroundStyle(LuskoTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -271,7 +271,7 @@ struct LuskoFlashWindowView: View {
             } else {
                 if let notice = state.notice { FlashStatusLine(tone: .caution, text: notice) }
                 if let message = state.rowsMessage {
-                    FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "No drives offered", detail: message))
+                    FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("No drives offered"), detail: message))
                 } else if state.rows.isEmpty {
                     Text(LuskoFlashStrings.noDrives).font(.system(size: 12.5)).foregroundStyle(LuskoTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -308,7 +308,7 @@ struct LuskoFlashWindowView: View {
     }
 
     private var neverListedNote: some View {
-        Text("Your Mac’s own disks are never listed. Choose up to 8.")
+        Text(LuskoToolWords.text("Your Mac’s own disks are never listed. Choose up to 8."))
             .font(.system(size: 11.5)).foregroundStyle(LuskoTheme.muted)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -317,7 +317,7 @@ struct LuskoFlashWindowView: View {
 
     @ViewBuilder private var writeSlot: some View {
         let offer = state.expandOffer
-        FlashSlot(number: 3, title: state.kind == .clone ? "Copy" : (isRestore ? "Restore" : "Write"), reached: driveReached && !state.selectedDrives.isEmpty) {
+        FlashSlot(number: 3, title: state.kind == .clone ? LuskoToolWords.text("Copy") : (isRestore ? LuskoToolWords.text("Restore") : LuskoToolWords.text("Write")), reached: driveReached && !state.selectedDrives.isEmpty) {
             if driveReached, let headline = FlashWindowCopy.writeHeadline(kind: state.kind, bytes: state.payloadBytes, drives: state.selectedRows) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(headline.0)
@@ -326,11 +326,11 @@ struct LuskoFlashWindowView: View {
                 .font(.system(size: 24, weight: .light))
                 .foregroundStyle(LuskoTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                Text(state.selectedRows.count == 1 ? "Everything on it is replaced." : "Everything on each one is replaced.")
+                Text(state.selectedRows.count == 1 ? LuskoToolWords.text("Everything on it is replaced.") : LuskoToolWords.text("Everything on each one is replaced."))
                     .font(.system(size: 12)).foregroundStyle(LuskoTheme.muted)
             } else {
-                Text(driveReached ? "Choose a drive. Flash then shows exactly what it will write, and where."
-                                  : "Nothing to write yet.")
+                Text(driveReached ? LuskoToolWords.text("Choose a drive. Flash then shows exactly what it will write, and where.")
+                                  : LuskoToolWords.text("Nothing to write yet."))
                     .font(.system(size: 12.5)).foregroundStyle(LuskoTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -440,7 +440,7 @@ struct LuskoFlashTitleBar: View {
         ZStack {
             HStack(spacing: 8) {
                 LuskoAppTile(symbolName: "externaldrive.badge.plus")
-                Text("Flash").font(.system(size: 13, weight: .semibold)).foregroundStyle(LuskoTheme.ink)
+                Text(LuskoToolWords.text("Flash")).font(.system(size: 13, weight: .semibold)).foregroundStyle(LuskoTheme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button(action: actions.showLog) {
@@ -449,8 +449,8 @@ struct LuskoFlashTitleBar: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(LuskoTheme.muted)
-                .help("Show the Flash log")
-                .accessibilityLabel("Flash log")
+                .help(LuskoToolWords.text("Show the Flash log"))
+                .accessibilityLabel(LuskoToolWords.text("Flash log"))
             }
             if showsModes {
                 FlashModeSwitcher(mode: mode, locked: locked, select: actions.setMode)
@@ -497,7 +497,7 @@ struct FlashModeSwitcher: View {
         }
         .padding(2)
         .background(Capsule(style: .continuous).fill(LuskoTheme.well))
-        .help(locked ? "Finish or cancel the current job to switch." : "")
+        .help(locked ? LuskoToolWords.text("Finish or cancel the current job to switch.") : "")
         .fixedSize()
     }
 }
@@ -518,7 +518,7 @@ struct LuskoFlashProgressScreen: View {
     }
 
     private var targetText: String {
-        targetNames.count == 1 ? targetNames[0] : "\(targetNames.count) drives"
+        targetNames.count == 1 ? targetNames[0] : String(format: LuskoToolWords.text("%d drives"), targetNames.count)
     }
 
     var body: some View {
@@ -545,7 +545,7 @@ struct LuskoFlashProgressScreen: View {
                         Button(LuskoFlashStrings.skipValidation, action: actions.skipValidation)
                             .disabled(state.cancelling)
                     }
-                    Button(state.cancelling ? "Cancelling…" : LuskoFlashStrings.cancel, action: actions.cancel)
+                    Button(state.cancelling ? LuskoToolWords.text("Cancelling…") : LuskoFlashStrings.cancel, action: actions.cancel)
                         .disabled(state.cancelling || locked)
                         .accessibilityIdentifier("flash.window.cancel")
                 }
@@ -576,11 +576,11 @@ struct LuskoFlashProgressScreen: View {
                     }
                     .foregroundStyle(LuskoTheme.ink)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(FlashWindowCopy.percent(fraction)) percent")
+                    .accessibilityLabel(String(format: LuskoToolWords.text("%@ percent"), "\(FlashWindowCopy.percent(fraction))"))
                 } else {
                     HStack(spacing: 12) {
                         ProgressView().controlSize(.regular)
-                        Text(state.cancelling ? "Cancelling…" : (tracker?.statusText ?? LuskoFlashStrings.preparing))
+                        Text(state.cancelling ? LuskoToolWords.text("Cancelling…") : (tracker?.statusText ?? LuskoFlashStrings.preparing))
                             .font(.system(size: 28, weight: .light)).foregroundStyle(LuskoTheme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -599,13 +599,13 @@ struct LuskoFlashProgressScreen: View {
             if let tracker, !state.cancelling, tracker.fraction != nil {
                 HStack(alignment: .bottom, spacing: 26) {
                     if let speed = FlashFormat.speed(bytesPerSecond: tracker.bytesPerSecond) {
-                        FlashStat(label: "Speed", text: speed)
+                        FlashStat(label: LuskoToolWords.text("Speed"), text: speed)
                     }
                     if let left = FlashWindowCopy.timeLeft(seconds: tracker.etaSeconds) {
-                        FlashStat(label: "Time left", text: left)
+                        FlashStat(label: LuskoToolWords.text("Time left"), text: left)
                     }
                     if let then = FlashWindowCopy.then(tracker) {
-                        FlashStat(label: "Then", text: then.title, small: then.detail)
+                        FlashStat(label: LuskoToolWords.text("Then"), text: then.title, small: then.detail)
                     }
                 }
                 .padding(.bottom, 6)
@@ -688,7 +688,7 @@ struct FlashSpeedChart: View {
         let slots = Array(repeating: Double?.none, count: max(0, FlashSpeedHistory.capacity - history.samples.count))
             + history.samples.map { Optional($0) }
         VStack(alignment: .leading, spacing: 14) {
-            Text("Write speed, last minute").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(LuskoTheme.ink)
+            Text(LuskoToolWords.text("Write speed, last minute")).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(LuskoTheme.ink)
             // The chart takes whatever height the window leaves it, so a tall window shows a taller chart rather
             // than a gap above the footer.
             GeometryReader { geo in
@@ -719,7 +719,7 @@ struct FlashSpeedChart: View {
         .padding(.bottom, 12)
         .luskoCardBackground(radius: FlashWindowMetrics.radius)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Write speed over the last minute")
+        .accessibilityLabel(LuskoToolWords.text("Write speed over the last minute"))
     }
 
     private func gridline(_ label: String) -> some View {
@@ -769,7 +769,7 @@ struct FlashRouteStrip: View {
             step(symbol: image.restore != nil ? "arrow.counterclockwise.circle" : flashImageSymbol(image.kind),
                  title: image.name, detail: "\(FlashFormat.bytes(image.bytes)) · \(flashKindName(image.kind))")
         } else {
-            step(symbol: "opticaldisc", title: "Image", detail: "")
+            step(symbol: "opticaldisc", title: LuskoToolWords.text("Image"), detail: "")
         }
     }
 
@@ -778,9 +778,9 @@ struct FlashRouteStrip: View {
         if rows.count == 1 {
             step(symbol: flashDriveSymbol(rows[0].facts), title: rows[0].name, detail: FlashDriveMeta.line(rows[0]))
         } else if rows.count > 1 {
-            step(symbol: "externaldrive", title: "\(rows.count) drives", detail: rows.map(\.name).joined(separator: ", "))
+            step(symbol: "externaldrive", title: String(format: LuskoToolWords.text("%d drives"), rows.count), detail: rows.map(\.name).joined(separator: ", "))
         } else {
-            step(symbol: "externaldrive", title: state.activeLabel ?? "Drive", detail: "")
+            step(symbol: "externaldrive", title: state.activeLabel ?? LuskoToolWords.text("Drive"), detail: "")
         }
     }
 
@@ -823,7 +823,7 @@ enum FlashWindowMetrics {
 enum FlashDriveMeta {
     /// "31.9 GB · USB · disk9".
     static func line(_ row: FlashDriveRow) -> String {
-        let bus = row.facts.interconnect == "Secure Digital" ? "SD card" : row.facts.interconnect
+        let bus = row.facts.interconnect == "Secure Digital" ? LuskoToolWords.text("SD card") : row.facts.interconnect
         return [row.sizeText, bus.isEmpty ? nil : bus, row.facts.bsdName].compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -931,7 +931,7 @@ struct FlashDriveSlotRow: View {
             // faded control.
             card(chosen: false) { blockedBody }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(row.label), \(row.facts.bsdName), unavailable. \(row.blockingNotice?.title ?? "")")
+                .accessibilityLabel(String(format: LuskoToolWords.text("%@, %@, unavailable. %@"), row.label, row.facts.bsdName, row.blockingNotice?.title ?? ""))
         } else {
             Button(action: action) {
                 card(chosen: chosen) { chosen ? AnyView(chosenBody) : AnyView(plainBody) }
@@ -996,7 +996,7 @@ struct FlashDriveSlotRow: View {
                 Text(FlashDriveMeta.line(row)).font(.system(size: 12)).foregroundStyle(LuskoTheme.muted)
                     .lineLimit(1).truncationMode(.middle)
             }
-            FlashTag(text: "Will be erased", color: LuskoTheme.bad)
+            FlashTag(text: LuskoToolWords.text("Will be erased"), color: LuskoTheme.bad)
             Text(FlashWindowCopy.holds(row.volumes))
                 .font(.system(size: 12)).foregroundStyle(LuskoTheme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1102,11 +1102,11 @@ struct FlashDeviceResultRow: View {
     var body: some View {
         let (symbol, color, tag): (String, Color, String) = {
             switch device.state {
-            case .verified: return ("checkmark.circle.fill", LuskoFlashPalette.positive, "Validated")
-            case .written: return ("checkmark.circle", LuskoFlashPalette.positive, "Written")
-            case .notExpanded: return ("exclamationmark.triangle.fill", LuskoFlashPalette.caution, "Not grown")
-            case .failed: return ("xmark.octagon.fill", LuskoFlashPalette.critical, "Failed")
-            case .unknown: return ("questionmark.circle", LuskoTheme.muted, "No result")
+            case .verified: return ("checkmark.circle.fill", LuskoFlashPalette.positive, LuskoToolWords.text("Validated"))
+            case .written: return ("checkmark.circle", LuskoFlashPalette.positive, LuskoToolWords.text("Written"))
+            case .notExpanded: return ("exclamationmark.triangle.fill", LuskoFlashPalette.caution, LuskoToolWords.text("Not grown"))
+            case .failed: return ("xmark.octagon.fill", LuskoFlashPalette.critical, LuskoToolWords.text("Failed"))
+            case .unknown: return ("questionmark.circle", LuskoTheme.muted, LuskoToolWords.text("No result"))
             }
         }()
         FlashInset {

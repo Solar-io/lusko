@@ -41,6 +41,7 @@ final class LuskoClipService: ObservableObject {
     private lazy var window = LuskoClipPanelController(service: self)
     private var quitObserver: NSObjectProtocol?
     private var colorFormatsObserver: NSObjectProtocol?
+    private var centralAIObserver: NSObjectProtocol?
 
     private init() {}
 
@@ -101,6 +102,13 @@ final class LuskoClipService: ObservableObject {
                 self?.window.openOrganizerSettings()
             }
         }
+        // A model, key or agreement changed in Lusko settings, AI Models: show it, and drop a background run that was waiting on the old answer.
+        centralAIObserver = NotificationCenter.default.addObserver(forName: LuskoAICentralStore.didCommit, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.aiSettingsChanged()
+                self?.background?.cancel()
+            }
+        }
         // Quit: let the store queue finish what it was given. No AppDelegate edit.
         quitObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak engine] _ in
             engine?.flushCollections()
@@ -121,6 +129,8 @@ final class LuskoClipService: ObservableObject {
         quitObserver = nil
         if let colorFormatsObserver { NotificationCenter.default.removeObserver(colorFormatsObserver) }
         colorFormatsObserver = nil
+        if let centralAIObserver { NotificationCenter.default.removeObserver(centralAIObserver) }
+        centralAIObserver = nil
         phase = .stopped
         refreshStatus()
     }

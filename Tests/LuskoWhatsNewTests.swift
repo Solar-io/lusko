@@ -22,7 +22,23 @@ enum LuskoWhatsNewTests {
         suite.run("LuskoWhatsNewTests.testPriorUseEvidence") { priorUse(suite) }
         suite.run("LuskoWhatsNewTests.testRecordNeverLowers") { recordNeverLowers(suite) }
         suite.run("LuskoWhatsNewTests.testWords") { words(suite) }
+        suite.run("LuskoWhatsNewTests.testGermanWords") { germanWords(suite) }
         suite.run("LuskoWhatsNewTests.testRepoChangelogIsReadable") { repoChangelog(suite) }
+    }
+
+    private static func germanWords(_ suite: TestSuite) {
+        let name = "LuskoWhatsNewTests.testGermanWords"
+        let one = [release(3740, features: ["a", "b"], fixes: ["c"])]
+        let oneLine = LuskoWhatsNewSupport.coverage(of: one, language: .de)
+        suite.expect(oneLine == "Build 3740 · 2 neue Funktionen und 1 Fehlerbehebung", "\(name): one release, got \(oneLine)")
+        let many = [release(3740, features: ["a"], fixes: ["b"]), release(3712, features: [], fixes: ["c"])]
+        let manyLine = LuskoWhatsNewSupport.coverage(of: many, language: .de)
+        suite.expect(manyLine == "2 Builds, 3712 bis 3740 · 1 neue Funktion und 2 Fehlerbehebungen",
+                     "\(name): several releases, got \(manyLine)")
+        let running = LuskoWhatsNewSupport.runningLine(appName: "Lusko", marketingVersion: "3.4.1", build: 3745, language: .de)
+        suite.expect(running == "Lusko 3.4.1, Build 3745", "\(name): the running line, got \(running)")
+        let day = LuskoWhatsNewSupport.displayDate("2026-12-02", locale: Locale(identifier: "de_DE"))
+        suite.expect(day == "02.12.2026", "\(name): the date, got \(day ?? "nil")")
     }
 
     private static func data(_ text: String) -> Data { Data(text.utf8) }

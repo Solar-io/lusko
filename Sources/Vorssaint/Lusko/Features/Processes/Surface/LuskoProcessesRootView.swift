@@ -4,7 +4,7 @@
 // System Monitor's Processes tab (docs/lusko/PROCESSES_MODULE_PLAN.md §7, restyled to the apps card wall in
 // docs/design/apps). APP-ONLY. It sits under System Monitor's own title bar, on Lusko's window colour. Two pages:
 // Processes (how many are running, the memory split, filters, the grouped table, the inspector, and the actions for
-// the selected row in a footer) and Launch items (the read-only list of what is installed to start on its own).
+// the selected row in a footer) and Launch items (what is installed to start on its own, with turn off and remove for your own LaunchAgents).
 
 import AppKit
 import SwiftUI

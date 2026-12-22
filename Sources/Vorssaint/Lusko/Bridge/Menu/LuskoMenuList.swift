@@ -154,6 +154,8 @@ struct LuskoMenuList: View {
     @ObservedObject private var state = LuskoMenuState.shared
     @ObservedObject private var panelFocus = MenuPanelFocus.shared
     @ObservedObject private var features = FeatureRuntime.shared
+    /// The rows read `LuskoMenuStrings.current`; a new language redraws the whole menu (`.id` below).
+    @ObservedObject private var l10n = L10n.shared
     @State private var contentHeight: CGFloat = 0
     @State private var topHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
@@ -184,6 +186,7 @@ struct LuskoMenuList: View {
                 .luskoMeasureHeight($footerHeight)
                 .luskoChrome()
         }
+        .id(l10n.language)
         .padding(padding)
         .frame(width: Self.width, height: panelHeight, alignment: .top)
         .background(LuskoMenuGround(clipboard: showsClipboard))
@@ -215,7 +218,7 @@ struct LuskoMenuList: View {
 
     private var estimatedContentHeight: CGFloat {
         switch state.mode {
-        case .list: return 190 + CGFloat(state.rowIDs.count) * 31
+        case .list: return 190 + CGFloat(state.rowIDs.count + LuskoMenuWebSiteRows.sites().count) * 31
         case .section, .tool, .edit: return 320
         }
     }
@@ -235,8 +238,8 @@ struct LuskoMenuList: View {
             // The tool draws its own title and close button.
             EmptyView()
         case .edit:
-            LuskoMenuNavHeader(title: "Edit menu", back: state.back) {
-                Button("Done", action: state.back)
+            LuskoMenuNavHeader(title: LuskoMenuStrings.current.editMenu, back: state.back) {
+                Button(LuskoMenuStrings.current.done, action: state.back)
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(LuskoTheme.accentInk)
@@ -273,7 +276,7 @@ struct LuskoMenuList: View {
             // A drilled-in card keeps the compact bar, so its own content has the room.
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                LuskoMenuFooterButton(title: "Open Lusko", systemImage: "macwindow", action: openLusko)
+                LuskoMenuFooterButton(title: LuskoMenuStrings.current.openLusko, systemImage: "macwindow", action: openLusko)
                     .accessibilityIdentifier("mixer.menu.openMixer")
                 LuskoMenuIconButton(systemImage: "power", help: L10n.shared.s.panelQuit, bordered: true) {
                     NSApp.terminate(nil)
@@ -299,19 +302,20 @@ private struct LuskoMenuListFooter: View {
     @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
+        let words = LuskoMenuStrings.for(l10n.language)
         VStack(alignment: .leading, spacing: 1) {
             LuskoHairline()
                 .padding(.horizontal, 6)
                 .padding(.bottom, 4)
-            LuskoMenuCommandRow(title: "Open Lusko…", shortcut: "⌘,", action: openLusko)
+            LuskoMenuCommandRow(title: words.openLuskoMenuItem, shortcut: "⌘,", action: openLusko)
                 .keyboardShortcut(",", modifiers: .command)
                 .accessibilityIdentifier("mixer.menu.openMixer")
-            LuskoMenuCommandRow(title: "Edit this menu…") { state.go(.edit) }
+            LuskoMenuCommandRow(title: words.editThisMenu) { state.go(.edit) }
                 .accessibilityIdentifier("mixer.menu.edit")
             #if !LUSKO_NO_RCLONE
             if let progress = updater.buttonProgress {
                 HStack(spacing: 8) {
-                    Text("Updating")
+                    Text(words.updating)
                         .font(.system(size: 12.5))
                         .foregroundStyle(LuskoTheme.ink)
                     Spacer(minLength: 8)
@@ -322,7 +326,7 @@ private struct LuskoMenuListFooter: View {
                 .frame(height: 30)
                 .accessibilityElement(children: .combine)
             } else {
-                LuskoMenuCommandRow(title: "Check for updates…") { updater.updateNow() }
+                LuskoMenuCommandRow(title: words.checkForUpdates) { updater.updateNow() }
                     .accessibilityIdentifier("mixer.menu.update")
             }
             #endif
@@ -333,7 +337,7 @@ private struct LuskoMenuListFooter: View {
                 }
                 .accessibilityIdentifier("mixer.menu.feedback")
             }
-            LuskoMenuCommandRow(title: "Quit Lusko", shortcut: "⌘Q") { NSApp.terminate(nil) }
+            LuskoMenuCommandRow(title: words.quitLusko, shortcut: "⌘Q") { NSApp.terminate(nil) }
                 .keyboardShortcut("q", modifiers: .command)
                 .accessibilityIdentifier("mixer.menu.quit")
         }
@@ -405,8 +409,8 @@ private struct LuskoMenuNavHeader<Trailing: View>: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut("[", modifiers: .command)
-            .help("Back to the Lusko menu")
-            .accessibilityLabel("Back to the Lusko menu")
+            .help(LuskoMenuStrings.current.back)
+            .accessibilityLabel(LuskoMenuStrings.current.back)
             .accessibilityIdentifier("mixer.menu.back")
 
             Spacer(minLength: 4)
@@ -435,16 +439,23 @@ private struct LuskoMenuRootList: View {
 
     var body: some View {
         let rows = state.rowIDs
+        let sites = LuskoMenuWebSiteRows.sites()
         VStack(alignment: .leading, spacing: 8) {
             if state.showsMonitorCard {
                 LuskoMenuMonitorCards()
             }
-            if rows.isEmpty {
+            if !sites.isEmpty {
+                // Web Portal sites set to "In Lusko menu" (WEB-PORTAL-REDESIGN §6.8).
+                LuskoMenuWebSiteRows(sites: sites)
+            }
+            if rows.isEmpty && !sites.isEmpty {
+                EmptyView()
+            } else if rows.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(state.showsMonitorCard ? "Nothing else is in this menu." : "Nothing is in this menu.")
+                    Text(state.showsMonitorCard ? LuskoMenuStrings.current.nothingElse : LuskoMenuStrings.current.nothingAtAll)
                         .font(.system(size: 12))
                         .foregroundStyle(LuskoTheme.muted)
-                    Button("Add items…") { state.go(.edit) }
+                    Button(LuskoMenuStrings.current.addItems) { state.go(.edit) }
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(LuskoTheme.accentInk)
@@ -461,9 +472,81 @@ private struct LuskoMenuRootList: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("In this menu")
+                .accessibilityLabel(LuskoMenuStrings.current.inThisMenu)
             }
         }
+    }
+}
+
+// MARK: - Web Portal sites
+
+/// One row per Web Portal site set to "In Lusko menu": its dot (filled while its panel is open), its logo, its name,
+/// then ↗. A click does what a click on its own icon would: the site's panel, here dropping from Lusko's icon.
+private struct LuskoMenuWebSiteRows: View {
+    let sites: [LuskoWebSession]
+
+    @MainActor
+    static func sites() -> [LuskoWebSession] {
+        LuskoWebPortalService.shared.orderedSessions.filter { $0.record.menuBar == .menu }
+    }
+
+    var body: some View {
+        VStack(spacing: 1) {
+            ForEach(sites, id: \.record.id) { session in
+                LuskoMenuWebSiteRow(session: session)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(LuskoMenuStrings.current.sites)
+    }
+}
+
+private struct LuskoMenuWebSiteRow: View {
+    let session: LuskoWebSession
+    @State private var hovering = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let lit = hovering || focused
+        let isOpen = LuskoWebPanels.openRecordIDs.contains(session.record.id)
+        Button {
+            let id = session.record.id
+            appDelegate()?.closePopover()
+            LuskoWebPanels.toggle(id, anchor: nil)
+        } label: {
+            HStack(spacing: 8) {
+                LuskoMenuStatusDot(dot: isOpen ? .on : .idle, inverted: lit)
+                LuskoWebSiteLogo(session: session, size: 18)
+                Text(session.record.displayName)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(lit ? LuskoTheme.onAccent : LuskoTheme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if let unread = LuskoWebUnread.count(
+                    fromTitle: (session.controller as? LuskoWebViewController)?.pageTitle) {
+                    Text(LuskoWebUnread.badge(unread))
+                        .font(.system(size: 11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(lit ? LuskoTheme.onAccent.opacity(0.85) : LuskoTheme.muted)
+                }
+                Image(systemName: "arrow.up.forward")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(lit ? LuskoTheme.onAccent : LuskoTheme.muted)
+                    .frame(width: 10)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focused($focused)
+        .focusEffectDisabled()
+        .accessibilityIdentifier("mixer.menu.site.\(session.record.id)")
+        .accessibilityHint(LuskoMenuStrings.current.opensUnderMenuBar)
+        .padding(.horizontal, 8)
+        .frame(height: 30)
+        .background(RoundedRectangle(cornerRadius: LuskoTheme.rowRadius, style: .continuous)
+            .fill(lit ? LuskoTheme.accent : Color.clear))
+        .onHover { hovering = $0 }
     }
 }
 
@@ -493,7 +576,7 @@ private struct LuskoMenuMonitorCards: View {
                         .foregroundStyle(LuskoTheme.ink)
                     Spacer(minLength: 0)
                     HStack(spacing: 2) {
-                        Text("Open")
+                        Text(LuskoMenuStrings.current.open)
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
                     }
                     .font(.system(size: 11.5))
@@ -510,8 +593,8 @@ private struct LuskoMenuMonitorCards: View {
             .focused($openFocused)
             .focusEffectDisabled()
             .onHover { hoveringOpen = $0 }
-            .accessibilityLabel("System Monitor, \(tabs.count) tabs")
-            .accessibilityHint("Opens the monitor window")
+            .accessibilityLabel(String(format: LuskoMenuStrings.current.monitorLabelFormat, tabs.count))
+            .accessibilityHint(LuskoMenuStrings.current.monitorHint)
             .accessibilityIdentifier("mixer.menu.monitor")
 
             LazyVGrid(columns: columns, spacing: 6) {
@@ -639,7 +722,7 @@ private struct LuskoMenuMetricCard: View {
                             }
                         }
                     } else {
-                        Text("Measuring")
+                        Text(LuskoMenuStrings.current.measuring)
                             .font(.system(size: 11.5))
                             .foregroundStyle(LuskoTheme.muted)
                     }
@@ -662,11 +745,11 @@ private struct LuskoMenuMetricCard: View {
         .focusEffectDisabled()
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .help("Open the \(tab.title) tab")
+        .help(String(format: LuskoMenuStrings.current.openTabFormat, tab.title))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tab.title)
-        .accessibilityValue(readout?.spoken ?? "Measuring")
-        .accessibilityHint("Opens the \(tab.title) tab")
+        .accessibilityValue(readout?.spoken ?? LuskoMenuStrings.current.measuring)
+        .accessibilityHint(String(format: LuskoMenuStrings.current.opensTabFormat, tab.title))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("mixer.menu.monitor.\(tab.rawValue)")
     }
@@ -710,6 +793,8 @@ private struct LuskoMenuRow: View {
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(filled ? LuskoTheme.onAccent : LuskoTheme.ink)
                                 .lineLimit(1)
+                                // The detail's flexible frame would otherwise take width the name needs.
+                                .layoutPriority(1)
                             Spacer(minLength: 8)
                             if let detail = status.detail {
                                 Text(detail)
@@ -766,12 +851,13 @@ private struct LuskoMenuRow: View {
     }
 
     private func hint(_ action: LuskoMenuRowAction) -> String {
+        let words = LuskoMenuStrings.current
         switch action {
-        case .openApp: return "Opens its window"
-        case .section, .tool: return "Shows it in this menu"
-        case .perform: return "Starts it and closes the menu"
-        case .toggle: return "Turns it on or off"
-        case .settings: return "Opens its page in Lusko"
+        case .openApp: return words.hintOpensWindow
+        case .section, .tool: return words.hintShowsHere
+        case .perform: return words.hintStarts
+        case .toggle: return words.hintToggles
+        case .settings: return words.hintOpensPage
         }
     }
 
@@ -848,10 +934,11 @@ private struct LuskoMenuDownloaderLive<Content: View>: View {
     var body: some View {
         let active = service.jobs.filter { $0.state.isActive }
         let queued = service.jobs.filter { $0.state == .queued }.count
+        let words = LuskoMenuStrings.current
         var parts: [String] = []
-        if !active.isEmpty { parts.append("\(active.count) downloading") }
+        if !active.isEmpty { parts.append(String(format: words.downloadingFormat, active.count)) }
         if let fraction = Self.progress(of: active) { parts.append("\(Int((fraction * 100).rounded()))%") }
-        if queued > 0 { parts.append("\(queued) queued") }
+        if queued > 0 { parts.append(String(format: words.queuedFormat, queued)) }
         return content(LuskoMenuRowStatusValue(dot: parts.isEmpty ? .idle : .active,
                                                detail: parts.isEmpty ? nil : parts.joined(separator: " · ")))
     }
@@ -875,11 +962,13 @@ private struct LuskoMenuCloudMountLive<Content: View>: View {
     var body: some View {
         let mounted = service.snapshots.values.filter { $0.status == .mounted }.count
         let uploads = service.snapshots.values.reduce(0) { $0 + $1.pendingUploads }
+        let words = LuskoMenuStrings.current
+        let mountedText = String(format: words.mountedFormat, mounted)
         if mounted > 0, service.networkOffline {
-            return content(LuskoMenuRowStatusValue(dot: .on, detail: "\(mounted) mounted · offline"))
+            return content(LuskoMenuRowStatusValue(dot: .on, detail: "\(mountedText) · \(words.offline)"))
         }
-        let parts = [mounted == 0 ? nil : "\(mounted) mounted",
-                     uploads == 0 ? nil : "uploading \(uploads) \(uploads == 1 ? "file" : "files")"].compactMap { $0 }
+        let uploading = uploads == 1 ? words.uploadingOne : String(format: words.uploadingFormat, uploads)
+        let parts = [mounted == 0 ? nil : mountedText, uploads == 0 ? nil : uploading].compactMap { $0 }
         let dot: LuskoMenuRowDot = uploads > 0 ? .active : (mounted > 0 ? .on : .idle)
         return content(LuskoMenuRowStatusValue(dot: dot, detail: parts.isEmpty ? nil : parts.joined(separator: " · ")))
     }
@@ -891,10 +980,11 @@ private struct LuskoMenuClipboardLive<Content: View>: View {
     let content: (LuskoMenuRowStatusValue) -> Content
 
     var body: some View {
-        guard enabled else { return content(LuskoMenuRowStatusValue(dot: .idle, detail: "Off")) }
+        let words = LuskoMenuStrings.current
+        guard enabled else { return content(LuskoMenuRowStatusValue(dot: .idle, detail: words.off)) }
         let count = service.entries.count
-        return content(LuskoMenuRowStatusValue(dot: .on,
-                                               detail: count == 0 ? nil : "\(count.formatted()) \(count == 1 ? "item" : "items")"))
+        let items = count == 1 ? words.clipboardOne : String(format: words.clipboardFormat, count.formatted())
+        return content(LuskoMenuRowStatusValue(dot: .on, detail: count == 0 ? nil : items))
     }
 }
 
@@ -903,8 +993,11 @@ private struct LuskoMenuKeepAwakeLive<Content: View>: View {
     let content: (LuskoMenuRowStatusValue) -> Content
 
     var body: some View {
-        guard manager.isActive else { return content(LuskoMenuRowStatusValue(dot: .idle, detail: "Off")) }
-        let detail = manager.endDate.map { "On until \($0.formatted(date: .omitted, time: .shortened))" } ?? "On"
+        let words = LuskoMenuStrings.current
+        guard manager.isActive else { return content(LuskoMenuRowStatusValue(dot: .idle, detail: words.off)) }
+        let detail = manager.endDate.map {
+            String(format: words.onUntilFormat, $0.formatted(date: .omitted, time: .shortened))
+        } ?? words.on
         return content(LuskoMenuRowStatusValue(dot: .on, detail: detail))
     }
 }
@@ -914,7 +1007,7 @@ private struct LuskoMenuRecorderLive<Content: View>: View {
     let content: (LuskoMenuRowStatusValue) -> Content
 
     var body: some View {
-        content(recorder.isRecording ? LuskoMenuRowStatusValue(dot: .active, detail: "Recording. Click to stop")
+        content(recorder.isRecording ? LuskoMenuRowStatusValue(dot: .active, detail: LuskoMenuStrings.current.recording)
                                      : LuskoMenuRowStatusValue())
     }
 }
@@ -1014,6 +1107,7 @@ enum LuskoMenuActions {
             case "scratchpad": ScratchpadService.shared.show()
             case "quickLauncher": QuickLauncherService.shared.show()
             case "commandBar": CommandBarService.shared.show()
+            case "askAI": LuskoAskAIService.shared.startFromMenu()
             default: break
             }
         }
@@ -1083,8 +1177,9 @@ private struct LuskoMenuEditor: View {
         let addable = LuskoMenuRows.addable(stored: state.stored, ownIcons: state.ownIcons,
                                             isFeatureInstalled: LuskoMonitorInstall.isInstalled,
                                             canRun: LuskoBuildAvailability.canRunHere)
+        let words = LuskoMenuStrings.current
         VStack(alignment: .leading, spacing: 12) {
-            group(title: "In this menu") {
+            group(title: words.inThisMenu) {
                 if state.showsMonitorCard {
                     editRow(LuskoMenuRows.monitorID, movable: false, rows: rows)
                 }
@@ -1092,19 +1187,19 @@ private struct LuskoMenuEditor: View {
                     editRow(id, movable: true, rows: rows)
                 }
                 if rows.isEmpty && !state.showsMonitorCard {
-                    Text("Nothing yet. Add something below.")
+                    Text(words.nothingYet)
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                         .padding(10)
                 }
             }
             if !addable.isEmpty {
-                group(title: "Add to this menu") {
+                group(title: words.addToThisMenu) {
                     ForEach(addable, id: \.self) { id in
                         addRow(id)
                     }
                 }
             }
-            Text("Items with their own menu bar icon are set on their page in Lusko.")
+            Text(words.ownIconNote)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
@@ -1135,7 +1230,7 @@ private struct LuskoMenuEditor: View {
                 LuskoNavIcon(item: item, size: 20)
                 Text(item.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                 if !movable {
-                    Text("Always first").font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    Text(LuskoMenuStrings.current.alwaysFirst).font(.system(size: 10.5)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Button {
@@ -1147,8 +1242,8 @@ private struct LuskoMenuEditor: View {
                         .foregroundStyle(LuskoTheme.bad)
                 }
                 .buttonStyle(.plain)
-                .help("Remove from this menu")
-                .accessibilityLabel("Remove \(item.title) from this menu")
+                .help(LuskoMenuStrings.current.removeFromMenu)
+                .accessibilityLabel(String(format: LuskoMenuStrings.current.removeItemFromMenuFormat, item.title))
                 .accessibilityIdentifier("mixer.menu.edit.remove.\(id)")
             }
             .padding(.horizontal, 10)
@@ -1165,10 +1260,10 @@ private struct LuskoMenuEditor: View {
                         return NSItemProvider(object: id as NSString)
                     }
                     .onDrop(of: [.text], delegate: LuskoMenuDropDelegate(target: id, rows: rows, dragging: $dragging))
-                    .accessibilityAction(named: "Move up") {
+                    .accessibilityAction(named: LuskoMenuStrings.current.moveUp) {
                         if index > 0 { state.move(visible: rows, from: IndexSet(integer: index), to: index - 1) }
                     }
-                    .accessibilityAction(named: "Move down") {
+                    .accessibilityAction(named: LuskoMenuStrings.current.moveDown) {
                         if index < rows.count - 1 { state.move(visible: rows, from: IndexSet(integer: index), to: index + 2) }
                     }
             } else {
@@ -1197,7 +1292,7 @@ private struct LuskoMenuEditor: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Add \(item.title) to this menu")
+            .accessibilityLabel(String(format: LuskoMenuStrings.current.addItemToMenuFormat, item.title))
             .accessibilityIdentifier("mixer.menu.edit.add.\(id)")
         }
     }

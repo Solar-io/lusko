@@ -100,6 +100,8 @@ final class LuskoWebViewController: NSObject, LuskoWebSurface {
     /// stored but never applied is a feature that is written, shipped and dead.
     private var pendingScrollRestore: Double?
     private var observations: [NSKeyValueObservation] = []
+    /// Open sign-in popups; closed with the site's window.
+    fileprivate var popups: [LuskoWebPopup] = []
     private let log: Logger
     private let onExternalOpen: (URL) -> Void
 
@@ -198,6 +200,8 @@ final class LuskoWebViewController: NSObject, LuskoWebSurface {
     /// ARCH §7.5 — drops the web view so its `com.apple.WebKit.WebContent`
     /// process can exit. The caller snapshots what it needs first.
     func teardown() {
+        popups.forEach { $0.close() }
+        popups = []
         observations.forEach { $0.invalidate() }
         observations = []
         webView?.stopLoading()
@@ -317,15 +321,9 @@ extension LuskoWebViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction)
         async -> WKNavigationActionPolicy {
-        let trigger: LuskoWebLinkPolicy.Trigger
-        if navigationAction.targetFrame == nil {
-            // target="_blank". Same rules; never a second web view.
-            trigger = .newWindow
-        } else if navigationAction.navigationType == .linkActivated {
-            trigger = .linkActivated
-        } else {
-            trigger = .other
-        }
+        let trigger = LuskoWebLinkPolicy.trigger(
+            hasTargetFrame: navigationAction.targetFrame != nil,
+            linkActivated: navigationAction.navigationType == .linkActivated)
 
         let decision = LuskoWebLinkPolicy.decide(url: navigationAction.request.url,
                                                  trigger: trigger,
@@ -469,19 +467,28 @@ extension LuskoWebViewController: WKNavigationDelegate {
 // MARK: - WKUIDelegate
 
 extension LuskoWebViewController: WKUIDelegate {
-    /// Returning nil is the whole point: a `target="_blank"` has already been
-    /// routed through `decidePolicyFor` above, so there is never a reason to
-    /// create a second web view — which would escape this environment's data
-    /// store and its link policy with it.
+    /// A script popup (`window.open`, the shape of every OAuth sign-in) gets a
+    /// REAL child web view built from the configuration WebKit hands us, so it
+    /// shares this environment's data store and keeps `window.opener` (the page
+    /// postMessages the result back, then the popup closes itself). It lives in
+    /// a sheet on this window and never goes to the default browser.
+    ///
+    /// A user click on a `target="_blank"` link is still a link decision, and
+    /// is loaded here (or handed to the policy) rather than in a second view.
     func webView(_ webView: WKWebView,
                  createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
-        // `window.open("")` asks for an empty window (about:blank); loading it
-        // here would blank the page the user is looking at.
+        let trigger = LuskoWebLinkPolicy.trigger(
+            hasTargetFrame: false,
+            linkActivated: navigationAction.navigationType == .linkActivated)
+        if LuskoWebLinkPolicy.opensChildWindow(trigger) {
+            return openPopup(configuration: configuration, features: windowFeatures,
+                             opener: webView.window)
+        }
         if let url = navigationAction.request.url, url.scheme?.lowercased() != "about" {
             let decision = LuskoWebLinkPolicy.decide(url: url,
-                                                     trigger: .newWindow,
+                                                     trigger: trigger,
                                                      allowedHosts: environment.allowedHosts,
                                                      policy: record.externalLinkPolicy)
             switch decision {
@@ -489,6 +496,145 @@ extension LuskoWebViewController: WKUIDelegate {
             case .openExternally(let url): onExternalOpen(url)
             case .block(let url):          state = .blocked(url)
             }
+        }
+        return nil
+    }
+
+    fileprivate func openPopup(configuration: WKWebViewConfiguration,
+                               features: WKWindowFeatures,
+                               opener: NSWindow?) -> WKWebView {
+        let popup = LuskoWebPopup(configuration: configuration, features: features,
+                                  opener: opener, owner: self)
+        popups.append(popup)
+        return popup.webView
+    }
+
+    /// Applies the link policy to a navigation inside a popup. True = let it load.
+    fileprivate func applyPopupDecision(url: URL, trigger: LuskoWebLinkPolicy.Trigger) -> Bool {
+        switch LuskoWebLinkPolicy.decide(url: url, trigger: trigger,
+                                         allowedHosts: environment.allowedHosts,
+                                         policy: record.externalLinkPolicy) {
+        case .allow:                   return true
+        case .openExternally(let url): onExternalOpen(url); return false
+        case .block(let url):          state = .blocked(url); return false
+        }
+    }
+
+    fileprivate func popupClosed(_ popup: LuskoWebPopup) {
+        popups.removeAll { $0 === popup }
+    }
+}
+
+/// A sign-in popup: a child `WKWebView` presented as a sheet on the site's
+/// window. Navigation inside it is never sent to the default browser; only a
+/// scheme the web view cannot render (mailto:, an app scheme) goes to the system.
+@MainActor
+final class LuskoWebPopup: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
+    let webView: WKWebView
+    private let window: NSWindow
+    private weak var owner: LuskoWebViewController?
+    private var closing = false
+    private weak var sheetHost: NSWindow?
+    /// Where the sign-in page really is, so it cannot hide that.
+    private let origin = NSTextField(labelWithString: "")
+    private var originObservation: NSKeyValueObservation?
+
+    init(configuration: WKWebViewConfiguration, features: WKWindowFeatures,
+         opener: NSWindow?, owner: LuskoWebViewController) {
+        let width = max(features.width?.doubleValue ?? 500, 360)
+        let height = max(features.height?.doubleValue ?? 650, 400)
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height),
+                             configuration: configuration)
+        webView = view
+        window = NSWindow(contentRect: view.frame,
+                          styleMask: [.titled, .closable],
+                          backing: .buffered, defer: false)
+        self.owner = owner
+        super.init()
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        window.isReleasedWhenClosed = false
+        // A sheet has no close box, so a popup that never closes itself needs
+        // a way out.
+        let done = NSButton(title: LuskoToolWords.text("Close"), target: self, action: #selector(closeTapped))
+        done.keyEquivalent = "\u{1b}"
+        origin.font = .systemFont(ofSize: 11)
+        origin.textColor = .secondaryLabelColor
+        origin.lineBreakMode = .byTruncatingHead
+        origin.stringValue = LuskoWebLinkPolicy.originLabel(for: view.url)
+        originObservation = view.observe(\.url, options: [.new]) { [weak self] web, _ in
+            MainActor.assumeIsolated { self?.origin.stringValue = LuskoWebLinkPolicy.originLabel(for: web.url) }
+        }
+        let bar = NSStackView(views: [origin, NSView(), done])
+        bar.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+        let column = NSStackView(views: [view, bar])
+        column.orientation = .vertical
+        column.spacing = 0
+        column.alignment = .width
+        window.contentView = column
+        window.delegate = self
+        // A sheet on the site's window: it is modal to that one site only and
+        // moves with it. With no host window (never in practice) it floats.
+        if let opener {
+            sheetHost = opener
+            opener.beginSheet(window, completionHandler: nil)
+        } else {
+            window.center()
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    func close() {
+        guard !closing else { return }
+        closing = true
+        originObservation?.invalidate()
+        webView.stopLoading()
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
+        window.delegate = nil
+        if let host = sheetHost, window.sheetParent === host {
+            host.endSheet(window)
+        }
+        window.orderOut(nil)
+        owner?.popupClosed(self)
+    }
+
+    @objc private func closeTapped() { close() }
+
+    func windowWillClose(_ notification: Notification) { close() }
+    func webViewDidClose(_ webView: WKWebView) { close() }
+
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = navigationAction.request.url else { return .allow }
+        // In-page content the web view renders itself.
+        if let scheme = url.scheme?.lowercased(), scheme == "blob" || scheme == "data" {
+            return .allow
+        }
+        // Same decision as the site's own view: a user click on an unrelated
+        // site follows the policy; redirects, form posts and sub-frames stay.
+        let trigger = LuskoWebLinkPolicy.trigger(
+            hasTargetFrame: navigationAction.targetFrame != nil,
+            linkActivated: navigationAction.navigationType == .linkActivated)
+        guard let owner else { return .allow }
+        return owner.applyPopupDecision(url: url, trigger: trigger) ? .allow : .cancel
+    }
+
+    func webView(_ webView: WKWebView,
+                 createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard let owner else { return nil }
+        let trigger = LuskoWebLinkPolicy.trigger(
+            hasTargetFrame: false,
+            linkActivated: navigationAction.navigationType == .linkActivated)
+        if LuskoWebLinkPolicy.opensChildWindow(trigger) {
+            return owner.openPopup(configuration: configuration, features: windowFeatures,
+                                   opener: window)
+        }
+        if let url = navigationAction.request.url, url.scheme?.lowercased() != "about",
+           owner.applyPopupDecision(url: url, trigger: trigger) {
+            webView.load(URLRequest(url: url))
         }
         return nil
     }

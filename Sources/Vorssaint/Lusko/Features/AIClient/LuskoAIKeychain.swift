@@ -57,7 +57,9 @@ final class LuskoKeychainAIKeyStore: LuskoAIKeyStoring, @unchecked Sendable {
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = item as? Data else { throw LuskoKeychainError(status: status) }
-        return String(data: data, encoding: .utf8)
+        // Data that is not text is an error, not "no item": callers (the endpoint binding) must not mistake it for an item that is absent.
+        guard let text = String(data: data, encoding: .utf8) else { throw LuskoKeychainError(status: errSecDecode) }
+        return text
     }
 
     func write(_ key: String, providerID: String) throws {
@@ -94,9 +96,32 @@ struct LuskoAIKeyManager: Sendable {
 
     /// Stores the key (trimmed). An empty key deletes the stored one. Returns the config unchanged: the key
     /// has no field in config.json, by design.
-    func save(_ key: String, providerID: String) throws {
+    /// Stores the key and binds it to the provider's current endpoint (`LuskoAIKeyBinding`). Every failure point leaves the old key either as it was
+    /// and still bound to where it was saved, or gone: never an old key that can be sent to a new address.
+    ///   * empty key: the key is deleted first, then its binding.
+    ///   * the recorded endpoint is this one: only the key is written, so a failed write leaves the old key working.
+    ///   * no binding recorded: key first, then binding. A failed key write changes nothing; a failed binding write leaves a key that is bound
+    ///     on its first use, to this address.
+    ///   * the binding is for another address, or cannot be read: the old key is deleted FIRST. If that fails nothing has changed; after it, a
+    ///     failure leaves no key (or a key whose old binding holds it back), never the old key under the new binding.
+    func save(_ key: String, for config: LuskoAIProviderConfig) throws {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { try store.delete(providerID: providerID) } else { try store.write(trimmed, providerID: providerID) }
+        if trimmed.isEmpty {
+            try store.delete(providerID: config.id)
+            try LuskoAIKeyBinding.unbind(providerID: config.id, keys: store)
+            return
+        }
+        switch LuskoAIKeyBinding.state(providerID: config.id, keys: store) {
+        case .bound(let recorded) where recorded == config.endpointKey:
+            try store.write(trimmed, providerID: config.id)
+        case .unbound:
+            try store.write(trimmed, providerID: config.id)
+            try LuskoAIKeyBinding.bind(config, keys: store)
+        case .bound, .unreadable:
+            try store.delete(providerID: config.id)
+            try LuskoAIKeyBinding.bind(config, keys: store)
+            try store.write(trimmed, providerID: config.id)
+        }
     }
 
     func hasKey(providerID: String) -> Bool { ((try? store.read(providerID: providerID)) ?? nil)?.isEmpty == false }

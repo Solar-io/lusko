@@ -269,7 +269,7 @@ enum LuskoFlashArchiveTests {
         named("BackupArchive.testCancelKeepsTheImage") {
             let tmp = tempDir("cancel"); defer { remove(tmp) }
             let image = copy("image.img", to: tmp, as: "pi.img")
-            let stub = stubTool(in: tmp, body: "printf x > \"$OUT\"; sleep 30")
+            let stub = stubTool(in: tmp, body: "printf x > \"$OUT\"; exec sleep 30")
             var failure: BackupArchiveError?
             let started = Date()
             do {

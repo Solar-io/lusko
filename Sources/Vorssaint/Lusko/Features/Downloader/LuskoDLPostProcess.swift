@@ -218,7 +218,8 @@ enum LuskoDLPostProcess {
         } else {
             args += ["-f", "bv*+ba/b"]
         }
-        if compatible { args += ["-S", "vcodec:h264,acodec:aac"] }
+        // Resolution before audio codec: otherwise YouTube's combined 360p format (H.264 + AAC) beats 1080p video-only.
+        if compatible { args += ["-S", "vcodec:h264,res,acodec:aac"] }
         args += ["--merge-output-format", "mp4"]
         return args
     }

@@ -110,17 +110,31 @@ struct FilerSyncFailure: Error, Equatable, Sendable {
     var kind: Kind
     var words: String
 
-    static let notSetUp = FilerSyncFailure(kind: .notSetUp, words: "Note sync is off or has no server address. Turn it on and add the address in Filer's settings.")
-    static let signInNeeded = FilerSyncFailure(kind: .authNeeded, words: "Sign in to the sync server in Filer's settings first.")
-    static let signInExpired = FilerSyncFailure(kind: .authNeeded, words: "Sign in to the sync server again in Filer's settings.")
-    static func unreachable(_ detail: String = "") -> FilerSyncFailure {
-        FilerSyncFailure(kind: .unreachable, words: "The sync server did not answer, so nothing was made." + (detail.isEmpty ? "" : " (\(detail))"))
+    // The words are looked up when the failure is made, so they follow the language of the app. The English is the key.
+    static var notSetUp: FilerSyncFailure {
+        FilerSyncFailure(kind: .notSetUp, words: LuskoToolWords.text("Note sync is off or has no server address. Turn it on and add the address in Filer's settings."))
     }
-    static func refused(_ detail: String) -> FilerSyncFailure { FilerSyncFailure(kind: .refused, words: "The sync server refused it: \(detail)") }
-    static let deleted = FilerSyncFailure(kind: .deleted, words: "The note was deleted in the sync server, so nothing was written to it.")
+    static var signInNeeded: FilerSyncFailure {
+        FilerSyncFailure(kind: .authNeeded, words: LuskoToolWords.text("Sign in to the sync server in Filer's settings first."))
+    }
+    static var signInExpired: FilerSyncFailure {
+        FilerSyncFailure(kind: .authNeeded, words: LuskoToolWords.text("Sign in to the sync server again in Filer's settings."))
+    }
+    static func unreachable(_ detail: String = "") -> FilerSyncFailure {
+        FilerSyncFailure(kind: .unreachable, words: LuskoToolWords.text("The sync server did not answer, so nothing was made.") + (detail.isEmpty ? "" : " (\(detail))"))
+    }
+    /// `detail` is English text that is a key of the German table when it is a fixed sentence; one with a value in it is formatted first.
+    static func refused(_ detail: String) -> FilerSyncFailure {
+        FilerSyncFailure(kind: .refused, words: String(format: LuskoToolWords.text("The sync server refused it: %@"), LuskoToolWords.text(detail)))
+    }
+    static var deleted: FilerSyncFailure {
+        FilerSyncFailure(kind: .deleted, words: LuskoToolWords.text("The note was deleted in the sync server, so nothing was written to it."))
+    }
 
     /// The same failure when what was asked for was archiving a note that is already there, which is not "nothing was made".
-    var whenArchiving: String { words.replacingOccurrences(of: "so nothing was made", with: "so it was not archived") }
+    var whenArchiving: String {
+        words.replacingOccurrences(of: LuskoToolWords.text("so nothing was made"), with: LuskoToolWords.text("so it was not archived"))
+    }
 }
 
 /// The the sync server account Filer is signed in as. `id` is the sync server's user id; `name` is for words only.

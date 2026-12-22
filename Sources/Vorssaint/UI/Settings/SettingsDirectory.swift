@@ -175,7 +175,7 @@ enum SettingsDirectory {
         if BrightnessService.keyboardLightIsSupported {
             items.append(SettingsSearchSupport.keyboardBrightnessShortcutItem(language: language))
         }
-        return items
+        return LuskoSearchTerms.attach(items)  // LUSKO: the words people type (Lusko/Features/Nav/LuskoSearchTerms.swift)
     }
 
     static func sections(_ s: Strings,

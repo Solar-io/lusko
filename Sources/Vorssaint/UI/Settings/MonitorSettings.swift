@@ -57,10 +57,12 @@ struct MonitorSettings: View {
                     menuBarCard
                     menuBarStyleCard
                     MenuBarIndicatorSettingsCard()
-                    groupHeading("Apps in the Menu Bar", symbol: "square.grid.2x2")  // LUSKO
+                    groupHeading(LuskoMenuBarAppsStrings.appsHeading, symbol: "square.grid.2x2")  // LUSKO
                     LuskoMenuBarAppsSettingsCard()
-                    groupHeading("Launchers in the Menu Bar", symbol: "bolt.square")  // LUSKO
+                        .settingsSectionAnchor(.luskoMenuBarApps, cornerRadius: 16)  // LUSKO: search lands here
+                    groupHeading(LuskoMenuBarAppsStrings.launchersHeading, symbol: "bolt.square")  // LUSKO
                     LuskoLaunchersSettingsCard()
+                        .settingsSectionAnchor(.luskoLaunchers, cornerRadius: 16)  // LUSKO: search lands here
                     groupHeading(l10n.s.monitorPanelSection, symbol: "macwindow")
                     panelCard
                     if AppFeature.fanControl.isAvailable {

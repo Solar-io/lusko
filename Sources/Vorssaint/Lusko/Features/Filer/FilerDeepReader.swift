@@ -160,7 +160,7 @@ final class FilerDeepReader: @unchecked Sendable {
         switch outcome.kind {
         case .failed:
             consecutiveFailures += 1
-            if consecutiveFailures >= settings.stopAfterFailures, tally.stopped == nil { tally.stopped = "\(consecutiveFailures) files in a row could not be read." }
+            if consecutiveFailures >= settings.stopAfterFailures, tally.stopped == nil { tally.stopped = String(format: LuskoToolWords.text("%@ files in a row could not be read."), "\(consecutiveFailures)") }
         default: consecutiveFailures = 0
         }
         lock.unlock()
@@ -266,7 +266,7 @@ final class FilerDeepReader: @unchecked Sendable {
         }
         for item in waiting {
             if let id = Int64(item.id) { store.markRead(id: id, state: FilerReadState.waiting, note: "The provider gave no record for this file.") }
-            record(Outcome(fileID: Int64(item.id) ?? -1, kind: .failed("The provider gave no record for this file.")), progress: progress)
+            record(Outcome(fileID: Int64(item.id) ?? -1, kind: .failed(LuskoToolWords.text("The provider gave no record for this file."))), progress: progress)
         }
     }
 

@@ -78,7 +78,7 @@ struct FilerRulesView: View {
             Button { sheet = .new } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
-                    Text("Add Rule")
+                    Text(LuskoToolWords.text("Add Rule"))
                 }
             }
             .buttonStyle(FilerPillButtonStyle())
@@ -93,7 +93,7 @@ struct FilerRulesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if rules.state.rows.isEmpty {
-                    Text("No rules yet. A run still proposes for every file, from your prompt alone.")
+                    Text(LuskoToolWords.text("No rules yet. A run still proposes for every file, from your prompt alone."))
                         .font(.system(size: 13))
                         .foregroundStyle(FilerTheme.t2)
                         .padding(.horizontal, 10)
@@ -184,14 +184,14 @@ private struct FilerRuleRowView: View {
                     .onChange(of: focused) { _, now in if !now { commit() } }
                     .onChange(of: row.text) { _, saved in if !focused { draft = saved } }
                     .onExitCommand { draft = row.text; focused = false }
-                    .accessibilityLabel("Rule")
+                    .accessibilityLabel(LuskoToolWords.text("Rule"))
                     .accessibilityIdentifier(FilerIdentifiers.rule(row.id))
                 ForEach(row.chips) { chip in chipView(chip) }
                 more
                 if !row.on {
-                    Text("Off").font(.system(size: 12)).foregroundStyle(FilerTheme.t3).frame(height: 24)
+                    Text(LuskoToolWords.text("Off")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3).frame(height: 24)
                 }
-                FilerSwitch(on: row.on, label: "Rule on or off", identifier: FilerIdentifiers.ruleSwitch(row.id)) {
+                FilerSwitch(on: row.on, label: LuskoToolWords.text("Rule on or off"), identifier: FilerIdentifiers.ruleSwitch(row.id)) {
                     noticeField = .rule(row.id)
                     rules.setRule(id: row.id, on: !row.on)
                 }
@@ -228,7 +228,7 @@ private struct FilerRuleRowView: View {
             .buttonStyle(.plain)
             .frame(maxWidth: 162, alignment: .trailing)
             .fixedSize(horizontal: true, vertical: false)
-            .accessibilityLabel(row.folderChip.map { "Change folder, now \($0)" } ?? "Choose a folder for this rule")
+            .accessibilityLabel(row.folderChip.map { String(format: LuskoToolWords.text("Change folder, now %@"), "\($0)") } ?? LuskoToolWords.text("Choose a folder for this rule"))
             .accessibilityIdentifier(FilerIdentifiers.ruleFolder(row.id))
         } else {
             Button(action: open) { FilerChip(text: chip.text, outlined: true) }
@@ -246,8 +246,8 @@ private struct FilerRuleRowView: View {
             Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(hovering ? FilerTheme.t1 : FilerTheme.t3).frame(width: 24, height: 24).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Edit this rule and what it does")
-        .accessibilityLabel("Edit this rule")
+        .help(LuskoToolWords.text("Edit this rule and what it does"))
+        .accessibilityLabel(LuskoToolWords.text("Edit this rule"))
         .accessibilityIdentifier(FilerIdentifiers.ruleMore(row.id))
     }
 }
@@ -260,7 +260,7 @@ private struct FilerAddRuleField: View {
     @State private var draft = ""
 
     var body: some View {
-        TextField("", text: $draft, prompt: Text("Add a rule, then press Return").foregroundStyle(FilerTheme.t3))
+        TextField("", text: $draft, prompt: Text(LuskoToolWords.text("Add a rule, then press Return")).foregroundStyle(FilerTheme.t3))
             .textFieldStyle(.plain)
             .font(.system(size: 13))
             .focused(focused)
@@ -271,7 +271,7 @@ private struct FilerAddRuleField: View {
                 if add(draft) { draft = "" }
                 focused.wrappedValue = true
             }
-            .accessibilityLabel("Add a rule")
+            .accessibilityLabel(LuskoToolWords.text("Add a rule"))
             .accessibilityIdentifier(FilerIdentifiers.rulesAdd)
     }
 }
@@ -286,21 +286,21 @@ private struct FilerTrashSetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("When nothing fits").font(.system(size: 13, weight: .semibold)).filerLines(17.5, size: 13)
+            Text(LuskoToolWords.text("When nothing fits")).font(.system(size: 13, weight: .semibold)).filerLines(17.5, size: 13)
             Text(FilerRulesState.trashNote).font(.system(size: 12)).filerLines(16, size: 12).foregroundStyle(FilerTheme.t2).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Text("Trash").font(.system(size: 13, weight: .medium))
-                FilerStatusTag(text: rules.state.trashOn ? "ON" : "OFF")
+                Text(LuskoToolWords.text("Trash")).font(.system(size: 13, weight: .medium))
+                FilerStatusTag(text: rules.state.trashOn ? LuskoToolWords.text("ON") : LuskoToolWords.text("OFF"))
                 if rules.state.trashOn {
-                    Text("after \(rules.state.trashAfterDays) days untouched").font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
+                    Text(String(format: LuskoToolWords.text("after %@ days untouched"), "\(rules.state.trashAfterDays)")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
                 }
                 Spacer(minLength: 0)
                 if rules.state.trashOn {
-                    Button("Turn Off") { rules.turnOffTrash() }
+                    Button(LuskoToolWords.text("Turn Off")) { rules.turnOffTrash() }
                         .buttonStyle(FilerPillButtonStyle(small: true))
                         .accessibilityIdentifier(FilerIdentifiers.trashTurnOff)
                 }
-                Button(rules.state.trashOn ? "Change\u{2026}" : "Set Up Trash\u{2026}") { setting = true }
+                Button(rules.state.trashOn ? LuskoToolWords.text("Change\u{2026}") : LuskoToolWords.text("Set Up Trash\u{2026}")) { setting = true }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .accessibilityIdentifier(FilerIdentifiers.rulesTrash)
             }
@@ -316,7 +316,7 @@ private struct FilerTrashSetupView: View {
         .background(FilerTheme.pane)
         .overlay(alignment: .top) { Rectangle().fill(FilerTheme.line).frame(height: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("When nothing fits")
+        .accessibilityLabel(LuskoToolWords.text("When nothing fits"))
     }
 }
 
@@ -345,9 +345,9 @@ struct FilerRuleSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(ruleID == nil ? "New rule" : "Edit rule").font(.system(size: 15, weight: .semibold))
+            Text(ruleID == nil ? LuskoToolWords.text("New rule") : LuskoToolWords.text("Edit rule")).font(.system(size: 15, weight: .semibold))
             VStack(alignment: .leading, spacing: 5) {
-                FilerInspectorLabel("Tell Filer what you want")
+                FilerInspectorLabel(LuskoToolWords.text("Tell Filer what you want"))
                 TextEditor(text: $text)
                     .font(.system(size: 13))
                     .lineSpacing(4)
@@ -357,34 +357,34 @@ struct FilerRuleSheet: View {
                     .frame(height: 104)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(FilerTheme.card))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(FilerTheme.line, lineWidth: 1))
-                    .accessibilityLabel("Tell Filer what you want")
+                    .accessibilityLabel(LuskoToolWords.text("Tell Filer what you want"))
                     .accessibilityIdentifier(FilerIdentifiers.ruleSheetText)
                 Text(FilerRulesState.ruleNote).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
             }
             VStack(alignment: .leading, spacing: 8) {
-                FilerInspectorLabel("What it does")
+                FilerInspectorLabel(LuskoToolWords.text("What it does"))
                 Text(FilerRulesState.actionsNote).font(.system(size: 12)).filerLines(16, size: 12).foregroundStyle(FilerTheme.t3).fixedSize(horizontal: false, vertical: true)
                 ForEach(Array(registry.kinds.enumerated()), id: \.offset) { _, kind in actionRow(kind) }
             }
             if let problem { FilerInlineNotice(text: problem, identifier: FilerIdentifiers.rulesNotice) }
             HStack(spacing: 8) {
-                Button("Try in Workbench") { if save() != nil { dismiss(); service.tryRules() } }
+                Button(LuskoToolWords.text("Try in Workbench")) { if save() != nil { dismiss(); service.tryRules() } }
                     .buttonStyle(FilerLinkButtonStyle())
-                    .help("Saves this rule and opens Workbench, with your rules in the next run.")
+                    .help(LuskoToolWords.text("Saves this rule and opens Workbench, with your rules in the next run."))
                     .accessibilityIdentifier(FilerIdentifiers.ruleSheetTry)
                 if let ruleID {
-                    Button("Remove Rule") { rules.removeRule(id: ruleID); dismiss() }
+                    Button(LuskoToolWords.text("Remove Rule")) { rules.removeRule(id: ruleID); dismiss() }
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(FilerTheme.dngt)
                         .accessibilityIdentifier(FilerIdentifiers.ruleSheetRemove)
                 }
                 Spacer(minLength: 0)
-                Button("Cancel") { dismiss() }
+                Button(LuskoToolWords.text("Cancel")) { dismiss() }
                     .buttonStyle(FilerPillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier(FilerIdentifiers.ruleSheetCancel)
-                Button(ruleID == nil ? "Add Rule" : "Save") { if save() != nil { dismiss() } }
+                Button(ruleID == nil ? LuskoToolWords.text("Add Rule") : LuskoToolWords.text("Save")) { if save() != nil { dismiss() } }
                     .buttonStyle(FilerPillButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -421,7 +421,7 @@ struct FilerRuleSheet: View {
                 HStack(spacing: 8) {
                     fieldLabel(field.label)
                     FilerMenuChip(text: placeWords(kind), identifier: FilerIdentifiers.ruleSheetField(kind.id, field.key), label: field.label) {
-                        Button("Any place") { set(kind, field.key, "") }
+                        Button(LuskoToolWords.text("Any place")) { set(kind, field.key, "") }
                         ForEach(rules.state.placeChoices) { choice in
                             Button("\(choice.key): \(choice.name)") { set(kind, field.key, choice.key) }
                         }
@@ -458,7 +458,7 @@ struct FilerRuleSheet: View {
 
     private func placeWords(_ kind: any FilerActionKind.Type) -> String {
         let key = values[kind.id]?["place"] ?? ""
-        return rules.state.placeChoices.first { $0.key == key }.map { "\($0.key): \($0.name)" } ?? "Any place"
+        return rules.state.placeChoices.first { $0.key == key }.map { "\($0.key): \($0.name)" } ?? LuskoToolWords.text("Any place")
     }
 
     private func set(_ kind: any FilerActionKind.Type, _ key: String, _ value: String) { values[kind.id, default: [:]][key] = value }
@@ -494,7 +494,7 @@ private struct FilerRulesPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Suggested by Filer").font(.system(size: 13, weight: .semibold)).frame(height: 52)
+            Text(LuskoToolWords.text("Suggested by Filer")).font(.system(size: 13, weight: .semibold)).frame(height: 52)
             Text(FilerRulesState.suggestionsLater)
                 .font(.system(size: 12))
                 .filerLines(17, size: 12)
@@ -503,13 +503,13 @@ private struct FilerRulesPane: View {
                 .padding(.vertical, 4)
                 .accessibilityIdentifier(FilerIdentifiers.rulesSuggestions)
             Rectangle().fill(FilerTheme.hair).frame(height: 1).padding(.top, 16).padding(.bottom, 12)
-            Text("Preview").font(.system(size: 13, weight: .semibold)).padding(.bottom, 4)
-            Text("See the new name and folder for each file before anything moves.")
+            Text(LuskoToolWords.text("Preview")).font(.system(size: 13, weight: .semibold)).padding(.bottom, 4)
+            Text(LuskoToolWords.text("See the new name and folder for each file before anything moves."))
                 .font(.system(size: 12))
                 .filerLines(17, size: 12)
                 .foregroundStyle(FilerTheme.t2)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Preview Files") { FilerNavigation.shared.page = .preview }
+            Button(LuskoToolWords.text("Preview Files")) { FilerNavigation.shared.page = .preview }
                 .buttonStyle(FilerPillButtonStyle(small: true))
                 .padding(.top, 8)
                 .accessibilityIdentifier(FilerIdentifiers.rulesPreviewFiles)

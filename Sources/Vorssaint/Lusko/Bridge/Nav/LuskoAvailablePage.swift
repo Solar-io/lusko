@@ -22,15 +22,20 @@ struct LuskoAvailablePage: View {
     @State private var confirmingBattery = false
     @State private var highlighted: String?
     @State private var hovered: String?
+    /// Items and add-ons added on this visit. Their rows stay where they were as
+    /// an "Added" row with Open and Undo (Astra tzqz7), until the page is left.
+    @State private var added: [String] = []
 
     private var hub: FeatureHubStrings { FeatureStrings.hub(l10n.language) }
+    private var words: LuskoSettingsStrings { .for(l10n.language) }
 
     var body: some View {
-        let sections = LuskoNavModel.availableSections(isAvailable: LuskoNavFeatures.isAvailable)
-        let addOns = LuskoNavModel.addOns(isAvailable: LuskoNavFeatures.isAvailable)
-            .map { ($0.parent, $0.members.filter(LuskoNavFeatures.isSupported)) }
+        let keeping = Set(added)
+        let sections = LuskoNavModel.availableSections(isAvailable: LuskoNavFeatures.isAvailable, keeping: keeping)
+        let addOns = LuskoNavModel.addOns(isAvailable: LuskoNavFeatures.isAvailable, keeping: keeping)
+            .map { ($0.parent, $0.members.filter { LuskoNavFeatures.isSupported($0) || keeping.contains($0) }) }
             .filter { !$0.1.isEmpty }
-        let count = sections.reduce(0) { $0 + $1.items.count }
+        let count = LuskoNavModel.availableCount(isAvailable: LuskoNavFeatures.isAvailable)
 
         ScrollViewReader { proxy in
             ScrollView {
@@ -38,15 +43,14 @@ struct LuskoAvailablePage: View {
                     header(count: count)
                     if features.needsRestartToUnload { restartNotice.padding(.top, 14) }
 
-                    sectionTitle("Start with a bundle", caption: "several tools in one click")
+                    sectionTitle(words.bundlesTitle, caption: words.bundlesCaption)
                     LuskoAdaptiveGrid(minimum: 200) {
                         ForEach(FeaturePreset.allCases) { preset in bundleCard(preset) }
                     }
 
-                    sectionTitle("Everything else, by category",
-                                 caption: "the + adds it to that category in the sidebar")
+                    sectionTitle(words.categoriesTitle, caption: words.categoriesCaption)
                     if sections.isEmpty && addOns.isEmpty {
-                        Text("Everything is installed.")
+                        Text(words.everythingInstalled)
                             .font(.system(size: 12.5))
                             .foregroundStyle(LuskoTheme.muted)
                     } else {
@@ -57,8 +61,9 @@ struct LuskoAvailablePage: View {
                                 }
                             }
                             ForEach(addOns, id: \.0.id) { parent, members in
-                                categoryCard(title: parent.kind == .monitor ? "\(parent.title) tabs"
-                                                                             : "\(parent.title) extensions") {
+                                categoryCard(title: words.format(parent.kind == .monitor ? words.parentTabsFormat
+                                                                                         : words.parentExtensionsFormat,
+                                                                 parent.title)) {
                                     ForEach(members, id: \.self) { member in memberRow(member, parent: parent) }
                                 }
                             }
@@ -77,6 +82,7 @@ struct LuskoAvailablePage: View {
             }
             .onAppear { takeFeatureTarget(proxy) }
             .onChange(of: router.requestID) { _, _ in takeFeatureTarget(proxy) }
+            .onDisappear { added = [] }
         }
         .alert(hub.presetBatteryName, isPresented: $confirmingBattery) {
             Button(hub.presetConfirmApply) {
@@ -95,7 +101,7 @@ struct LuskoAvailablePage: View {
             Text(FeatureStrings.luskoNav(l10n.language).additionalApps)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(LuskoTheme.ink)
-            Text(count == 1 ? "1 thing you can add" : "\(count) things you can add")
+            Text(count == 1 ? words.toAddOne : words.format(words.toAddFormat, count))
                 .font(.system(size: 12.5))
                 .foregroundStyle(LuskoTheme.muted)
         }
@@ -182,36 +188,44 @@ struct LuskoAvailablePage: View {
                 .foregroundStyle(LuskoTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 6)
-            HStack(alignment: .center, spacing: 8) {
-                if plan.adds.isEmpty && plan.removes.isEmpty {
-                    Text("All installed")
+            if plan.adds.isEmpty && plan.removes.isEmpty {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(words.allInstalled)
                         .font(.system(size: 11.5))
                         .foregroundStyle(LuskoTheme.muted)
                     Spacer(minLength: 4)
-                    LuskoNavTag(text: "Done", tone: .ok)
-                } else if preset == .battery {
+                    LuskoNavTag(text: words.done, tone: .ok)
+                }
+            } else if preset == .battery {
+                HStack(alignment: .center, spacing: 8) {
                     Text(plan.removes.isEmpty
-                         ? "Adds \(plan.adds.count)"
-                         : "Uninstalls \(plan.removes.count) others")
+                         ? words.format(words.addsFormat, plan.adds.count)
+                         : words.format(words.uninstallsOthersFormat, plan.removes.count))
                         .font(.system(size: 11.5))
                         .foregroundStyle(LuskoTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Button(hub.presetApplyButton) { confirmingBattery = true }
                         .buttonStyle(LuskoPillButtonStyle(small: true))
-                } else {
-                    Text("Adds \(plan.adds.count): " + ListFormatter.localizedString(byJoining: titles))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(LuskoTheme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 4)
-                    Button("Add \(plan.adds.count)") {
+                        .fixedSize()
+                }
+            } else {
+                // The list gets the card's full width and the button its own line: side by side in the
+                // two-column grid, German names broke mid-word and "5 hinzufügen" truncated (VM, 772 wide).
+                Text(words.format(words.addsListFormat, plan.adds.count, LuskoLocale.list(titles, language: l10n.language)))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(LuskoTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer(minLength: 0)
+                    Button(words.format(words.addCountFormat, plan.adds.count)) {
                         withAnimation(.easeOut(duration: 0.22)) {
                             FeatureRuntime.shared.setAvailable(plan.adds, true)
                         }
                     }
                     .buttonStyle(LuskoPillButtonStyle(small: true))
-                    .accessibilityLabel("Add \(plan.adds.count) from \(presetName(preset))")
+                    .fixedSize()
+                    .accessibilityLabel(words.format(words.addFromBundleFormat, plan.adds.count, presetName(preset)))
                 }
             }
         }
@@ -238,46 +252,164 @@ struct LuskoAvailablePage: View {
         .luskoCardBackground(radius: LuskoTheme.cardRadius)
     }
 
+    @ViewBuilder
     private func itemRow(_ item: LuskoNavItem) -> some View {
-        let supported = LuskoNavModel.installFeatures(for: item, isBeta: LuskoNavFeatures.isBeta)
-            .contains(where: LuskoNavFeatures.isSupported)
-        let reason = AppFeature(rawValue: item.primary)?.installBlockedReason
-        return availableRow(id: item.id, title: item.title, icon: LuskoNavIcon(item: item),
-                            tag: item.isApp ? LuskoNavTag(text: "App")
-                                 : (LuskoNavFeatures.isBeta(item.primary) ? LuskoNavTag(text: "Beta", tone: .warn) : nil),
-                            help: LuskoNavFeatures.summary(of: item) + "\n" + LuskoNavFeatures.needsText(for: item),
-                            blockedReason: supported ? nil : (reason ?? "Not available on this Mac")) {
-            LuskoNavFeatures.install(item)
+        if added.contains(item.id), LuskoNavModel.isInstalled(item, isAvailable: LuskoNavFeatures.isAvailable) {
+            addedRow(id: item.id, title: item.title, icon: LuskoNavIcon(item: item),
+                     where: words.format(words.addedToSidebarFormat, item.category.title),
+                     short: words.format(words.addedToFormat, item.category.title),
+                     open: { LuskoNavRoute.open(item) },
+                     undo: { LuskoNavFeatures.uninstall(item) })
+        } else {
+            let supported = LuskoNavModel.installFeatures(for: item, isBeta: LuskoNavFeatures.isBeta)
+                .contains(where: LuskoNavFeatures.isSupported)
+            let reason = AppFeature(rawValue: item.primary)?.installBlockedReason
+            availableRow(id: item.id, title: item.title, icon: LuskoNavIcon(item: item),
+                         tag: item.isApp ? LuskoNavTag(text: words.tagApp)
+                              : (LuskoNavFeatures.isBeta(item.primary) ? LuskoNavTag(text: words.tagBeta, tone: .warn) : nil),
+                         help: LuskoNavFeatures.summary(of: item) + "\n" + LuskoNavFeatures.needsText(for: item),
+                         blockedReason: supported ? nil : (reason ?? words.notAvailableOnMac)) {
+                LuskoNavFeatures.install(item)
+                added.append(item.id)
+                LuskoNavState.shared.revealSection(of: item)
+            }
         }
     }
 
+    @ViewBuilder
     private func memberRow(_ member: String, parent: LuskoNavItem) -> some View {
         let feature = AppFeature(rawValue: member)
         let icon = LuskoUtilityGlyph(symbolName: feature?.symbolName ?? parent.symbolName)
-        return availableRow(id: member, title: LuskoNavFeatures.title(ofFeature: member), icon: icon,
-                            tag: LuskoNavFeatures.isBeta(member) ? LuskoNavTag(text: "Beta", tone: .warn) : nil,
-                            help: feature?.hubDescription(hub) ?? "",
-                            blockedReason: nil) {
-            LuskoNavFeatures.installMember(member)
+        if added.contains(member), LuskoNavFeatures.isAvailable(member) {
+            addedRow(id: member, title: LuskoNavFeatures.title(ofFeature: member), icon: icon,
+                     where: words.format(words.addedToFormat, parent.title),
+                     short: words.format(words.addedToFormat, parent.title),
+                     open: { LuskoNavRoute.open(parent) },
+                     undo: { LuskoNavFeatures.setMember(member, installed: false) })
+        } else {
+            availableRow(id: member, title: LuskoNavFeatures.title(ofFeature: member), icon: icon,
+                         tag: LuskoNavFeatures.isBeta(member) ? LuskoNavTag(text: words.tagBeta, tone: .warn) : nil,
+                         help: feature?.hubDescription(hub) ?? "",
+                         blockedReason: nil) {
+                LuskoNavFeatures.installMember(member)
+                added.append(member)
+                LuskoNavState.shared.revealSection(of: parent)
+            }
         }
+    }
+
+    /// What a row turns into once its + is pressed: in the same place, Open where the + was, so nothing slides under
+    /// the pointer, with where it went and the two things to do next. Undo puts the + back.
+    /// One line where the card is wide enough; in the narrow two-column grid the name keeps the first line with Open
+    /// and the location and Undo take a second, rather than the buttons wrapping (seen on the VM at 772 wide).
+    private func addedRow<Icon: View>(id: String, title: String, icon: Icon, where location: String, short: String,
+                                      open: @escaping () -> Void, undo: @escaping () -> Void) -> some View {
+        let name = Text(title)
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(LuskoTheme.ink)
+            .lineLimit(1)
+        let undoButton = Button(words.undo) {
+            withAnimation(.easeOut(duration: 0.18)) {
+                undo()
+                added.removeAll { $0 == id }
+            }
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 11.5, weight: .medium))
+        .foregroundStyle(LuskoTheme.muted)
+        .lineLimit(1)
+        .fixedSize()
+        .frame(minHeight: 22)
+        .contentShape(Rectangle())
+        .help(words.format(words.uninstallAgainFormat, title))
+        .accessibilityIdentifier("lusko.available.undo.\(id)")
+        let openButton = Button(words.open, action: open)
+            .buttonStyle(LuskoPillButtonStyle(small: true))
+            .fixedSize()
+            .help(words.format(words.showWithSettingsFormat, title))
+            .accessibilityIdentifier("lusko.available.open.\(id)")
+        func addedLine(_ words: String) -> some View {
+            HStack(spacing: 4) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .accessibilityHidden(true)
+                Text(words).lineLimit(1)
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(LuskoTheme.ok)
+            .help(location)
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 9) {
+                icon
+                VStack(alignment: .leading, spacing: 1) {
+                    name.fixedSize()
+                    addedLine(location).fixedSize()
+                }
+                Spacer(minLength: 4)
+                undoButton
+                openButton
+            }
+            HStack(alignment: .top, spacing: 9) {
+                icon
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        name
+                        Spacer(minLength: 4)
+                        openButton
+                    }
+                    HStack(spacing: 6) {
+                        // The category is the card's own heading, so the bare word does where the full line would cut.
+                        ViewThatFits(in: .horizontal) {
+                            addedLine(short).fixedSize()
+                            addedLine(words.addedWord)
+                        }
+                        Spacer(minLength: 4)
+                        undoButton
+                    }
+                }
+            }
+            .padding(.vertical, 3)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 8)
+        .padding(.vertical, 2)
+        .frame(minHeight: 34)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(LuskoTheme.ok.opacity(0.08))
+            .padding(.horizontal, 4))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(words.format(words.addedFormat, title))
+        .id(id)
     }
 
     private func availableRow<Icon: View>(id: String, title: String, icon: Icon, tag: LuskoNavTag?,
                                           help: String, blockedReason: String?,
                                           install: @escaping () -> Void) -> some View {
-        HStack(spacing: 9) {
+        let name = Text(title)
+            .font(.system(size: 12.5))
+            .foregroundStyle(blockedReason == nil ? LuskoTheme.ink : LuskoTheme.muted)
+        return HStack(spacing: 9) {
             icon
-            Text(title)
-                .font(.system(size: 12.5))
-                .foregroundStyle(blockedReason == nil ? LuskoTheme.ink : LuskoTheme.muted)
-                // The name wraps rather than truncating, and outranks the badge for space.
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .layoutPriority(1)
-            if let tag { tag }
+            // Name and badge share a line when they fit; otherwise the badge drops under the name, so a long
+            // German compound ("Zwischenablage-Verlauf") wraps at its hyphen instead of mid-word (VM, 772 wide).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 9) {
+                    name.lineLimit(1).fixedSize()
+                    if let tag { tag }
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    name
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let tag { tag }
+                }
+                .padding(.vertical, 3)
+            }
+            .layoutPriority(1)
             Spacer(minLength: 4)
             if let blockedReason {
-                Text("Not on this Mac")
+                Text(words.notOnThisMac)
                     .font(.system(size: 11))
                     .foregroundStyle(LuskoTheme.muted)
                     .help(blockedReason)
@@ -293,8 +425,8 @@ struct LuskoAvailablePage: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help("Install \(title)")
-                .accessibilityLabel("Install \(title)")
+                .help(words.format(words.installItemFormat, title))
+                .accessibilityLabel(words.format(words.installItemFormat, title))
             }
         }
         .padding(.leading, 10)

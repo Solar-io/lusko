@@ -83,6 +83,12 @@ enum LuskoWriterEngineWire {
         }
     }
 
+    /// Whether a chat completion stopped at its `max_tokens` (`finish_reason` "length").
+    static func cutOff(fromChat body: Data) -> Bool {
+        let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        return (object?["choices"] as? [[String: Any]])?.first?["finish_reason"] as? String == "length"
+    }
+
     /// `choices[0].message.content` of a chat completion, or nil when the body is not one.
     static func content(fromChat body: Data) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],

@@ -53,7 +53,7 @@ enum LuskoMenuRows {
 
     /// Utilities-grid tiles that ran something and closed the panel.
     static let performItems: Set<String> = ["screenshot", "screenOCR", "screenRecorder", "colorPicker", "cameraPreview",
-                                            "scratchpad", "quickLauncher", "commandBar", "cleaningMode"]
+                                            "scratchpad", "quickLauncher", "commandBar", "cleaningMode", "askAI"]
 
     /// Upstream sections that are one item each.
     private static let upstreamSections: [String: String] = [

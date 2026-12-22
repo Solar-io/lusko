@@ -4,10 +4,16 @@
 #
 # yt-dlp: the ONEDIR release (yt-dlp_macos.zip), universal. NOT the onefile yt-dlp_macos: onefile
 # re-extracts itself on every launch (~6.5 s) where onedir starts in ~0.2 s (spec §7, finding 1).
-# SHA-256 is the line for yt-dlp_macos.zip in the release's SHA2-256SUMS (checked 2026-10-17).
-YTDLP_VERSION=2026.08.19
-YTDLP_URL=https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_macos.zip
-YTDLP_SHA256=07e54b0865303c864006925913bce2604f8ee8cc6f18699bac9c309f9328a6d8
+# SHA-256 is the line for yt-dlp_macos.zip in the release's SHA2-256SUMS (checked 2026-12-21).
+YTDLP_VERSION=2026.12.12
+YTDLP_URL=https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp_macos.zip
+YTDLP_SHA256=29148ce37b511c90c7df1972b0c42746b20eef22dfc307224a1364ca3b5e1991
+#
+# quickjs-ng: the JavaScript runtime yt-dlp needs for YouTube (without it the media URL returns HTTP 403).
+# A single arm64 executable from the release, MIT (licenses/quickjs-NOTICE.txt). Checked 2026-12-21.
+QJS_VERSION=0.18.0
+QJS_URL=https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-darwin-arm64
+QJS_SHA256=91fe89916d3b0a6c01c4dc8382a99c3c1fd91ecfc214aa81ca051902bcce590d
 #
 # ffmpeg + ffprobe: martin-riedl.de static arm64 builds (GPL builds; fine for GPL-3.0 Lusko, spec §7
 # finding 4). The URLs are the versioned download paths (the site's "latest" redirect resolved on

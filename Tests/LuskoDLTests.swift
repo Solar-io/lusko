@@ -30,6 +30,7 @@ enum LuskoDLTests {
         suite.run("PlannerTests.testDestinationGoesThroughPathFlagWithRestrictedNames") { testDestinationFlags(suite) }
         suite.run("PlannerTests.testDefaultsContinueNoPlaylistAndFfmpegLocation") { testDefaults(suite) }
         suite.run("PlannerTests.testModes") { testModes(suite) }
+        suite.run("EngineTests.testEveryYouTubeCallGetsTheBundledJavaScriptRuntime") { testBundledJSRuntime(suite) }
         suite.run("PlannerTests.testFormatIDsCannotInjectSelectorsOrFlags") { testFormatInjection(suite) }
         suite.run("PlannerTests.testProbeArguments") { testProbeArguments(suite) }
         suite.run("PlannerTests.testDefaultArgvMatchesTheGoldenFileTheLiveTestRuns") { testGoldenArgv(suite) }
@@ -306,7 +307,7 @@ enum LuskoDLTests {
         let name = "PlannerTests.testModes"
         let best = try? plan()
         suite.expect(zip(best ?? [], (best ?? []).dropFirst()).contains { $0 == "-f" && $1 == "bv*+ba/b" }, "\(name): best = bv*+ba/b")
-        suite.expect(zip(best ?? [], (best ?? []).dropFirst()).contains { $0 == "-S" && $1 == "vcodec:h264,acodec:aac" },
+        suite.expect(zip(best ?? [], (best ?? []).dropFirst()).contains { $0 == "-S" && $1 == "vcodec:h264,res,acodec:aac" },
                      "\(name): compatible sort prefers H.264/AAC (spec §7 finding 5)")
         suite.expect(zip(best ?? [], (best ?? []).dropFirst()).contains { $0 == "--merge-output-format" && $1 == "mp4" }, "\(name): merges to mp4")
         let any = try? plan("https://example.com/v", LuskoDLOptions(destination: dest, preferCompatible: false))
@@ -430,6 +431,11 @@ enum LuskoDLTests {
             ("ERROR: [youtube] x: Unable to download API page: The read operation timed out", .network),
             ("ERROR: something nobody has seen before", .other),
             ("", .other),
+            // A 403 means the site was reached and refused; it is not a connection problem.
+            ("ERROR: unable to download video data: HTTP Error 403: Forbidden", .siteRefused),
+            ("WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default\nERROR: unable to download video data: HTTP Error 403: Forbidden", .jsRuntimeMissing),
+            ("WARNING: [youtube] x: n challenge solving failed: Some formats may be missing\nERROR: [youtube] x: Requested format is not available", .jsRuntimeMissing),
+            ("WARNING: [youtube] No supported JavaScript runtime could be found\nERROR: [youtube] x: Video unavailable", .unavailable),
         ]
         for (text, want) in cases {
             suite.expect(LuskoDLFailure.classify(stderr: text) == want, "\(name): '\(text)' -> \(want), got \(LuskoDLFailure.classify(stderr: text))")
@@ -437,6 +443,12 @@ enum LuskoDLTests {
         suite.expect(LuskoDLFailure.network.isRetryable && LuskoDLFailure.loginRequired.isRetryable && !LuskoDLFailure.unsupportedURL.isRetryable
                         && !LuskoDLFailure.geoBlocked.isRetryable && !LuskoDLFailure.unavailable.isRetryable,
                      "\(name): network, unknown and (F14) login failures are worth retrying; unsupported, geo and removed are not")
+        let refused = LuskoDLFailure.siteRefused.reason(browser: nil)
+        suite.expect(refused == "The site refused to send the video (HTTP 403). This is not your connection. Try again later.",
+                     "\(name): a 403 is worded as a refusal: \(refused)")
+        suite.expect(LuskoDLFailure.jsRuntimeMissing.reason(browser: nil) == "Lusko could not run the check this site requires before it sends the video.",
+                     "\(name): and a missing runtime says what could not run")
+        suite.expect(LuskoDLFailure.siteRefused.isRetryable && LuskoDLFailure.jsRuntimeMissing.isRetryable, "\(name): both can be retried")
     }
 
     private static func testClassificationPrecedence(_ suite: TestSuite) {
@@ -1052,6 +1064,60 @@ enum LuskoDLTests {
         suite.expect(args.suffix(2) == ["--", "https://example.com/watch?v=--exec=x"], "\(name): the process really received `-- URL` last: \(args.suffix(3))")
         suite.expect(args.contains("--continue") && args.contains("--restrict-filenames") && args.contains(dir), "\(name): and the planned flags")
         suite.expect(FileManager.default.fileExists(atPath: dir + "/out"), "\(name): the destination folder was created")
+    }
+
+    /// Probe, download, the Player and the updater's self-test each run a stub that records its argv.
+    private static func testBundledJSRuntime(_ suite: TestSuite) {
+        let name = "EngineTests.testEveryYouTubeCallGetsTheBundledJavaScriptRuntime"
+        let dir = tempDirectory()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let app = dir + "/My Lusko.app"
+        try? FileManager.default.createDirectory(atPath: app + "/Contents/Helpers", withIntermediateDirectories: true)
+        _ = writeScript("exit 0", in: app + "/Contents/Helpers", name: "qjs")
+        _ = writeScript("exit 0", in: app + "/Contents/Helpers", name: "lusko-js")
+        let argsFile = dir + "/args.txt"
+        let script = writeScript("""
+        if [ "$1" = "--version" ]; then echo 2026.12.12; exit 0; fi
+        printf '%s\\n' "$@" > "\(argsFile)"
+        echo '{"id":"a","title":"Clip","duration":3,"formats":[]}'
+        """, in: dir, name: "engine")
+        let want = ["--no-js-runtimes", "--js-runtimes", "quickjs:" + app + "/Contents/Helpers/lusko-js"]
+        func recorded() -> [String] {
+            let text = (try? String(contentsOfFile: argsFile, encoding: .utf8)) ?? ""
+            try? FileManager.default.removeItem(atPath: argsFile)
+            return text.split(separator: "\n").map(String.init)
+        }
+        let url = URL(string: "https://www.youtube.com/watch?v=jNQXAC9IVRw")!
+        let helpers = LuskoDLHelpers(ytdlp: script, ffmpegDirectory: dir)
+        let engine = LuskoDLEngine(helpers: helpers, bundlePath: app)
+
+        _ = blocking { await engine.probe(url: url) }
+        let probe = recorded()
+        suite.expect(Array(probe.prefix(3)) == want, "\(name): probe: \(probe)")
+
+        _ = blocking { await engine.download(url: url, options: LuskoDLOptions(destination: dir + "/out"),
+                                             onSpawn: { _ in }, onEvent: { _ in }) }
+        let download = recorded()
+        suite.expect(Array(download.prefix(3)) == want && download.last == url.absoluteString, "\(name): download: \(download)")
+
+        let player = LuskoPlayerYTDLPClient(executable: script, bundlePath: app)
+        _ = blocking { try? await player.metadata(sourceURL: url.absoluteString) }
+        let watched = recorded()
+        suite.expect(Array(watched.prefix(3)) == want && watched.last == url.absoluteString, "\(name): player: \(watched)")
+
+        var installer = LuskoDLEngineInstallerLive()
+        installer.bundlePath = app
+        _ = blocking { [installer] in
+            await installer.selfTest(executable: URL(fileURLWithPath: script), expectedVersion: LuskoDLEngineVersion("2026.12.12")!)
+        }
+        let selfTest = recorded()
+        suite.expect(Array(selfTest.prefix(3)) == want && selfTest.contains("-J"), "\(name): updater self-test: \(selfTest)")
+
+        // Without the sandbox (or without qjs) no runtime is offered at all: qjs is never run bare.
+        for present in ["/Contents/Helpers/qjs", "/Contents/Helpers/lusko-js", ""] {
+            let got = LuskoDLHelpers.jsRuntimeArguments(bundlePath: app, isExecutable: { $0 == app + present })
+            suite.expect(got == ["--no-js-runtimes"], "\(name): only '\(present)' present: \(got)")
+        }
     }
 
     private final class EventLog: @unchecked Sendable {

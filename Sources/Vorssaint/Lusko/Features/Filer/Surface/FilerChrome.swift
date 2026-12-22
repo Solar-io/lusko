@@ -57,7 +57,7 @@ private struct FilerTitleSearch: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 12.5)).foregroundStyle(FilerTheme.t3)
-            TextField("", text: $library.query, prompt: Text("Search your files by what is in them").foregroundStyle(FilerTheme.t3))
+            TextField("", text: $library.query, prompt: Text(LuskoToolWords.text("Search your files by what is in them")).foregroundStyle(FilerTheme.t3))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($focused)
@@ -65,7 +65,7 @@ private struct FilerTitleSearch: View {
                 .onChange(of: library.query) { _, query in
                     if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { FilerNavigation.shared.page = .library }
                 }
-                .accessibilityLabel("Search your files")
+                .accessibilityLabel(LuskoToolWords.text("Search your files"))
                 .accessibilityIdentifier("filer.title.search")
         }
         .padding(.horizontal, 11)
@@ -195,7 +195,7 @@ private struct FilerNavRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .keyboardShortcut(KeyEquivalent(Character(String(page.shortcutNumber))), modifiers: .command)
-        .help("\(page.title), Command-\(page.shortcutNumber)")
+        .help(String(format: LuskoToolWords.text("%@, Command-%@"), page.title, "\(page.shortcutNumber)"))
         .accessibilityLabel(page.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(page.navID)
@@ -216,7 +216,7 @@ private struct FilerWatchingGroup: View {
         VStack(alignment: .leading, spacing: 2) {
             Button(action: open) {
                 HStack(spacing: 6) {
-                    Text("WATCHING")
+                    Text(LuskoToolWords.text("WATCHING"))
                         .font(.system(size: 11, weight: .semibold))
                         .tracking(0.5)
                         .foregroundStyle(selected ? FilerTheme.acct : FilerTheme.t3)
@@ -234,31 +234,58 @@ private struct FilerWatchingGroup: View {
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
             .keyboardShortcut(KeyEquivalent(Character(String(FilerPage.watched.shortcutNumber))), modifiers: .command)
-            .help("\(FilerPage.watched.title), Command-\(FilerPage.watched.shortcutNumber)")
+            .help(String(format: LuskoToolWords.text("%@, Command-%@"), FilerPage.watched.title, "\(FilerPage.watched.shortcutNumber)"))
             .accessibilityLabel(FilerPage.watched.title)
             .accessibilityValue(service.watchedCount.formatted())
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier(FilerPage.watched.navID)
             let folders = service.config.folders
             if folders.isEmpty {
-                Text("No folder yet. Add one in Watched folders.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(FilerTheme.t3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 10)
+                // A direct action, not an instruction to go somewhere else (Astra j3y9e).
+                FilerSidebarAddFolder()
                     .padding(.top, 2)
             } else {
                 ForEach(folders.prefix(Self.shown)) { folder in
                     FilerWatchingRow(folder: folder, action: open)
                 }
                 if folders.count > Self.shown {
-                    Button("\((folders.count - Self.shown).formatted()) more", action: open)
+                    Button(String(format: LuskoToolWords.text("%@ more"), (folders.count - Self.shown).formatted()), action: open)
                         .buttonStyle(FilerLinkButtonStyle())
                         .padding(.leading, 10)
                         .padding(.top, 2)
                 }
             }
         }
+    }
+}
+
+/// The empty Watching group's one row: Add Folder, at the size of a sidebar row, starting the flow from here.
+private struct FilerSidebarAddFolder: View {
+    @State private var hovering = false
+
+    var body: some View {
+        Button {
+            FilerNavigation.shared.requestAddFolder()
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(FilerTheme.acct)
+                    .accessibilityHidden(true)
+                Text(FilerStrings.addFolder)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(FilerTheme.t1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(hovering ? FilerTheme.hov : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(LuskoToolWords.text("Choose a folder for Filer to watch. It lists the files by name; nothing moves."))
+        .accessibilityIdentifier(FilerIdentifiers.sidebarAddFolder)
     }
 }
 
@@ -276,18 +303,23 @@ private struct FilerWatchingRow: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: "folder").font(.system(size: 13)).frame(width: 16).foregroundStyle(FilerTheme.t3)
-                Text(name).font(.system(size: 13)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 4)
-                if folder.paused {
-                    FilerOutlineTag(text: "Paused", color: FilerTheme.warn)
-                } else if folder.mode == .auto {
-                    FilerOutlineTag(text: "Auto", color: FilerTheme.acct)
-                } else {
-                    FilerOutlineTag(text: "Ask me", color: FilerTheme.t3)
+                // The tag sits beside the name only when both fit whole; otherwise it drops below, so the name has the row.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 9) {
+                        nameText.fixedSize()
+                        Spacer(minLength: 4)
+                        modeTag
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        nameText
+                        modeTag
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(.horizontal, 10)
-            .frame(height: 32)
+            .padding(.vertical, 3)
+            .frame(minHeight: 32)
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(hovering ? FilerTheme.hov : .clear))
             .contentShape(Rectangle())
         }
@@ -295,6 +327,21 @@ private struct FilerWatchingRow: View {
         .onHover { hovering = $0 }
         .help(folder.path)
         .accessibilityLabel("\(name), \(folder.paused ? "paused" : (folder.mode == .auto ? "files on its own" : "asks first"))")
+    }
+
+    private var nameText: some View {
+        Text(name).font(.system(size: 13)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.middle)
+    }
+
+    @ViewBuilder
+    private var modeTag: some View {
+        if folder.paused {
+            FilerOutlineTag(text: LuskoToolWords.text("Paused"), color: FilerTheme.warn)
+        } else if folder.mode == .auto {
+            FilerOutlineTag(text: LuskoToolWords.text("Auto"), color: FilerTheme.acct)
+        } else {
+            FilerOutlineTag(text: LuskoToolWords.text("Ask me"), color: FilerTheme.t3)
+        }
     }
 }
 
@@ -311,8 +358,8 @@ private struct FilerDropWell: View {
             panel.canChooseFiles = true
             panel.canChooseDirectories = true
             panel.allowsMultipleSelection = true
-            panel.prompt = "Read"
-            panel.message = "Choose files or a folder for Filer to read now."
+            panel.prompt = LuskoToolWords.text("Read")
+            panel.message = LuskoToolWords.text("Choose files or a folder for Filer to read now.")
             let take: (NSApplication.ModalResponse) -> Void = { response in
                 if response == .OK { let paths = panel.urls.map(\.path); Task { @MainActor in service.drop(paths: paths) } }
             }

@@ -72,86 +72,102 @@ enum FlashNotices {
     static func refusal(_ reason: FlashRefusal, facts: FlashDriveFacts, imageBytes: UInt64) -> FlashNotice {
         switch reason {
         case .boot:
-            return FlashNotice(kind: .systemDrive, severity: .blocking, title: "System drive",
-                               detail: "The Mac is running from this drive. It cannot be erased.")
+            return FlashNotice(kind: .systemDrive, severity: .blocking, title: LuskoToolWords.text("System drive"),
+                               detail: LuskoToolWords.text("The Mac is running from this drive. It cannot be erased."))
         case .readOnly:
-            return FlashNotice(kind: .locked, severity: .blocking, title: "Drive is locked",
-                               detail: "The drive is write-protected. Slide its lock switch and re-insert it.")
+            return FlashNotice(kind: .locked, severity: .blocking, title: LuskoToolWords.text("Drive is locked"),
+                               detail: LuskoToolWords.text("The drive is write-protected. Slide its lock switch and re-insert it."))
         case .notRemovable:
-            return FlashNotice(kind: .notRemovable, severity: .blocking, title: "Not a removable drive",
-                               detail: "Only removable drives (USB sticks, SD cards) can be written.")
+            return FlashNotice(kind: .notRemovable, severity: .blocking, title: LuskoToolWords.text("Not a removable drive"),
+                               detail: LuskoToolWords.text("Only removable drives (USB sticks, SD cards) can be written."))
         case .tooSmall:
-            return FlashNotice(kind: .tooSmall, severity: .blocking, title: "Too small",
-                               detail: "The image is \(FlashFormat.bytes(imageBytes)); this drive holds \(FlashFormat.bytes(facts.sizeBytes)).")
+            return FlashNotice(kind: .tooSmall, severity: .blocking, title: LuskoToolWords.text("Too small"),
+                               detail: String(format: LuskoToolWords.text("The image is %@; this drive holds %@."), "\(FlashFormat.bytes(imageBytes))", "\(FlashFormat.bytes(facts.sizeBytes))"))
         case .notWhole, .internal, .virtual, .identity, .empty:
-            return FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "Cannot be written",
-                               detail: "This device is not a drive Lusko Flash can write (\(reason.rawValue)).")
+            return FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("Cannot be written"),
+                               detail: String(format: LuskoToolWords.text("This device is not a drive Lusko Flash can write (%@)."), "\(reason.rawValue)"))
         }
     }
 
     /// The drive a clone copies FROM can never also be a target.
-    static let cloneSource = FlashNotice(
-        kind: .cloneSource, severity: .blocking, title: "The drive being copied",
-        detail: "This is the source of the clone. It cannot also be written.")
+    static var cloneSource: FlashNotice {
+        FlashNotice(
+            kind: .cloneSource, severity: .blocking, title: LuskoToolWords.text("The drive being copied"),
+            detail: LuskoToolWords.text("This is the source of the clone. It cannot also be written."))
+    }
 
     static func readRefusal(_ reason: FlashRefusal) -> FlashNotice {
         switch reason {
         case .boot:
-            return FlashNotice(kind: .systemDrive, severity: .blocking, title: "System drive",
-                               detail: "The Mac is running from this drive. Lusko does not copy it.")
+            return FlashNotice(kind: .systemDrive, severity: .blocking, title: LuskoToolWords.text("System drive"),
+                               detail: LuskoToolWords.text("The Mac is running from this drive. Lusko does not copy it."))
         case .internal:
-            return FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "Internal drive",
-                               detail: "Internal drives are not copied: their data is encrypted for this Mac and cannot be used elsewhere.")
+            return FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("Internal drive"),
+                               detail: LuskoToolWords.text("Internal drives are not copied: their data is encrypted for this Mac and cannot be used elsewhere."))
         case .empty:
-            return FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "No medium",
-                               detail: "The drive reports no size (an empty card reader).")
+            return FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("No medium"),
+                               detail: LuskoToolWords.text("The drive reports no size (an empty card reader)."))
         case .notWhole, .virtual, .identity, .readOnly, .notRemovable, .tooSmall:
-            return FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "Cannot be read",
-                               detail: "This device is not a drive Lusko Flash can copy (\(reason.rawValue)).")
+            return FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("Cannot be read"),
+                               detail: String(format: LuskoToolWords.text("This device is not a drive Lusko Flash can copy (%@)."), "\(reason.rawValue)"))
         }
     }
 
-    static let sourceUnmounted = FlashNotice(
-        kind: .sourceUnmounted, severity: .warning, title: "Volumes will be unmounted",
-        detail: "The drive's volumes are unmounted while it is copied, and nothing on it is changed.")
+    static var sourceUnmounted: FlashNotice {
+        FlashNotice(
+            kind: .sourceUnmounted, severity: .warning, title: LuskoToolWords.text("Volumes will be unmounted"),
+            detail: LuskoToolWords.text("The drive's volumes are unmounted while it is copied, and nothing on it is changed."))
+    }
 
-    static let noChecksumFile = FlashNotice(
-        kind: .noChecksumFile, severity: .warning, title: "No checksum file",
-        detail: "There is no .sha256 or .lusko.json file beside this backup, so its integrity cannot be checked beyond decoding it.")
+    static var noChecksumFile: FlashNotice {
+        FlashNotice(
+            kind: .noChecksumFile, severity: .warning, title: LuskoToolWords.text("No checksum file"),
+            detail: LuskoToolWords.text("There is no .sha256 or .lusko.json file beside this backup, so its integrity cannot be checked beyond decoding it."))
+    }
 
-    static let backupRepaired = FlashNotice(
-        kind: .backupRepaired, severity: .warning, title: "Repaired when it was backed up",
-        detail: "The filesystem in this backup needed repairs when the backup was made, which can remove damaged files.")
+    static var backupRepaired: FlashNotice {
+        FlashNotice(
+            kind: .backupRepaired, severity: .warning, title: LuskoToolWords.text("Repaired when it was backed up"),
+            detail: LuskoToolWords.text("The filesystem in this backup needed repairs when the backup was made, which can remove damaged files."))
+    }
 
     static func url(_ note: FlashURLNote) -> FlashNotice {
         switch note {
         case .fragmentRemoved:
-            return FlashNotice(kind: .urlFragmentRemoved, severity: .warning, title: "Address changed", detail: note.message)
+            return FlashNotice(kind: .urlFragmentRemoved, severity: .warning, title: LuskoToolWords.text("Address changed"), detail: note.message)
         case .credentialsMovedFromURL:
-            return FlashNotice(kind: .urlCredentialsMoved, severity: .warning, title: "Address changed", detail: note.message)
+            return FlashNotice(kind: .urlCredentialsMoved, severity: .warning, title: LuskoToolWords.text("Address changed"), detail: note.message)
         }
     }
 
-    static let sourceDrive = FlashNotice(
-        kind: .sourceDrive, severity: .blocking, title: "Contains the image",
-        detail: "The image file (or its temporary copy) is on this drive. Writing would erase it.")
-
-    static let largeDrive = FlashNotice(
-        kind: .largeDrive, severity: .warning, title: "Large drive",
-        detail: "This drive is 64 GB or more. Make sure it is the one you mean.")
-
-    static func unusualSize(_ facts: FlashDriveFacts) -> FlashNotice {
-        FlashNotice(kind: .unusualSize, severity: .warning, title: "Unusual size",
-                    detail: "The drive reports \(FlashFormat.bytes(facts.sizeBytes)), which is unusual. Counterfeit or failing drives often report wrong sizes.")
+    static var sourceDrive: FlashNotice {
+        FlashNotice(
+            kind: .sourceDrive, severity: .blocking, title: LuskoToolWords.text("Contains the image"),
+            detail: LuskoToolWords.text("The image file (or its temporary copy) is on this drive. Writing would erase it."))
     }
 
-    static let windowsImage = FlashNotice(
-        kind: .windowsImage, severity: .warning, title: "Looks like a Windows installer",
-        detail: "Windows installer images usually do not boot after a plain copy. A tool that prepares Windows media (Rufus, WoeUSB) is the usual choice.")
+    static var largeDrive: FlashNotice {
+        FlashNotice(
+            kind: .largeDrive, severity: .warning, title: LuskoToolWords.text("Large drive"),
+            detail: LuskoToolWords.text("This drive is 64 GB or more. Make sure it is the one you mean."))
+    }
 
-    static let missingPartitionTable = FlashNotice(
-        kind: .missingPartitionTable, severity: .warning, title: "No partition table found",
-        detail: "The image has no MBR or GPT partition table, so the drive may not boot or mount.")
+    static func unusualSize(_ facts: FlashDriveFacts) -> FlashNotice {
+        FlashNotice(kind: .unusualSize, severity: .warning, title: LuskoToolWords.text("Unusual size"),
+                    detail: String(format: LuskoToolWords.text("The drive reports %@, which is unusual. Counterfeit or failing drives often report wrong sizes."), "\(FlashFormat.bytes(facts.sizeBytes))"))
+    }
+
+    static var windowsImage: FlashNotice {
+        FlashNotice(
+            kind: .windowsImage, severity: .warning, title: LuskoToolWords.text("Looks like a Windows installer"),
+            detail: LuskoToolWords.text("Windows installer images usually do not boot after a plain copy. A tool that prepares Windows media (Rufus, WoeUSB) is the usual choice."))
+    }
+
+    static var missingPartitionTable: FlashNotice {
+        FlashNotice(
+            kind: .missingPartitionTable, severity: .warning, title: LuskoToolWords.text("No partition table found"),
+            detail: LuskoToolWords.text("The image has no MBR or GPT partition table, so the drive may not boot or mount."))
+    }
 
     /// Warnings about the image alone.
     static func image(_ traits: FlashImageTraits) -> [FlashNotice] {
@@ -187,7 +203,7 @@ struct FlashDriveRow: Equatable, Identifiable {
     var requiresTypedConfirmation: Bool {
         FlashPolicy.requiresTypedConfirmation(facts: facts, hasMountedVolumes: !volumes.isEmpty)
     }
-    var name: String { facts.model.isEmpty ? "Untitled drive" : facts.model }
+    var name: String { facts.model.isEmpty ? LuskoToolWords.text("Untitled drive") : facts.model }
     var sizeText: String { FlashFormat.bytes(facts.sizeBytes) }
     /// "SanDisk Ultra, 31.9 GB": what the password dialog and the messages call the drive.
     var label: String { "\(name), \(sizeText)" }
@@ -299,7 +315,7 @@ enum FlashDiskutilList {
               let disks = dict["AllDisksAndPartitions"] as? [[String: Any]] else { return nil }
         func mounted(in disk: [String: Any]) -> [FlashMountedVolume] {
             var volumes: [FlashMountedVolume] = []
-            for key in ["Partitions", "APFSVolumes"] {
+            for key in [LuskoToolWords.text("Partitions"), "APFSVolumes"] {
                 for part in (disk[key] as? [[String: Any]]) ?? [] {
                     guard let mount = part["MountPoint"] as? String, !mount.isEmpty else { continue }
                     let name = (part["VolumeName"] as? String) ?? (mount as NSString).lastPathComponent
@@ -352,11 +368,11 @@ struct FlashDriveCatalog {
         guard let rootInfo = runner.run([Self.diskutil, "info", "-plist", "/"]),
               let apfs = runner.run([Self.diskutil, "apfs", "list", "-plist"]),
               let boot = FlashDiskutilDecoder.bootStores(rootInfo: rootInfo, apfsList: apfs) else {
-            return .unavailable("Could not tell which disk the Mac is running from, so no drive is offered.")
+            return .unavailable(LuskoToolWords.text("Could not tell which disk the Mac is running from, so no drive is offered."))
         }
         guard let list = runner.run([Self.diskutil, "list", "-plist"]),
               let found = FlashDiskutilList.entries(listPlist: list) else {
-            return .unavailable("Could not list the drives.")
+            return .unavailable(LuskoToolWords.text("Could not list the drives."))
         }
         var entries: [FlashDriveEntry] = []
         for item in found where FlashProtocol.isWholeDiskName(item.whole) {

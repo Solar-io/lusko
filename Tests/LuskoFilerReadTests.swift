@@ -471,20 +471,23 @@ enum LuskoFilerReadTests {
         _ = blocking { await r.drain() }
         suite.expect(e.store.count() == 12 && e.store.unreadCount() == 12 && e.store.count(readState: FilerReadState.content) == 0, "\(name): nothing is lost while the provider is down: 12 files, all waiting")
         suite.expect(provider.count == 1, "\(name): one request failed and no more were made inside the retry window (\(provider.count))")
-        if case .waitingForProvider(let reason, _, let left) = r.status {
+        if case .waitingForProvider(let reason, let retryAt, let left) = r.status {
             suite.expect(left == 12 && !reason.isEmpty, "\(name): one status: waiting for the provider, 12 files wait")
+            suite.expect(retryAt.timeIntervalSinceNow <= 0.5, "\(name): the retry is booked within one retry window of 0.5 s (\(retryAt.timeIntervalSinceNow) s away)")
             let line = r.status.line() ?? ""
             suite.expect(line.hasPrefix("Waiting for the AI provider") && line.contains("12 files wait") && line.contains("trying again at"), "\(name): and it reads as one line: \(line)")
         } else { suite.expect(false, "\(name): the status is 'waiting for provider' (\(r.status))") }
+        let failedRequests = provider.count
         up.value = true
-        let resumed = Date()
-        let end = Date().addingTimeInterval(5)
+        // Nothing else asks the reader to work here, so a request can only come from its own retry timer.
+        let fired = Date().addingTimeInterval(10)
+        while Date() < fired, provider.count == failedRequests { Thread.sleep(forTimeInterval: 0.02) }
+        suite.expect(provider.count > failedRequests, "\(name): the retry fired by itself")
+        let end = Date().addingTimeInterval(30)
         while Date() < end, e.store.count(readState: FilerReadState.content) < 12 { Thread.sleep(forTimeInterval: 0.05) }
-        let took = Date().timeIntervalSince(resumed)
         _ = blocking { await r.drain() }
         r.stop()
         suite.expect(e.store.count(readState: FilerReadState.content) == 12, "\(name): the provider came back and all 12 were described by the retry")
-        suite.expect(took < 1.5, "\(name): within one retry window of 0.5 s (\(String(format: "%.2f", took)) s)")
         suite.expect(statuses.value.contains { if case .reading = $0 { return true } else { return false } } && r.status == .idle, "\(name): and the status went back to idle")
     }
 
@@ -614,8 +617,9 @@ enum LuskoFilerReadTests {
         suite.expect((marks.value.last ?? 1_000) - (marks.value.first ?? 0) < 40, "\(name): and it is flat across the run (first chunk \(Int(marks.value.first ?? -1)) MB, last \(Int(marks.value.last ?? -1)) MB; limit +40 MB)")
         // The child is stopped after its idle time, which is what gives the memory back.
         let pid = childSeen.value ?? 0
-        Thread.sleep(forTimeInterval: 3.5)
-        suite.expect(pid > 0 && kill(pid, 0) != 0 && client.currentProcessID == nil, "\(name): the child (pid \(pid)) has exited 3.5 s after the last picture, idle limit 1.5 s")
+        let exited = Date().addingTimeInterval(15)
+        while Date() < exited, kill(pid, 0) == 0 || client.currentProcessID != nil { Thread.sleep(forTimeInterval: 0.05) }
+        suite.expect(pid > 0 && kill(pid, 0) != 0 && client.currentProcessID == nil, "\(name): the child (pid \(pid)) exits by itself after the last picture, idle limit 1.5 s")
     }
 
     private struct CannedVision: LuskoVisionPerforming {

@@ -70,14 +70,12 @@ enum LuskoAppLaunch {
     }
 
     /// The page's status sentence for an app: what opening it does. A window only where one appears.
-    static func openingSentence(_ opening: Opening?) -> String {
+    static func openingSentence(_ opening: Opening?, language: AppLanguage = LuskoLocale.language) -> String {
+        let words = LuskoSettingsStrings.for(language)
         switch opening {
-        case .window:
-            return "Opens in its own window. Double-click it in the sidebar to open it."
-        case .overlay:
-            return "Starts on screen, with no window of its own. Press Start, or double-click it in the sidebar."
-        case nil:
-            return "Its settings are below."
+        case .window: return words.opensWindow
+        case .overlay: return words.startsOnScreen
+        case nil: return words.settingsBelow
         }
     }
 }

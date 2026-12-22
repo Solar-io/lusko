@@ -35,7 +35,7 @@ enum LuskoDiskUsageStrings {
     static let summary = "Shows where the space on a folder or disk went: scan it, then browse the biggest folders and files as a ring chart, a treemap or columns, reveal them in Finder or move them to the Trash."
 
     static let openWindow = "Open Disk Usage"
-    static let settingsNote = "Disk Usage only reads file sizes. Scanning Home leaves out Desktop, Documents, Downloads and other protected folders so macOS does not ask for access; scan one of them directly to include it. Moving an item to the Trash always asks first and can be undone from the Trash."
+    static var settingsNote: String { LuskoToolWords.text("Disk Usage only reads file sizes. Scanning Home leaves out Desktop, Documents, Downloads and other protected folders so macOS does not ask for access; scan one of them directly to include it. Moving an item to the Trash always asks first and can be undone from the Trash.") }
 
     static let chooseFolder = "Choose Folder..."
     static let pickerMessage = "Choose a folder or disk to scan"

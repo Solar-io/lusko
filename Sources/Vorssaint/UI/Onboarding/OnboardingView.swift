@@ -215,9 +215,11 @@ private struct WelcomeStep: View {
 
 /// Shown once in the first-run flow, and again from Settings > About. The text is `LuskoDisclaimer`.
 struct DisclaimerStep: View {
+    @ObservedObject private var l10n = L10n.shared  // LUSKO: the notice in the chosen language (LuskoLocale)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            StepHeader(icon: "exclamationmark.shield.fill", title: LuskoDisclaimer.title, subtitle: "")
+            StepHeader(icon: "exclamationmark.shield.fill", title: LuskoLocale.disclaimerTitle(l10n.language), subtitle: "")
                 .frame(maxWidth: .infinity)
             DisclaimerText().padding(.horizontal, 28).padding(.bottom, 20)
         }
@@ -225,9 +227,11 @@ struct DisclaimerStep: View {
 }
 
 struct DisclaimerText: View {
+    @ObservedObject private var l10n = L10n.shared
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(LuskoDisclaimer.blocks.enumerated()), id: \.offset) { _, block in
+            ForEach(Array(LuskoLocale.disclaimerBlocks(l10n.language).enumerated()), id: \.offset) { _, block in
                 let bullet = block.hasPrefix("- ")
                 let source = bullet ? String(block.dropFirst(2)) : block
                 let text = (try? AttributedString(markdown: source)) ?? AttributedString(source)

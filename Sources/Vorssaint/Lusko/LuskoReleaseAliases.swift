@@ -31,6 +31,8 @@ enum LuskoReleaseAliases {
         case .processes: return ["mixer processes", "processes window"]
         case .dictation: return ["dictation", "voice typing", "speech to text"]
         case .jiggler: return ["jiggler", "mouse jiggler", "keyboard jiggler"]
+        case .deskSetups: return ["desk setups", "desk setup", "window arrangement"]
+        case .askAI: return ["ask ai", "translate selection", "explain selection", "shorten selection", "selected text"]
         case .otp: return ["otp", "2fa", "two-factor", "authenticator", "one-time code", "totp"]
         default: return []
         }

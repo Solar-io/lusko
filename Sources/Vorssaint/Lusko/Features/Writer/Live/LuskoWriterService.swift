@@ -48,7 +48,21 @@ final class LuskoWriterService: ObservableObject {
     private var pauseTimer: Timer?
 
     private var downloader: LuskoWriterDownloader?
-    private var engine: LuskoWriterEngineProcess? { didSet { flow.setEngine(engine) } }
+    private var engine: LuskoWriterEngineProcess? { didSet { engineSlot.value = engine; flow.setEngine(routed) } }
+
+    // Track F: Strike's model is the one chosen in AI Models. `routed` is what the flow holds: the on-device engine by default, a server when
+    // chosen and agreed to, and the on-device engine or rules only when the server cannot be used.
+    private let engineSlot = LuskoWriterEngineSlot()
+    private let selectionSlot = LuskoWriterSelectionSlot()
+    private(set) lazy var routed = LuskoWriterRoutedEngine(
+        onDevice: { [engineSlot] in engineSlot.value },
+        selection: { [selectionSlot] in selectionSlot.value },
+        gate: { LuskoAIGate(keys: LuskoKeychainAIKeyStore(service: LuskoAIKeychainSpec.service(developerBuild: AppInfo.isDeveloperBuild)),
+                            log: nil, strikeEngine: nil) })
+    /// What Strike's model is doing now, for the Overview. Never carries text.
+    @Published private(set) var modelStatus: LuskoWriterModelRouteStatus = .onDevice
+    private var selectionObserver: NSObjectProtocol?
+    private var selectionTimer: Timer?
 
     // WPW-8: the dictionary, the panel's state, and the Apps table's live inputs.
     /// The person's words and forced corrections, in `writer/dictionary.json`. Read by every path that fixes text.
@@ -100,7 +114,7 @@ final class LuskoWriterService: ObservableObject {
             self?.persistCapabilities()
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.capabilityRevision += 1 } }
         }
-        tap.onPrewarm = { [weak self] in MainActor.assumeIsolated { self?.engine?.prewarm() } }
+        tap.onPrewarm = { [weak self] in MainActor.assumeIsolated { self?.prewarmOnDevice() } }
         keyPoster.willPost = { [weak self] in self?.tap.openSelfPostWindow() }
         keyPoster.willPostKeys = { [weak self] count in self?.tap.hold.noteWillPost(count) }
         flow.eventLog = eventLog
@@ -136,6 +150,13 @@ final class LuskoWriterService: ObservableObject {
             MainActor.assumeIsolated { self?.axOptIn.stop() }
         }
         flow.attach()
+        routed.onStatusChange = { [weak self] status in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.modelStatus = status } }
+        }
+        flow.setEngine(routed)
+        selectionObserver = NotificationCenter.default.addObserver(forName: LuskoAICentralStore.didCommit, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshModelSelection() }
+        }
         flow.onLastFix = { [weak self] fix in MainActor.assumeIsolated { self?.noteLastFix(fix) } }
         if let sample = LuskoWriterToday.devSample(arguments: ProcessInfo.processInfo.arguments, isDeveloperBuild: AppInfo.isDeveloperBuild,
                                                    now: Date()) {
@@ -187,7 +208,7 @@ final class LuskoWriterService: ObservableObject {
             MainActor.assumeIsolated {
                 take(app)
                 // An app came to the front: warm the engine now, so the first sentence typed there is reviewed by the model.
-                if let self, !self.paused, self.masterEnabled, SessionActivity.shared.isActive { self.engine?.prewarm() }
+                if let self, !self.paused, self.masterEnabled, SessionActivity.shared.isActive { self.prewarmOnDevice() }
             }
         }
     }
@@ -353,9 +374,12 @@ final class LuskoWriterService: ObservableObject {
 
     /// The engine object, for Manual's body pass. Nil when there is no model or no helper in this build.
     var engineForManual: LuskoWriterEngineProcess? { engine }
+    /// Manual uses the routed engine while a chosen server is answering (the bundled engine otherwise, as before).
+    var routedEngine: LuskoWriterRoutedEngine { routed }
 
     /// For the on-device AI option of the Clipboard Organizer and Filer (`LuskoWriterStrikeBridge`): Strike's own engine and why there is none. The engine is the
-    /// one Strike uses, created by `sync()` when Strike is on, the helper is in this build and the selected model is on disk; nothing here starts a second one.
+    /// one Strike uses, created by `sync()` when Strike is installed, the helper is in this build and the selected model is on disk, whether or not Strike's typing
+    /// switch is on (the model is Lusko's, not only Strike's typing helper). Nothing here starts a second one, and the engine's own idle unload still applies.
     func engineForOnDeviceAI() -> (engine: LuskoWriterEngineProcess?, availability: LuskoAIStrikeAvailability) {
         let state = strikeAvailability
         guard state.isReady else { return (nil, state) }
@@ -366,9 +390,7 @@ final class LuskoWriterService: ObservableObject {
     /// Whether Strike's model can answer, read from the files and settings (starts nothing). The Clipboard and Filer settings say it beside the option.
     var strikeAvailability: LuskoAIStrikeAvailability {
         refreshModel()
-        guard isInstalled, masterEnabled else { return .off }
-        guard helperPresent else { return .noHelper }
-        return modelState.isReady ? .ready : .notDownloaded
+        return .resolve(installed: isInstalled, helperPresent: helperPresent, modelReady: modelState.isReady)
     }
 
     /// Session diagnostics for `writer status`: hotkey fires and the last Manual press. No text.
@@ -479,11 +501,13 @@ final class LuskoWriterService: ObservableObject {
 
     func sync() {
         LuskoWriterWindowController.shared.syncAvailability(installed: isInstalled)
+        refreshModelSelection()
+        syncSelectionTimer(on: isInstalled && masterEnabled)
         syncModelSelection()
         refreshModel()
         refreshPause()
         syncInputLayer()
-        guard isInstalled, masterEnabled else {
+        guard isInstalled else {
             cancelDownload()
             engine?.stop()
             engine = nil
@@ -491,19 +515,59 @@ final class LuskoWriterService: ObservableObject {
             forgetLastFix()
             return
         }
+        // Typing off: nothing Strike does as you type runs (the input layer is already stopped above), but the engine object (cheap, starts nothing) is kept
+        // for the other tools' use of the on-device model, and a model download is left to finish.
+        guard masterEnabled else {
+            forgetLastFix()
+            makeEngineIfNeeded()
+            refreshEngine()
+            return
+        }
         // The typo table (55,000 lines) is read once, off the main thread, so the first word typed does not wait for it.
         DispatchQueue.global(qos: .utility).async { _ = LuskoWriterBuiltInCorrections.count }
         // The engine object is cheap and starts nothing: the helper is launched lazily by `prewarm()` (WPW-4).
-        if engine == nil, modelState.isReady, helperPresent {
-            engine = LuskoWriterEngineProcess(modelFile: paths.modelFile(manifest), projectorFile: paths.projectorFile(manifest), modelPresent: true,
-                                              idleSeconds: LuskoWriterSettings.load().unloadAfter,
-                                              contextTokens: manifest.contextTokens, logURL: Self.engineLogFile)
-            engine?.eventLog = eventLog
-        }
+        makeEngineIfNeeded()
         // Prewarm at launch (and again on every app activation, see `trackExternalApp`), not on the first key: the first sentence's review
         // would otherwise find a cold engine and ship the rules result.
-        if !paused, SessionActivity.shared.isActive { engine?.prewarm() }
+        if !paused, SessionActivity.shared.isActive { prewarmOnDevice() }
         refreshEngine()
+    }
+
+    // MARK: the chosen model (Track F)
+
+    /// The bundled model is warmed only while it is the one answering. While a server is chosen and healthy it stays unloaded; the first call after
+    /// the server stops answering starts it (the engine starts itself on a call it cannot serve yet).
+    private func prewarmOnDevice() {
+        if routed.wantsOnDeviceWarm { engine?.prewarm() }
+    }
+
+    /// Reads Strike's row of AI Models again (its model and its own agreements). Main thread. A change clears the review cache, because another
+    /// model's answer is not this model's.
+    func refreshModelSelection() {
+        let config = LuskoAICentralStore.gateConfig(LuskoConfigStore.shared, tool: .strike, toolEnabled: true)
+        if selectionSlot.replace(with: config) {
+            routed.invalidate()
+            flow.setEngine(routed)
+        }
+        let status = routed.status()
+        if modelStatus != status { modelStatus = status }
+    }
+
+    /// The config can change under us (a file edit, a revoked agreement): look again every few seconds while Strike is on. Cheap and main thread.
+    private func syncSelectionTimer(on: Bool) {
+        guard on else { selectionTimer?.invalidate(); selectionTimer = nil; return }
+        guard selectionTimer == nil else { return }
+        let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshModelSelection() } }
+        RunLoop.main.add(timer, forMode: .common)
+        selectionTimer = timer
+    }
+
+    private func makeEngineIfNeeded() {
+        guard engine == nil, modelState.isReady, helperPresent else { return }
+        engine = LuskoWriterEngineProcess(modelFile: paths.modelFile(manifest), projectorFile: paths.projectorFile(manifest), modelPresent: true,
+                                          idleSeconds: LuskoWriterSettings.load().unloadAfter,
+                                          contextTokens: manifest.contextTokens, logURL: Self.engineLogFile)
+        engine?.eventLog = eventLog
     }
 
     /// The tap is wanted exactly when Strike is on, not paused, and the session and permission allow it.

@@ -54,8 +54,8 @@ enum LuskoWriterRulesTrial {
         /// "3 → 2", "adds code", "deletes Your", with the spaces at the edges trimmed.
         var change: String {
             let before = old.trimmingCharacters(in: .whitespaces), after = new.trimmingCharacters(in: .whitespaces)
-            if before.isEmpty { return "adds \u{201C}\(after)\u{201D}" }
-            if after.isEmpty { return "deletes \u{201C}\(before)\u{201D}" }
+            if before.isEmpty { return String(format: LuskoToolWords.text("adds \u{201C}%@\u{201D}"), after) }
+            if after.isEmpty { return String(format: LuskoToolWords.text("deletes \u{201C}%@\u{201D}"), before) }
             return "\u{201C}\(before)\u{201D} \u{2192} \u{201C}\(after)\u{201D}"
         }
     }
@@ -107,12 +107,12 @@ enum LuskoWriterRulesTrial {
 
     static func reason(_ id: LuskoWriterGuardID) -> String {
         switch id {
-        case .l2Overlap: return "The answer was far longer or shorter than the sentence, or kept too few of its words."
-        case .l2Protected: return "The answer changed a link, code or quoted text in a way Strike could not separate from the rest."
-        case .l2Echo: return "The answer repeated the text before the sentence. This safety check is always on."
-        case .g7: return "The answer read like a reply, not a corrected sentence. This safety check is always on."
-        case .alignment: return "Strike could not line the answer up with the sentence. This safety check is always on."
-        default: return "A developer check refused the answer."
+        case .l2Overlap: return LuskoToolWords.text("The answer was far longer or shorter than the sentence, or kept too few of its words.")
+        case .l2Protected: return LuskoToolWords.text("The answer changed a link, code or quoted text in a way Strike could not separate from the rest.")
+        case .l2Echo: return LuskoToolWords.text("The answer repeated the text before the sentence. This safety check is always on.")
+        case .g7: return LuskoToolWords.text("The answer read like a reply, not a corrected sentence. This safety check is always on.")
+        case .alignment: return LuskoToolWords.text("Strike could not line the answer up with the sentence. This safety check is always on.")
+        default: return LuskoToolWords.text("A developer check refused the answer.")
         }
     }
 }

@@ -448,6 +448,13 @@ enum LuskoUpdateSupport {
 
     // MARK: - Unzipped app checks (pure parsing of tool output)
 
+    /// Notarization check. `codesign` ships with macOS; `xcrun stapler` needs the developer
+    /// tools, so on a Mac without them it refused every update.
+    static let notarizationTool = "/usr/bin/codesign"
+    static func notarizationArguments(appPath: String) -> [String] {
+        ["--verify", "--check-notarization", "-R=notarized", appPath]
+    }
+
     /// `codesign -dv --verbose=4` writes `TeamIdentifier=ZRXRQEURGW` to stderr.
     /// Exact match on the whole value: a prefix or a longer id is not ours.
     static func teamIDMatches(codesignOutput: String, config: Config = .current) -> Bool {

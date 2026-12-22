@@ -104,7 +104,7 @@ enum FilerWhyPrompt {
     static func matchedWords(query: String, row: FilerFileRow) -> String {
         let haystack = (row.name + " " + row.description).lowercased()
         let hits = FilerSearch.significantWords(query).filter { haystack.contains($0.lowercased()) }
-        if hits.isEmpty { return "It means something close to what you searched for, though none of your words are in it." }
+        if hits.isEmpty { return LuskoToolWords.text("It means something close to what you searched for, though none of your words are in it.") }
         return "Matches " + hits.map { "\u{201C}\($0)\u{201D}" }.formatted(.list(type: .and)) + "."
     }
 }
@@ -112,20 +112,31 @@ enum FilerWhyPrompt {
 /// The words of Library's page. Pure, so a test can read them.
 enum FilerLibraryLook {
     /// "2,418 files described across 3 watched folders. 180 still being read."
-    static func footer(files: Int, described: Int, waiting: Int, folders: Int) -> String {
-        let across = folders > 0 ? " across \(FilerBenchLook.plural(folders, "watched folder"))" : ""
-        var line = described > 0 ? "\(FilerBenchLook.plural(described, "file")) described\(across)." : "\(FilerBenchLook.plural(files, "file")) listed\(across)."
-        if waiting > 0 { line += " \(waiting.formatted()) still being read." }
+    /// Each shape is one whole sentence, because German changes the noun's case with it ("in 3 überwachten Ordnern").
+    static func footer(files: Int, described: Int, waiting: Int, folders: Int, language: AppLanguage = LuskoLocale.language) -> String {
+        func words(_ english: String) -> String { LuskoToolWords.text(english, language: language) }
+        let count = described > 0 ? described : files
+        let subject = "\(count.formatted()) \(words(count == 1 ? "file" : "files"))"
+        let format: String
+        if folders == 0 {
+            format = words(described > 0 ? "%@ described." : "%@ listed.")
+        } else if described > 0 {
+            format = words(folders == 1 ? "%@ described across %@ watched folder." : "%@ described across %@ watched folders.")
+        } else {
+            format = words(folders == 1 ? "%@ listed across %@ watched folder." : "%@ listed across %@ watched folders.")
+        }
+        var line = folders == 0 ? String(format: format, subject) : String(format: format, subject, "\(folders.formatted())")
+        if waiting > 0 { line += String(format: words(" %@ still being read."), "\(waiting.formatted())") }
         return line
     }
 
     /// With nothing searched, one list. With a search, what matched by word, then what is only close; with no word match at all, the close ones are the closest there are.
     static func sections(rows: [FilerFileRow], relatedStart: Int, searching: Bool) -> [(title: String, rows: ArraySlice<FilerFileRow>)] {
-        if !searching { return rows.isEmpty ? [] : [("Recent files", rows[...])] }
+        if !searching { return rows.isEmpty ? [] : [(LuskoToolWords.text("Recent files"), rows[...])] }
         var out: [(title: String, rows: ArraySlice<FilerFileRow>)] = []
         let split = min(max(relatedStart, 0), rows.count)
-        if split > 0 { out.append(("Closest", rows[..<split])) }
-        if split < rows.count { out.append((split == 0 ? "Closest" : "Also related", rows[split...])) }
+        if split > 0 { out.append((LuskoToolWords.text("Closest"), rows[..<split])) }
+        if split < rows.count { out.append((split == 0 ? LuskoToolWords.text("Closest") : LuskoToolWords.text("Also related"), rows[split...])) }
         return out
     }
 
@@ -139,19 +150,19 @@ enum FilerLibraryLook {
     static func contents(_ row: FilerFileRow) -> String {
         if !row.description.isEmpty { return row.description }
         switch row.readState {
-        case FilerReadState.unreadable: return "Not read. " + row.readNote
-        case FilerReadState.nameOnly: return row.readNote.isEmpty ? "Only its name and type were used." : row.readNote
-        default: return row.dataless ? FilerDataless.note : "Not read yet."
+        case FilerReadState.unreadable: return LuskoToolWords.text("Not read. ") + LuskoToolWords.stored(row.readNote)
+        case FilerReadState.nameOnly: return row.readNote.isEmpty ? LuskoToolWords.text("Only its name and type were used.") : LuskoToolWords.stored(row.readNote)
+        default: return row.dataless ? LuskoToolWords.text(FilerDataless.note) : LuskoToolWords.text("Not read yet.")
         }
     }
 
     static func canCorrect(_ row: FilerFileRow) -> Bool { !row.description.isEmpty && row.readState != FilerReadState.unreadable }
 
-    static func dated(_ seconds: Double) -> String { Date(timeIntervalSince1970: seconds).formatted(.dateTime.day().month(.abbreviated).year()) }
+    static func dated(_ seconds: Double) -> String { Date(timeIntervalSince1970: seconds).formatted(.dateTime.day().month(.abbreviated).year().locale(LuskoToolWords.locale())) }
 
     /// "184 KB · Filed 19 Aug 2026" for a file Filer filed; a file it only lists keeps its own date.
     static func detail(_ row: FilerFileRow) -> String {
         let size = ByteCountFormatter.string(fromByteCount: row.size, countStyle: .file)
-        return row.origin == "filed" ? "\(size) · Filed \(dated(row.added))" : "\(size) · Changed \(dated(row.modified))"
+        return row.origin == "filed" ? String(format: LuskoToolWords.text("%@ · Filed %@"), "\(size)", "\(dated(row.added))") : String(format: LuskoToolWords.text("%@ · Changed %@"), "\(size)", "\(dated(row.modified))")
     }
 }

@@ -9,9 +9,9 @@
 import Foundation
 
 enum FilerApplyBuilder {
-    static let placeGone = "The place this was planned for is not in the template any more, so it was not moved."
-    static let folderGone = "That folder does not exist, and the plan has no place to make it in. Run the folder again for a fresh plan."
-    static let notAPlan = "This one is not a plan to file anywhere, so there is nothing to approve."
+    static var placeGone: String { LuskoToolWords.text("The place this was planned for is not in the template any more, so it was not moved.") }
+    static var folderGone: String { LuskoToolWords.text("That folder does not exist, and the plan has no place to make it in. Run the folder again for a fresh plan.") }
+    static var notAPlan: String { LuskoToolWords.text("This one is not a plan to file anywhere, so there is nothing to approve.") }
 
     /// The content SHA kept when the file was read, if that is the file as it was planned.
     private static func sha(store: FilerStore, fileKey: String, forHash: String) -> String? {

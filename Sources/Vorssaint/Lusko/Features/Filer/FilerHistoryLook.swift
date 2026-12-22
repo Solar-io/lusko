@@ -37,11 +37,11 @@ struct FilerHistoryLine: Identifiable, Equatable, Sendable {
         switch state {
         case "done": return nil
         case "undone":
-            if isNote { return "ARCHIVED" }
+            if isNote { return LuskoToolWords.text("ARCHIVED") }
             // A copy's undo sends the copy to the Trash. A file the run sent to the Trash comes back out of it.
-            return op == "copy" || isMapping ? "IN TRASH" : "PUT BACK"
-        case "failed": return isNote ? "NOT MADE" : "NOT MOVED"
-        default: return "UNSETTLED"
+            return op == "copy" || isMapping ? LuskoToolWords.text("IN TRASH") : LuskoToolWords.text("PUT BACK")
+        case "failed": return isNote ? LuskoToolWords.text("NOT MADE") : LuskoToolWords.text("NOT MOVED")
+        default: return LuskoToolWords.text("UNSETTLED")
         }
     }
 
@@ -80,7 +80,7 @@ struct FilerHistoryRun: Identifiable, Equatable, Sendable {
     /// Short status for the list. Files that were all undone say so; a run with nothing to report says nothing.
     var tag: String? {
         guard undone > 0 else { return nil }
-        return done == 0 ? "UNDONE" : "\(undone.formatted()) UNDONE"
+        return done == 0 ? LuskoToolWords.text("UNDONE") : String(format: LuskoToolWords.text("%@ UNDONE"), undone.formatted())
     }
 }
 
@@ -95,12 +95,12 @@ enum FilerHistoryLook {
     static func listWidth(pageWidth: CGFloat) -> CGFloat { min(316, max(250, pageWidth * 0.33)) }
 
     static func dayLabel(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        if calendar.isDate(date, inSameDayAs: now) { return "Today" }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Yesterday" }
+        if calendar.isDate(date, inSameDayAs: now) { return LuskoToolWords.text("Today") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return LuskoToolWords.text("Yesterday") }
         let format = DateFormatter()
         format.calendar = calendar
         format.timeZone = calendar.timeZone
-        format.locale = Locale(identifier: "en_GB")
+        format.locale = LuskoToolWords.locale(Locale(identifier: "en_GB"))
         format.setLocalizedDateFormatFromTemplate(calendar.isDate(date, equalTo: now, toGranularity: .year) ? "EEEEdMMMM" : "dMMMMyyyy")
         return format.string(from: date).replacingOccurrences(of: ",", with: "")
     }
@@ -109,6 +109,7 @@ enum FilerHistoryLook {
         let format = DateFormatter()
         format.calendar = calendar
         format.timeZone = calendar.timeZone
+        format.locale = LuskoToolWords.locale()
         format.timeStyle = .short
         format.dateStyle = .none
         return format.string(from: date)
@@ -117,11 +118,11 @@ enum FilerHistoryLook {
     /// For a line with no day above it.
     static func shortWhen(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         if calendar.isDate(date, inSameDayAs: now) { return clock(date, calendar: calendar) }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Yesterday" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return LuskoToolWords.text("Yesterday") }
         let format = DateFormatter()
         format.calendar = calendar
         format.timeZone = calendar.timeZone
-        format.locale = Locale(identifier: "en_GB")
+        format.locale = LuskoToolWords.locale(Locale(identifier: "en_GB"))
         format.setLocalizedDateFormatFromTemplate("dMMM")
         return format.string(from: date)
     }
@@ -134,37 +135,37 @@ enum FilerHistoryLook {
         let back = info.undone - info.notesUndone
         let failed = info.failed - info.notesFailed
         if moved > 0 { parts.append(FilerBenchLook.plural(moved, "file")) }
-        if back > 0 { parts.append(back == moved ? "all put back" : "\(back.formatted()) put back") }
-        if failed > 0 { parts.append("\(failed.formatted()) did not move") }
-        if info.notes > 0 { parts.append(FilerBenchLook.plural(info.notes, "note") + (info.notesUndone == 0 ? "" : " (\(info.notesUndone.formatted()) archived)")) }
-        if info.notesFailed > 0 { parts.append("\(FilerBenchLook.plural(info.notesFailed, "note")) not made") }
-        return parts.isEmpty ? "Nothing moved" : parts.joined(separator: ", ")
+        if back > 0 { parts.append(back == moved ? LuskoToolWords.text("all put back") : String(format: LuskoToolWords.text("%@ put back"), "\(back.formatted())")) }
+        if failed > 0 { parts.append(String(format: LuskoToolWords.text("%@ did not move"), "\(failed.formatted())")) }
+        if info.notes > 0 { parts.append(FilerBenchLook.plural(info.notes, "note") + (info.notesUndone == 0 ? "" : String(format: LuskoToolWords.text(" (%@ archived)"), "\(info.notesUndone.formatted())"))) }
+        if info.notesFailed > 0 { parts.append(String(format: LuskoToolWords.text("%@ not made"), "\(FilerBenchLook.plural(info.notesFailed, "note"))")) }
+        return parts.isEmpty ? LuskoToolWords.text("Nothing moved") : parts.joined(separator: ", ")
     }
 
     /// Where a run came from, for the list.
     static func from(_ info: FilerRunInfo) -> String {
-        if info.kind == "automatic" { return "Filed by Auto" }
-        if info.kind == "redo" { return "Redone from History" }
-        if info.source == "inbox" { return "From Inbox" }
-        if info.source.hasPrefix("preview:") { return "From Preview" }
+        if info.kind == "automatic" { return LuskoToolWords.text("Filed by Auto") }
+        if info.kind == "redo" { return LuskoToolWords.text("Redone from History") }
+        if info.source == "inbox" { return LuskoToolWords.text("From Inbox") }
+        if info.source.hasPrefix("preview:") { return LuskoToolWords.text("From Preview") }
         return summary(info)
     }
 
     /// How a run came to be.
     static func origin(_ info: FilerRunInfo) -> String {
-        if info.kind == "automatic" { return "Filed by the folder's Auto switch." }
-        if info.kind == "redo" { return "Redone from History." }
-        if info.source == "inbox" { return "Approved in Inbox." }
-        if info.source.hasPrefix("preview:") { return "Applied from Preview." }
+        if info.kind == "automatic" { return LuskoToolWords.text("Filed by the folder's Auto switch.") }
+        if info.kind == "redo" { return LuskoToolWords.text("Redone from History.") }
+        if info.source == "inbox" { return LuskoToolWords.text("Approved in Inbox.") }
+        if info.source.hasPrefix("preview:") { return LuskoToolWords.text("Applied from Preview.") }
         return ""
     }
 
     static func run(_ info: FilerRunInfo, now: Date, calendar: Calendar = .current) -> FilerHistoryRun {
         let started = Date(timeIntervalSince1970: info.startedAt)
         let time = clock(started, calendar: calendar)
-        let moment = "\(dayLabel(started, now: now, calendar: calendar)) at \(time)."
+        let moment = String(format: LuskoToolWords.text("%@ at %@."), "\(dayLabel(started, now: now, calendar: calendar))", "\(time)")
         let origin = origin(info)
-        return FilerHistoryRun(id: info.id, title: info.title.isEmpty ? "A run" : info.title, time: time, shortWhen: shortWhen(started, now: now, calendar: calendar), summary: summary(info), listLine: info.undone > 0 || info.failed > 0 ? summary(info) : from(info), started: started,
+        return FilerHistoryRun(id: info.id, title: info.title.isEmpty ? LuskoToolWords.text("A run") : info.title, time: time, shortWhen: shortWhen(started, now: now, calendar: calendar), summary: summary(info), listLine: info.undone > 0 || info.failed > 0 ? summary(info) : from(info), started: started,
                                detail: origin.isEmpty ? moment : "\(moment) \(origin)",
                                kind: info.kind, done: info.done, undone: info.undone, failed: info.failed, canRedo: info.redoable > 0)
     }
@@ -184,7 +185,7 @@ enum FilerHistoryLook {
         func parent(_ path: String) -> String { path.isEmpty ? "" : FilerInboxLayout.displayPath((path as NSString).deletingLastPathComponent, home: home) }
         func leaf(_ path: String) -> String { (path as NSString).lastPathComponent }
         let fromFolder = file.op == "note" ? file.toPath : parent(file.fromPath)
-        return FilerHistoryLine(id: file.id, fromName: file.fromPath.isEmpty ? file.name : leaf(file.fromPath), fromFolder: fromFolder, toName: leaf(file.toPath), toFolder: file.op == "trash" ? "Trash" : parent(file.toPath), fromPath: file.fromPath,
+        return FilerHistoryLine(id: file.id, fromName: file.fromPath.isEmpty ? file.name : leaf(file.fromPath), fromFolder: fromFolder, toName: leaf(file.toPath), toFolder: file.op == "trash" ? LuskoToolWords.text("Trash") : parent(file.toPath), fromPath: file.fromPath,
                                 toPath: file.toPath, state: file.state, op: file.op, description: file.description, note: file.note, blocked: blocked, redoable: redoable)
     }
 
@@ -199,15 +200,15 @@ enum FilerHistoryLook {
         let left = files.filter { $0.state == "done" && $0.blocked == nil }.count
         // A file gone from the Trash did not stay anywhere Filer put it. One macOS would not let out is still in there, so the band says only what is true of them all.
         let trash = blocked.allSatisfy { $0.op == "trash" }
-        let where_ = blocked.allSatisfy { $0.blocked == FilerApplier.notInTheTrash } ? "They are no longer in the Trash." : (trash ? "They stay where they are." : "They stay where Filer moved them.")
-        let tail = left == 0 ? where_ : "\(where_) Everything else can be undone."
-        return "\(blocked.count.formatted()) of \(FilerBenchLook.plural(files.count, "file")) can’t be put back. \(tail)"
+        let where_ = blocked.allSatisfy { LuskoToolWords.isWritten($0.blocked, "Can't put this back: it is no longer in the Trash.") } ? LuskoToolWords.text("They are no longer in the Trash.") : (trash ? LuskoToolWords.text("They stay where they are.") : LuskoToolWords.text("They stay where Filer moved them."))
+        let tail = left == 0 ? where_ : String(format: LuskoToolWords.text("%@ Everything else can be undone."), "\(where_)")
+        return String(format: LuskoToolWords.text("%@ of %@ can’t be put back. %@"), "\(blocked.count.formatted())", "\(FilerBenchLook.plural(files.count, "file"))", "\(tail)")
     }
 
     /// The Undo button's word: it says so once there is nothing left to undo.
     static func undoLabel(lines: [FilerHistoryLine], run: FilerHistoryRun) -> String {
-        if !lines.isEmpty, !lines.contains(where: { $0.state == "done" }) { return run.undone > 0 ? "Run Undone" : "Undo Run" }
-        return "Undo Run"
+        if !lines.isEmpty, !lines.contains(where: { $0.state == "done" }) { return run.undone > 0 ? LuskoToolWords.text("Run Undone") : LuskoToolWords.text("Undo Run") }
+        return LuskoToolWords.text("Undo Run")
     }
 
     static func canUndo(lines: [FilerHistoryLine]) -> Bool { lines.contains { $0.state == "done" && $0.blocked == nil } }
@@ -215,11 +216,11 @@ enum FilerHistoryLook {
     static func canRedo(lines: [FilerHistoryLine]) -> Bool { lines.contains(where: \.redoable) }
 
     static func undoHelp(isCopy: Bool, hasNotes: Bool = false) -> String {
-        let files = isCopy ? "Sends the copies this run made to the Trash. The originals never moved." : "Puts every file back that is still where this run left it. Nothing is replaced and no folder is made."
-        return hasNotes ? files + " Its notes are archived in the sync server, never deleted." : files
+        let files = isCopy ? LuskoToolWords.text("Sends the copies this run made to the Trash. The originals never moved.") : LuskoToolWords.text("Puts every file back that is still where this run left it. Nothing is replaced and no folder is made.")
+        return hasNotes ? files + LuskoToolWords.text(" Its notes are archived in the sync server, never deleted.") : files
     }
 
     static func emptyFoldersLine(_ count: Int) -> String {
-        count == 1 ? "1 empty folder this run made is still there." : "\(count.formatted()) empty folders this run made are still there."
+        count == 1 ? LuskoToolWords.text("1 empty folder this run made is still there.") : String(format: LuskoToolWords.text("%@ empty folders this run made are still there."), "\(count.formatted())")
     }
 }

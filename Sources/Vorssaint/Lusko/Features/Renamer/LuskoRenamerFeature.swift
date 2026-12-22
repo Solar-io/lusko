@@ -56,79 +56,79 @@ enum LuskoRenamerStrings {
     static let summary = "Renames many files and folders at once: find and replace, add text, numbering, case and dates, with a preview before anything changes and an undo for the last batch."
 
     static let openWindow = "Open Renamer"
-    static let settingsNote = "Renamer keeps extensions unless you turn on \"Include the extension\" in the window. Nothing changes on disk until you press Rename, and the last batch can be undone."
+    static var settingsNote: String { LuskoToolWords.text("Renamer keeps extensions unless you turn on \"Include the extension\" in the window. Nothing changes on disk until you press Rename, and the last batch can be undone.") }
 
-    static let addFiles = "Add Files..."
-    static let addFolderContents = "Add Folder Contents..."
-    static let addFinderSelection = "Finder Selection"
-    static let clear = "Clear"
-    static let remove = "Remove"
-    static let rename = "Rename"
-    static let undoLast = "Undo Last Rename"
-    static let dropHint = "Drop files and folders here"
-    static let dropHintDetail = "Or use Add Files, Add Folder Contents or Finder Selection."
-    static let pickerMessage = "Choose files and folders to rename"
-    static let folderPickerMessage = "Choose a folder whose contents you want to rename"
-    static let finderNothing = "Nothing is selected in Finder."
-    static let finderFailed = "Finder did not answer. Allow Lusko to control Finder in System Settings > Privacy & Security > Automation."
+    static var addFiles: String { LuskoToolWords.text("Add Files...") }
+    static var addFolderContents: String { LuskoToolWords.text("Add Folder Contents...") }
+    static var addFinderSelection: String { LuskoToolWords.text("Finder Selection") }
+    static var clear: String { LuskoToolWords.text("Clear") }
+    static var remove: String { LuskoToolWords.text("Remove") }
+    static var rename: String { LuskoToolWords.text("Rename") }
+    static var undoLast: String { LuskoToolWords.text("Undo Last Rename") }
+    static var dropHint: String { LuskoToolWords.text("Drop files and folders here") }
+    static var dropHintDetail: String { LuskoToolWords.text("Or use Add Files, Add Folder Contents or Finder Selection.") }
+    static var pickerMessage: String { LuskoToolWords.text("Choose files and folders to rename") }
+    static var folderPickerMessage: String { LuskoToolWords.text("Choose a folder whose contents you want to rename") }
+    static var finderNothing: String { LuskoToolWords.text("Nothing is selected in Finder.") }
+    static var finderFailed: String { LuskoToolWords.text("Finder did not answer. Allow Lusko to control Finder in System Settings > Privacy & Security > Automation.") }
 
-    static let colOriginal = "Original name"
-    static let colNew = "New name"
-    static let unchangedName = "No change"
+    static var colOriginal: String { LuskoToolWords.text("Original name") }
+    static var colNew: String { LuskoToolWords.text("New name") }
+    static var unchangedName: String { LuskoToolWords.text("No change") }
 
-    static let secFind = "Find and replace"
-    static let findField = "Find"
-    static let replaceField = "Replace with"
-    static let regexToggle = "Regular expression"
-    static let matchCaseToggle = "Match case"
-    static let secCase = "Change case"
-    static let secAdd = "Add text"
-    static let prefixField = "Before the name"
-    static let suffixField = "After the name"
-    static let secNumber = "Numbering"
-    static let numberStart = "Start at"
-    static let numberStep = "Step"
-    static let numberPadding = "Digits"
-    static let numberNote = "Numbered in the order of the list."
-    static let secDate = "Date"
-    static let dateFormat = "Format"
-    static let separator = "Separator"
-    static let secOptions = "Extensions"
-    static let includeExtension = "Include the extension"
-    static let includeExtensionNote = "Off: extensions are kept exactly as they are, and folders are renamed whole."
+    static var secFind: String { LuskoToolWords.text("Find and replace") }
+    static var findField: String { LuskoToolWords.text("Find") }
+    static var replaceField: String { LuskoToolWords.text("Replace with") }
+    static var regexToggle: String { LuskoToolWords.text("Regular expression") }
+    static var matchCaseToggle: String { LuskoToolWords.text("Match case") }
+    static var secCase: String { LuskoToolWords.text("Change case") }
+    static var secAdd: String { LuskoToolWords.text("Add text") }
+    static var prefixField: String { LuskoToolWords.text("Before the name") }
+    static var suffixField: String { LuskoToolWords.text("After the name") }
+    static var secNumber: String { LuskoToolWords.text("Numbering") }
+    static var numberStart: String { LuskoToolWords.text("Start at") }
+    static var numberStep: String { LuskoToolWords.text("Step") }
+    static var numberPadding: String { LuskoToolWords.text("Digits") }
+    static var numberNote: String { LuskoToolWords.text("Numbered in the order of the list.") }
+    static var secDate: String { LuskoToolWords.text("Date") }
+    static var dateFormat: String { LuskoToolWords.text("Format") }
+    static var separator: String { LuskoToolWords.text("Separator") }
+    static var secOptions: String { LuskoToolWords.text("Extensions") }
+    static var includeExtension: String { LuskoToolWords.text("Include the extension") }
+    static var includeExtensionNote: String { LuskoToolWords.text("Off: extensions are kept exactly as they are, and folders are renamed whole.") }
 
     static func caseTitle(_ mode: LuskoRenamerCase) -> String {
         switch mode {
-        case .unchanged: return "Unchanged"
-        case .lower: return "lowercase"
-        case .upper: return "UPPERCASE"
-        case .title: return "Title Case"
+        case .unchanged: return LuskoToolWords.text("Unchanged")
+        case .lower: return LuskoToolWords.text("lowercase")
+        case .upper: return LuskoToolWords.text("UPPERCASE")
+        case .title: return LuskoToolWords.text("Title Case")
         }
     }
 
     static func positionTitle(_ position: LuskoRenamerPosition) -> String {
-        position == .before ? "Before the name" : "After the name"
+        LuskoToolWords.text(position == .before ? "Before the name" : "After the name")
     }
 
     static func dateSourceTitle(_ source: LuskoRenamerDateSource) -> String {
         switch source {
-        case .created: return "Created"
-        case .modified: return "Modified"
-        case .today: return "Today"
+        case .created: return LuskoToolWords.text("Created")
+        case .modified: return LuskoToolWords.text("Modified")
+        case .today: return LuskoToolWords.text("Today")
         }
     }
 
     static func summaryLine(changed: Int, problems: Int, total: Int) -> String {
-        if total == 0 { return "No items yet" }
-        var text = changed == 1 ? "1 item will be renamed" : "\(changed) items will be renamed"
-        if problems > 0 { text += ", \(problems) with a problem" }
+        if total == 0 { return LuskoToolWords.text("No items yet") }
+        var text = changed == 1 ? LuskoToolWords.text("1 item will be renamed") : String(format: LuskoToolWords.text("%d items will be renamed"), changed)
+        if problems > 0 { text += String(format: LuskoToolWords.text(", %d with a problem"), problems) }
         return text
     }
 
-    static func renamed(_ count: Int) -> String { count == 1 ? "Renamed 1 item." : "Renamed \(count) items." }
-    static func undone(_ count: Int) -> String { count == 1 ? "Restored 1 name." : "Restored \(count) names." }
+    static func renamed(_ count: Int) -> String { count == 1 ? LuskoToolWords.text("Renamed 1 item.") : String(format: LuskoToolWords.text("Renamed %d items."), count) }
+    static func undone(_ count: Int) -> String { count == 1 ? LuskoToolWords.text("Restored 1 name.") : String(format: LuskoToolWords.text("Restored %d names."), count) }
     static func undoAvailable(_ count: Int) -> String {
-        count == 1 ? "Undo the last rename (1 item)" : "Undo the last rename (\(count) items)"
+        count == 1 ? LuskoToolWords.text("Undo the last rename (1 item)") : String(format: LuskoToolWords.text("Undo the last rename (%d items)"), count)
     }
-    static func badPattern(_ message: String) -> String { "The find pattern is not valid: \(message)" }
+    static func badPattern(_ message: String) -> String { String(format: LuskoToolWords.text("The find pattern is not valid: %@"), message) }
 }

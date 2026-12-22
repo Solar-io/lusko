@@ -27,14 +27,14 @@ enum BackupPreflightRefusal: Equatable {
 
     var message: String {
         switch self {
-        case .busy: return "Another Flash job is already running."
-        case .destinationMissing: return "The destination folder does not exist."
-        case .destinationNotWritable: return "Lusko cannot write to the destination folder."
-        case .destinationOnSource: return "The destination is on the drive being backed up. Choose a folder on another drive."
+        case .busy: return LuskoToolWords.text("Another Flash job is already running.")
+        case .destinationMissing: return LuskoToolWords.text("The destination folder does not exist.")
+        case .destinationNotWritable: return LuskoToolWords.text("Lusko cannot write to the destination folder.")
+        case .destinationOnSource: return LuskoToolWords.text("The destination is on the drive being backed up. Choose a folder on another drive.")
         case .spaceLow(let needed, let free):
-            return "Not enough free space for this backup: it needs about \(BackupFormat.size(needed)), the destination has \(BackupFormat.size(free))."
-        case .spaceUnknown: return "Lusko could not tell how much space the destination has."
-        case .badName: return "The backup name is not valid."
+            return String(format: LuskoToolWords.text("Not enough free space for this backup: it needs about %@, the destination has %@."), BackupFormat.size(needed), BackupFormat.size(free))
+        case .spaceUnknown: return LuskoToolWords.text("Lusko could not tell how much space the destination has.")
+        case .badName: return LuskoToolWords.text("The backup name is not valid.")
         }
     }
 }

@@ -164,6 +164,18 @@ struct LuskoClipAIConfig: Codable, Equatable, Sendable {
         return copy
     }
 
+    /// What the AI gate reads for this feature since the models moved to Lusko settings (docs/lusko/PLAN-CENTRAL-AI-MODELS.md §3.2, Track C2): the model and
+    /// THIS feature's agreement come from the central `ai` section, the switch is ours, and privacy and batch size are the limits Filer's `filer.ai` holds (`limits`, today's `sharedAI`). A
+    /// section that cannot be read gives a closed gate. `gateConfig(base:)` above reads the frozen legacy keys and is kept only for the migration's tests.
+    func centralGate(from store: LuskoConfigStore, limits: LuskoAIConfig) -> LuskoAIConfig {
+        LuskoAICentralStore.gateConfig(store, tool: .clipboardOrganizer, toolEnabled: enabled, privacy: limits.privacy, batch: limits.batch)
+    }
+
+    /// The gate for this feature from the store exactly as it stands now: our switch, our model and our agreement are all read again.
+    static func liveGate(from store: LuskoConfigStore) -> LuskoAIConfig {
+        (store.document.clipboardOrganizer?.ai ?? LuskoClipAIConfig()).centralGate(from: store, limits: store.document.sharedAI)
+    }
+
     /// Every provider the picker offers: Organizer's own, then Strike's model as the one built-in choice. A provider of Organizer's with the same id wins.
     static func choices(from stored: [LuskoAIProviderConfig]) -> [LuskoAIProviderConfig] {
         stored.contains { $0.id == LuskoAIProviderConfig.strikeID } ? stored : stored + [.strike]

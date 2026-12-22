@@ -11,7 +11,7 @@
 //
 // It is `isInstanced` because one feature owns N pinned web apps: the hub
 // installs or uninstalls the PORTAL, and each configured record is an instance
-// with its own menu bar slot (WP-D) and its own window. Zero records and
+// with its own menu bar slot (WP-D) and its own panel. Zero records and
 // "single instance" are different states, which is exactly why
 // `LuskoFeatureDescriptor.isInstanced` is declared rather than inferred from
 // `instances().count`.
@@ -104,15 +104,13 @@ final class LuskoWebPortalService {
             NotificationCenter.default.removeObserver(configObserver)
             self.configObserver = nil
         }
-        // The windows go FIRST. A window left open over a stopped session is a
-        // view onto a web app the hub says is uninstalled — and it would hold
-        // the `WKWebView`, so the WebContent process would survive the
-        // uninstall, which is precisely what uninstalling is supposed to undo.
-        LuskoWebWindows.closeAll()
-
         let live = sessions
         sessions = [:]
         order = []
+        // The panels go FIRST: they close on this notification, synchronously, before any session stops. A panel
+        // left open over a stopped session would hold the `WKWebView`, so the WebContent process would survive the
+        // uninstall, which is precisely what uninstalling is supposed to undo.
+        NotificationCenter.default.post(name: Self.sessionsDidChange, object: self)
         // Awaited on the main actor: the snapshot has to be taken before the
         // web view goes, and the web view has to go for the WebContent process
         // to exit. Uninstalling from the hub must actually free the memory, not
@@ -120,7 +118,6 @@ final class LuskoWebPortalService {
         Task { @MainActor in
             for session in live.values { await session.stop() }
         }
-        NotificationCenter.default.post(name: Self.sessionsDidChange, object: self)
     }
 
     /// Creates a session per record, keeps the ones that already exist, and
@@ -179,18 +176,16 @@ final class LuskoWebPortalService {
     func runLaunchMaintenance() async -> String? {
         let problems = records.flatMap(\.problems) + orderedSessions.flatMap(\.problems)
         if let first = problems.first(where: { $0.severity == .error }) {
-            let extra = problems.count > 1 ? " (and \(problems.count - 1) more)" : ""
-            return "Web app config problem — \(first.scope): \(first.detail)\(extra)"
+            let extra = problems.count > 1 ? String(format: LuskoToolWords.text(" (and %@ more)"), "\(problems.count - 1)") : ""
+            return String(format: LuskoToolWords.text("Web app config problem — %@: %@%@"), "\(first.scope)", "\(first.detail)", "\(extra)")
         }
         let result = await LuskoWebDataStores.sweep(records: records)
         lastSweep = result
         if !result.failed.isEmpty {
-            return "\(result.failed.count) unused storage jar(s) could not be removed "
-                + "because something is still using them."
+            return String(format: LuskoToolWords.text("%@ unused storage jar(s) could not be removed because something is still using them."), "\(result.failed.count)")
         }
         guard !result.removed.isEmpty else { return nil }
-        return "Removed \(result.removed.count) unused storage jar(s) left behind by "
-            + "deleted environments."
+        return String(format: LuskoToolWords.text("Removed %@ unused storage jar(s) left behind by deleted environments."), "\(result.removed.count)")
     }
 
     // MARK: Editing
@@ -204,40 +199,116 @@ final class LuskoWebPortalService {
         rebuildSessions()
     }
 
-    func removeRecord(_ recordID: String) {
-        store.mutate { $0[webApp: recordID] = nil }
+    /// Remembers a site's panel for the next launch: whether it is open and where a pinned one was left. Written by the
+    /// panel itself. It saves the file but does not rebuild sessions or reload a page, and leaves the rest of the record
+    /// alone. Nothing is written when nothing changed.
+    func rememberPanel(_ recordID: String, open: Bool? = nil, topLeft: CGPoint? = nil) {
+        guard var record = records.first(where: { $0.id == recordID }) else { return }
+        let before = record
+        if let open { record.panelOpen = open }
+        if let topLeft { record.panelTopLeft = LuskoWebPanelPoint(topLeft) }
+        guard record != before else { return }
+        store.mutate { $0[webApp: recordID] = record }
         store.saveNow()
-        rebuildSessions()
+        sessions[recordID]?.apply(record)
     }
 
-    /// A record id nothing is using yet, so pressing + twice does not produce
-    /// two web apps that are the same web app.
-    func unusedRecordID(base: String = "web.new") -> String {
-        let taken = Set(records.map(\.id))
-        guard taken.contains(base) else { return base }
-        var suffix = 2
-        while taken.contains("\(base)\(suffix)") { suffix += 1 }
-        return "\(base)\(suffix)"
+    // MARK: Add (WEB-PORTAL-REDESIGN §6.3)
+
+    enum AddOutcome: Equatable {
+        case added(id: String, name: String)
+        /// Not an http(s) address.
+        case notWeb
+        /// The check found nothing at the address; "Add anyway" retries with `anyway`.
+        case unreachable(host: String)
     }
 
-    /// Returns the new record's id so the caller can select it at once.
-    @discardableResult
-    func addRecord() -> String {
-        let id = unusedRecordID()
+    /// Checks the address, derives the name and logo, and appends the site with its own icon in the menu bar and its
+    /// own persistent storage. A name the user typed wins over the derived one. `anyway` skips the check (intranet
+    /// hosts often fail off-network), which leaves the host as the name and a letter as the icon.
+    func addSite(address: String, name typed: String = "", anyway: Bool = false,
+                 check: (URL) async -> LuskoWebSiteCheckResult?) async -> AddOutcome {
+        guard let url = LuskoWebURLInput.normalized(address),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host(), !host.isEmpty else { return .notWeb }
+        var found: LuskoWebSiteCheckResult?
+        if !anyway {
+            found = await check(url)
+            guard found != nil else { return .unreachable(host: host) }
+        }
+        let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = !trimmed.isEmpty ? trimmed : (found?.name ?? LuskoWebSiteMetadata.hostName(host))
+        let id = LuskoWebSiteMetadata.recordID(forHost: host, taken: Set(records.map(\.id)))
         let record = LuskoWebAppRecord(
-            id: id,
-            displayName: id == "web.new" ? "New Web App" : "New Web App \(id.dropFirst("web.new".count))",
-            environments: [
-                LuskoWebEnvironment(id: "default", name: "Default",
-                                    url: URL(string: "https://example.com")!),
-            ])
+            id: id, displayName: name,
+            environments: [LuskoWebEnvironment(id: "default", name: "Default", url: url)],
+            menuBar: .own)
+        if let icon = found?.iconData { LuskoWebChromeCache(defaults: defaults, recordID: id).storeIcon(icon) }
         store.mutate { document in
             document.webApps.append(record)
+            // Cookies and sign-ins are kept by default (solar.io, 2026-12-20): the site gets its own persistent store now.
             _ = document.assignMissingDataStoreIdentifiers()
         }
         store.saveNow()
         rebuildSessions()
-        return id
+        return .added(id: id, name: name)
+    }
+
+    // MARK: Remove and Undo (§6.5)
+
+    struct Removal: Equatable {
+        let record: LuskoWebAppRecord
+        let index: Int
+    }
+
+    /// Sites removed since launch. The storage sweep keeps their data stores, so Undo brings a site back signed in.
+    private(set) var removedThisSession: [LuskoWebAppRecord] = []
+
+    /// What the storage sweep must keep: every site, and every site removed since launch.
+    var recordsKeptBySweep: [LuskoWebAppRecord] { records + removedThisSession }
+
+    @discardableResult
+    func removeSite(_ recordID: String) -> Removal? {
+        guard let index = records.firstIndex(where: { $0.id == recordID }) else { return nil }
+        let record = records[index]
+        removedThisSession.append(record)
+        store.mutate { $0.webApps.remove(at: index) }
+        store.saveNow()
+        rebuildSessions()
+        return Removal(record: record, index: index)
+    }
+
+    /// Puts the identical record back where it was: same id, same storage, so the sign-in is intact.
+    func restore(_ removal: Removal) {
+        guard !records.contains(where: { $0.id == removal.record.id }) else { return }
+        store.mutate { document in
+            document.webApps.insert(removal.record, at: min(removal.index, document.webApps.count))
+        }
+        store.saveNow()
+        rebuildSessions()
+    }
+
+    func removeRecord(_ recordID: String) { removeSite(recordID) }
+
+    // MARK: Edit request (⋯ › Edit <site> in Settings…)
+
+    static let editRequested = Notification.Name("cloud.noet.lusko.web-edit-requested")
+
+    /// Set by the app: shows Settings › Web Portal. Kept out of this file because it is AppKit.
+    var showSettingsPage: @MainActor () -> Void = {}
+
+    private var pendingEditID: String?
+
+    /// Opens the settings page with this site's row open.
+    func requestEdit(_ recordID: String) {
+        pendingEditID = recordID
+        showSettingsPage()
+        NotificationCenter.default.post(name: Self.editRequested, object: self)
+    }
+
+    func takeEditRequest() -> String? {
+        defer { pendingEditID = nil }
+        return pendingEditID
     }
 }
 
@@ -294,6 +365,30 @@ enum LuskoWebPortalFeature: LuskoFeatureKind {
     static func uniqueRecords(_ records: [LuskoWebAppRecord]) -> [LuskoWebAppRecord] {
         var seen: Set<String> = []
         return records.filter { seen.insert($0.id).inserted }
+    }
+
+    /// WEB-PORTAL-REDESIGN §7.3: Web Portal itself no longer has an icon or a row in Lusko's menu (each site does).
+    /// Clears a placement an older build stored, so its globe leaves the menu bar. Idempotent; true when it changed
+    /// something.
+    @discardableResult
+    static func clearPortalPlacement(in defaults: UserDefaults) -> Bool {
+        let portal = descriptor.id
+        var changed = false
+        let entries = defaults.stringArray(forKey: DefaultsKey.luskoMenuBarApps) ?? []
+        let keptEntries = entries.filter { entry in
+            guard let toolID = LuskoMenuBarTools.toolID(fromEntry: entry) else { return true }
+            return toolID != portal && LuskoNavCatalog.item(forLegacyToolID: toolID)?.id != portal
+        }
+        if keptEntries != entries {
+            defaults.set(keptEntries, forKey: DefaultsKey.luskoMenuBarApps)
+            changed = true
+        }
+        let rows = defaults.stringArray(forKey: LuskoNavDefaults.menuItems) ?? []
+        if rows.contains(portal) {
+            defaults.set(rows.filter { $0 != portal }, forKey: LuskoNavDefaults.menuItems)
+            changed = true
+        }
+        return changed
     }
 
     // `sync()` lives in `Live/LuskoWebMenuBarLive.swift`: it also starts the

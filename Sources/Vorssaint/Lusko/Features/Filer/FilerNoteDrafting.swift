@@ -56,14 +56,14 @@ enum FilerNoteDrafting {
             var row = original
             guard let index = row.planned.firstIndex(where: { $0.kind == FilerSyncNoteAction.id }), let draft = drafts.first(where: { $0.fileIDs.contains(row.fileID) }) else { return row }
             if let held = draft.held.first(where: { $0.fileID == row.fileID }) {
-                row.planned[index].line = "Kept out of the synced note: \(held.why)"
+                row.planned[index].line = String(format: LuskoToolWords.text("Kept out of the synced note: %@"), "\(held.why)")
                 row.planned[index].values["draft"] = draft.id
                 return row
             }
             row.planned[index].line = draft.summaryLine
             row.planned[index].values["draft"] = draft.id
             if let problem = draft.problem, row.problem == nil {
-                row.problem = "synced note: \(problem)"
+                row.problem = String(format: LuskoToolWords.text("synced note: %@"), "\(problem)")
                 row.ticked = false
             }
             return row
@@ -86,7 +86,7 @@ enum FilerNoteDrafting {
             if touched.isEmpty { continue }
             if touched.count < members.count {
                 waits.append(FilerNoteOutcome(draftID: draft.id, kind: .waits, noteID: nil, fileIDs: Array(touched),
-                                              words: "The note \"\(draft.title)\" holds \(members.count) files, and only \(touched.count) were approved. Approve them all to make it."))
+                                              words: String(format: LuskoToolWords.text("The note \"%@\" holds %@ files, and only %@ were approved. Approve them all to make it."), "\(draft.title)", "\(members.count)", "\(touched.count)")))
                 continue
             }
             ready.append(draft)

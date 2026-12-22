@@ -395,6 +395,20 @@ final class WindowLayoutService: ObservableObject {
         return finish(.failure(.failed))
     }
 
+    // LUSKO: Desk setups' way into this mover: a window and a frame (Accessibility coordinates). The old frame
+    // is recorded, so Window layout's Restore undoes the move; a fixed-size window only gets the position.
+    func place(_ window: AXUIElement, at frame: WindowLayoutFrame, windowKey: WindowLayoutWindowKey) -> Bool {
+        guard let previous = self.frame(of: window) else { return false }
+        frameHistory.record(previous, for: windowKey)
+        lastActions.removeValue(forKey: windowKey)
+        settledFrames.removeValue(forKey: windowKey)
+        guard canSetSize(on: window) else {
+            cancelSettle(for: windowKey.windowID)
+            return setPosition(frame.origin, on: window)
+        }
+        return setFrame(frame, on: window, windowKey: windowKey)
+    }
+
     private func focusedTarget(for action: WindowLayoutAction) -> WindowLayoutTarget? {
         let ownBundleID = Bundle.main.bundleIdentifier
         let ownPID = ProcessInfo.processInfo.processIdentifier

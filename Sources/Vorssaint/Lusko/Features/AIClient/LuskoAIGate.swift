@@ -41,15 +41,21 @@ struct LuskoAIGate: Sendable {
             return .failure(.unsupported("No provider is chosen for \(capability.rawValue). Pick one in the provider settings."))
         }
         guard chosen.hasValidConsent else { return .failure(.policyBlocked(Self.consentMessage(for: chosen))) }
+        if config.requiresOwnAgreement, chosen.kind != .strike, !chosen.hasStrikeAgreement {
+            return .failure(.policyBlocked(Self.consentMessage(for: chosen)))
+        }
         // A cleartext or malformed address is refused here and again by the client, before any request exists.
         if chosen.kind != .claudeCLI, chosen.kind != .strike, let address = chosen.baseURL ?? LuskoAIEndpoints.defaultBaseURL(for: chosen.kind),
-           let problem = LuskoAIEndpoints.baseURLProblem(address) {
+           let problem = LuskoAIEndpoints.baseURLProblem(address, allowTailnetHTTP: chosen.kind == .openAICompatible) {
             return .failure(.policyBlocked(problem))
         }
         // Hosted providers cannot work without a key; say so before anything is sent.
         let needsKey = chosen.kind == .anthropic || chosen.kind == .gemini || (chosen.kind == .openAICompatible && !chosen.keyIsOptional)
+        // A key saved for another address (config.json edited since) is held back, key and all, until the person enters it again.
+        if chosen.kind != .claudeCLI, chosen.kind != .strike, let held = LuskoAIKeyBinding.refusal(for: chosen, keys: keys) { return .failure(held) }
         if needsKey, ((try? keys.read(providerID: chosen.id)) ?? nil)?.isEmpty != false { return .failure(.missingKey(provider: chosen.title)) }
-        return .success(LuskoAIGatedProvider(inner: makeInner(chosen), config: chosen, privacy: config.privacy, keys: keys, log: log, enforced: true, recorder: recorder))
+        return .success(LuskoAIGatedProvider(inner: makeInner(chosen), config: chosen, privacy: config.privacy, keys: keys, log: log, enforced: true, recorder: recorder,
+                                    requiresOwnAgreement: config.requiresOwnAgreement))
     }
 
     /// For the Test button and "Fetch models" only: it sends no file content, so it works before AI is turned
@@ -81,12 +87,14 @@ struct LuskoAIGatedProvider: LuskoAIProvider {
     /// False for the diagnostics provider, whose `complete` refuses.
     let enforced: Bool
     var recorder: LuskoAICallRecording?
+    var requiresOwnAgreement = false
 
     var info: LuskoAIProviderInfo { inner.info }
 
     func complete(_ request: LuskoAIRequest) async throws -> LuskoAIResponse {
         guard enforced else { throw LuskoAIError.notEnabled }
         guard config.hasValidConsent else { throw LuskoAIError.policyBlocked(LuskoAIGate.consentMessage(for: config)) }
+        if requiresOwnAgreement, config.kind != .strike, !config.hasStrikeAgreement { throw LuskoAIError.policyBlocked(LuskoAIGate.consentMessage(for: config)) }
         if request.hasImages, !config.mayReceiveImages {
             throw LuskoAIError.policyBlocked("Sending pictures to \"\(config.title)\" is off. Turn it on in the provider settings, or use a provider on this Mac.")
         }

@@ -23,7 +23,7 @@ struct LuskoAIGeminiProvider: LuskoAIProvider {
     private var base: String { (config.baseURL?.isEmpty == false ? config.baseURL : nil) ?? LuskoAIEndpoints.gemini }
 
     private func key() throws -> String {
-        guard let stored = (try? keys.read(providerID: config.id)) ?? nil, !stored.isEmpty else { throw LuskoAIError.missingKey(provider: config.title) }
+        guard let stored = try LuskoAIKeyBinding.sendableKey(for: config, keys: keys) else { throw LuskoAIError.missingKey(provider: config.title) }
         return stored
     }
 
@@ -68,12 +68,17 @@ struct LuskoAIGeminiProvider: LuskoAIProvider {
         let reply = try LuskoAIHTTP.parse(data)
         let parts = reply["candidates"]?.arrayValue?.first?["content"]?["parts"]?.arrayValue ?? []
         let text = parts.compactMap { $0["text"]?.stringValue }.joined()
-        guard !text.isEmpty else {
+        let finish = reply["candidates"]?.arrayValue?.first?["finishReason"]?.stringValue
+        let cutOff = finish == "MAX_TOKENS"
+        // Any other early stop (SAFETY, RECITATION and so on) leaves half an answer behind.
+        if !text.isEmpty, !cutOff, let finish, finish != "STOP" { throw LuskoAIError.badOutput("the reply stopped early (\(finish))") }
+        guard !text.isEmpty || cutOff else {
             let why = reply["promptFeedback"]?["blockReason"]?.stringValue ?? reply["candidates"]?.arrayValue?.first?["finishReason"]?.stringValue
             throw LuskoAIError.badOutput("the reply had no text" + (why.map { " (\($0))" } ?? ""))
         }
         let usage = reply["usageMetadata"].map { LuskoAIUsage(inputTokens: $0["promptTokenCount"]?.intValue, outputTokens: $0["candidatesTokenCount"]?.intValue) }
-        return LuskoAIResponse(text: text, json: nil, modelUsed: reply["modelVersion"]?.stringValue ?? model, usage: usage, elapsed: Date().timeIntervalSince(started))
+        return LuskoAIResponse(text: text, json: nil, modelUsed: reply["modelVersion"]?.stringValue ?? model, usage: usage, elapsed: Date().timeIntervalSince(started),
+                               cutOff: cutOff)
     }
 
     func test() async -> Result<String, LuskoAIError> {

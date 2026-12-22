@@ -105,6 +105,7 @@ enum LuskoAppWindows {
         case "float": return { LuskoFloatPickerWindow.show() }
         case "dictation": return { LuskoDictationService.shared.startToggled() }
         case "capturePlus": return { startCapturePlus() }
+        case "askAI": return { LuskoAskAIService.shared.startFromMenu() }
         default: return nil
         }
     }

@@ -9,29 +9,30 @@ import Foundation
 enum FilerPanelLook {
     /// The line beside Pause.
     static func status(folders: Int, paused: Bool, problem: String?) -> String {
-        if problem != nil { return "Needs a look" }
-        if paused { return "Paused" }
-        return folders == 0 ? "No folders yet" : "Watching \(FilerBenchLook.plural(folders, "folder"))"
+        if problem != nil { return LuskoToolWords.text("Needs a look") }
+        if paused { return LuskoToolWords.text("Paused") }
+        return folders == 0 ? LuskoToolWords.text("No folders yet") : String(format: LuskoToolWords.text("Watching %@"), "\(FilerBenchLook.plural(folders, "folder"))")
     }
 
     /// What the drop target says while Filer is at work, or nil when it is free to say "Drop files here".
     static func busy(_ status: FilerReadStatus) -> String? {
         switch status {
-        case .reading(let left) where left > 0: return "Reading \(FilerBenchLook.plural(left, "file"))"
-        case .deciding(let left) where left > 0: return "Choosing places for \(FilerBenchLook.plural(left, "file"))"
+        case .reading(let left) where left > 0: return String(format: LuskoToolWords.text("Reading %@"), "\(FilerBenchLook.plural(left, "file"))")
+        case .deciding(let left) where left > 0: return String(format: LuskoToolWords.text("Choosing places for %@"), "\(FilerBenchLook.plural(left, "file"))")
         default: return nil
         }
     }
 
-    static func review(_ count: Int) -> String { count == 0 ? "Nothing to review" : "\(count.formatted()) to review" }
+    static func review(_ count: Int) -> String { count == 0 ? LuskoToolWords.text("Nothing to review") : String(format: LuskoToolWords.text("%@ to review"), "\(count.formatted())") }
 
-    static func needLook(_ count: Int) -> String? { count == 0 ? nil : "\(count.formatted()) need\(count == 1 ? "s" : "") a look" }
+    static func needLook(_ count: Int) -> String? { count == 0 ? nil : String(format: count == 1 ? LuskoToolWords.text("%@ needs a look") : LuskoToolWords.text("%@ need a look"), "\(count.formatted())") }
 
-    static func stopped(_ name: String) -> String { "\(name) stopped at its hourly limit" }
+    static func stopped(_ name: String) -> String { String(format: LuskoToolWords.text("%@ stopped at its hourly limit"), "\(name)") }
 
     static func when(_ date: Date, now: Date) -> String {
-        if now.timeIntervalSince(date) < 60 { return "Just now" }
+        if now.timeIntervalSince(date) < 60 { return LuskoToolWords.text("Just now") }
         let format = RelativeDateTimeFormatter()
+        format.locale = LuskoToolWords.locale()
         format.unitsStyle = .full
         let words = format.localizedString(for: date, relativeTo: now)
         return words.prefix(1).uppercased() + words.dropFirst()
@@ -60,10 +61,10 @@ struct FilerNoticeTally: Equatable, Sendable {
     /// One sentence for each thing that happened, or nil when nothing did.
     var body: String? {
         var parts: [String] = []
-        if filed > 0 { parts.append("Filed \(FilerBenchLook.plural(filed, "file")).") }
-        if notes > 0 { parts.append("Made \(FilerBenchLook.plural(notes, "note")) in the sync server.") }
-        if waiting > 0 { parts.append("\(FilerBenchLook.plural(waiting, "file")) \(waiting == 1 ? "waits" : "wait") in Inbox.") }
-        if stopped > 0 { parts.append(stopped == 1 ? "A folder stopped at its hourly limit." : "\(stopped.formatted()) folders stopped at their hourly limit.") }
+        if filed > 0 { parts.append(String(format: LuskoToolWords.text("Filed %@."), "\(FilerBenchLook.plural(filed, "file"))")) }
+        if notes > 0 { parts.append(String(format: LuskoToolWords.text("Made %@ in the sync server."), "\(FilerBenchLook.plural(notes, "note"))")) }
+        if waiting > 0 { parts.append(String(format: waiting == 1 ? LuskoToolWords.text("%@ waits in Inbox.") : LuskoToolWords.text("%@ wait in Inbox."), FilerBenchLook.plural(waiting, "file"))) }
+        if stopped > 0 { parts.append(stopped == 1 ? LuskoToolWords.text("A folder stopped at its hourly limit.") : String(format: LuskoToolWords.text("%@ folders stopped at their hourly limit."), "\(stopped.formatted())")) }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 }

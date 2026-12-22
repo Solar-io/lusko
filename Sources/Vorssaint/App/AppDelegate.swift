@@ -86,6 +86,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             RecorderGIFWorkspace.sweep()
         }
 
+        // LUSKO: bind each saved AI key to the address it was saved for (docs/lusko/PLAN-CENTRAL-AI-MODELS.md, Track A item d). Trust on first use for keys saved before this build; never changes a key.
+        let bindingProviders = LuskoConfigStore.shared.effectiveCentralAI?.providers.map(\.config) ?? []
+        DispatchQueue.global(qos: .utility).async {
+            let keys = LuskoKeychainAIKeyStore(service: LuskoAIKeychainSpec.service(developerBuild: AppInfo.isDeveloperBuild))
+            let report = LuskoAIKeyBinding.migrate(providers: bindingProviders, keys: keys)
+            if report.recorded > 0 || report.failed > 0 { NSLog("Lusko AI key binding: recorded=%d failed=%d", report.recorded, report.failed) }
+        }
+
         // Shape a clean install before any feature can create a listener,
         // timer or shortcut. The onboarding can replace this set after the
         // person chooses what they actually want.
@@ -172,6 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         FeatureRuntime.shared.syncAtLaunch()
         LuskoMenuPlacement.migrateIfNeeded()  // LUSKO: IA restructure; derives mixer.menuItems from the old panel layout, once, before icons start
         MainActor.assumeIsolated { LuskoMenuBarApps.shared.start() }  // LUSKO: user-picked apps as menu bar icons
+        MainActor.assumeIsolated { LuskoAskAIFrontAppWatch.shared.start() }  // LUSKO: the Ask AI menu row hands focus back to the app in front before the menu
         MainActor.assumeIsolated { LuskoAppWindows.registerAll() }  // LUSKO: IA track B, every app item's open handler (window, existing window or action)
         LuskoSystemMonitorWindow.registerLaunch()  // LUSKO: IA track C; System Monitor opens as one window (its Open action)
         if AppFeature.monitorPower.isAvailable, PowerSampler.hasInternalBattery {
@@ -1622,6 +1631,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         NSApp.mainMenu = mainMenu
         NSApp.windowsMenu = windowMenu
     }
+
+    /// LUSKO: where a Web Portal site's panel drops from when the site has no icon of its own (Lusko's menu or off).
+    var luskoStatusButtonFrame: CGRect? { statusController?.statusItem?.button?.window?.frame }
 
     // MARK: - Windows
 

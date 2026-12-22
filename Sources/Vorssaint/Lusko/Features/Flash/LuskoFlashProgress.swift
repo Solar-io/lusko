@@ -277,8 +277,8 @@ enum FlashExpandNotices {
     }
 
     static func entry(_ reason: FlashExpandReason) -> Entry {
-        func benign(_ text: String) -> Entry { Entry(detail: text + " " + LuskoFlashStrings.expandLater, needsAttention: false) }
-        func attention(_ text: String) -> Entry { Entry(detail: text, needsAttention: true) }
+        func benign(_ text: String) -> Entry { Entry(detail: LuskoToolWords.text(text) + " " + LuskoFlashStrings.expandLater, needsAttention: false) }
+        func attention(_ text: String) -> Entry { Entry(detail: LuskoToolWords.text(text), needsAttention: true) }
         switch reason {
         case .unverified:
             return benign("The drive was written, but its partition was not grown because the write was not validated.")
@@ -313,7 +313,7 @@ enum FlashExpandNotices {
         case .tableReadback:
             return attention("The drive was written and validated, but the larger partition table did not read back correctly. Write the image again before you rely on this drive.")
         case .resize:
-            return Entry(detail: "The drive was written and validated and its partition was made larger, but the filesystem could not be grown. It still starts, at its old size. "
+            return Entry(detail: LuskoToolWords.text("The drive was written and validated and its partition was made larger, but the filesystem could not be grown. It still starts, at its old size. ")
                          + LuskoFlashStrings.expandLater, needsAttention: false)
         case .postCheck:
             return attention("The drive was written and validated and grown, but the filesystem check afterwards failed. Run a filesystem check before you rely on this drive.")
@@ -327,7 +327,8 @@ enum FlashExpandNotices {
     /// The message for a machine-readable code (`expand_notExt`), with a generic fallback for a code this build does not know.
     static func entry(forCode code: String) -> Entry {
         if let reason = reason(forCode: code) { return entry(reason) }
-        return Entry(detail: "The drive was written and validated, but growing its partition failed (\(code)). " + LuskoFlashStrings.expandLater,
+        return Entry(detail: String(format: LuskoToolWords.text("The drive was written and validated, but growing its partition failed (%@). "), code)
+                        + LuskoFlashStrings.expandLater,
                      needsAttention: false)
     }
 }
@@ -373,9 +374,9 @@ enum FlashOutcomes {
             let label = labels[dev] ?? dev
             let record = run.devices.first { $0.dev == dev }
             if let record, record.failureCode != nil {
-                let why = record.failureMessage.flatMap { $0.isEmpty ? nil : $0 } ?? "the drive stopped responding"
+                let why = record.failureMessage.flatMap { $0.isEmpty ? nil : $0 } ?? LuskoToolWords.text("the drive stopped responding")
                 return FlashDeviceOutcome(dev: dev, label: label, state: .failed, written: record.failureWrote,
-                                          detail: "Failed (\(why)). " + (record.failureWrote == 0 ? LuskoFlashStrings.nothingWritten : LuskoFlashStrings.partlyWritten))
+                                          detail: String(format: LuskoToolWords.text("Failed (%@). "), why) + (record.failureWrote == 0 ? LuskoFlashStrings.nothingWritten : LuskoFlashStrings.partlyWritten))
             }
             if let record, let code = record.notExpandedCode {
                 return FlashDeviceOutcome(dev: dev, label: label, state: .notExpanded, written: record.written,
@@ -383,10 +384,10 @@ enum FlashOutcomes {
             }
             if let record, record.completed {
                 return FlashDeviceOutcome(dev: dev, label: label, state: record.verified ? .verified : .written, written: record.written,
-                                          detail: record.verified ? "Written and validated." : "Written, without validation.")
+                                          detail: record.verified ? LuskoToolWords.text("Written and validated.") : LuskoToolWords.text("Written, without validation."))
             }
             return FlashDeviceOutcome(dev: dev, label: label, state: .unknown, written: 0,
-                                      detail: "No result was reported for this drive.")
+                                      detail: LuskoToolWords.text("No result was reported for this drive."))
         }
     }
 
@@ -424,9 +425,9 @@ enum FlashOutcomes {
             let entry = FlashExpandNotices.entry(forCode: code)
             let notGrown = run.devices.filter { $0.notExpandedCode != nil }.count
             var detail = entry.detail
-            if notGrown > 1 { detail = "\(notGrown) drives were written and validated but not grown. " + detail }
+            if notGrown > 1 { detail = String(format: LuskoToolWords.text("%d drives were written and validated but not grown. "), notGrown) + detail }
             if run.lastError?.message.contains("could not be ejected") == true {
-                detail += " The drive could not be ejected: eject it in Finder before you unplug it."
+                detail += LuskoToolWords.text(" The drive could not be ejected: eject it in Finder before you unplug it.")
             }
             return FlashOutcome(kind: .notExpanded, title: LuskoFlashStrings.notExpandedTitle, detail: detail,
                                 wroteBytes: run.result?.written ?? wrote, verified: true,
@@ -440,8 +441,10 @@ enum FlashOutcomes {
             let good = max(total - failed.count, 0)
             return FlashOutcome(
                 kind: .partial, title: LuskoFlashStrings.partialTitle(good: good, total: total),
-                detail: "\(names) failed and \(failed.count == 1 ? "is" : "are") partly written: \(failed.count == 1 ? "it" : "they") will not work until flashed again. "
-                    + "The other drives were written and validated.",
+                detail: (failed.count == 1
+                    ? String(format: LuskoToolWords.text("%@ failed and is partly written: it will not work until flashed again. "), names)
+                    : String(format: LuskoToolWords.text("%@ failed and are partly written: they will not work until flashed again. "), names))
+                    + LuskoToolWords.text("The other drives were written and validated."),
                 wroteBytes: wrote, verified: false, driveMayBeDamaged: true)
         }
         if run.cancelRequested {
@@ -462,15 +465,15 @@ enum FlashOutcomes {
             }
             if tail.contains("not in the sudoers") || tail.contains("may not run sudo") {
                 return failure(LuskoFlashStrings.failureTitle,
-                               "This account is not an administrator, so it cannot write drives. " + LuskoFlashStrings.nothingWritten,
+                               LuskoToolWords.text("This account is not an administrator, so it cannot write drives. ") + LuskoFlashStrings.nothingWritten,
                                damaged: false)
             }
             if let source = run.sourceFailure {
                 return failure(LuskoFlashStrings.failureTitle,
-                               "The image could not be read: \(source). " + LuskoFlashStrings.nothingWritten, damaged: false)
+                               String(format: LuskoToolWords.text("The image could not be read: %@. "), source) + LuskoFlashStrings.nothingWritten, damaged: false)
             }
             return failure(LuskoFlashStrings.failureTitle,
-                           "The write helper could not be started (exit \(status)). " + LuskoFlashStrings.nothingWritten,
+                           String(format: LuskoToolWords.text("The write helper could not be started (exit %d). "), Int(status)) + LuskoFlashStrings.nothingWritten,
                            damaged: false)
         }
 
@@ -478,52 +481,53 @@ enum FlashOutcomes {
         switch FlashExit(rawValue: status) {
         case .usage:
             return failure(LuskoFlashStrings.failureTitle,
-                           "The helper rejected its instructions (an internal error). " + LuskoFlashStrings.nothingWritten,
+                           LuskoToolWords.text("The helper rejected its instructions (an internal error). ") + LuskoFlashStrings.nothingWritten,
                            damaged: false)
         case .refused:
             let refusal = run.lastError.flatMap { FlashRefusal(rawValue: $0.code) }
             let why: String
             switch refusal {
-            case .boot: why = "This is the drive the Mac is running from."
-            case .readOnly: why = "The drive is locked."
-            case .tooSmall: why = "The image does not fit on the drive."
-            case .internal: why = "This is an internal drive."
-            case .notRemovable: why = "This is not a removable drive."
-            case .virtual: why = "This is a disk image, not a drive."
-            default: why = reason.isEmpty ? "The drive was refused." : reason
+            case .boot: why = LuskoToolWords.text("This is the drive the Mac is running from.")
+            case .readOnly: why = LuskoToolWords.text("The drive is locked.")
+            case .tooSmall: why = LuskoToolWords.text("The image does not fit on the drive.")
+            case .internal: why = LuskoToolWords.text("This is an internal drive.")
+            case .notRemovable: why = LuskoToolWords.text("This is not a removable drive.")
+            case .virtual: why = LuskoToolWords.text("This is a disk image, not a drive.")
+            default: why = reason.isEmpty ? LuskoToolWords.text("The drive was refused.") : reason
             }
             // A multi-target or clone refusal names the drive in its message ("disk4 was refused: boot").
             let named = reason.split(separator: " ").first.map(String.init).flatMap { driveLabels[$0] } ?? driveLabel
-            return failure(LuskoFlashStrings.failureTitle, "\(named) was refused. \(why) " + LuskoFlashStrings.nothingWritten,
+            return failure(LuskoFlashStrings.failureTitle,
+                           String(format: LuskoToolWords.text("%@ was refused. %@ "), named, why) + LuskoFlashStrings.nothingWritten,
                            damaged: false)
         case .identityMismatch:
             return failure(LuskoFlashStrings.failureTitle,
-                           "The drive changed after you confirmed it (it was unplugged or swapped). " + LuskoFlashStrings.nothingWritten
-                           + " Plug it in again and choose it again.", damaged: false)
+                           LuskoToolWords.text("The drive changed after you confirmed it (it was unplugged or swapped). ") + LuskoFlashStrings.nothingWritten
+                           + LuskoToolWords.text(" Plug it in again and choose it again."), damaged: false)
         case .ioError:
             // A clone could not release its SOURCE drive (it is never force-unmounted: it is the one being kept).
             if run.lastError?.code == "busy" {
                 return failure(LuskoFlashStrings.failureTitle, LuskoFlashStrings.sourceBusy + " " + LuskoFlashStrings.nothingWritten, damaged: false)
             }
             let tail = wrote == 0 ? LuskoFlashStrings.nothingWritten : LuskoFlashStrings.partlyWritten
-            return failure(LuskoFlashStrings.failureTitle,
-                           "The drive stopped responding or was removed\(reason.isEmpty ? "" : " (\(reason))"). " + tail,
-                           damaged: wrote > 0)
+            let stopped = reason.isEmpty ? LuskoToolWords.text("The drive stopped responding or was removed. ")
+                : String(format: LuskoToolWords.text("The drive stopped responding or was removed (%@). "), reason)
+            return failure(LuskoFlashStrings.failureTitle, stopped + tail, damaged: wrote > 0)
         case .cancelledOrShortInput:
             if let source = run.sourceFailure {
                 return failure(LuskoFlashStrings.failureTitle,
-                               "The image could not be read while writing: \(source). " + LuskoFlashStrings.partlyWritten, damaged: true)
+                               String(format: LuskoToolWords.text("The image could not be read while writing: %@. "), source) + LuskoFlashStrings.partlyWritten, damaged: true)
             }
-            return failure(LuskoFlashStrings.failureTitle,
-                           "The write stopped early\(reason.isEmpty ? "" : " (\(reason))"). " + LuskoFlashStrings.partlyWritten,
-                           damaged: true)
+            let stopped = reason.isEmpty ? LuskoToolWords.text("The write stopped early. ")
+                : String(format: LuskoToolWords.text("The write stopped early (%@). "), reason)
+            return failure(LuskoFlashStrings.failureTitle, stopped + LuskoFlashStrings.partlyWritten, damaged: true)
         case .verifyMismatch:
             return failure(LuskoFlashStrings.failureTitle,
-                           "Validation failed: the drive does not hold the image. The drive may be faulty or counterfeit. " + LuskoFlashStrings.partlyWritten,
+                           LuskoToolWords.text("Validation failed: the drive does not hold the image. The drive may be faulty or counterfeit. ") + LuskoFlashStrings.partlyWritten,
                            damaged: true)
         default:
             return failure(LuskoFlashStrings.failureTitle,
-                           "The write helper stopped unexpectedly (exit \(status)). "
+                           String(format: LuskoToolWords.text("The write helper stopped unexpectedly (exit %d). "), Int(status))
                            + (wrote == 0 ? LuskoFlashStrings.nothingWritten : LuskoFlashStrings.partlyWritten),
                            damaged: wrote > 0)
         }

@@ -34,9 +34,12 @@ exec Contents/Helpers/lusko-flash
 # WP-I D0 Downloader
 exec Contents/Helpers/ffmpeg
 exec Contents/Helpers/ffprobe
+exec Contents/Helpers/qjs
+exec Contents/Helpers/lusko-js
 exec Contents/Resources/Downloader/yt-dlp/yt-dlp_macos
 file Contents/Resources/Licenses/downloader/yt-dlp-NOTICE.txt
 file Contents/Resources/Licenses/downloader/ffmpeg-NOTICE.txt
+file Contents/Resources/Licenses/downloader/quickjs-NOTICE.txt
 file Contents/Resources/Downloader/plugins/lusko/yt_dlp_plugins/extractor/lusko_brightcove_https.py
 
 # WP-W WPW-2 Writer language engine (llama.cpp server, no download ability, never the model)

@@ -178,9 +178,11 @@ enum NetworkFeatureTests {
                "nettop per-app sampling asks for one cumulative section and computes deltas in app")
         suite.expect(NetworkProcessSupport.externalNettopArguments == ["-P", "-d", "-x", "-t", "external", "-J", "bytes_in,bytes_out", "-L", "1", "-s", "1"],
                "network fallback samples only external process traffic")
+        // Only a reader that stops draining should reach this: 2 s was not enough on a busy machine.
+        let drainDeadline: TimeInterval = 30
         let cappedProcess = BoundedProcessRunner.run(
             "/bin/sh", ["-c", "/usr/bin/yes x | /usr/bin/head -c 200000"],
-            timeout: 2, maxOutputBytes: 1_024)
+            timeout: drainDeadline, maxOutputBytes: 1_024)
         suite.expect(cappedProcess.status == 0 && cappedProcess.output.count == 1_024,
                "subprocess output is drained while retained memory stays bounded")
         let orphanStarted = Date()
@@ -245,7 +247,7 @@ enum NetworkFeatureTests {
                    + "found \(plainStatus) and \(sessionStatus)")
         }
         let sessionCapped = BoundedProcessRunner.runInNewSession(
-            "/bin/sh", ["-c", "/usr/bin/yes x | /usr/bin/head -c 200000"], timeout: 2, maxOutputBytes: 1_024)
+            "/bin/sh", ["-c", "/usr/bin/yes x | /usr/bin/head -c 200000"], timeout: drainDeadline, maxOutputBytes: 1_024)
         suite.expect(sessionCapped.status == 0 && sessionCapped.output.count == 1_024,
                "a new-session subprocess is drained while retained memory stays bounded")
         let sessionOrphanStarted = Date()

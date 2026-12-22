@@ -13,6 +13,7 @@
 //   --writer-eval [corpus.jsonl] [--mode auto]  the WPW-1 corpus through the real pipeline and engine, §10 thresholds (--mode auto: Automatic's word boundaries, WPW-7); also the
 //                                     local-only set when it exists (counts only). Exit 1 below threshold.
 //        [--no-model] [--no-body] [--limit N] [--no-local] [--local <path>] [--local-limit N] [--model <gguf>]
+//        [--remote <base URL> --remote-model <name> --i-agree-to-send]   (developer build) the same run against an OpenAI-compatible server (also on --writer-eval-l2)
 //   --writer-eval-rewrite <jsonl>     Strike RW1: the sentence-rewrite corpus (Tests/Fixtures/writer-rewrite-corpus.jsonl) through the real engine, gate and
 //                                     guards; prints the rewrite metrics and thresholds. Exit 1 below threshold.
 //        [--model <gguf>] [--limit N] [--no-pregate] [--no-postgate]   (the last two measure the model alone)
@@ -91,6 +92,50 @@ enum LuskoWriterCLI {
         return "the engine did not start"
     }
 
+    /// `--remote <base URL> --remote-model <name>` (eval only): the same measurement against an OpenAI-compatible server instead of the bundled engine, through
+    /// the routed engine Strike uses. Naming the server on the command line is the agreement for this run. Nothing is stored.
+    private static func remoteEngine(_ rest: [String]) -> LuskoWriterRoutedEngine? {
+        if remoteRefusal(rest) != nil { return nil }
+        guard let base = value(of: "--remote", in: rest), let model = value(of: "--remote-model", in: rest) else { return nil }
+        var central = LuskoAICentralConfig()
+        var provider = LuskoAIProviderConfig(id: "remote", kind: .openAICompatible, displayName: "Remote", baseURL: base, models: ["text": model])
+        // A thinking model spends the one-token answer on its reasoning; `--remote-reasoning none` asks the server not to think (as the provider's own setting does).
+        provider.reasoningEffort = value(of: "--remote-reasoning", in: rest)
+        central.setProvider(provider)
+        central.setSelection(tool: .strike, text: "remote")
+        central.recordConsent(tool: .strike, providerID: "remote")
+        let config = LuskoAICentral.gateConfig(tool: .strike, toolEnabled: true, central: central)
+        return LuskoWriterRoutedEngine(onDevice: { nil }, selection: { config }, gate: { LuskoAIGate(keys: LuskoInMemoryAIKeyStore()) })
+    }
+
+    /// Why `--remote` is refused, or nil when it may run (or was not asked for). The run sends the committed eval corpus to a server, so: the developer
+    /// build only, an explicit `--i-agree-to-send`, the app's own address rule, and nothing that reads the person's own text.
+    private static func remoteRefusal(_ rest: [String]) -> String? {
+        guard rest.contains("--remote") else { return nil }
+        guard AppInfo.isDeveloperBuild else { return "--remote is for the developer build only" }
+        guard let base = value(of: "--remote", in: rest), value(of: "--remote-model", in: rest) != nil else {
+            return "--remote needs an address and --remote-model <name>"
+        }
+        guard rest.contains("--i-agree-to-send") else {
+            return "--remote sends the eval sentences to \(base). Add --i-agree-to-send to agree"
+        }
+        if let problem = LuskoAIEndpoints.baseURLProblem(base, allowTailnetHTTP: true) { return "--remote address refused: \(problem)" }
+        for flag in ["--local", "--local-limit", "--dump"] where rest.contains(flag) {
+            return "--remote cannot be combined with \(flag): it would read or keep the person's own text"
+        }
+        // Only the committed corpora go out: a corpus path of one's own could hold real writing.
+        if let path = rest.first.flatMap({ $0.hasPrefix("--") ? nil : $0 }),
+           !["writer-corpus.jsonl", "writer-l2-corpus.jsonl"].contains(URL(fileURLWithPath: path).lastPathComponent) {
+            return "--remote sends only the committed eval corpora (writer-corpus.jsonl, writer-l2-corpus.jsonl)"
+        }
+        return nil
+    }
+
+    /// Prints where the eval sentences go, before the first request.
+    private static func announceRemote(_ rest: [String]) {
+        note("remote eval: sending the committed eval corpus sentences (no typed text) to \(value(of: "--remote", in: rest) ?? "") model \(value(of: "--remote-model", in: rest) ?? "")")
+    }
+
     /// A long run that is interrupted (Ctrl-C, a timeout's SIGTERM) still unloads the 2.8 GB engine before it leaves.
     private static var signalSources = [DispatchSourceSignal]()
     private static func stopOnSignal(_ engine: LuskoWriterEngineProcess) {
@@ -165,8 +210,9 @@ enum LuskoWriterCLI {
 
         func chat(body: Data, timeout: TimeInterval) async -> LuskoAIStrikeResult {
             guard engine.startAndWait(timeout: min(60, timeout)) != nil else { return .failed }
-            switch engine.chat(body: body, timeout: timeout) {
-            case .text(let text): return .text(text)
+            var cutOff = false
+            switch engine.chat(body: body, timeout: timeout, onCutOff: { cutOff = true }) {
+            case .text(let text): return cutOff ? .cutOff(text) : .text(text)
             case .failed(.timeout): return .timedOut
             case .failed(.badResponse): return .badResponse
             case .failed(.unavailable): return .failed
@@ -313,6 +359,7 @@ enum LuskoWriterCLI {
     // MARK: --writer-eval
 
     private static func evaluate(_ rest: [String]) -> Int32 {
+        if let refusal = remoteRefusal(rest) { note("writer-eval: \(refusal)"); return 64 }
         let s = setup(modelOverride: value(of: "--model", in: rest))
         let spell = LuskoWriterSystemSpellChecker()
         let corpusPath = rest.first.flatMap { $0.hasPrefix("--") ? nil : $0 } ?? defaultCorpus
@@ -338,8 +385,18 @@ enum LuskoWriterCLI {
         let engine = LuskoWriterEngineProcess(helper: s.helper, modelFile: s.modelFile, projectorFile: s.projectorFile, modelPresent: s.modelReady, idleSeconds: nil)
         defer { engine.stop() }
         stopOnSignal(engine)
-        var active: LuskoWriterEngineProcess?
-        if wantModel, engine.isAvailable {
+        var active: LuskoWriterCompleting?
+        let remote = wantModel ? remoteEngine(rest) : nil
+        if let remote {
+            active = remote
+            announceRemote(rest)
+            // A server answers in about a second, not in the bundled model's 100 ms: allow it, so the run measures accuracy (not interactivity).
+            options.pipeline.pickTimeout = 6
+            options.pipeline.labelTimeout = 6
+            options.pipeline.bodyTimeout = 12
+            note("writer-eval: remote \(value(of: "--remote", in: rest) ?? "") model \(value(of: "--remote-model", in: rest) ?? "")")
+            _ = remote.complete(LuskoWriterPrompt.labelRequest(sentence: "warm up"), timeout: 60)
+        } else if wantModel, engine.isAvailable {
             if let seconds = engine.startAndWait(timeout: 30) {
                 active = engine
                 note(String(format: "writer-eval: engine ready in %.2f s", locale: LuskoWriterFormat.posix, seconds))
@@ -354,7 +411,7 @@ enum LuskoWriterCLI {
         // WPW-7: `--mode auto` scores Automatic's word-boundary decisions on the correct lines (the §10 false-fix rate).
         if let mode = value(of: "--mode", in: rest) {
             guard mode == "auto" else { note("writer-eval: unknown --mode \(mode) (the only mode is auto)"); return 64 }
-            say("engine: \(active != nil ? "model (\(s.manifest.displayName))" : "none (rules only)")")
+            say("engine: \(active != nil ? "model (\(remote != nil ? "remote " + (value(of: "--remote-model", in: rest) ?? "") : s.manifest.displayName))" : "none (rules only)")")
             let lines = options.limit.map { Array(parsed.lines.prefix($0)) } ?? parsed.lines
             let report = LuskoWriterAutomatic.evaluate(lines, options: options.pipeline, spell: spell, engine: active)
             say(LuskoWriterAutomatic.render(report))
@@ -362,11 +419,11 @@ enum LuskoWriterCLI {
             return report.violations.isEmpty ? 0 : 1
         }
 
-        say("engine: \(active != nil ? "model (\(s.manifest.displayName))" : "none (rules only)")")
+        say("engine: \(active != nil ? "model (\(remote != nil ? "remote " + (value(of: "--remote-model", in: rest) ?? "") : s.manifest.displayName))" : "none (rules only)")")
         let report = LuskoWriterEval.evaluate(parsed.lines, options: options, spell: spell, engine: active)
         say(LuskoWriterEval.render(report))
         var failed = !report.violations.isEmpty
-        if active != nil, let pid = active?.processID, let rss = LuskoWriterEngineProcess.residentBytes(of: pid) {
+        if let process = active as? LuskoWriterEngineProcess, let pid = process.processID, let rss = LuskoWriterEngineProcess.residentBytes(of: pid) {
             say(String(format: "  resident memory with the model loaded: %.2f GB", locale: LuskoWriterFormat.posix, Double(rss) / 1e9))
         }
 
@@ -437,6 +494,7 @@ enum LuskoWriterCLI {
     }
 
     private static func evaluateL2(_ rest: [String]) -> Int32 {
+        if let refusal = remoteRefusal(rest) { note("writer-eval-l2: \(refusal)"); return 64 }
         let s = setup(modelOverride: value(of: "--model", in: rest))
         guard let path = rest.first.flatMap({ $0.hasPrefix("--") ? nil : $0 }), let data = FileManager.default.contents(atPath: path) else {
             note("writer-eval-l2: give the corpus path (JSONL)")
@@ -453,18 +511,25 @@ enum LuskoWriterCLI {
         let engine = LuskoWriterEngineProcess(helper: s.helper, modelFile: s.modelFile, projectorFile: s.projectorFile, modelPresent: s.modelReady, idleSeconds: nil)
         defer { engine.stop() }
         stopOnSignal(engine)
-        guard engine.isAvailable, let seconds = engine.startAndWait(timeout: 60) else {
-            note("writer-eval-l2: \(rulesOnlyReason(s)); the L2 job needs the engine. UNTESTED.")
-            return 66
+        let remote = remoteEngine(rest)
+        if let remote {
+            announceRemote(rest)
+            note("writer-eval-l2: remote \(value(of: "--remote", in: rest) ?? "") model \(value(of: "--remote-model", in: rest) ?? "")")
+            _ = remote.complete(LuskoWriterPrompt.labelRequest(sentence: "warm up"), timeout: 60)
+        } else {
+            guard engine.isAvailable, let seconds = engine.startAndWait(timeout: 60) else {
+                note("writer-eval-l2: \(rulesOnlyReason(s)); the L2 job needs the engine. UNTESTED.")
+                return 66
+            }
+            note(String(format: "writer-eval-l2: engine ready in %.2f s", locale: LuskoWriterFormat.posix, seconds))
+            _ = engine.complete(LuskoWriterPrompt.labelRequest(sentence: "warm up"), timeout: 20)
         }
-        note(String(format: "writer-eval-l2: engine ready in %.2f s", locale: LuskoWriterFormat.posix, seconds))
-        _ = engine.complete(LuskoWriterPrompt.labelRequest(sentence: "warm up"), timeout: 20)
         // `--restart-every N`: stop and restart the engine before every Nth line (a segmented run). Without it the run is continuous.
         let restartEvery = value(of: "--restart-every", in: rest).flatMap { Int($0) }
         // `--dump <file>`: one JSON object per line with the input and what shipped. It holds the user's text, so it is a LOCAL file only.
         var dumpLines = [String]()
         let dumpPath = value(of: "--dump", in: rest)
-        let report = LuskoWriterL2Eval.evaluate(parsed.lines, engine: engine, spell: LuskoWriterSystemSpellChecker(),
+        let report = LuskoWriterL2Eval.evaluate(parsed.lines, engine: remote ?? engine, spell: LuskoWriterSystemSpellChecker(),
                                                 limit: value(of: "--limit", in: rest).flatMap { Int($0) },
                                                 restartEvery: restartEvery, restart: {
             engine.stop()
@@ -480,8 +545,8 @@ enum LuskoWriterCLI {
             try? (dumpLines.joined(separator: "\n") + "\n").write(toFile: dumpPath, atomically: true, encoding: .utf8)
             note("writer-eval-l2: per-line dump written (\(dumpLines.count) lines, local file)")
         }
-        say(LuskoWriterL2Eval.render(report, engineName: s.modelFile.lastPathComponent))
-        if let pid = engine.processID, let rss = LuskoWriterEngineProcess.residentBytes(of: pid) {
+        say(LuskoWriterL2Eval.render(report, engineName: remote != nil ? "remote " + (value(of: "--remote-model", in: rest) ?? "") : s.modelFile.lastPathComponent))
+        if remote == nil, let pid = engine.processID, let rss = LuskoWriterEngineProcess.residentBytes(of: pid) {
             say(String(format: "  resident memory with the model loaded: %.2f GB", locale: LuskoWriterFormat.posix, Double(rss) / 1e9))
         }
         return report.violations.isEmpty ? 0 : 1

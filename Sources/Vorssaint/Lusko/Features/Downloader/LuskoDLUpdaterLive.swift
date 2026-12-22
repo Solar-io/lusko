@@ -104,6 +104,8 @@ struct LuskoDLEngineInstallerLive: LuskoDLEngineInstaller {
     var probeURL = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
     var versionTimeout: TimeInterval = 30
     var probeTimeout: TimeInterval = 90
+    /// Where the bundled JavaScript runtime is: the downloaded engine uses it for the probe.
+    var bundlePath: String = Bundle.main.bundlePath
 
     private struct StepFailed: Error { let step: String }
 
@@ -132,7 +134,8 @@ struct LuskoDLEngineInstallerLive: LuskoDLEngineInstaller {
 
         let probe = await LuskoDLProcessRunner.run(
             executable: executable.path,
-            arguments: ["--ignore-config", "--no-colors", "-J", "--no-playlist", "--no-warnings", "--", probeURL],
+            arguments: LuskoDLHelpers.jsRuntimeArguments(bundlePath: bundlePath)
+                + ["--ignore-config", "--no-colors", "-J", "--no-playlist", "--no-warnings", "--", probeURL],
             environment: environment, captureStdout: true, timeout: probeTimeout)
         guard probe.succeeded else { return .failed("probe failed") }
         guard let object = try? JSONSerialization.jsonObject(with: probe.stdout) as? [String: Any],

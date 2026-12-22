@@ -10,16 +10,18 @@ import SwiftUI
 
 enum LuskoMenuPlacementLabels {
     static func title(_ mode: LuskoMenuPlacementMode) -> String {
+        let words = LuskoSettingsStrings.current
         switch mode {
-        case .ownIcon: return "Own icon"
-        case .inMenu: return "In Lusko menu"
-        case .off: return "Off"
+        case .ownIcon: return words.ownIcon
+        case .inMenu: return words.inLuskoMenu
+        case .off: return words.off
         }
     }
 }
 
 struct LuskoMenuPlacementPicker: View {
     let itemID: String
+    @ObservedObject private var l10n = L10n.shared
     @State private var mode: LuskoMenuPlacementMode
 
     init(itemID: String) {
@@ -33,13 +35,13 @@ struct LuskoMenuPlacementPicker: View {
             // choice is left alone for a build that can run it.
             let control = LuskoMenuPlacement.control(stored: mode, canRun: LuskoBuildAvailability.canRunHere(itemID))
             HStack {
-                Text("Show in menu bar")
+                Text(LuskoSettingsStrings.for(l10n.language).showInMenuBar)
                 Spacer(minLength: 12)
                 LuskoSegmented(options: item.supportedPlacements,
                                selection: control.isEnabled ? binding(for: item) : .constant(control.mode),
                                title: LuskoMenuPlacementLabels.title)
                     .disabled(!control.isEnabled)
-                    .help(control.isEnabled ? "" : "Not available in this build")
+                    .help(control.isEnabled ? "" : LuskoSettingsStrings.for(l10n.language).notInThisBuild)
             }
             .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
                 let current = LuskoMenuPlacement.mode(for: itemID)

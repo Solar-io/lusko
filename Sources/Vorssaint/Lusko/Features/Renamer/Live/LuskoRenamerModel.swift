@@ -101,7 +101,7 @@ final class LuskoRenamerModel: ObservableObject {
         if let error = plan.ruleError {
             message = LuskoRenamerStrings.badPattern(error)
             messageIsError = true
-        } else if messageIsError, message?.hasPrefix("The find pattern") == true {
+        } else if messageIsError, message?.hasPrefix(LuskoRenamerStrings.badPattern("")) == true {
             message = nil
         }
     }
@@ -151,7 +151,7 @@ final class LuskoRenamerModel: ObservableObject {
         case .failed(let failure):
             var text = failure.message
             if !failure.stuck.isEmpty {
-                text += "\n" + failure.stuck.map { "\($0.from) should be \($0.to)" }.joined(separator: "\n")
+                text += "\n" + failure.stuck.map { String(format: LuskoToolWords.text("%@ should be %@"), $0.from, $0.to) }.joined(separator: "\n")
             }
             show(text, isError: true)
         }

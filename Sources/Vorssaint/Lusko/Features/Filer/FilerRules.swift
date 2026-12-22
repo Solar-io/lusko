@@ -30,15 +30,15 @@ enum FilerRuleEditing {
         /// Plain words for the line under the field.
         var words: String {
             switch self {
-            case .empty: return "Write a sentence first."
-            case .tooLong: return "That is too long. Keep a rule to a sentence or two."
-            case .tooMany: return "That is the most rules Filer can read together. Turn one off or remove one first."
-            case .unknownRule: return "That rule is not there any more."
-            case .badFolder(let why): return "Filer can't use that folder: \(why)."
+            case .empty: return LuskoToolWords.text("Write a sentence first.")
+            case .tooLong: return LuskoToolWords.text("That is too long. Keep a rule to a sentence or two.")
+            case .tooMany: return LuskoToolWords.text("That is the most rules Filer can read together. Turn one off or remove one first.")
+            case .unknownRule: return LuskoToolWords.text("That rule is not there any more.")
+            case .badFolder(let why): return String(format: LuskoToolWords.text("Filer can't use that folder: %@."), "\(why)")
             case .badAction(let why): return why
-            case .trashNeedsSetup: return "Trash is set up from its own sheet, so a misread can't throw things away."
-            case .trashNeedsAgreement: return "Tick the box to say you understand before Trash can be set up."
-            case .badTrashDays: return "Pick one of the waiting periods in the list."
+            case .trashNeedsSetup: return LuskoToolWords.text("Trash is set up from its own sheet, so a misread can't throw things away.")
+            case .trashNeedsAgreement: return LuskoToolWords.text("Tick the box to say you understand before Trash can be set up.")
+            case .badTrashDays: return LuskoToolWords.text("Pick one of the waiting periods in the list.")
             }
         }
     }
@@ -80,7 +80,7 @@ enum FilerRuleEditing {
 
     /// Why a folder may not be a rule's folder, or nil.
     static func folderProblem(_ folder: String, home: String = NSHomeDirectory(), appSupport: String? = nil) -> String? {
-        guard LuskoRulePaths.isAbsoluteOrHome(folder) else { return "it must start with / or ~" }
+        guard LuskoRulePaths.isAbsoluteOrHome(folder) else { return LuskoToolWords.text("it must start with / or ~") }
         return LuskoRuleSafety.refusedReason(forFolder: folder, home: home, appSupport: appSupport)
     }
 
@@ -126,12 +126,12 @@ enum FilerRuleEditing {
 
     /// Why an action cannot be kept on a rule, or nil. A folder is a relative folder inside a place, or a folder of the person's own in `~/…` or `/…`.
     static func actionProblem(_ action: FilerRuleAction, registry: FilerActionRegistry = .standard, home: String = NSHomeDirectory()) -> Rejection? {
-        guard registry.kind(action.kind) != nil else { return .badAction("Filer has no action called \(action.kind).") }
+        guard registry.kind(action.kind) != nil else { return .badAction(String(format: LuskoToolWords.text("Filer has no action called %@."), "\(action.kind)")) }
         if let folder = action.values["folder"], !folder.isEmpty {
             if LuskoRulePaths.isAbsoluteOrHome(folder) {
                 if let why = folderProblem(folder, home: home) { return .badFolder(why) }
             } else if case .failure(let why) = FilerRelativePath.components(of: folder) {
-                return .badAction(why.words.replacingOccurrences(of: "Filer suggested", with: "That is"))
+                return .badAction(LuskoLocale.language == .de ? why.handWords : why.words.replacingOccurrences(of: "Filer suggested", with: "That is"))
             }
         }
         if let example = action.values["example"], example.count > maxExampleCharacters { return .tooLong }
@@ -348,20 +348,20 @@ struct FilerRulesState: Equatable, Sendable {
     var archivePath: String
     var archiveNote: String
     /// Board copy that does not change.
-    static let unsureNote = "Trash is never an option here, so a misread form can’t be thrown away."
-    static let nothingFitsNote = "These always run last, after Filer has read the file."
+    static var unsureNote: String { LuskoToolWords.text("Trash is never an option here, so a misread form can’t be thrown away.") }
+    static var nothingFitsNote: String { LuskoToolWords.text("These always run last, after Filer has read the file.") }
     /// What the section says now that a prompt decides where things go (decision 35).
-    static let trashNote = "Your prompt decides where a file goes when nothing fits. A file Filer could not read waits for you. Filer never throws anything away unless you set that up here."
-    static let trashLater = "Trash setup arrives in a later update."
-    static let trashIsOn = "Trash is on. Filer lists files it can find no place for, once they have gone untouched, and nothing goes to the Trash until you click."
+    static var trashNote: String { LuskoToolWords.text("Your prompt decides where a file goes when nothing fits. A file Filer could not read waits for you. Filer never throws anything away unless you set that up here.") }
+    static var trashLater: String { LuskoToolWords.text("Trash setup arrives in a later update.") }
+    static var trashIsOn: String { LuskoToolWords.text("Trash is on. Filer lists files it can find no place for, once they have gone untouched, and nothing goes to the Trash until you click.") }
     /// Decision 38: Filer does not suggest rules from watching the person work. A rule starts from an Inbox row, when the person asks for it.
-    static let suggestionsLater = "Nothing here yet. In Inbox, Make This a Rule turns a file and its folder into a rule you can edit. Filer does not write rules on its own."
-    static let ruleNote = "Filer weighs this alongside your other rules and your prompt. No need to be exact."
-    static let actionsNote = "Optional. What the rule asks for. The AI may use any action its template turns on, with a rule or without one."
-    static let guidance = "Filer reads all of these together and uses judgement."
+    static var suggestionsLater: String { LuskoToolWords.text("Nothing here yet. In Inbox, Make This a Rule turns a file and its folder into a rule you can edit. Filer does not write rules on its own.") }
+    static var ruleNote: String { LuskoToolWords.text("Filer weighs this alongside your other rules and your prompt. No need to be exact.") }
+    static var actionsNote: String { LuskoToolWords.text("Optional. What the rule asks for. The AI may use any action its template turns on, with a rule or without one.") }
+    static var guidance: String { LuskoToolWords.text("Filer reads all of these together and uses judgement.") }
     /// "Places Filer may suggest": the copy under its title.
-    static let placesTitle = "Places Filer may suggest"
-    static let placesNote = "Rules come first. With no rule, Filer may suggest a folder in these places, or one new folder in them, and it always waits for you."
+    static var placesTitle: String { LuskoToolWords.text("Places Filer may suggest") }
+    static var placesNote: String { LuskoToolWords.text("Rules come first. With no rule, Filer may suggest a folder in these places, or one new folder in them, and it always waits for you.") }
 
     init(config: FilerConfig, now: Date = Date(), home: String = NSHomeDirectory(), locale: Locale = Locale(identifier: "en_US_POSIX"), timeZone: TimeZone = .current) {
         func row(_ rule: FilerRule) -> FilerRuleRow {
@@ -382,13 +382,13 @@ struct FilerRulesState: Equatable, Sendable {
         ruleCount = config.rules.count
         onCount = config.rules.filter(\.on).count
         let unsure = config.whenNothingFits.unsure
-        unsureChoices = [FilerChoice(value: .inbox, label: "Stay in Inbox", chosen: unsure == .inbox, enabled: true),
-                         FilerChoice(value: .archive, label: "Archive folder", chosen: unsure == .archive, enabled: true)]
+        unsureChoices = [FilerChoice(value: .inbox, label: LuskoToolWords.text("Stay in Inbox"), chosen: unsure == .inbox, enabled: true),
+                         FilerChoice(value: .archive, label: LuskoToolWords.text("Archive folder"), chosen: unsure == .archive, enabled: true)]
         let noRule = config.whenNothingFits.noRule
         trashOn = noRule == .trash
         trashAfterDays = config.whenNothingFits.trashAfterDays
-        noRuleChoices = [FilerChoice(value: .archive, label: "Archive", chosen: noRule == .archive, enabled: true),
-                         FilerChoice(value: .trash, label: "Trash…", chosen: noRule == .trash, enabled: false)]
+        noRuleChoices = [FilerChoice(value: .archive, label: LuskoToolWords.text("Archive"), chosen: noRule == .archive, enabled: true),
+                         FilerChoice(value: .trash, label: LuskoToolWords.text("Trash…"), chosen: noRule == .trash, enabled: false)]
         // The rules' own folders cannot be taken off here (they go when the rule does); a place the person listed that a rule also names is shown once.
         var seenPlaces = Set<String>()
         var placeRows: [FilerPlaceRow] = []
@@ -402,7 +402,7 @@ struct FilerRulesState: Equatable, Sendable {
         }
         places = placeRows
         archivePath = FilerCatchAll.archiveDestination(settings: config.whenNothingFits, date: now, locale: locale, timeZone: timeZone)
-        archiveNote = "New folder each month. Automatic folders archive without asking."
+        archiveNote = LuskoToolWords.text("New folder each month. Automatic folders archive without asking.")
         _ = home
     }
 

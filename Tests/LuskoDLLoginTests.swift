@@ -52,7 +52,7 @@ enum LuskoDLLoginTests {
                                "--progress-template", LuskoDLPostProcess.downloadProgressTemplate,
                                "--progress-template", LuskoDLPostProcess.postprocessProgressTemplate,
                                "--restrict-filenames", "-P", "/Users/tester/Movies", "-o", "%(title).120B [%(id)s].%(ext)s",
-                               "-f", "bv*+ba/b", "-S", "vcodec:h264,acodec:aac", "--merge-output-format", "mp4",
+                               "-f", "bv*+ba/b", "-S", "vcodec:h264,res,acodec:aac", "--merge-output-format", "mp4",
                                "--", "https://www.youtube.com/watch?v=jNQXAC9IVRw"], "\(name): golden argv without a browser: \(plain)")
         suite.expect(!plain.contains("--cookies-from-browser"), "\(name): no browser, no cookie flag")
 
@@ -64,7 +64,7 @@ enum LuskoDLLoginTests {
                               "--progress-template", LuskoDLPostProcess.downloadProgressTemplate,
                               "--progress-template", LuskoDLPostProcess.postprocessProgressTemplate,
                               "--restrict-filenames", "-P", "/Users/tester/Movies", "-o", "%(title).120B [%(id)s].%(ext)s",
-                              "-f", "bv*+ba/b", "-S", "vcodec:h264,acodec:aac", "--merge-output-format", "mp4",
+                              "-f", "bv*+ba/b", "-S", "vcodec:h264,res,acodec:aac", "--merge-output-format", "mp4",
                               "--", "https://www.youtube.com/watch?v=jNQXAC9IVRw"], "\(name): golden argv with firefox: \(argv)")
 
         for (browser, want) in [(LuskoDLBrowser.chrome, "chrome"), (.brave, "brave"), (.safari, "safari"), (.firefox, "firefox"), (.edge, "edge")] {

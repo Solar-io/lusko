@@ -20,7 +20,7 @@
 // NEVER in the file: Keychain secrets (they are not read at all), one-time code
 // accounts (their secrets live in the Keychain), model files, caches, screenshot
 // and recording media, the Filer index, share links with their delete tokens,
-// clipboard images and files, and anything a secret-looking name flags.
+// clipboard images and files, Desk setups' window titles, and anything a secret-looking name flags.
 
 import Foundation
 
@@ -64,11 +64,13 @@ enum LuskoSettingsBundle {
     /// A file that cannot be sanitized is not carried.
     private static let sanitizers: [String: (Data) -> Data?] = [
         "ClipboardHistory.json": LuskoBackupData.portableClipboardHistory,
+        "desk-setups.json": LuskoDeskSetupsStore.portable,
     ]
 
     /// Restores that combine the file in the backup with this Mac's copy of it.
     private static let restoreMergers: [String: (_ restored: Data, _ local: Data?) -> Data] = [
         "ClipboardHistory.json": LuskoBackupData.restoredClipboardHistory,
+        "desk-setups.json": LuskoDeskSetupsStore.restored,
     ]
 
     private static func sanitize(_ relative: String, _ data: Data) -> Data? {
@@ -134,6 +136,7 @@ enum LuskoSettingsBundle {
     private static let exactFiles: Set<String> = [
         "config.json", "agent-prices.json", "writer/profile-bindings.json", "writer/dictionary.json",
         "ClipboardHistory.json", "Scratchpad.json",  // version 2: sanitized by `sanitizers`
+        "desk-setups.json",
     ]
     private static let filePrefixes = ["filer/prompts/", "writer/profiles/"]
 

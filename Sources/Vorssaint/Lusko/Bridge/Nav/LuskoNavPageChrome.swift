@@ -58,10 +58,12 @@ struct LuskoNavPageHeader: View {
     let item: LuskoNavItem
     @ObservedObject private var state = LuskoNavState.shared
     @ObservedObject private var features = FeatureRuntime.shared
+    @ObservedObject private var l10n = L10n.shared
     @State private var confirmingUninstall = false
     @State private var switchOn = false
 
     private var installed: Bool { LuskoNavModel.isInstalled(item, isAvailable: LuskoNavFeatures.isAvailable) }
+    private var words: LuskoSettingsStrings { .for(l10n.language) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -80,13 +82,13 @@ struct LuskoNavPageHeader: View {
             let current = LuskoNavFeatures.switchState(for: item) ?? false
             if current != switchOn { switchOn = current }
         }
-        .alert("Uninstall \(item.title)?", isPresented: $confirmingUninstall) {
-            Button("Uninstall", role: .destructive) {
+        .alert(words.format(words.uninstallConfirmFormat, item.title), isPresented: $confirmingUninstall) {
+            Button(words.uninstall, role: .destructive) {
                 withAnimation(.easeOut(duration: 0.2)) { LuskoNavFeatures.uninstall(item) }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(words.cancel, role: .cancel) {}
         } message: {
-            Text("It stops running and leaves the sidebar. Nothing is deleted: its settings, its star and its menu bar place come back when you install it again from Additional applications.")
+            Text(words.uninstallMessage)
         }
     }
 
@@ -112,8 +114,8 @@ struct LuskoNavPageHeader: View {
                 Image(systemName: favorite ? "star.fill" : "star")
             }
             .buttonStyle(LuskoRoundIconButtonStyle(active: favorite))
-            .help(favorite ? "Remove from Favorites" : "Add to Favorites")
-            .accessibilityLabel(favorite ? "Remove from Favorites" : "Add to Favorites")
+            .help(favorite ? words.removeFromFavorites : words.addToFavorites)
+            .accessibilityLabel(favorite ? words.removeFromFavorites : words.addToFavorites)
             if installed { gearMenu }
         }
         .frame(height: 32)
@@ -123,7 +125,7 @@ struct LuskoNavPageHeader: View {
     private var gearMenu: some View {
         Menu {
             if item.members.count > 1 {
-                Section(item.kind == .monitor ? "Tabs" : "Extensions") {
+                Section(item.kind == .monitor ? words.tabs : words.extensions) {
                     ForEach(item.members.filter { $0 != item.primary || item.kind == .monitor }
                         .filter(LuskoNavFeatures.isSupported), id: \.self) { member in
                         Toggle(LuskoNavFeatures.title(ofFeature: member), isOn: Binding(
@@ -133,7 +135,7 @@ struct LuskoNavPageHeader: View {
                 }
                 Divider()
             }
-            Button("Uninstall \(item.title)…", role: .destructive) { confirmingUninstall = true }
+            Button(words.format(words.uninstallItemMenuFormat, item.title), role: .destructive) { confirmingUninstall = true }
         } label: {
             Image(systemName: "gearshape")
         }
@@ -142,8 +144,8 @@ struct LuskoNavPageHeader: View {
         .buttonStyle(LuskoRoundIconButtonFace())
         .luskoFocusRing(Circle())
         .fixedSize()
-        .help("\(item.title) options")
-        .accessibilityLabel("\(item.title) options")
+        .help(words.format(words.itemOptionsFormat, item.title))
+        .accessibilityLabel(words.format(words.itemOptionsFormat, item.title))
     }
 
     private var titleRow: some View {
@@ -157,8 +159,8 @@ struct LuskoNavPageHeader: View {
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .layoutPriority(1)
-                    if item.isApp { LuskoNavTag(text: "App") }
-                    if LuskoNavFeatures.isBeta(item.primary) { LuskoNavTag(text: "Beta", tone: .warn) }
+                    if item.isApp { LuskoNavTag(text: words.tagApp) }
+                    if LuskoNavFeatures.isBeta(item.primary) { LuskoNavTag(text: words.tagBeta, tone: .warn) }
                 }
                 let summary = LuskoNavFeatures.summary(of: item)
                 if !summary.isEmpty {
@@ -177,7 +179,7 @@ struct LuskoNavPageHeader: View {
     @ViewBuilder
     private var primaryControl: some View {
         if !installed {
-            Button("Install") { LuskoNavFeatures.install(item) }
+            Button(words.install) { LuskoNavFeatures.install(item) }
                 .buttonStyle(LuskoPillButtonStyle(prominent: true))
         } else if LuskoNavFeatures.switchKey(for: item) != nil {
             Toggle(isOn: Binding(get: { switchOn }, set: { on in
@@ -189,13 +191,13 @@ struct LuskoNavPageHeader: View {
             .toggleStyle(LuskoSwitchStyle())
             .labelsHidden()
             .fixedSize()
-            .accessibilityLabel("\(item.title) on")
+            .accessibilityLabel(words.format(words.itemOnFormat, item.title))
         } else if LuskoAppLaunch.canOpen(item.id) {
-            Button(LuskoAppLaunch.opening(for: item.id) == .overlay ? "Start" : "Open") {
+            Button(LuskoAppLaunch.opening(for: item.id) == .overlay ? words.start : words.open) {
                 LuskoAppLaunch.open(item.id)
             }
             .buttonStyle(LuskoPillButtonStyle(prominent: true))
-            .accessibilityLabel("Open \(item.title)")
+            .accessibilityLabel(words.format(words.openItemFormat, item.title))
         }
     }
 
@@ -243,26 +245,26 @@ struct LuskoNavPageHeader: View {
     /// what it needs.
     private var statusText: String {
         let needs = LuskoNavFeatures.needsText(for: item)
-        let needsSentence = needs == "No permissions" ? "" : " \(needs)."
-        if unavailableInBuild { return "Not available in this build." }
+        let needsSentence = needs == words.noPermissions ? "" : " \(needs)."
+        if unavailableInBuild { return words.statusUnavailable }
         switch item.kind {
         case .monitor:
-            return "On. Live readouts stay in the menu bar; the full monitor opens in its own window." + needsSentence
+            return words.statusMonitor + needsSentence
         case .app:
             let opens = LuskoAppLaunch.openingSentence(
-                LuskoAppLaunch.canOpen(item.id) ? LuskoAppLaunch.opening(for: item.id) : nil)
+                LuskoAppLaunch.canOpen(item.id) ? LuskoAppLaunch.opening(for: item.id) : nil, language: l10n.language)
             return opens + needsSentence
         case .utility:
             let energy = LuskoNavFeatures.energyText(for: item)
             if let on = LuskoNavFeatures.switchState(for: item) {
-                if on { return "On. \(energy)." + needsSentence }
+                if on { return words.format(words.statusOnFormat, energy) + needsSentence }
                 // With several switches on the page there is none up here
                 // (it would have to pick which ones to turn back on).
                 return (LuskoNavFeatures.switchKey(for: item) == nil
-                    ? "Off. Nothing runs until you turn on a setting below."
-                    : "Off. Nothing runs until you switch it on.") + needsSentence
+                    ? words.statusOffBelow
+                    : words.statusOffSwitch) + needsSentence
             }
-            return "Ready. It runs only when you use it." + needsSentence
+            return words.statusReady + needsSentence
         }
     }
 }
@@ -311,14 +313,14 @@ struct LuskoGearPage: View {
                         Text(LuskoNavCategory.gear.title)
                             .font(.system(size: 20, weight: .semibold))
                             .foregroundStyle(LuskoTheme.ink)
-                        Text("How Lusko itself behaves. The tools have their own pages in the sidebar.")
+                        Text(LuskoSettingsStrings.for(l10n.language).gearCaption)
                             .font(.system(size: 12.5))
                             .foregroundStyle(LuskoTheme.muted)
                     }
                 }
                 .padding(.top, 10)
 
-                LuskoNavGroup("Lusko") {
+                LuskoNavGroup(LuskoSettingsStrings.for(l10n.language).gearGroup) {
                     let pages = LuskoNavDirectory.gearPages(l10n.s, language: l10n.language)
                     ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
                         if index > 0 { LuskoHairline(inset: 46) }
@@ -371,10 +373,12 @@ struct LuskoGearPage: View {
 /// An item with nothing else to set: the header says it all.
 struct LuskoNavItemOnlyPage: View {
     let itemID: String
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
+        let words = LuskoSettingsStrings.for(l10n.language)
         VStack {
-            Text("Nothing else to set up for \(LuskoNavCatalog.item(forID: itemID)?.title ?? itemID).")
+            Text(words.format(words.nothingElseFormat, LuskoNavCatalog.item(forID: itemID)?.title ?? itemID))
                 .font(.system(size: 12.5))
                 .foregroundStyle(LuskoTheme.muted)
                 .padding(.top, 8)
@@ -388,10 +392,11 @@ struct LuskoNavItemOnlyPage: View {
 /// not repeat it.
 struct LuskoAppNotePage: View {
     let note: String
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LuskoNavGroup("How it works") {
+            LuskoNavGroup(LuskoSettingsStrings.for(l10n.language).howItWorks) {
                 Text(note)
                     .font(.system(size: 12.5))
                     .foregroundStyle(LuskoTheme.ink2)
@@ -417,6 +422,8 @@ extension LuskoNavRoute {
     static func view(pageID: String) -> some View {
         if pageID == gearPageID {
             LuskoGearPage()
+        } else if pageID == aiModelsPageID {
+            LuskoAIModelsPage()
         } else if pageID.hasPrefix(itemPagePrefix) {
             LuskoNavItemOnlyPage(itemID: String(pageID.dropFirst(itemPagePrefix.count)))
         } else {

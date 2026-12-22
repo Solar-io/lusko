@@ -44,7 +44,7 @@ enum LuskoRenamerRunner {
     static func run(_ plan: LuskoRenamerPlan, fileSystem: LuskoRenamerFileSystem, now: Date = Date(),
                     tempName: () -> String = defaultTempName) -> LuskoRenamerOutcome {
         guard plan.canRun else {
-            return .failed(LuskoRenamerFailure(message: "The preview has problems, so nothing was renamed.",
+            return .failed(LuskoRenamerFailure(message: LuskoToolWords.text("The preview has problems, so nothing was renamed."),
                                                rolledBack: true, stuck: []))
         }
         return run(levels: plan.levels, fileSystem: fileSystem, now: now, tempName: tempName)
@@ -86,18 +86,18 @@ enum LuskoRenamerRunner {
         var leaving: Set<LuskoRenamerFileID> = []
         for move in level {
             guard let id = fs.fileID(atPath: move.from) else {
-                return "\(name(move.from)) is no longer there."
+                return String(format: LuskoToolWords.text("%@ is no longer there."), name(move.from))
             }
-            if !seenSources.insert(move.from).inserted { return "\(name(move.from)) is listed twice." }
+            if !seenSources.insert(move.from).inserted { return String(format: LuskoToolWords.text("%@ is listed twice."), name(move.from)) }
             leaving.insert(id)
         }
         for move in level {
             let targetKey = LuskoRenamerPlanner.key(parent(move.to)) + "\u{0}" + LuskoRenamerPlanner.key(name(move.to))
             if !seenTargets.insert(targetKey).inserted {
-                return "Two items would both be named \(name(move.to))."
+                return String(format: LuskoToolWords.text("Two items would both be named %@."), name(move.to))
             }
             if let other = fs.fileID(atPath: move.to), other != fs.fileID(atPath: move.from), !leaving.contains(other) {
-                return "\(name(move.to)) already exists, and nothing is replaced."
+                return String(format: LuskoToolWords.text("%@ already exists, and nothing is replaced."), name(move.to))
             }
         }
         return nil
@@ -126,7 +126,7 @@ enum LuskoRenamerRunner {
                 journal.append(Step(from: from, to: to))
                 return nil
             } catch {
-                return "Could not rename \(name(from)) to \(name(to)): \(describe(error))"
+                return String(format: LuskoToolWords.text("Could not rename %@ to %@: %@"), name(from), name(to), describe(error))
             }
         }
 
@@ -146,10 +146,10 @@ enum LuskoRenamerRunner {
                 stuck.append(LuskoRenamerMove(from: step.to, to: step.from))
             }
         }
-        let message = journal.isEmpty ? "\(reason) Nothing was renamed."
+        let message = journal.isEmpty ? String(format: LuskoToolWords.text("%@ Nothing was renamed."), reason)
             : stuck.isEmpty
-            ? "\(reason) Everything was put back as it was."
-            : "\(reason) Putting things back failed for \(stuck.count) item(s); they are listed so you can fix them."
+            ? String(format: LuskoToolWords.text("%@ Everything was put back as it was."), reason)
+            : String(format: LuskoToolWords.text("%@ Putting things back failed for %@ item(s); they are listed so you can fix them."), reason, "\(stuck.count)")
         return .failed(LuskoRenamerFailure(message: message, rolledBack: stuck.isEmpty, stuck: stuck))
     }
 

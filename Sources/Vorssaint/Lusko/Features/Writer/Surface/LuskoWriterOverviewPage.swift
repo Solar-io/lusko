@@ -30,6 +30,7 @@ struct LuskoWriterOverviewPage: View {
             fixCard(model)
             if let notice = service.panelNotice { LuskoWriterCaption(notice).padding(.horizontal, 2) }
             health(model)
+            LuskoAIModelLineView(tool: .strike, identifier: "strike.model")
             if let card = model.hostTypingCard { LuskoWriterHostTypingCard(card: card) }
         }
     }
@@ -146,9 +147,11 @@ struct LuskoWriterOverviewPage: View {
                 LuskoWriterRow(title: LuskoWriterStrings.engineHeader) {
                     Text(service.engineText).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                 }
-                LuskoWriterRowDivider()
-                LuskoWriterRow(title: LuskoWriterStrings.modelHeader) {
-                    Text(service.modelLine).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                if let line = LuskoWriterStrings.modelStatusLine(service.modelStatus) {
+                    LuskoWriterRowDivider()
+                    LuskoWriterRow(title: LuskoWriterStrings.modelRowHeader) {
+                        Text(line).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                    }
                 }
                 LuskoWriterRowDivider()
                 LuskoWriterRow(title: LuskoWriterStrings.healthLogs, detail: logsDetail) {

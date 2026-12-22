@@ -14,6 +14,10 @@ enum LuskoAIClientTests {
         LuskoAIStructuredTests.run(suite)
         LuskoAIHTTPProviderTests.run(suite)
         LuskoAIClaudeCLITests.run(suite)
+        LuskoAICentralTests.run(suite)
+        LuskoAICentralWiringTests.run(suite)
+        LuskoAIKeyBindingTests.run(suite)
+        LuskoAIKeyBindingFailureTests.run(suite)
         suite.run("AIClientSuite.testTheExpectedNumberOfCasesRan") {
             suite.expect(suite.checks >= 250, "AIClientSuite.testTheExpectedNumberOfCasesRan: only \(suite.checks) checks ran")
         }
@@ -178,6 +182,44 @@ enum LuskoAIGateTests {
                      "http://[::1]:8000/v1", "https://192.168.1.5:11434/v1"] {
             suite.expect(problem(good) == nil, "\(n): \"\(good)\" is accepted: \(problem(good) ?? "")")
         }
+        // Tailnet hosts may use http:// (Tailscale encrypts the link). Nothing else on the network may.
+        for good in ["http://100.101.102.103:11434/v1", "http://box.example.ts.net:11434/v1", "http://BOX.Example.TS.NET./v1", "http://100.64.0.0/v1",
+                     "http://100.127.255.255:11434/v1", "http://[fd7a:115c:a1e0::1]:11434/v1", "http://[fd7a:115c:a1e0:ab12:4843:cd96:6271:5555]:11434/v1"] {
+            suite.expect(problem(good) == nil, "\(n): tailnet \"\(good)\" is accepted over http: \(problem(good) ?? "")")
+        }
+        for bad in ["http://100.63.255.255:11434/v1", "http://100.128.0.0:11434/v1", "http://100.101.102.103.evil.com/v1", "http://100.101.102/v1",
+                    "http://100.064.0.1/v1", "http://example.ts.net.evil.com/v1", "http://example.ts.net.example.com/v1", "http://evil-ts.net/v1", "http://ts.net/v1",
+                    "http://100.101.102.103@evil.com/v1", "http://box.ts.net@evil.com/v1", "http://evil.com:80@box.ts.net/v1", "http://user:pw@box.ts.net/v1",
+                    "http://box.ts.net:pw@evil.com/v1", "http://[fd7a:115c:a1e1::1]/v1", "http://[fd7a:115d:a1e0::1]/v1", "http://[fd00::1]/v1",
+                    "http://192.168.1.5:11434/v1", "http://10.0.0.5/v1", "http://172.16.0.5/v1", "http://studio.local/v1", "http://modelbox:11434/v1",
+                    "http://localhost.ts.net.evil.com/v1", "ftp://box.ts.net/v1", "http://100.101.102.103:abc/v1"] {
+            suite.expect(problem(bad) != nil, "\(n): \"\(bad)\" is still refused over http")
+        }
+        suite.expect(["box.ts.net", "100.64.0.1", "100.127.255.255", "fd7a:115c:a1e0::1"].allSatisfy(LuskoAIEndpoints.isTailnetHost)
+                     && !["100.63.255.255", "100.128.0.0", "ts.net", "box.ts.net.evil.com", "fd7a:115c:a1e1::1", "10.0.0.5", "192.168.1.5", "modelbox", "localhost"].contains(where: LuskoAIEndpoints.isTailnetHost),
+                     "\(n): isTailnetHost boundaries")
+        // Hosted APIs always send a key, so they never get the tailnet exemption; only an OpenAI-compatible server does.
+        for url in ["http://box.example.ts.net/v1", "http://100.101.102.103:11434"] {
+            suite.expect(problem(url, kind: .anthropic) != nil && problem(url, kind: .gemini) != nil, "\(n): anthropic and gemini refuse \(url)")
+            suite.expect(problem(url, kind: .openAICompatible) == nil, "\(n): openAICompatible accepts \(url)")
+            suite.expect((try? LuskoAIHTTP.endpoint(url, "x")) == nil && (try? LuskoAIHTTP.endpoint(url, "x", allowTailnetHTTP: true)) != nil,
+                         "\(n): the transport refuses \(url) unless the caller is OpenAI-compatible")
+            for kind in [LuskoAIProviderKind.anthropic, .gemini] {
+                LuskoCountingURLProtocol.reset()
+                let keys = LuskoInMemoryAIKeyStore(); try? keys.write(LuskoAIFixtures.key, providerID: "remote")
+                var cfg = LuskoAIFixtures.cloudConfig(baseURL: url); cfg.providers[0].kind = kind; cfg.providers[0].recordConsent()
+                let made = LuskoAIFixtures.cloudGate(keys: keys).provider(config: cfg, capability: .text)
+                guard case .failure(.policyBlocked) = made else { suite.expect(false, "\(n): the gate itself must refuse \(kind) at \(url), got \(made)"); continue }
+                let result = complete(made)
+                guard case .failure(.policyBlocked) = result else { suite.expect(false, "\(n): gate must block \(kind) at \(url), got \(result)"); continue }
+                suite.expect(LuskoCountingURLProtocol.count == 0, "\(n): nothing sent for \(kind) at \(url)")
+            }
+        }
+        suite.expect(LuskoAIEndpoints.baseURLProblem("http://box.ts.net:11434/v1") != nil && LuskoAIEndpoints.baseURLProblem("http://100.101.102.103/v1") != nil
+                     && LuskoAIEndpoints.baseURLProblem("http://box.ts.net:11434/v1", allowTailnetHTTP: true) == nil,
+                     "\(n): other callers (Filer sync) keep https:// unless they opt in")
+        suite.expect(!LuskoAIProviderConfig(id: "x", kind: .openAICompatible, baseURL: "http://box.ts.net:11434/v1").isLocal,
+                     "\(n): a tailnet http host is not isLocal, so it keeps the remote consent rules")
         suite.expect(problem("http://api.remote.example", kind: .anthropic) != nil && problem("http://api.remote.example", kind: .gemini) != nil,
                      "\(n): the same rule for an Anthropic or Gemini address override")
         // Every local preset is acceptable; none of them is cleartext to another machine.
@@ -387,7 +429,7 @@ enum LuskoAIKeyAndLogTests {
         let store = LuskoInMemoryAIKeyStore()
         let manager = LuskoAIKeyManager(store: store)
         var config = LuskoAIFixtures.cloudConfig()
-        try? manager.save("  \(LuskoAIFixtures.key)\n", providerID: "remote")
+        try? manager.save("  \(LuskoAIFixtures.key)\n", for: config.providers[0])
         suite.expect(store.snapshot["remote"] == LuskoAIFixtures.key, "\(n): the (trimmed) key is in the key store")
         // The whole document, as written to config.json, and a UserDefaults suite, must not hold it.
         var doc = LuskoConfigDocument()
@@ -403,7 +445,7 @@ enum LuskoAIKeyAndLogTests {
         let typed = LuskoAIClientFixtures.decodeError(#"{"ai":{"providers":[{"id":"x","kind":"anthropic","apiKey":"sk-1"}]}}"#)
         suite.expect(typed?.contains("apiKey") == true, "\(n): an apiKey in config.json is a named error")
         // Saving an empty key deletes.
-        try? manager.save("", providerID: "remote")
+        try? manager.save("", for: config.providers[0])
         suite.expect(store.snapshot["remote"] == nil && !manager.hasKey(providerID: "remote"), "\(n): an empty save removes the key")
         config.providers[0].displayName = "Remote"
         suite.expect(!String(decoding: (try? LuskoAIHTTP.jsonBody((try? LuskoJSONValue.encoding(config)) ?? .null)) ?? Data(), as: UTF8.self).contains("sk-test"), "\(n): the provider config itself holds no key")
@@ -414,7 +456,7 @@ enum LuskoAIKeyAndLogTests {
         let store = LuskoInMemoryAIKeyStore()
         let manager = LuskoAIKeyManager(store: store)
         suite.expect(manager.hint(providerID: "p") == nil && !manager.hasKey(providerID: "p"), "\(n): no key, no hint")
-        try? manager.save("sk-abcdef-1234a1b2", providerID: "p")
+        try? manager.save("sk-abcdef-1234a1b2", for: LuskoAIProviderConfig(id: "p", kind: .openAICompatible, baseURL: "https://models.example.test/v1"))
         suite.expect(manager.hint(providerID: "p") == "Key saved (ends …a1b2)", "\(n): the hint is exactly the last four: \(manager.hint(providerID: "p") ?? "nil")")
         suite.expect(manager.hint(providerID: "p")?.contains("abcdef") == false, "\(n): and never more")
     }

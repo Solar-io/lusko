@@ -81,10 +81,10 @@ extension FilerActionKind {
 
 enum FilerFileAction: FilerActionKind {
     static let id = "file"
-    static let title = "File"
-    static let note = "Puts a file in a folder inside a place, and designs the folders it needs."
+    static var title: String { LuskoToolWords.sense("File", "action") }
+    static var note: String { LuskoToolWords.text("Puts a file in a folder inside a place, and designs the folders it needs.") }
     static let unattended = true
-    static let ruleFields = [FilerActionField(key: "folder", label: "Folder", hint: "Home-Improvement or ~/Documents/Home"), FilerActionField(key: "place", label: "Place", hint: "o1")]
+    static var ruleFields: [FilerActionField] { [FilerActionField(key: "folder", label: LuskoToolWords.text("Folder"), hint: LuskoToolWords.text("Home-Improvement or ~/Documents/Home")), FilerActionField(key: "place", label: LuskoToolWords.text("Place"), hint: "o1")] }
     static var replySchema: [String: LuskoJSONValue] { ["place": LuskoAISchema.string(), "folder": LuskoAISchema.string()] }
     static let replyShape = #""place": "<place key>", "folder": "<relative folder>""#
 
@@ -122,10 +122,10 @@ enum FilerFileAction: FilerActionKind {
 
 enum FilerRenameAction: FilerActionKind {
     static let id = "rename"
-    static let title = "Rename"
-    static let note = "Gives a file a new name. Its extension stays."
+    static var title: String { LuskoToolWords.text("Rename") }
+    static var note: String { LuskoToolWords.text("Gives a file a new name. Its extension stays.") }
     static let unattended = true
-    static let ruleFields = [FilerActionField(key: "example", label: "Name them like", hint: "2026-07-22_Vendor_Item_11290-USD.pdf")]
+    static var ruleFields: [FilerActionField] { [FilerActionField(key: "example", label: LuskoToolWords.text("Name them like"), hint: "2026-07-22_Vendor_Item_11290-USD.pdf")] }
     static var replySchema: [String: LuskoJSONValue] { ["name": LuskoAISchema.string()] }
     static let replyShape = #""name": "<file name with its extension>""#
 

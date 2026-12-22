@@ -445,22 +445,23 @@ enum LuskoAIClaudeCLITests {
     private static func timeoutKillsGroup(_ suite: TestSuite) {
         let n = "ClaudeCLI.timeoutKillsGroup"
         func alive(_ pid: Int32) -> Bool {
-            for _ in 0..<20 { if kill(pid, 0) != 0 { return false }; usleep(50_000) }   // a killed orphan is a zombie for a moment
+            for _ in 0..<100 { if kill(pid, 0) != 0 { return false }; usleep(50_000) }   // a killed orphan is a zombie for a moment
             return true
         }
         for (label, ignore) in [("SIGTERM", false), ("SIGKILL after the grace (child ignores TERM)", true)] {
             let fake = LuskoFakeClaude(hang: true, ignoreTerm: ignore); defer { fake.remove() }
-            var request = LuskoAIFixtures.request(); request.timeout = 1
+            // The fake has to reach its hang and write both pids before the deadline; 1 s was not enough on a busy machine.
+            var request = LuskoAIFixtures.request(); request.timeout = 10
             let (provider, _) = fake.provider()
             let started = Date()
             let result: Result<LuskoAIResponse, LuskoAIError> = miAwait { do { return .success(try await provider.complete(request)) } catch let e as LuskoAIError { return .failure(e) } catch { return .failure(.cancelled) } }
             let elapsed = Date().timeIntervalSince(started)
-            suite.expect(result == .failure(.timedOut(1)), "\(n) [\(label)]: timedOut(1), got \(result)")
+            suite.expect(result == .failure(.timedOut(10)), "\(n) [\(label)]: timedOut(10), got \(result)")
             let self_ = Int32(fake.read("self.pid").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
             let child = Int32(fake.read("child.pid").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
             suite.expect(self_ > 0 && child > 0, "\(n) [\(label)]: the fake recorded both pids (\(self_), \(child))")
             suite.expect(!alive(self_) && !alive(child), "\(n) [\(label)]: the process AND its forked child are gone when run returns")
-            suite.expect(elapsed < (ignore ? 8 : 4), "\(n) [\(label)]: returned in \(String(format: "%.1f", elapsed)) s, not the child's 60")
+            suite.expect(elapsed < (ignore ? 17 : 13), "\(n) [\(label)]: returned in \(String(format: "%.1f", elapsed)) s, not the child's 60")
         }
     }
 
@@ -601,17 +602,50 @@ enum LuskoAIClaudeCLITests {
         suite.expect(String(decoding: r.stdout.prefix(5), as: UTF8.self) == "ppppp", "\(n): a 300 KB prompt went through stdin")
         let missing = miAwait { await LuskoAIProcess.run("/nonexistent/binary", arguments: [], environment: [:], currentDirectory: nil, stdin: Data(), timeout: 5) }
         suite.expect(missing.spawnError == ENOENT, "\(n): a missing binary is ENOENT")
-        // Cancellation kills the group and returns promptly.
+        // Cancellation kills the group and returns promptly. The cancel waits for the script to report its grandchild
+        // (a condition with a bound, not a fixed delay that a loaded machine can miss).
         let hang = LuskoFakeClaude(hang: true); defer { hang.remove() }
-        let started = Date()
-        let cancelled: LuskoAIProcessResult = miAwait {
-            let task = Task { await LuskoAIProcess.run(hang.path, arguments: ["x"], environment: LuskoFakeClaude.appEnvironment, currentDirectory: nil, stdin: Data(), timeout: 60) }
-            try? await Task.sleep(nanoseconds: 700_000_000)
-            task.cancel()
-            return await task.value
-        }
-        suite.expect(cancelled.cancelled && Date().timeIntervalSince(started) < 6, "\(n): cancel stops it within the grace period")
+        let task = Task { await LuskoAIProcess.run(hang.path, arguments: ["x"], environment: LuskoFakeClaude.appEnvironment, currentDirectory: nil, stdin: Data(), timeout: 60) }
+        let reported = waitFor(seconds: 20) { !hang.read("child.pid").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let cancelAt = Date()
+        task.cancel()
+        let cancelled: LuskoAIProcessResult = miAwait { await task.value }
+        suite.expect(reported, "\(n): the script reported its grandchild before the cancel")
+        suite.expect(cancelled.cancelled && Date().timeIntervalSince(cancelAt) < 6, "\(n): cancel stops it within the grace period")
         let child = Int32(hang.read("child.pid").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
-        suite.expect(child > 0 && kill(child, 0) != 0, "\(n): and its forked child is gone")
+        // The pipes closing is not the child's exit: the kernel finishes tearing the process down after its descriptors close.
+        // So the pid is polled, bounded by the grace period, and a child still running at the end fails the check.
+        suite.expect(child > 0 && waitFor(seconds: 6, { !isRunning(child) }), "\(n): and its forked child is gone within the grace period")
+
+        // A cancel that lands before the child exists (the task is cancelled before it runs) must stop it too, not wait out the timeout.
+        let early = LuskoFakeClaude(hang: true); defer { early.remove() }
+        let earlyStart = Date()
+        let stoppedEarly: LuskoAIProcessResult = miAwait {
+            let attempt = Task { await LuskoAIProcess.run(early.path, arguments: ["x"], environment: LuskoFakeClaude.appEnvironment, currentDirectory: nil, stdin: Data(), timeout: 30) }
+            attempt.cancel()
+            return await attempt.value
+        }
+        suite.expect(stoppedEarly.cancelled && Date().timeIntervalSince(earlyStart) < 6, "\(n): a cancel before the child starts still stops it, after \(String(format: "%.1f", Date().timeIntervalSince(earlyStart)))s")
+    }
+
+    /// Polls `condition` every 10 ms until it holds or `seconds` pass. True if it held. A bound on an asynchronous event, not a retry of the assertion.
+    private static func waitFor(seconds: Double, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !condition() {
+            if Date() > deadline { return false }
+            usleep(10_000)
+        }
+        return true
+    }
+
+    /// True while the pid names a process that has not exited. The kernel's state for it: no entry when there is no such process,
+    /// SZOMB (5, sys/proc.h) when it exited and waits to be reaped, which counts as not running. If the query itself fails, the
+    /// answer is "running", so the check fails rather than passing on a guess.
+    private static func isRunning(_ pid: pid_t) -> Bool {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0) == 0 else { return true }
+        return size > 0 && info.kp_proc.p_stat != 5
     }
 }

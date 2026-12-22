@@ -680,6 +680,7 @@ if (( TEST )); then
         ./Tests/DeveloperInstallIsolationTests.sh || test_status=1
         ./Tests/LuskoRcloneHelperTests.sh || test_status=1  # LUSKO: WP-H H0
         ./Tests/LuskoDownloaderHelperTests.sh || test_status=1  # LUSKO: WP-I D0 packaging checks
+        ./Tests/LuskoJSSandboxTests.sh || test_status=1  # LUSKO: the sandbox around qjs
         [[ ! -x ./Tests/LuskoReleaseGuardTests.sh ]] || ./Tests/LuskoReleaseGuardTests.sh || test_status=1  # LUSKO: release guards (required helpers, live-zip regression, vendor markers)
         ./Tests/LuskoRaycastModulesTests.sh || test_status=1  # LUSKO: Raycast per-module commands vs the app's module addresses
         [[ ! -x ./Tests/LuskoChangelogReleaseTests.sh ]] || ./Tests/LuskoChangelogReleaseTests.sh || test_status=1  # LUSKO: What's New, the release's changelog step
@@ -980,7 +981,7 @@ sign_bundle() {
     (( NO_RCLONE )) || ./Tools/lusko-rclone-helper.sh stage-sign "$bundle" "$DEVID" "$LEGACY_IDENTITY"  # LUSKO: WP-H H0, stage + sign Contents/Helpers/lusko-rclone; no-op with a warning when not built
     ./Tools/lusko-e2fs-helper.sh stage-sign "$bundle" "$DEVID" "$LEGACY_IDENTITY"  # LUSKO: I8.0 (I8.4: BEFORE lusko-flash, which pins these exact bytes), stage + sign Contents/Helpers/e2fs/{e2fsck,resize2fs}; no-op with a warning when not built
     ./Tools/lusko-flash-helper.sh stage-sign "$bundle" "$DEVID" "$LEGACY_IDENTITY"  # LUSKO: WP-I, build + stage + sign Contents/Helpers/lusko-flash
-    ./Tools/lusko-downloader-helper.sh stage-sign "$bundle" "$DEVID" "$LEGACY_IDENTITY"  # LUSKO: WP-I D0, stage + sign Contents/Helpers/{yt-dlp,ffmpeg,ffprobe}; no-op with a warning when not fetched
+    ./Tools/lusko-downloader-helper.sh stage-sign "$bundle" "$DEVID" "$LEGACY_IDENTITY"  # LUSKO: WP-I D0, stage + sign Contents/Helpers/{yt-dlp,ffmpeg,ffprobe,qjs,lusko-js}; no-op with a warning when not fetched
     ./Tools/lusko-writer-helper.sh stage-sign "$bundle" "$DEVID" "$LEGACY_IDENTITY"  # LUSKO: WP-W WPW-2, stage + sign Contents/Helpers/lusko-llm (the Writer language engine); no-op with a warning when not built
     [[ -f "$helper" ]] && codesign_fan_helper "$helper"
     [[ -f "$adapter" ]] && codesign_now_playing_adapter "$adapter"

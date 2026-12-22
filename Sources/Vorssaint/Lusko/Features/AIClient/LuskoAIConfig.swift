@@ -208,7 +208,7 @@ struct LuskoAIProviderConfig: Codable, Equatable, Sendable, Identifiable {
     /// True for a server on this Mac. `claudeCLI` is never local: file content leaves the device for Anthropic.
     var isLocal: Bool {
         if kind == .strike { return true }
-        guard kind != .claudeCLI, let baseURL, LuskoAIEndpoints.baseURLProblem(baseURL) == nil,
+        guard kind != .claudeCLI, let baseURL, LuskoAIEndpoints.baseURLProblem(baseURL, allowTailnetHTTP: kind == .openAICompatible) == nil,
               let host = LuskoAIEndpoints.normalizedHost(baseURL) else { return false }
         return LuskoAIEndpoints.isLoopbackHost(host)
     }
@@ -218,7 +218,7 @@ struct LuskoAIProviderConfig: Codable, Equatable, Sendable, Identifiable {
     var keyIsOptional: Bool {
         guard kind == .openAICompatible else { return false }
         if isLocal { return true }
-        guard let baseURL, LuskoAIEndpoints.baseURLProblem(baseURL) == nil, let host = LuskoAIEndpoints.normalizedHost(baseURL) else { return false }
+        guard let baseURL, LuskoAIEndpoints.baseURLProblem(baseURL, allowTailnetHTTP: true) == nil, let host = LuskoAIEndpoints.normalizedHost(baseURL) else { return false }
         return LuskoAIEndpoints.isPrivateNetworkHost(host)
     }
 
@@ -272,15 +272,7 @@ enum LuskoAIEndpoints {
     /// (see `normalizedHost`), and a name only counts when it ENDS in the suffix, so `example.ts.net.evil.com` is public.
     static func isPrivateNetworkHost(_ host: String) -> Bool {
         for suffix in [".ts.net", ".local"] where host.hasSuffix(suffix) { return host.count > suffix.count }
-        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 4 else { return false }
-        var octets: [Int] = []
-        for part in parts {
-            // Canonical dotted decimal only: the network stack reads a leading zero as octal (010 = 8), so "010.0.0.5" is 8.0.0.5.
-            guard !part.isEmpty, part.count <= 3, part == "0" || !part.hasPrefix("0"),
-                  part.allSatisfy({ $0.isASCII && $0.isNumber }), let value = Int(part), value <= 255 else { return false }
-            octets.append(value)
-        }
+        guard let octets = ipv4Octets(host) else { return false }
         switch (octets[0], octets[1]) {
         case (10, _), (192, 168): return true
         case (172, 16...31): return true
@@ -289,15 +281,41 @@ enum LuskoAIEndpoints {
         }
     }
 
+    /// The four octets of a canonical dotted-decimal IPv4 literal, or nil.
+    private static func ipv4Octets(_ host: String) -> [Int]? {
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return nil }
+        var octets: [Int] = []
+        for part in parts {
+            // Canonical dotted decimal only: the network stack reads a leading zero as octal (010 = 8), so "010.0.0.5" is 8.0.0.5.
+            guard !part.isEmpty, part.count <= 3, part == "0" || !part.hasPrefix("0"),
+                  part.allSatisfy({ $0.isASCII && $0.isNumber }), let value = Int(part), value <= 255 else { return nil }
+            octets.append(value)
+        }
+        return octets
+    }
+
+    /// A host on the user's Tailscale tailnet: `*.ts.net`, IPv4 in 100.64.0.0/10, or IPv6 in fd7a:115c:a1e0::/48. The only
+    /// non-loopback hosts that may use `http://`, because Tailscale encrypts the link (WireGuard). RFC 1918, `*.local` and bare
+    /// names are NOT tailnet hosts here. Takes a host from `normalizedHost`, so userinfo tricks are already resolved.
+    static func isTailnetHost(_ host: String) -> Bool {
+        if host.hasSuffix(".ts.net") { return host.count > ".ts.net".count }
+        if let octets = ipv4Octets(host) { return octets[0] == 100 && (64...127).contains(octets[1]) }
+        var addr = in6_addr()
+        guard host.contains(":"), inet_pton(AF_INET6, host, &addr) == 1 else { return false }
+        return withUnsafeBytes(of: &addr) { Array($0) }.starts(with: [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0])
+    }
+
     /// Why this base address may not be used, or nil. Named for the person who reads it.
-    static func baseURLProblem(_ text: String) -> String? {
+    /// `allowTailnetHTTP` is on only for AI providers. Other callers (Filer sync) keep https:// for everything but this Mac.
+    static func baseURLProblem(_ text: String, allowTailnetHTTP: Bool = false) -> String? {
         guard let url = URL(string: text.trimmingCharacters(in: .whitespaces)), let scheme = url.scheme?.lowercased(),
               let host = normalizedHost(text) else {
             return "\"\(text)\" is not a web address. Use something like https://example.com/v1."
         }
-        guard scheme == "http" || scheme == "https" else { return "\"\(text)\" must start with https:// (or http:// for a server on this Mac)." }
+        guard scheme == "http" || scheme == "https" else { return "\"\(text)\" must start with https:// (or http:// for a server on this Mac\(allowTailnetHTTP ? " or your Tailscale network" : ""))." }
         if url.user != nil || url.password != nil { return "\"\(text)\" contains a user name or password. Remove it; keys are saved in the Keychain." }
-        if scheme == "http", !isLoopbackHost(host) {
+        if scheme == "http", !isLoopbackHost(host), !(allowTailnetHTTP && isTailnetHost(host)) {
             return "A remote provider must use https://. \"\(host)\" is not this Mac, so http:// would send your files and key in the clear."
         }
         return nil
@@ -333,6 +351,9 @@ struct LuskoAIConfig: Codable, Equatable, Sendable {
     var providers: [LuskoAIProviderConfig] = []
     var privacy = LuskoAIPrivacy()
     var batch = LuskoAIBatch()
+    /// Strike only (not stored): every model other than the on-device one needs this tool's own agreement, even one on this Mac. The gate checks it
+    /// on build and again on every request, so it holds even if a caller skips `LuskoWriterModelRouting`.
+    var requiresOwnAgreement = false
 
     init() {}
 
@@ -367,13 +388,13 @@ struct LuskoAIConfig: Codable, Equatable, Sendable {
             switch provider.kind {
             case .openAICompatible:
                 guard let text = provider.baseURL, !text.isEmpty else {
-                    error("Provider \"\(provider.id)\" needs a baseURL that starts with https:// (or http:// for a server on this Mac, for example http://localhost:11434/v1).")
+                    error("Provider \"\(provider.id)\" needs a baseURL that starts with https:// (or http:// for a server on this Mac or your Tailscale network, for example http://localhost:11434/v1).")
                     break
                 }
                 if let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil {
-                    if let why = LuskoAIEndpoints.baseURLProblem(text) { error("Provider \"\(provider.id)\": \(why)") }
+                    if let why = LuskoAIEndpoints.baseURLProblem(text, allowTailnetHTTP: true) { error("Provider \"\(provider.id)\": \(why)") }
                 } else {
-                    error("Provider \"\(provider.id)\" needs a baseURL that starts with https:// (or http:// for a server on this Mac, for example http://localhost:11434/v1).")
+                    error("Provider \"\(provider.id)\" needs a baseURL that starts with https:// (or http:// for a server on this Mac or your Tailscale network, for example http://localhost:11434/v1).")
                 }
             case .anthropic, .gemini:
                 if let text = provider.baseURL, let why = LuskoAIEndpoints.baseURLProblem(text) { error("Provider \"\(provider.id)\": \(why)") }

@@ -22,20 +22,21 @@ struct LuskoFlashLogView: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(lines.isEmpty ? "Nothing logged yet" : (lines.count == 1 ? "1 line" : "\(lines.count) lines"))
+                    Text(lines.isEmpty ? LuskoToolWords.text("Nothing logged yet")
+                         : (lines.count == 1 ? LuskoToolWords.text("1 line") : String(format: LuskoToolWords.text("%d lines"), lines.count)))
                         .font(.system(size: 13, weight: .semibold))
-                    Text("Passwords and secret parts of addresses are removed before a line is kept. Also saved to \(mirrorPath).")
+                    Text(String(format: LuskoToolWords.text("Passwords and secret parts of addresses are removed before a line is kept. Also saved to %@."), mirrorPath))
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 12)
-                Button("Copy", action: actions.copy).disabled(lines.isEmpty)
-                Button("Save…", action: actions.save).disabled(lines.isEmpty)
-                Button("Clear", action: actions.clear).disabled(lines.isEmpty)
+                Button(LuskoToolWords.text("Copy"), action: actions.copy).disabled(lines.isEmpty)
+                Button(LuskoToolWords.text("Save…"), action: actions.save).disabled(lines.isEmpty)
+                Button(LuskoToolWords.text("Clear"), action: actions.clear).disabled(lines.isEmpty)
             }
             .padding(14)
             Divider()
             if lines.isEmpty {
-                Text("Each write, backup, restore and image tool adds its steps here.")
+                Text(LuskoToolWords.text("Each write, backup, restore and image tool adds its steps here."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(30)

@@ -30,12 +30,12 @@ struct LuskoFlashDisksSections: View {
     var body: some View {
         Group {
             // An open tool is what the owner is doing now: it goes above the disk list, not below it.
-            if tool.kind != nil { Section("Image tools") { toolCard } }
+            if tool.kind != nil { Section(LuskoToolWords.text("Image tools")) { toolCard } }
             Section {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(headline).font(.system(size: 13, weight: .semibold))
-                        Text("Mount, unmount and eject without an administrator password. Internal disks are shown read-only.")
+                        Text(LuskoToolWords.text("Mount, unmount and eject without an administrator password. Internal disks are shown read-only."))
                             .font(.system(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
@@ -43,23 +43,33 @@ struct LuskoFlashDisksSections: View {
                     Button(LuskoFlashStrings.refresh, action: actions.refresh).controlSize(.small)
                 }
                 if let line = disks.lastResult {
-                    FlashStatusLine(tone: line.contains("could not") ? .caution : .ok, text: line)
+                    FlashStatusLine(tone: line.contains(LuskoToolWords.text("could not")) ? .caution : .ok, text: line)
                 }
                 if let message = disks.message {
-                    FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "No disks shown", detail: message))
+                    FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("No disks shown"), detail: message))
                 }
             }
-            ForEach(disks.cards) { card in
-                Section { diskCard(card) }
+            // Drives, disk images and internal disks under their own headings: a Cryptex or a .dmg is not a drive.
+            if disks.message == nil {
+                ForEach(FlashDisksPanel.groups(disks.cards), id: \.group) { entry in
+                    Section {
+                        if entry.cards.isEmpty, let line = entry.group.emptyLine {
+                            Text(line).font(.system(size: 12)).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("flash.disks.\(entry.group.rawValue).empty")
+                        }
+                        ForEach(entry.cards) { card in diskCard(card) }
+                    } header: {
+                        Text(entry.group.title)
+                            .accessibilityIdentifier("flash.disks.\(entry.group.rawValue)")
+                    }
+                }
             }
-            if tool.kind == nil { Section("Image tools") { toolCard } }
+            if tool.kind == nil { Section(LuskoToolWords.text("Image tools")) { toolCard } }
         }
     }
 
     private var headline: String {
-        let external = disks.cards.filter { !$0.tags.contains(.internal) && !$0.tags.contains(.system) }.count
-        if disks.cards.isEmpty { return "Disks" }
-        return external == 1 ? "1 external drive" : (external == 0 ? "No external drive" : "\(external) external drives")
+        disks.cards.isEmpty && disks.message != nil ? LuskoToolWords.text("Disks") : FlashDisksPanel.headline(disks.cards)
     }
 
     // MARK: disk card
@@ -71,7 +81,8 @@ struct LuskoFlashDisksSections: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(card.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        ForEach(card.tags, id: \.self) { tag in FlashTag(text: tag.text, color: tagColor(tag)) }
+                        // The section heading already says "Disk images".
+                        ForEach(card.tags.filter { $0 != .diskImage }, id: \.self) { tag in FlashTag(text: tag.text, color: tagColor(tag)) }
                     }
                     Text(card.subtitle).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
                 }
@@ -116,7 +127,7 @@ struct LuskoFlashDisksSections: View {
             Text(FlashFormat.bytes(part.sizeBytes)).font(.system(size: 11.5)).foregroundStyle(.secondary).monospacedDigit()
                 .frame(width: 64, alignment: .trailing)
             Spacer(minLength: 8)
-            Text(mount ?? "Not mounted").font(.system(size: 11)).foregroundStyle(LuskoTheme.muted.opacity(mount == nil ? 0.8 : 1))
+            Text(mount ?? LuskoToolWords.text("Not mounted")).font(.system(size: 11)).foregroundStyle(LuskoTheme.muted.opacity(mount == nil ? 0.8 : 1))
                 .lineLimit(1).truncationMode(.middle)
         }
         .padding(.vertical, 5)
@@ -126,7 +137,7 @@ struct LuskoFlashDisksSections: View {
         switch tag {
         case .system, .locked: return LuskoFlashPalette.caution
         case .inUse: return .accentColor
-        case .internal, .diskImage: return .secondary
+        case .internal, .diskImage, .macOSImage: return .secondary
         }
     }
 
@@ -136,10 +147,10 @@ struct LuskoFlashDisksSections: View {
         if let kind = tool.kind {
             LuskoFlashImageToolCard(kind: kind, tool: tool, actions: actions)
         } else {
-            toolRow(.shrink, symbol: "arrow.down.right.and.arrow.up.left", title: "Shrink an .img",
-                    detail: "Makes a smaller copy with the last Linux partition shrunk to what it uses. The original file is not changed.")
-            toolRow(.expand, symbol: "arrow.up.left.and.arrow.down.right", title: "Expand an .img",
-                    detail: "Makes a larger copy with the last Linux partition grown to a size you choose. The original file is not changed.")
+            toolRow(.shrink, symbol: "arrow.down.right.and.arrow.up.left", title: LuskoToolWords.text("Shrink an .img"),
+                    detail: LuskoToolWords.text("Makes a smaller copy with the last Linux partition shrunk to what it uses. The original file is not changed."))
+            toolRow(.expand, symbol: "arrow.up.left.and.arrow.down.right", title: LuskoToolWords.text("Expand an .img"),
+                    detail: LuskoToolWords.text("Makes a larger copy with the last Linux partition grown to a size you choose. The original file is not changed."))
             if !tool.available {
                 Text(FlashImageToolMath.unavailable).font(.system(size: 11)).foregroundStyle(.secondary)
             }
@@ -154,7 +165,7 @@ struct LuskoFlashDisksSections: View {
                 Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Button("Choose image…") { actions.openTool(kind); actions.chooseInput() }
+            Button(LuskoToolWords.text("Choose image…")) { actions.openTool(kind); actions.chooseInput() }
                 .controlSize(.small).disabled(!tool.available)
         }
         .padding(.vertical, 2)
@@ -166,19 +177,19 @@ struct LuskoFlashImageToolCard: View {
     let tool: FlashImageToolState
     var actions = LuskoFlashDisksActions()
 
-    private var noun: String { kind == .shrink ? "Shrink" : "Expand" }
+    private var noun: String { kind == .shrink ? LuskoToolWords.text("Shrink") : LuskoToolWords.text("Expand") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 FlashTile(symbol: kind == .shrink ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(noun) an .img").font(.system(size: 13, weight: .semibold))
-                    Text("No drive and no administrator password: it works on a copy of the file.")
+                    Text(String(format: LuskoToolWords.text("%@ an .img"), "\(noun)")).font(.system(size: 13, weight: .semibold))
+                    Text(LuskoToolWords.text("No drive and no administrator password: it works on a copy of the file."))
                         .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if !tool.running { Button("Close", action: actions.closeTool).controlSize(.small) }
+                if !tool.running { Button(LuskoToolWords.text("Close"), action: actions.closeTool).controlSize(.small) }
             }
             if let result = tool.result {
                 resultBlock(result)
@@ -195,25 +206,25 @@ struct LuskoFlashImageToolCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow(alignment: .firstTextBaseline) {
-                    Text("Image").font(.system(size: 13)).frame(minWidth: 70, alignment: .leading)
+                    Text(LuskoToolWords.text("Image")).font(.system(size: 13)).frame(minWidth: 70, alignment: .leading)
                     HStack(spacing: 8) {
                         Image(systemName: "doc").foregroundStyle(.secondary)
                         if let input = tool.inputPath {
                             Text((input as NSString).lastPathComponent).font(.system(size: 12.5)).lineLimit(1).truncationMode(.middle)
                             Text(FlashFormat.bytes(tool.inputBytes)).font(.system(size: 11.5)).foregroundStyle(.secondary)
                         } else {
-                            Text("No image chosen").font(.system(size: 12.5)).foregroundStyle(.secondary)
+                            Text(LuskoToolWords.text("No image chosen")).font(.system(size: 12.5)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 6)
-                        Button("Choose…", action: actions.chooseInput).controlSize(.small)
+                        Button(LuskoToolWords.text("Choose…"), action: actions.chooseInput).controlSize(.small)
                     }
                 }
                 if kind == .expand {
                     GridRow(alignment: .firstTextBaseline) {
-                        Text("New size").font(.system(size: 13))
+                        Text(LuskoToolWords.text("New size")).font(.system(size: 13))
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {
-                                TextField("New size", text: Binding(get: { tool.targetText }, set: actions.setTarget), prompt: Text("16"))
+                                TextField(LuskoToolWords.text("New size"), text: Binding(get: { tool.targetText }, set: actions.setTarget), prompt: Text("16"))
                                     .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 90)
                                 Text("GB").font(.system(size: 12.5)).foregroundStyle(.secondary)
                             }
@@ -221,19 +232,19 @@ struct LuskoFlashImageToolCard: View {
                                 Text(problem.message).font(.system(size: 11)).foregroundStyle(LuskoFlashPalette.critical)
                                     .fixedSize(horizontal: false, vertical: true)
                             } else {
-                                Text("Usually the size of the card it will go on.").font(.system(size: 11)).foregroundStyle(.secondary)
+                                Text(LuskoToolWords.text("Usually the size of the card it will go on.")).font(.system(size: 11)).foregroundStyle(.secondary)
                             }
                         }
                     }
                 }
                 GridRow(alignment: .firstTextBaseline) {
-                    Text("Save as").font(.system(size: 13))
+                    Text(LuskoToolWords.text("Save as")).font(.system(size: 13))
                     HStack(spacing: 8) {
                         Text(tool.outputPath.map { ($0 as NSString).lastPathComponent } ?? "–")
                             .font(.system(size: 12.5)).foregroundStyle(tool.outputPath == nil ? .secondary : .primary)
                             .lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 6)
-                        Button("Change…", action: actions.chooseOutput).controlSize(.small).disabled(tool.inputPath == nil)
+                        Button(LuskoToolWords.text("Change…"), action: actions.chooseOutput).controlSize(.small).disabled(tool.inputPath == nil)
                     }
                 }
             }
@@ -241,12 +252,12 @@ struct LuskoFlashImageToolCard: View {
                 FlashStatusLine(tone: .blocking, text: problem)
             }
             if kind == .shrink {
-                Text("Only the last partition can shrink, and only ext2, ext3 or ext4. btrfs, XFS, encrypted and NOOBS layouts are refused with the reason.")
+                Text(LuskoToolWords.text("Only the last partition can shrink, and only ext2, ext3 or ext4. btrfs, XFS, encrypted and NOOBS layouts are refused with the reason."))
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
-                Button(kind == .shrink ? "Shrink" : "Expand", action: actions.startTool)
+                Button(kind == .shrink ? LuskoToolWords.text("Shrink") : LuskoToolWords.text("Expand"), action: actions.startTool)
                     .buttonStyle(.luskoProminent).controlSize(.large).disabled(!tool.canStart)
             }
         }
@@ -262,7 +273,7 @@ struct LuskoFlashImageToolCard: View {
                 Button(LuskoFlashStrings.cancel, action: actions.cancelTool).disabled(tool.cancelling)
                 Spacer()
             }
-            Text("Cancel deletes the unfinished copy. The original file is never changed.")
+            Text(LuskoToolWords.text("Cancel deletes the unfinished copy. The original file is never changed."))
                 .font(.system(size: 10.5)).foregroundStyle(.secondary)
         }
     }
@@ -272,9 +283,9 @@ struct LuskoFlashImageToolCard: View {
             FlashResultHeader(tone: result.tone, title: result.title, detail: result.detail)
             HStack(spacing: 8) {
                 if let output = result.outputPath {
-                    Button("Show in Finder") { actions.reveal(output) }.buttonStyle(.luskoProminent)
+                    Button(LuskoToolWords.text("Show in Finder")) { actions.reveal(output) }.buttonStyle(.luskoProminent)
                 }
-                Button(kind == .shrink ? "Shrink another" : "Expand another", action: actions.toolAgain)
+                Button(kind == .shrink ? LuskoToolWords.text("Shrink another") : LuskoToolWords.text("Expand another"), action: actions.toolAgain)
             }
         }
         .frame(maxWidth: .infinity)

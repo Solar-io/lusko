@@ -36,7 +36,7 @@ struct FilerWorkbenchView: View {
                     }
                     VStack(spacing: 0) {
                         FilerBenchMiddle(bench: bench) { detailOpen = true }
-                        FilerStatusLine(service: service, override: bench.isRunning ? "Workbench is running. Nothing moves." : nil)
+                        FilerStatusLine(service: service, override: bench.isRunning ? LuskoToolWords.text("Workbench is running. Nothing moves.") : nil)
                     }
                     .frame(maxWidth: .infinity)
                     if !overlay {
@@ -66,10 +66,10 @@ struct FilerWorkbenchView: View {
         .sheet(isPresented: $editingPrompt) { FilerBenchPromptSheet(bench: bench) }
         .sheet(isPresented: $savingTemplate) { FilerBenchSaveSheet(bench: bench, kind: .template) }
         .sheet(isPresented: $savingVersion) { FilerBenchSaveSheet(bench: bench, kind: .version) }
-        .confirmationDialog("Clear test runs?", isPresented: $confirmingClear) {
-            Button("Clear Test Runs", role: .destructive) { bench.clearRuns() }
+        .confirmationDialog(LuskoToolWords.text("Clear test runs?"), isPresented: $confirmingClear) {
+            Button(LuskoToolWords.text("Clear Test Runs"), role: .destructive) { bench.clearRuns() }
         } message: {
-            Text("Removes every kept request, reply and picture, and what was read from files outside your watched folders. Those files are read again next time. Your prompts stay.")
+            Text(LuskoToolWords.text("Removes every kept request, reply and picture, and what was read from files outside your watched folders. Those files are read again next time. Your prompts stay."))
         }
     }
 
@@ -78,19 +78,19 @@ struct FilerWorkbenchView: View {
             Text(FilerPage.workbench.title)
                 .font(.system(size: 15, weight: .semibold))
                 .accessibilityIdentifier(FilerIdentifiers.title)
-            Text("Nothing moves here.")
+            Text(LuskoToolWords.text("Nothing moves here."))
                 .font(.system(size: 12))
                 .foregroundStyle(FilerTheme.t2)
                 .lineLimit(1)
                 .accessibilityIdentifier(FilerIdentifiers.subtitle)
-            iconButton("sidebar.left", label: "Show or hide the setup", on: !setupHidden, identifier: "filer.bench.setupToggle") { setupHidden.toggle() }
+            iconButton("sidebar.left", label: LuskoToolWords.text("Show or hide the setup"), on: !setupHidden, identifier: "filer.bench.setupToggle") { setupHidden.toggle() }
             Spacer(minLength: 0)
             runsMenu
             saveMenu
-            Button("Open in Preview") { if let run = bench.run { service.openInPreview(run: run.id) } }
+            Button(LuskoToolWords.text("Open in Preview")) { if let run = bench.run { service.openInPreview(run: run.id) } }
                 .buttonStyle(FilerPillButtonStyle())
                 .disabled(bench.isRunning || bench.run?.state != "done")
-                .help("See this run's rows in Preview, with ticks and edits.")
+                .help(LuskoToolWords.text("See this run's rows in Preview, with ticks and edits."))
                 .accessibilityIdentifier(FilerIdentifiers.benchOpenPreview)
             if overlay {
                 iconButton("sidebar.right", label: FilerStrings.showHideDetails, on: detailOpen, identifier: "filer.bench.detailToggle") { detailOpen.toggle() }
@@ -104,16 +104,16 @@ struct FilerWorkbenchView: View {
 
     @ViewBuilder private var runButton: some View {
         if bench.isRunning {
-            Button("Stop") { bench.stop() }
+            Button(LuskoToolWords.text("Stop")) { bench.stop() }
                 .buttonStyle(FilerPillButtonStyle())
                 .keyboardShortcut(".", modifiers: .command)
                 .accessibilityIdentifier(FilerIdentifiers.benchStop)
         } else {
             // Continue is the way on from a stopped run, so Run Again steps back beside it.
-            Button(bench.run == nil ? "Run" : "Run Again") { bench.runPressed() }
+            Button(bench.run == nil ? LuskoToolWords.text("Run") : LuskoToolWords.text("Run Again")) { bench.runPressed() }
                 .buttonStyle(FilerPillButtonStyle(prominent: bench.stopped == nil))
                 .keyboardShortcut("r", modifiers: .command)
-                .help("Reads what it must and plans the result. Nothing moves.")
+                .help(LuskoToolWords.text("Reads what it must and plans the result. Nothing moves."))
                 .accessibilityIdentifier(FilerIdentifiers.benchRun)
         }
     }
@@ -130,7 +130,7 @@ struct FilerWorkbenchView: View {
         .buttonStyle(.plain)
         .help(label)
         .accessibilityLabel(label)
-        .accessibilityValue(on ? "Open" : "Closed")
+        .accessibilityValue(on ? LuskoToolWords.sense("Open", "state") : LuskoToolWords.text("Closed"))
         .accessibilityIdentifier(identifier)
     }
 
@@ -140,30 +140,30 @@ struct FilerWorkbenchView: View {
                 Button(FilerBenchWords.runLine(run)) { bench.show(run.id) }
             }
             if !bench.runs.isEmpty { Divider() }
-            Button("Use This Run’s Setup") { if let id = bench.run?.id { bench.useSetup(of: id) } }.disabled(bench.run == nil)
+            Button(LuskoToolWords.text("Use This Run’s Setup")) { if let id = bench.run?.id { bench.useSetup(of: id) } }.disabled(bench.run == nil)
             Divider()
-            Button("Clear Test Runs…") { confirmingClear = true }.disabled(bench.runs.isEmpty)
+            Button(LuskoToolWords.text("Clear Test Runs…")) { confirmingClear = true }.disabled(bench.runs.isEmpty)
         } label: {
-            Text(bench.run.map { "Run \($0.id)" } ?? "Runs").font(.system(size: 13, weight: .medium)).lineLimit(1)
+            Text(bench.run.map { String(format: LuskoToolWords.text("Run %@"), "\($0.id)") } ?? LuskoToolWords.text("Runs")).font(.system(size: 13, weight: .medium)).lineLimit(1)
         }
         .menuStyle(.button)
         .buttonStyle(FilerPillButtonStyle())
         .fixedSize()
         .disabled(bench.isRunning)
-        .help("The last \(FilerWorkbench.keptRuns) runs are kept, with their exact requests and replies.")
-        .accessibilityLabel("Kept runs")
+        .help(String(format: LuskoToolWords.text("The last %@ runs are kept, with their exact requests and replies."), "\(FilerWorkbench.keptRuns)"))
+        .accessibilityLabel(LuskoToolWords.text("Kept runs"))
         .accessibilityIdentifier(FilerIdentifiers.benchRuns)
     }
 
     private var saveMenu: some View {
-        Menu("Save") {
-            Button("Save as Template…") { savingTemplate = true }
-            Button("Save Prompt as a Version…") { savingVersion = true }.disabled(!bench.promptIsEdited)
+        Menu(LuskoToolWords.text("Save")) {
+            Button(LuskoToolWords.text("Save as Template…")) { savingTemplate = true }
+            Button(LuskoToolWords.text("Save Prompt as a Version…")) { savingVersion = true }.disabled(!bench.promptIsEdited)
         }
         .menuStyle(.button)
         .buttonStyle(FilerPillButtonStyle())
         .fixedSize()
-        .accessibilityLabel("Save")
+        .accessibilityLabel(LuskoToolWords.text("Save"))
         .accessibilityIdentifier(FilerIdentifiers.benchSave)
     }
 }
@@ -178,15 +178,15 @@ enum FilerBenchWords {
     }()
 
     static func runLine(_ run: FilerPlanRunInfo) -> String {
-        var parts = ["Run \(run.id)", time.string(from: Date(timeIntervalSince1970: run.createdAt)), FilerBenchLook.plural(Int(run.fileCount) ?? 0, "file")]
-        if let n = run.promptN { parts.append("version \(n)") } else { parts.append("edited prompt") }
+        var parts = [String(format: LuskoToolWords.text("Run %@"), "\(run.id)"), time.string(from: Date(timeIntervalSince1970: run.createdAt)), FilerBenchLook.plural(Int(run.fileCount) ?? 0, "file")]
+        if let n = run.promptN { parts.append(String(format: LuskoToolWords.text("version %@"), "\(n)")) } else { parts.append(LuskoToolWords.text("edited prompt")) }
         if !run.model.isEmpty { parts.append(run.model) }
         if run.state != "done" { parts.append(run.state) }
         return parts.joined(separator: " · ")
     }
 
     static func stats(_ run: FilerPlanRunInfo) -> String {
-        "\(FilerBenchLook.duration(run.elapsed)) · \(run.tokensIn.formatted()) in · \(run.tokensOut.formatted()) out"
+        String(format: LuskoToolWords.text("%@ · %@ in · %@ out"), "\(FilerBenchLook.duration(run.elapsed))", "\(run.tokensIn.formatted())", "\(run.tokensOut.formatted())")
     }
 }
 
@@ -212,7 +212,7 @@ private struct FilerBenchMiddle: View {
             } else if bench.isRunning || bench.run != nil {
                 Spacer(minLength: 0)
             } else {
-                Text(bench.blocked == nil ? "Press Run to read these files and plan the result." : "Choose a folder and an output, then Run.")
+                Text(bench.blocked == nil ? LuskoToolWords.text("Press Run to read these files and plan the result.") : LuskoToolWords.text("Choose a folder and an output, then Run."))
                     .font(.system(size: 13))
                     .foregroundStyle(FilerTheme.t2)
                     .multilineTextAlignment(.center)
@@ -257,7 +257,7 @@ private struct FilerBenchMiddle: View {
 
     private func label(_ view: FilerWorkbenchModel.Middle) -> String {
         switch view {
-        case .notes where bench.attentionCount > 0: return "Notes (\(bench.attentionCount))"
+        case .notes where bench.attentionCount > 0: return String(format: LuskoToolWords.text("Notes (%@)"), "\(bench.attentionCount)")
         default: return view.label
         }
     }
@@ -266,11 +266,11 @@ private struct FilerBenchMiddle: View {
         HStack(spacing: 10) {
             FilerSegmented(items: FilerWorkbenchModel.Middle.allCases.map {
                 .init(value: $0, label: label($0), enabled: $0 == .files || finished, identifier: FilerIdentifiers.benchView($0.rawValue))
-            }, selected: bench.middle, label: "What to show", pad: 10) { bench.middle = $0 }
+            }, selected: bench.middle, label: LuskoToolWords.text("What to show"), pad: 10) { bench.middle = $0 }
             Spacer(minLength: 0)
             if bench.middle == .files, finished {
                 FilerSegmented(items: FilerBenchFilter.allCases.map { .init(value: $0, label: $0.label, enabled: $0 != .changed || bench.compare != nil, identifier: "filer.bench.filter.\($0.rawValue)") },
-                               selected: bench.filter, label: "Which files", pad: 9) { bench.filter = $0 }
+                               selected: bench.filter, label: LuskoToolWords.text("Which files"), pad: 9) { bench.filter = $0 }
             }
         }
         .padding(.horizontal, 14)
@@ -298,9 +298,9 @@ private struct FilerBenchProgress: View {
     private var line: String {
         switch bench.phase {
         case .idle: return ""
-        case .listing: return "Listing the files"
-        case .reading(let done, let total): return "Reading \(done.formatted()) of \(FilerBenchLook.plural(total, "file"))"
-        case .organizing: return "Organizing \(FilerBenchLook.plural(bench.rows.count, "file")) with \(bench.setup.organizeModel)"
+        case .listing: return LuskoToolWords.text("Listing the files")
+        case .reading(let done, let total): return String(format: LuskoToolWords.text("Reading %@ of %@"), "\(done.formatted())", "\(FilerBenchLook.plural(total, "file"))")
+        case .organizing: return String(format: LuskoToolWords.text("Organizing %@ with %@"), "\(FilerBenchLook.plural(bench.rows.count, "file"))", "\(bench.setup.organizeModel)")
         }
     }
 
@@ -347,7 +347,7 @@ private struct FilerBenchFiles: View {
         let rows = bench.shownRows
         Group {
             if rows.isEmpty {
-                Text(bench.filter == .waiting ? "No file is waiting." : "No file changed.")
+                Text(bench.filter == .waiting ? LuskoToolWords.text("No file is waiting.") : LuskoToolWords.text("No file changed."))
                     .font(.system(size: 13))
                     .foregroundStyle(FilerTheme.t2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -392,7 +392,7 @@ private struct FilerBenchRowView: View, Equatable {
 
     static func == (a: FilerBenchRowView, b: FilerBenchRowView) -> Bool { a.row == b.row && a.inputWidth == b.inputWidth && a.selected == b.selected && a.running == b.running }
 
-    private var fromWords: String { row.fromFolder.isEmpty ? "Top of the folder" : row.fromFolder }
+    private var fromWords: String { row.fromFolder.isEmpty ? LuskoToolWords.text("Top of the folder") : row.fromFolder }
 
     var body: some View {
         Button(action: action) {
@@ -429,30 +429,30 @@ private struct FilerBenchRowView: View, Equatable {
     }
 
     private var accessibleWords: String {
-        if row.isPlaced { return "\(row.name) goes to \(row.folder.isEmpty ? "the top" : row.folder) as \(row.newName). \(row.why)" }
-        return row.planned ? "\(row.name) waits. \(row.waitWords)" : "\(row.name). \(row.readWords)"
+        if row.isPlaced { return String(format: LuskoToolWords.text("%@ goes to %@ as %@. %@"), "\(row.name)", row.folder.isEmpty ? LuskoToolWords.text("the top") : row.folder, "\(row.newName)", "\(row.why)") }
+        return row.planned ? String(format: LuskoToolWords.text("%@ waits. %@"), "\(row.name)", "\(row.waitWords)") : "\(row.name). \(row.readWords)"
     }
 
     @ViewBuilder private var target: some View {
         if row.isPlaced {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.newName).font(.system(size: 12.5, weight: .medium)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.middle)
-                Text(row.folder.isEmpty ? "Top of the output" : row.folder).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).lineLimit(1).truncationMode(.head)
+                Text(row.folder.isEmpty ? LuskoToolWords.text("Top of the output") : row.folder).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).lineLimit(1).truncationMode(.head)
             }
         } else if row.planned {
             Text(row.waitWords).font(.system(size: 12)).foregroundStyle(FilerTheme.warn).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         } else {
-            Text(row.read == .queued && !running ? "Not read" : row.readWords).font(.system(size: 12)).foregroundStyle(running ? FilerTheme.t3 : FilerTheme.t2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Text(row.read == .queued && !running ? LuskoToolWords.text("Not read") : row.readWords).font(.system(size: 12)).foregroundStyle(running ? FilerTheme.t3 : FilerTheme.t2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     @ViewBuilder private var tags: some View {
         HStack(spacing: 4) {
-            if row.waits { FilerStatusTag(text: "WAITS", tone: .warn) }
+            if row.waits { FilerStatusTag(text: LuskoToolWords.text("WAITS"), tone: .warn) }
             ForEach([FilerRunChange.added, .moved, .renamed, .reason].filter { row.changes.contains($0) }, id: \.self) { change in
                 FilerStatusTag(text: change.tag, tone: .accent)
             }
-            ForEach(row.extras, id: \.kind) { extra in FilerStatusTag(text: extra.tag, tone: .accent).help(extra.line) }
+            ForEach(row.extras, id: \.kind) { extra in FilerStatusTag(text: LuskoToolWords.text(extra.tag), tone: .accent).help(extra.line) }
         }
     }
 }
@@ -468,8 +468,8 @@ private struct FilerBenchCompare: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 8) {
-                        Text("Run \(compare.after) against").font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
-                        FilerMenuChip(text: "Run \(compare.before)", identifier: "filer.bench.compareTo", label: "Compare with") {
+                        Text(String(format: LuskoToolWords.text("Run %@ against"), "\(compare.after)")).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
+                        FilerMenuChip(text: String(format: LuskoToolWords.text("Run %@"), "\(compare.before)"), identifier: "filer.bench.compareTo", label: LuskoToolWords.text("Compare with")) {
                             ForEach(bench.runs.filter { $0.id != compare.after && $0.state == "done" }, id: \.id) { run in
                                 Button(FilerBenchWords.runLine(run)) { bench.setCompare(to: run.id) }
                             }
@@ -482,7 +482,7 @@ private struct FilerBenchCompare: View {
                     folders(compare)
                     if !compare.items.isEmpty {
                         VStack(alignment: .leading, spacing: 0) {
-                            FilerInspectorLabel("Files that differ").padding(.bottom, 3)
+                            FilerInspectorLabel(LuskoToolWords.text("Files that differ")).padding(.bottom, 3)
                             ForEach(compare.items) { item in
                                 Button {
                                     bench.select(item.fileID)
@@ -499,7 +499,7 @@ private struct FilerBenchCompare: View {
                 .padding(.vertical, 12)
             }
         } else {
-            Text("Run again to compare with this run.")
+            Text(LuskoToolWords.text("Run again to compare with this run."))
                 .font(.system(size: 13))
                 .foregroundStyle(FilerTheme.t2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -507,7 +507,7 @@ private struct FilerBenchCompare: View {
     }
 
     private func numbers(_ compare: FilerRunCompare) -> some View {
-        let items: [(String, Int)] = [("Moved", compare.moved), ("Renamed", compare.renamed), ("New reason", compare.reasonChanged), ("Unchanged", compare.unchanged)] + (compare.added > 0 ? [("New files", compare.added)] : []) + (compare.removed > 0 ? [("Left out", compare.removed)] : [])
+        let items: [(String, Int)] = [(LuskoToolWords.text("Moved"), compare.moved), (LuskoToolWords.text("Renamed"), compare.renamed), (LuskoToolWords.text("New reason"), compare.reasonChanged), (LuskoToolWords.text("Unchanged"), compare.unchanged)] + (compare.added > 0 ? [(LuskoToolWords.text("New files"), compare.added)] : []) + (compare.removed > 0 ? [(LuskoToolWords.text("Left out"), compare.removed)] : [])
         return HStack(alignment: .top, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 0) {
@@ -521,9 +521,9 @@ private struct FilerBenchCompare: View {
 
     private func totals(_ compare: FilerRunCompare) -> some View {
         HStack(spacing: 18) {
-            FilerBenchFact(label: "Tokens in", value: FilerBenchLook.delta(compare.tokensIn.before, compare.tokensIn.after))
-            FilerBenchFact(label: "Tokens out", value: FilerBenchLook.delta(compare.tokensOut.before, compare.tokensOut.after))
-            FilerBenchFact(label: "Time", value: "\(FilerBenchLook.duration(compare.seconds.after)), was \(FilerBenchLook.duration(compare.seconds.before))")
+            FilerBenchFact(label: LuskoToolWords.text("Tokens in"), value: FilerBenchLook.delta(compare.tokensIn.before, compare.tokensIn.after))
+            FilerBenchFact(label: LuskoToolWords.text("Tokens out"), value: FilerBenchLook.delta(compare.tokensOut.before, compare.tokensOut.after))
+            FilerBenchFact(label: LuskoToolWords.text("Time"), value: String(format: LuskoToolWords.text("%@, was %@"), "\(FilerBenchLook.duration(compare.seconds.after))", "\(FilerBenchLook.duration(compare.seconds.before))"))
             Spacer(minLength: 0)
         }
     }
@@ -531,8 +531,8 @@ private struct FilerBenchCompare: View {
     @ViewBuilder private func folders(_ compare: FilerRunCompare) -> some View {
         if !compare.newFolders.isEmpty || !compare.missingFolders.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                if !compare.newFolders.isEmpty { folderLine("New folders", compare.newFolders) }
-                if !compare.missingFolders.isEmpty { folderLine("Folders gone", compare.missingFolders) }
+                if !compare.newFolders.isEmpty { folderLine(LuskoToolWords.text("New folders"), compare.newFolders) }
+                if !compare.missingFolders.isEmpty { folderLine(LuskoToolWords.text("Folders gone"), compare.missingFolders) }
             }
         }
     }
@@ -596,32 +596,32 @@ private struct FilerBenchConfirm: View {
     private var setup: FilerWorkbenchSetup { bench.continuing?.setup ?? bench.setup }
 
     private var providerWords: String {
-        guard let provider = service.config.ai.provider(id: setup.providerID) else { return setup.providerID }
-        return "\(provider.title) (\(provider.isLocal ? "on this Mac" : "a cloud service"))"
+        guard let provider = service.effectiveConfig.ai.provider(id: setup.providerID) else { return setup.providerID }
+        return "\(LuskoToolWords.text(provider.title)) (\(LuskoToolWords.text(provider.isLocal ? "on this Mac" : "a cloud service")))"
     }
 
     private var pictureWords: String {
-        guard bench.mayUsePictures else { return "Pictures are not sent: this provider has no picture consent. Their text, read on this Mac, is." }
-        return setup.sendPictures ? "Pictures, page images and video frames go to the provider." : "Pictures are not sent in this run."
+        guard bench.mayUsePictures else { return LuskoToolWords.text("Pictures are not sent: this provider has no picture consent. Their text, read on this Mac, is.") }
+        return setup.sendPictures ? LuskoToolWords.text("Pictures, page images and video frames go to the provider.") : LuskoToolWords.text("Pictures are not sent in this run.")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(bench.continuing.map { "Continue run \($0.id)?" } ?? "Run this set?").font(.system(size: 15, weight: .semibold))
+            Text(bench.continuing.map { String(format: LuskoToolWords.text("Continue run %@?"), "\($0.id)") } ?? LuskoToolWords.text("Run this set?")).font(.system(size: 15, weight: .semibold))
             Text(bench.estimate.line).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(FilerIdentifiers.benchEstimate)
             VStack(alignment: .leading, spacing: 5) {
-                line("Provider: \(providerWords).")
-                line(setup.read.namesOnly ? "Names and dates only: no file is opened, and no file content leaves this Mac." : pictureWords)
-                line(setup.read.webTools || setup.organize.webTools ? "Web search and fetch are on." : "Web search and fetch are off.")
-                line("Nothing moves. Exact requests and replies are kept for the last \(FilerWorkbench.keptRuns) runs.")
+                line(String(format: LuskoToolWords.text("Provider: %@."), "\(providerWords)"))
+                line(setup.read.namesOnly ? LuskoToolWords.text("Names and dates only: no file is opened, and no file content leaves this Mac.") : pictureWords)
+                line(setup.read.webTools || setup.organize.webTools ? LuskoToolWords.text("Web search and fetch are on.") : LuskoToolWords.text("Web search and fetch are off."))
+                line(String(format: LuskoToolWords.text("Nothing moves. Exact requests and replies are kept for the last %@ runs."), "\(FilerWorkbench.keptRuns)"))
             }
             HStack {
                 Spacer()
-                Button("Cancel") { bench.confirming = false }
+                Button(LuskoToolWords.text("Cancel")) { bench.confirming = false }
                     .buttonStyle(FilerPillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier(FilerIdentifiers.benchConfirmCancel)
-                Button(bench.continuing == nil ? "Run" : "Continue") { bench.confirmRun() }
+                Button(bench.continuing == nil ? LuskoToolWords.text("Run") : LuskoToolWords.text("Continue")) { bench.confirmRun() }
                     .buttonStyle(FilerPillButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier(FilerIdentifiers.benchConfirmRun)
@@ -652,19 +652,19 @@ private struct FilerBenchPromptSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Text("Edit prompt").font(.system(size: 15, weight: .semibold))
-                FilerSegmented(items: FilerPromptEditor.Stage.allCases.map { .init(value: $0, label: $0.label, identifier: "\(FilerIdentifiers.promptTabs).\($0.rawValue)") }, selected: stage, label: "Which prompt") { stage = $0 }
+                Text(LuskoToolWords.text("Edit prompt")).font(.system(size: 15, weight: .semibold))
+                FilerSegmented(items: FilerPromptEditor.Stage.allCases.map { .init(value: $0, label: $0.label, identifier: "\(FilerIdentifiers.promptTabs).\($0.rawValue)") }, selected: stage, label: LuskoToolWords.text("Which prompt")) { stage = $0 }
                 Spacer(minLength: 0)
             }
             Text(stage.note).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
             FilerPromptEditor(text: binding, stage: stage)
             HStack(spacing: 8) {
-                Text("Used by the next run. Save it as a version when it is right.").font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
+                Text(LuskoToolWords.text("Used by the next run. Save it as a version when it is right.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
                 Spacer(minLength: 0)
-                Button("Done") { dismiss() }
+                Button(LuskoToolWords.text("Done")) { dismiss() }
                     .buttonStyle(FilerPillButtonStyle())
                     .keyboardShortcut(.cancelAction)
-                Button("Done and Run") { dismiss(); DispatchQueue.main.async { bench.runPressed() } }
+                Button(LuskoToolWords.text("Done and Run")) { dismiss(); DispatchQueue.main.async { bench.runPressed() } }
                     .buttonStyle(FilerPillButtonStyle(prominent: true))
                     .keyboardShortcut("r", modifiers: .command)
                     .accessibilityIdentifier("filer.bench.editAndRun")
@@ -688,12 +688,12 @@ private struct FilerBenchSaveSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(kind == .template ? "Save as template" : "Save prompt as a version").font(.system(size: 15, weight: .semibold))
-            Text(kind == .template ? "Keeps the prompt, models, budgets and output. The source is what you point a template at, so it is not saved." : "The prompt as this page has it becomes the next version.")
+            Text(kind == .template ? LuskoToolWords.text("Save as template") : LuskoToolWords.text("Save prompt as a version")).font(.system(size: 15, weight: .semibold))
+            Text(kind == .template ? LuskoToolWords.text("Keeps the prompt, models, budgets and output. The source is what you point a template at, so it is not saved.") : LuskoToolWords.text("The prompt as this page has it becomes the next version."))
                 .font(.system(size: 12.5))
                 .foregroundStyle(FilerTheme.t2)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField("", text: $text, prompt: Text(kind == .template ? "Template name" : "Note (optional)").foregroundStyle(FilerTheme.t3))
+            TextField("", text: $text, prompt: Text(kind == .template ? LuskoToolWords.text("Template name") : LuskoToolWords.text("Note (optional)")).foregroundStyle(FilerTheme.t3))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .padding(.horizontal, 10)
@@ -703,15 +703,15 @@ private struct FilerBenchSaveSheet: View {
                 .accessibilityIdentifier("filer.bench.saveField")
             if kind == .template, bench.setup.promptVersion != nil {
                 HStack(spacing: 7) {
-                    FilerCheckbox(on: pin, label: "Keep to this prompt version") { pin.toggle() }
-                    Text("Keep to version \(bench.setup.promptVersion ?? 0) instead of following the latest").font(.system(size: 12.5)).foregroundStyle(FilerTheme.t2)
+                    FilerCheckbox(on: pin, label: LuskoToolWords.text("Keep to this prompt version")) { pin.toggle() }
+                    Text(String(format: LuskoToolWords.text("Keep to version %@ instead of following the latest"), "\(bench.setup.promptVersion ?? 0)")).font(.system(size: 12.5)).foregroundStyle(FilerTheme.t2)
                 }
             }
             if let problem { FilerInlineNotice(text: problem) }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.buttonStyle(FilerPillButtonStyle()).keyboardShortcut(.cancelAction)
-                Button("Save", action: save)
+                Button(LuskoToolWords.text("Cancel")) { dismiss() }.buttonStyle(FilerPillButtonStyle()).keyboardShortcut(.cancelAction)
+                Button(LuskoToolWords.text("Save"), action: save)
                     .buttonStyle(FilerPillButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .disabled(kind == .template && text.trimmingCharacters(in: .whitespaces).isEmpty)

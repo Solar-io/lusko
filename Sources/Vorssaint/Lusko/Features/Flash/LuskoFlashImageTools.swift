@@ -57,7 +57,7 @@ enum FlashImageToolMath {
     static func inputProblem(path: String) -> String? {
         let ext = (path as NSString).pathExtension.lowercased()
         guard acceptedExtensions.contains(ext) else {
-            return "Choose an uncompressed image (.img, .raw, .dd, .bin or .dump). Decompress a .xz, .gz or .zip file first."
+            return LuskoToolWords.text("Choose an uncompressed image (.img, .raw, .dd, .bin or .dump). Decompress a .xz, .gz or .zip file first.")
         }
         return nil
     }
@@ -82,10 +82,10 @@ enum FlashImageToolMath {
 
         var message: String {
             switch self {
-            case .empty: return "Enter the new size in GB."
-            case .notANumber: return "Enter a number, for example 16 or 31.9."
-            case .notLarger(let minimum): return "The new size must be larger than the image (at least \(FlashFormat.bytes(minimum)))."
-            case .tooLarge: return "The new size can be at most 2 TB (the largest an MBR partition can address)."
+            case .empty: return LuskoToolWords.text("Enter the new size in GB.")
+            case .notANumber: return LuskoToolWords.text("Enter a number, for example 16 or 31.9.")
+            case .notLarger(let minimum): return String(format: LuskoToolWords.text("The new size must be larger than the image (at least %@)."), FlashFormat.bytes(minimum))
+            case .tooLarge: return LuskoToolWords.text("The new size can be at most 2 TB (the largest an MBR partition can address).")
             }
         }
     }
@@ -120,55 +120,55 @@ enum FlashImageToolMath {
 
     static func title(_ phase: LuskoFlashShrinkPhase, kind: FlashImageToolKind) -> String {
         switch phase {
-        case .readDisk: return "Reading the drive"
-        case .extract: return "Copying out the Linux partition"
-        case .fsck: return "Checking the filesystem"
-        case .resize: return kind == .shrink ? "Shrinking the filesystem" : "Growing the filesystem"
-        case .postCheck: return "Checking it again"
-        case .compose: return "Writing the new image"
-        case .verify: return "Verifying the new image"
+        case .readDisk: return LuskoToolWords.text("Reading the drive")
+        case .extract: return LuskoToolWords.text("Copying out the Linux partition")
+        case .fsck: return LuskoToolWords.text("Checking the filesystem")
+        case .resize: return LuskoToolWords.text(kind == .shrink ? "Shrinking the filesystem" : "Growing the filesystem")
+        case .postCheck: return LuskoToolWords.text("Checking it again")
+        case .compose: return LuskoToolWords.text("Writing the new image")
+        case .verify: return LuskoToolWords.text("Verifying the new image")
         }
     }
 
     static func result(shrink: ShrinkImageResult) -> FlashImageToolResult {
         switch shrink {
         case .shrunk(let input, let outputBytes, let repaired, let output):
-            let base = "Shrunk from \(FlashFormat.bytes(input)) to \(FlashFormat.bytes(outputBytes)). The original file is unchanged."
+            let base = String(format: LuskoToolWords.text("Shrunk from %@ to %@. The original file is unchanged."), FlashFormat.bytes(input), FlashFormat.bytes(outputBytes))
             let detail = repaired
-                ? base + " The filesystem needed repairs first, so data that was already damaged may be gone."
+                ? base + LuskoToolWords.text(" The filesystem needed repairs first, so data that was already damaged may be gone.")
                 : base
-            return FlashImageToolResult(tone: .success, title: "Image shrunk", detail: detail, outputPath: output, repaired: repaired)
+            return FlashImageToolResult(tone: .success, title: LuskoToolWords.text("Image shrunk"), detail: detail, outputPath: output, repaired: repaired)
         case .alreadyMinimal:
-            return FlashImageToolResult(tone: .caution, title: "Nothing to shrink", detail: shrink.summary)
+            return FlashImageToolResult(tone: .caution, title: LuskoToolWords.text("Nothing to shrink"), detail: shrink.summary)
         case .refused:
-            return FlashImageToolResult(tone: .caution, title: "This image cannot be shrunk", detail: shrink.summary + " The original file is unchanged.")
+            return FlashImageToolResult(tone: .caution, title: LuskoToolWords.text("This image cannot be shrunk"), detail: shrink.summary + LuskoToolWords.text(" The original file is unchanged."))
         case .failed:
-            return FlashImageToolResult(tone: .failure, title: "Shrink failed", detail: shrink.summary + " The original file is unchanged.")
+            return FlashImageToolResult(tone: .failure, title: LuskoToolWords.text("Shrink failed"), detail: shrink.summary + LuskoToolWords.text(" The original file is unchanged."))
         case .cancelled:
-            return FlashImageToolResult(tone: .caution, title: "Shrink cancelled", detail: shrink.summary)
+            return FlashImageToolResult(tone: .caution, title: LuskoToolWords.text("Shrink cancelled"), detail: shrink.summary)
         }
     }
 
     static func result(expand outcome: LuskoFlashShrinkOutcome, output: String) -> FlashImageToolResult {
         switch outcome {
         case .shrunk(let report):
-            let detail = "Grown from \(FlashFormat.bytes(report.inputBytes)) to \(FlashFormat.bytes(report.outputBytes)). The last partition and its filesystem now fill the new image. The original file is unchanged."
-            return FlashImageToolResult(tone: .success, title: "Image expanded",
-                                        detail: report.repaired ? detail + " The filesystem needed repairs first, so data that was already damaged may be gone." : detail,
+            let detail = String(format: LuskoToolWords.text("Grown from %@ to %@. The last partition and its filesystem now fill the new image. The original file is unchanged."), FlashFormat.bytes(report.inputBytes), FlashFormat.bytes(report.outputBytes))
+            return FlashImageToolResult(tone: .success, title: LuskoToolWords.text("Image expanded"),
+                                        detail: report.repaired ? detail + LuskoToolWords.text(" The filesystem needed repairs first, so data that was already damaged may be gone.") : detail,
                                         outputPath: output, repaired: report.repaired)
         case .alreadyMinimal:
-            return FlashImageToolResult(tone: .caution, title: "Nothing to grow", detail: "The image is already that size. The original file is unchanged.")
+            return FlashImageToolResult(tone: .caution, title: LuskoToolWords.text("Nothing to grow"), detail: LuskoToolWords.text("The image is already that size. The original file is unchanged."))
         case .refused(let refusal):
-            return FlashImageToolResult(tone: .caution, title: "This image cannot be expanded", detail: refusal.message + " The original file is unchanged.")
+            return FlashImageToolResult(tone: .caution, title: LuskoToolWords.text("This image cannot be expanded"), detail: refusal.words + LuskoToolWords.text(" The original file is unchanged."))
         case .failed(let failure):
-            return FlashImageToolResult(tone: .failure, title: "Expand failed",
-                                        detail: "The image could not be expanded: \(BackupMessages.describe(failure)). The original file is unchanged.")
+            return FlashImageToolResult(tone: .failure, title: LuskoToolWords.text("Expand failed"),
+                                        detail: String(format: LuskoToolWords.text("The image could not be expanded: %@. The original file is unchanged."), BackupMessages.describe(failure)))
         case .cancelled:
-            return FlashImageToolResult(tone: .caution, title: "Expand cancelled", detail: "Cancelled. The original file is unchanged.")
+            return FlashImageToolResult(tone: .caution, title: LuskoToolWords.text("Expand cancelled"), detail: LuskoToolWords.text("Cancelled. The original file is unchanged."))
         }
     }
 
-    static let unavailable = "Not available: the filesystem tools are not in this copy of Lusko."
+    static var unavailable: String { LuskoToolWords.text("Not available: the filesystem tools are not in this copy of Lusko.") }
 }
 
 // MARK: - Coordinator
@@ -197,8 +197,8 @@ final class FlashImageToolSessionRunner: FlashImageToolRunning {
         case .shrunk(let report):
             return .shrunk(inputBytes: report.inputBytes, outputBytes: report.outputBytes, repaired: report.repaired, outputPath: output.path)
         case .alreadyMinimal: return .alreadyMinimal
-        case .refused(let refusal): return .refused(message: refusal.message)
-        case .failed(let failure): return .failed(message: "The image could not be shrunk: " + BackupMessages.describe(failure) + ".")
+        case .refused(let refusal): return .refused(message: refusal.words)
+        case .failed(let failure): return .failed(message: String(format: LuskoToolWords.text("The image could not be shrunk: %@."), BackupMessages.describe(failure)))
         case .cancelled: return .cancelled
         }
     }
@@ -277,11 +277,12 @@ final class FlashImageToolCoordinator {
         let snap = snapshot
         guard snap.canStart, let kind = snap.kind, let input = snap.inputPath, let output = snap.outputPath else { return }
         guard let runner = makeRunner() else {
-            return mutate { $0.result = FlashImageToolResult(tone: .failure, title: "Not available", detail: FlashImageToolMath.unavailable) }
+            return mutate { $0.result = FlashImageToolResult(tone: .failure, title: LuskoToolWords.text("Not available"), detail: FlashImageToolMath.unavailable) }
         }
         lock.lock(); self.runner = runner; lock.unlock()
         mutate { $0.running = true; $0.phase = .extract; $0.fraction = 0; $0.detail = nil; $0.cancelling = false }
-        log("\(kind == .shrink ? "Shrink" : "Expand") .img: \((input as NSString).lastPathComponent) to \((output as NSString).lastPathComponent)")
+        log(String(format: LuskoToolWords.text(kind == .shrink ? "Shrink .img: %@ to %@" : "Expand .img: %@ to %@"),
+                   (input as NSString).lastPathComponent, (output as NSString).lastPathComponent))
         let extra = options().shrinkExtraFreeMiB
         let target = (try? snap.target.get()) ?? 0
         work.async { [self] in
@@ -298,7 +299,7 @@ final class FlashImageToolCoordinator {
                                                                          toBytes: target, progress: progress), output: output)
             }
             lock.lock(); self.runner = nil; lock.unlock()
-            log("\(kind == .shrink ? "Shrink" : "Expand") .img: \(result.title). \(result.detail)")
+            log(String(format: LuskoToolWords.text(kind == .shrink ? "Shrink .img: %@. %@" : "Expand .img: %@. %@"), result.title, result.detail))
             mutate { $0.running = false; $0.cancelling = false; $0.result = result }
         }
     }

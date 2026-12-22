@@ -14,11 +14,11 @@ import Foundation
 
 enum FilerSyncNoteAction: FilerActionKind {
     static let id = "syncNote"
-    static let title = "synced note"
-    static let note = "Makes a note in the sync server from a file, or from the files that belong together. The original stays, or is filed as usual."
+    static var title: String { LuskoToolWords.text("synced note") }
+    static var note: String { LuskoToolWords.text("Makes a note in the sync server from a file, or from the files that belong together. The original stays, or is filed as usual.") }
     /// A note waits for a person unless the template's `autoNotes` setting says otherwise (decision 29).
     static let unattended = false
-    static let ruleFields = [FilerActionField(key: "folder", label: "sync folder", hint: "Recipes"), FilerActionField(key: "shape", label: "What goes in it", hint: "Ingredients, steps, dish pictures")]
+    static var ruleFields: [FilerActionField] { [FilerActionField(key: "folder", label: LuskoToolWords.text("sync folder"), hint: LuskoToolWords.text("Recipes")), FilerActionField(key: "shape", label: LuskoToolWords.text("What goes in it"), hint: LuskoToolWords.text("Ingredients, steps, dish pictures"))] }
     static var replySchema: [String: LuskoJSONValue] {
         ["note_key": LuskoAISchema.string(), "note_title": LuskoAISchema.string(), "note_folder": LuskoAISchema.string(), "note_about": LuskoAISchema.string()]
     }
@@ -41,11 +41,11 @@ enum FilerSyncNoteAction: FilerActionKind {
     static func check(_ reply: LuskoJSONValue, _ context: FilerRunContext) -> Result<FilerPlannedAction, FilerActionProblem> {
         let key = text(reply, "note_key", keyLimit), title = text(reply, "note_title", titleLimit), folder = text(reply, "note_folder", folderLimit)
         let about = FilerDeepReadPrompt.cleanText(reply["note_about"]?.stringValue ?? "", limit: aboutLimit)
-        if title.isEmpty, key.isEmpty { return .failure(FilerActionProblem(words: "Filer asked for a note but gave it no title.")) }
+        if title.isEmpty, key.isEmpty { return .failure(FilerActionProblem(words: LuskoToolWords.text("Filer asked for a note but gave it no title."))) }
         // A folder in the sync server is a name, not a path on this Mac.
-        if folder.contains("..") || folder.hasPrefix("/") || folder.hasPrefix("~") { return .failure(FilerActionProblem(words: "Filer named a sync folder that cannot be used: \(folder).")) }
+        if folder.contains("..") || folder.hasPrefix("/") || folder.hasPrefix("~") { return .failure(FilerActionProblem(words: String(format: LuskoToolWords.text("Filer named a sync folder that cannot be used: %@."), "\(folder)"))) }
         let shown = title.isEmpty ? key : title
-        return .success(FilerPlannedAction(kind: id, tag: "NOTE", line: "Note in the sync server: \(shown)" + (folder.isEmpty ? "" : " (\(folder))"),
+        return .success(FilerPlannedAction(kind: id, tag: "NOTE", line: String(format: LuskoToolWords.text("Note in the sync server: %@"), "\(shown)") + (folder.isEmpty ? "" : " (\(folder))"),
                                            values: ["key": key, "title": title, "folder": folder, "about": about]))
     }
 
@@ -56,7 +56,7 @@ enum FilerSyncNoteAction: FilerActionKind {
 
     static func chip(_ action: FilerRuleAction) -> String? {
         let folder = action.values["folder"] ?? ""
-        return folder.isEmpty ? "synced note" : "Note: \(folder)"
+        return folder.isEmpty ? LuskoToolWords.text("synced note") : String(format: LuskoToolWords.text("Note: %@"), folder)
     }
 }
 
@@ -70,8 +70,8 @@ extension FilerPlanRow {
 // MARK: what must not leave this Mac
 
 enum FilerNoteHeldBack {
-    static let medicalTaxID = "Looks like a medical, tax or ID file, so it is read and filed on this Mac and kept out of the note."
-    static let secret = "Looks like it holds a password or key, so it is kept out of the note."
+    static var medicalTaxID: String { LuskoToolWords.text("Looks like a medical, tax or ID file, so it is read and filed on this Mac and kept out of the note.") }
+    static var secret: String { LuskoToolWords.text("Looks like it holds a password or key, so it is kept out of the note.") }
 
     /// No words are held back unless the person lists some (solar.io, 2026-11-01: "You need to stop putting restrictions"). The setting stays; secrets are still kept out.
     static let defaultWords: [String] = []
@@ -208,14 +208,14 @@ struct FilerNoteDraft: Codable, Equatable, Identifiable, Sendable {
 
     /// The line a Preview or Inbox row shows: the title, the folder, what is attached and what is not, and the start of the text.
     var summaryLine: String {
-        var parts = ["Note in the sync server: \(title)" + (folder.isEmpty ? "" : " (\(folder))")]
+        var parts = [String(format: LuskoToolWords.text("Note in the sync server: %@"), "\(title)") + (folder.isEmpty ? "" : " (\(folder))")]
         let pictures = members.filter { $0.isPicture }.count + frames.count, others = members.count - pictures
-        parts.append("\(pictures) picture\(pictures == 1 ? "" : "s")" + (others > 0 ? ", \(others) other file\(others == 1 ? "" : "s")" : ""))
-        if !frames.isEmpty { parts.append("\(frames.count) frame\(frames.count == 1 ? "" : "s") chosen from the video: \(frames.map(\.label).joined(separator: "; "))") }
+        parts.append(String(format: pictures == 1 ? LuskoToolWords.text("%@ picture") : LuskoToolWords.text("%@ pictures"), "\(pictures)") + (others > 0 ? String(format: others == 1 ? LuskoToolWords.text(", %@ other file") : LuskoToolWords.text(", %@ other files"), "\(others)") : ""))
+        if !frames.isEmpty { parts.append(String(format: frames.count == 1 ? LuskoToolWords.text("%@ frame chosen from the video: %@") : LuskoToolWords.text("%@ frames chosen from the video: %@"), "\(frames.count)", frames.map(\.label).joined(separator: "; "))) }
         let big = members.filter { $0.plan == .report }
-        if !big.isEmpty { parts.append("\(big.count) too large to attach (\(big.map(\.name).joined(separator: ", ")))") }
-        if !held.isEmpty { parts.append("\(held.count) kept out: \(held.map(\.name).joined(separator: ", "))") }
-        if let problem { parts.append("Waits: \(problem)") } else { parts.append(String(markdown.prefix(600))) }
+        if !big.isEmpty { parts.append(String(format: LuskoToolWords.text("%@ too large to attach (%@)"), "\(big.count)", big.map(\.name).joined(separator: ", "))) }
+        if !held.isEmpty { parts.append(String(format: LuskoToolWords.text("%@ kept out: %@"), "\(held.count)", held.map(\.name).joined(separator: ", "))) }
+        if let problem { parts.append(String(format: LuskoToolWords.text("Waits: %@"), "\(problem)")) } else { parts.append(String(markdown.prefix(600))) }
         return parts.joined(separator: ". ")
     }
 
@@ -290,7 +290,7 @@ struct FilerNoteWriter {
         let cleaned = String(text.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" || $0 == " " ? $0 : "-" }.prefix(80))
         return cleaned.isEmpty ? "note" : cleaned
     }
-    static let noReply = "Filer's writer gave no usable note."
+    static var noReply: String { LuskoToolWords.text("Filer's writer gave no usable note.") }
 
     /// Plans what happens to each file when the note is made: attached as it is, resized first, or named and left out because it is too large and not a picture.
     static func plan(_ file: FilerNoteFile, limit: Int64) -> FilerNoteDraft.Plan {
@@ -313,11 +313,11 @@ struct FilerNoteWriter {
             }
         }
         if sendable.isEmpty {
-            draft.problem = "Every file for this note was kept on this Mac (see below), so there is nothing to write it from."
+            draft.problem = LuskoToolWords.text("Every file for this note was kept on this Mac (see below), so there is nothing to write it from.")
             return draft
         }
         if let folders, !draft.folder.isEmpty, !folders.isEmpty, !folders.contains(where: { $0.caseInsensitiveCompare(draft.folder) == .orderedSame }) {
-            draft.problem = "The sync server has no folder called \(draft.folder)."
+            draft.problem = String(format: LuskoToolWords.text("The sync server has no folder called %@."), "\(draft.folder)")
         }
         let key = nonce()
         var images: [LuskoAIImage] = []
@@ -332,10 +332,10 @@ struct FilerNoteWriter {
         let request = Self.request(group: group, files: sendable, settings: settings, images: images, nonce: key, account: account, home: home, runID: runID, offered: offered)
         let response: LuskoAIResponse
         do { response = try await provider.complete(request) } catch let error as LuskoAIError {
-            draft.problem = "The writer did not answer: \(FilerReadStatus.plainReason(for: error))."
+            draft.problem = String(format: LuskoToolWords.text("The writer did not answer: %@."), "\(FilerReadStatus.plainReason(for: error))")
             return draft
         } catch {
-            draft.problem = "The writer did not answer."
+            draft.problem = LuskoToolWords.text("The writer did not answer.")
             return draft
         }
         let markdown = FilerDeepReadPrompt.cleanText(response.json?["markdown"]?.stringValue ?? "", limit: 200_000)
@@ -354,7 +354,7 @@ struct FilerNoteWriter {
             draft.chosen = Self.keep(picks, from: offered, limit: max(0, settings.framesPerNote), attachmentLimit: settings.attachmentLimitBytes, folder: framesFolder.appendingPathComponent(Self.safeName(draft.id), isDirectory: true))
         }
         draft.markdown = markdown + Self.notAttachedSection(draft)
-        if draft.title.isEmpty { draft.problem = draft.problem ?? "The note has no title." }
+        if draft.title.isEmpty { draft.problem = draft.problem ?? LuskoToolWords.text("The note has no title.") }
         return draft
     }
 

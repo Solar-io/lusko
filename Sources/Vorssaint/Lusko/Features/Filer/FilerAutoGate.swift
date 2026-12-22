@@ -58,18 +58,18 @@ enum FilerAutoGate {
         /// Plain words for the Inbox row.
         var words: String {
             switch self {
-            case .switchOff: return "This folder's Auto switch is off."
-            case .paused: return "Filer or this folder is paused."
-            case .stopped: return "This folder stopped itself at its hourly limit. Resume it to carry on."
-            case .existingFile: return "This file was already here before Auto, so it waits for you."
-            case .planChanged: return "The prompt or template changed since Auto was turned on for this folder. Update the folder to use the new one."
-            case .notRead: return "Filer could only read its name, or could not send it, so it waits for you."
-            case .rowHasProblem: return "Filer's answer for this file had a problem, so it waits for you."
-            case .rowWaits: return "Filer left this one for you."
-            case .actionNeedsYou(let kind): return "The \(kind) action always waits for you."
-            case .outsideThePlaces: return "The place it would go is not one of this template's places."
-            case .nameTaken: return "A file with that name is already there."
-            case .hourlyLimit: return "This folder reached its limit for the hour."
+            case .switchOff: return LuskoToolWords.text("This folder's Auto switch is off.")
+            case .paused: return LuskoToolWords.text("Filer or this folder is paused.")
+            case .stopped: return LuskoToolWords.text("This folder stopped itself at its hourly limit. Resume it to carry on.")
+            case .existingFile: return LuskoToolWords.text("This file was already here before Auto, so it waits for you.")
+            case .planChanged: return LuskoToolWords.text("The prompt or template changed since Auto was turned on for this folder. Update the folder to use the new one.")
+            case .notRead: return LuskoToolWords.text("Filer could only read its name, or could not send it, so it waits for you.")
+            case .rowHasProblem: return LuskoToolWords.text("Filer's answer for this file had a problem, so it waits for you.")
+            case .rowWaits: return LuskoToolWords.text("Filer left this one for you.")
+            case .actionNeedsYou(let kind): return String(format: LuskoToolWords.text("The %@ action always waits for you."), "\(kind)")
+            case .outsideThePlaces: return LuskoToolWords.text("The place it would go is not one of this template's places.")
+            case .nameTaken: return LuskoToolWords.text("A file with that name is already there.")
+            case .hourlyLimit: return LuskoToolWords.text("This folder reached its limit for the hour.")
             }
         }
     }

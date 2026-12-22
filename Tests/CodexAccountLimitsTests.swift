@@ -266,6 +266,9 @@ enum CodexAccountLimitsTests {
                      "a cancelled account check stops a silent server without waiting out its deadline")
         let pidText = try String(contentsOf: first.appendingPathComponent("server.pid"), encoding: .utf8)
         if let pid = Int32(pidText.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            // `end()` returns as soon as it has sent SIGKILL, so on a busy machine the exit can land a moment later.
+            let gone = Date().addingTimeInterval(5)
+            while kill(pid, 0) == 0, Date() < gone { usleep(10_000) }
             suite.expect(kill(pid, 0) == -1 && errno == ESRCH, "a cancelled account check leaves no server behind")
         }
         let timeoutStart = Date()

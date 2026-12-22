@@ -528,13 +528,27 @@ struct LuskoWriterTodaySide: View {
             Text(LuskoWriterStrings.todayWords(service.dictionary.snapshot.words.count))
                 .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(LuskoTheme.ink)
         }
-        line(LuskoWriterStrings.modelHeader, page: .model) {
-            if service.modelState.isReady {
-                LuskoWriterOutlineTag(text: LuskoWriterStrings.todayModelOnMac, color: LuskoTheme.ok)
-            } else {
-                Text(LuskoWriterStrings.todayModelRulesOnly).font(.system(size: 12.5)).foregroundStyle(LuskoTheme.ink2)
+        modelLine
+    }
+
+    /// The model is chosen in Lusko settings, AI Models. This row shows whether Strike has one and opens that page.
+    private var modelLine: some View {
+        Button { LuskoAIModelsRoute.open() } label: {
+            HStack(spacing: 8) {
+                Text(LuskoWriterStrings.modelHeader).font(.system(size: 12.5)).foregroundStyle(LuskoTheme.muted).lineLimit(1)
+                Spacer(minLength: 8)
+                if service.modelState.isReady {
+                    LuskoWriterOutlineTag(text: LuskoWriterStrings.todayModelOnMac, color: LuskoTheme.ok)
+                } else {
+                    Text(LuskoWriterStrings.todayModelRulesOnly).font(.system(size: 12.5)).foregroundStyle(LuskoTheme.ink2)
+                }
             }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) { Rectangle().fill(LuskoTheme.line).frame(height: 1) }
+        .help(LuskoAIModelLine.place)
     }
 
     private func line<Value: View>(_ title: String, page: LuskoWriterPage, @ViewBuilder value: () -> Value) -> some View {

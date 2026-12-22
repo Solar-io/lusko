@@ -272,11 +272,11 @@ struct LuskoWebResourceUsage: Sendable, Equatable {
     var summary: String {
         switch attribution {
         case .idle:
-            return "Not running — no memory held"
+            return LuskoToolWords.text("Not running — no memory held")
         case .unattributed:
-            return "Running, memory not attributable"
+            return LuskoToolWords.text("Running, memory not attributable")
         case .measured:
-            let processes = processCount == 1 ? "1 process" : "\(processCount) processes"
+            let processes = processCount == 1 ? LuskoToolWords.text("1 process") : String(format: LuskoToolWords.text("%@ processes"), "\(processCount)")
             return "\(formattedResident) · \(processes)"
         }
     }

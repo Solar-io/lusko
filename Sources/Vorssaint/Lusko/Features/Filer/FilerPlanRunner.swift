@@ -144,7 +144,7 @@ final class FilerPlanRunner: @unchecked Sendable {
     /// (design, assign, tidy; §0.9) and saves its rows chunk by chunk, so `resume` on the same `existingRun` carries on where it stopped.
     func run(rows: [FilerFileRow], purpose: String, sourceName: String, outputName: String, sourceLabel: @Sendable (FilerFileRow) -> String = { _ in "the folder being organized" },
              existingRun: Int64? = nil, resume: Bool = false, isCancelled: @Sendable () -> Bool = { false }) async -> FilerPlanResult {
-        guard !places.isEmpty else { return .failed("No place is set to put files in. Choose an output folder first.") }
+        guard !places.isEmpty else { return .failed(LuskoToolWords.text("No place is set to put files in. Choose an output folder first.")) }
         let started = Date()
         let rendered = FilerRequestFrame.render(promptText, source: sourceName, output: outputName, account: account, home: home)
         var items: [FilerOrganizeItem] = []
@@ -156,7 +156,7 @@ final class FilerPlanRunner: @unchecked Sendable {
             item.neighbours = neighbours?(row, record) ?? []
             if namesOnly { item.dates = FilerFileDates(created: createdAt(row), modified: Date(timeIntervalSince1970: row.modified), size: row.size) }
             // A file that has not been read has nothing to organize it by: it waits, and is not sent. A names-and-dates run never reads, so it goes in with its dates instead.
-            if item.record == nil && !namesOnly { settled[row.id] = FilerOrganizeParse.problemRow(item, "This file has not been read yet.", settings: settings) } else { items.append(item) }
+            if item.record == nil && !namesOnly { settled[row.id] = FilerOrganizeParse.problemRow(item, LuskoToolWords.text("This file has not been read yet."), settings: settings) } else { items.append(item) }
         }
         var trees: [(place: FilerPlace, folders: [FilerPlaceFolder])] = []
         for place in places {
@@ -191,7 +191,7 @@ final class FilerPlanRunner: @unchecked Sendable {
                 runID = try store.createPlanRun(purpose: purpose, promptID: promptID, promptN: promptN, planHash: planHash, snapshot: snapshotJSON(), fileCount: rows.count,
                                                 provider: providerID, model: model, now: now().timeIntervalSince1970)
             }
-        } catch { return .failed("The plan could not be stored.") }
+        } catch { return .failed(LuskoToolWords.text("The plan could not be stored.")) }
 
         var tally = FilerStageTally()
         var notes = FilerPlanNotes()
@@ -207,7 +207,7 @@ final class FilerPlanRunner: @unchecked Sendable {
             var waiting = items
             var attempt = 0
             while !waiting.isEmpty, attempt < max(1, settings.asks), failure == nil {
-                if isCancelled() { cancelled = true; failure = "Stopped."; break }
+                if isCancelled() { cancelled = true; failure = LuskoToolWords.text("Stopped."); break }
                 attempt += 1
                 let chosen = Self.chosenFolders(settled)
                 let request = FilerOrganizePrompt.request(items: waiting, promptText: rendered, rules: rules.filter(\.on), places: trees, chosenSoFar: attempt > 1 ? chosen : [],
@@ -216,7 +216,7 @@ final class FilerPlanRunner: @unchecked Sendable {
                 let response: LuskoAIResponse
                 do { response = try await provider.complete(request) } catch let error as LuskoAIError {
                     failure = FilerPlanReason.words(for: error, stage: "organize"); break
-                } catch { failure = "The provider did not answer."; break }
+                } catch { failure = LuskoToolWords.text("The provider did not answer."); break }
                 tally.add(response)
                 let parsed = FilerOrganizeParse.rows(response.json, asked: waiting, places: places, ruleIDs: ruleIDs, enabledActions: Set(enabledActions), settings: settings, registry: registry)
                 let found = FilerOrganizeParse.notes(response.json, settings: settings)
@@ -224,7 +224,7 @@ final class FilerPlanRunner: @unchecked Sendable {
                 for item in waiting { if let row = parsed[item.id] { settled[item.fileID] = row } }
                 waiting = waiting.filter { parsed[$0.id] == nil }
             }
-            if failure == nil { for item in waiting { settled[item.fileID] = FilerOrganizeParse.problemRow(item, "Filer's answer left this file out.", settings: settings) } }
+            if failure == nil { for item in waiting { settled[item.fileID] = FilerOrganizeParse.problemRow(item, LuskoToolWords.text("Filer's answer left this file out."), settings: settings) } }
         }
         if let failure {
             // Rows a staged run already saved stay saved: running it again with `resume` continues from them.
@@ -241,7 +241,7 @@ final class FilerPlanRunner: @unchecked Sendable {
         settle(&ordered)
         do { try store.savePlanRows(runID: runID, ordered) } catch {
             store.finishPlanRun(id: runID, state: "failed", notes: notes, tree: [], tokensIn: tally.input, tokensOut: tally.output, tokensCached: tally.cached, elapsed: Date().timeIntervalSince(started), now: now().timeIntervalSince1970)
-            return .failed("The plan could not be stored.")
+            return .failed(LuskoToolWords.text("The plan could not be stored."))
         }
         store.setMeta("plandesign:\(runID)", nil)
         store.finishPlanRun(id: runID, state: "done", notes: notes, tree: Self.tree(of: ordered), tokensIn: tally.input, tokensOut: tally.output, tokensCached: tally.cached,
@@ -254,8 +254,8 @@ final class FilerPlanRunner: @unchecked Sendable {
         Array(Set(settled.values.compactMap { $0.problem == nil && $0.doing == .place ? "\($0.placeKey)/\($0.folder)" : nil })).sorted()
     }
 
-    static let sameNameWords = "Another file in this plan has this name in this folder."
-    static let takenWords = "A file with this name is already in that folder."
+    static var sameNameWords: String { LuskoToolWords.text("Another file in this plan has this name in this folder.") }
+    static var takenWords: String { LuskoToolWords.text("A file with this name is already in that folder.") }
 
     /// Nothing overwrites: a destination already taken by an earlier row in this plan, or by something on disk, makes that row a problem row.
     /// Names compare without regard to case, as on a default macOS volume. Also marks the rows whose folder does not exist yet, and ticks every row that can go.

@@ -6,7 +6,7 @@
 //
 // OPEN-ONLY AND IDEMPOTENT. Resolution is against the live registry; an unknown or unavailable
 // module is refused and nothing is installed or enabled on demand. A tool shows (never toggles
-// off), a web app focuses its window if already open.
+// off), a web app opens its panel or brings it forward.
 
 import AppKit
 import Foundation
@@ -98,9 +98,8 @@ final class LuskoOpenController {
     private func perform(_ module: LuskoModule) {
         switch module.address.kind {
         case .web:
-            if let session = LuskoWebPortalService.shared.session(for: module.address.id) {
-                LuskoWebWindows.open(session)
-            }
+            // A site opens in its panel, under its own icon or Lusko's (WEB-PORTAL-REDESIGN §0).
+            LuskoWebPanels.show(module.address.id)
         case .tool:
             showTool(id: module.address.id)
         case .settings:

@@ -22,7 +22,7 @@ enum FilerTemplatePolicy {
     /// Why a folder may not be a place, or nil. It must be there, and pass what a watched folder passes: no link, nothing the safety rules refuse.
     static func placeRefusal(path: String, home: String = NSHomeDirectory(), appSupport: String? = nil, isLink: (String) -> Bool = FilerFolderPolicy.isLink) -> String? {
         if let why = FilerFolderPolicy.refusal(path: path, home: home, appSupport: appSupport, isLink: isLink) { return why }
-        return FilerDiscovery.isDirectory(LuskoRulePaths.expand(path, home: home)) ? nil : "it is not a folder this Mac can see"
+        return FilerDiscovery.isDirectory(LuskoRulePaths.expand(path, home: home)) ? nil : LuskoToolWords.text("it is not a folder this Mac can see")
     }
 
     /// Why this template cannot run this folder automatically, or nil. A place inside the folder would feed what Filer files back in as new arrivals (§0.6).
@@ -30,7 +30,7 @@ enum FilerTemplatePolicy {
         let root = FilerDiscovery.realPath(LuskoRulePaths.expand(folder.path, home: home))
         for place in template.places where FilerRelativePath.contains(place: root, path: FilerDiscovery.realPath(LuskoRulePaths.expand(place.path, home: home))) {
             let name = FilerFolderPolicy.displayName(for: place.path), source = FilerFolderPolicy.displayName(for: folder.path)
-            return "\(name) sits inside \(source), so what Filer files there would arrive in \(source) again"
+            return String(format: LuskoToolWords.text("%@ sits inside %@, so what Filer files there would arrive in %@ again"), "\(name)", "\(source)", "\(source)")
         }
         return nil
     }
@@ -47,16 +47,16 @@ enum FilerFolderRun {
     /// What a Run Now of `folder` uses: everything from its template, with the prompt version the template names (a pin holds it, no pin follows the latest).
     /// `version` is a prompt version that overrides the template's: an Auto folder runs the version its switch was turned on with, whatever the template follows now.
     static func setup(folder: FilerFolder, config: FilerConfig, prompts: FilerPromptStore, home: String = NSHomeDirectory(), appSupport: String? = nil, version pinned: Int? = nil) -> Result<FilerWorkbenchSetup, FilerFolderRunProblem> {
-        guard let template = FilerTemplatePolicy.template(for: folder, in: config) else { return .failure(FilerFolderRunProblem(words: "There is no template yet. Save one in Workbench or on Templates.")) }
-        guard !template.places.isEmpty else { return .failure(FilerFolderRunProblem(words: "\(template.name) has no place to put files. Add one on Templates.")) }
+        guard let template = FilerTemplatePolicy.template(for: folder, in: config) else { return .failure(FilerFolderRunProblem(words: LuskoToolWords.text("There is no template yet. Save one in Workbench or on Templates."))) }
+        guard !template.places.isEmpty else { return .failure(FilerFolderRunProblem(words: String(format: LuskoToolWords.text("%@ has no place to put files. Add one on Templates."), "\(template.name)"))) }
         for place in template.places {
             if let why = FilerTemplatePolicy.placeRefusal(path: place.path, home: home, appSupport: appSupport) {
-                return .failure(FilerFolderRunProblem(words: "Filer will not use \(FilerFolderPolicy.displayName(for: place.path)): \(why)."))
+                return .failure(FilerFolderRunProblem(words: String(format: LuskoToolWords.text("Filer will not use %@: %@."), "\(FilerFolderPolicy.displayName(for: place.path))", "\(why)")))
             }
         }
         let version: FilerPromptVersion?
         if let pinned = pinned ?? template.prompt.version { version = try? prompts.version(id: template.prompt.id, pinned) } else { version = (try? prompts.latest(id: template.prompt.id)) ?? nil }
-        guard let version else { return .failure(FilerFolderRunProblem(words: "\(template.name) names a prompt version that is not there. Choose another on Templates.")) }
+        guard let version else { return .failure(FilerFolderRunProblem(words: String(format: LuskoToolWords.text("%@ names a prompt version that is not there. Choose another on Templates."), "\(template.name)"))) }
         var setup = FilerWorkbenchSetup()
         setup.folder = folder.path
         setup.folderID = folder.id
@@ -81,11 +81,11 @@ enum FilerTemplateEditing {
 
         var words: String {
             switch self {
-            case .noName: return "A template needs a name."
-            case .unknown: return "That template is not there any more."
-            case .lastOne: return "Filer needs one template to run with. Add another before removing this one."
-            case .inUse(let folders): return "\(folders.formatted(.list(type: .and))) \(folders.count == 1 ? "uses" : "use") this template. Choose another for \(folders.count == 1 ? "it" : "them") first."
-            case .badPlace(let why): return "Filer can't use that folder: \(why)."
+            case .noName: return LuskoToolWords.text("A template needs a name.")
+            case .unknown: return LuskoToolWords.text("That template is not there any more.")
+            case .lastOne: return LuskoToolWords.text("Filer needs one template to run with. Add another before removing this one.")
+            case .inUse(let folders): return String(format: folders.count == 1 ? LuskoToolWords.text("%@ uses this template. Choose another for it first.") : LuskoToolWords.text("%@ use this template. Choose another for them first."), "\(folders.formatted(.list(type: .and)))")
+            case .badPlace(let why): return String(format: LuskoToolWords.text("Filer can't use that folder: %@."), "\(why)")
             }
         }
     }
@@ -94,9 +94,9 @@ enum FilerTemplateEditing {
     static func duplicating(id: String, in config: FilerConfig) -> Result<(config: FilerConfig, id: String), Rejection> {
         guard let original = config.templates.first(where: { $0.id == id }) else { return .failure(.unknown) }
         var copy = original
-        var name = original.name + " copy"
+        var name = String(format: LuskoToolWords.text("%@ copy"), original.name)
         var n = 2
-        while config.templates.contains(where: { $0.name == name }) { name = "\(original.name) copy \(n)"; n += 1 }
+        while config.templates.contains(where: { $0.name == name }) { name = String(format: LuskoToolWords.text("%@ copy %@"), "\(original.name)", "\(n)"); n += 1 }
         copy.name = name
         copy.id = FilerTemplate.newID(name: name, existing: config.templates)
         var next = config
@@ -171,7 +171,7 @@ final class FilerTemplatesModel: ObservableObject {
     /// What a place means for the folders this template runs: the reason a folder could not go automatic, one line each.
     func autoNotes(for template: FilerTemplate) -> [String] {
         FilerTemplatePolicy.folders(using: template.id, in: config).compactMap { folder in
-            FilerTemplatePolicy.autoRefusal(folder: folder, template: template, home: home).map { "\($0), so \(FilerFolderPolicy.displayName(for: folder.path)) can't go automatic." }
+            FilerTemplatePolicy.autoRefusal(folder: folder, template: template, home: home).map { String(format: LuskoToolWords.text("%@, so %@ can't go automatic."), "\($0)", "\(FilerFolderPolicy.displayName(for: folder.path))") }
         }
     }
 

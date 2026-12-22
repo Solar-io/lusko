@@ -34,7 +34,10 @@ enum LuskoNavCategory: String, CaseIterable, Equatable {
     /// Lusko Config: lives under the Lusko settings gear, never in the list.
     case gear
 
-    var title: String {
+    /// The name in the language the app speaks (`LuskoLocale`).
+    var title: String { LuskoLocale.categoryTitle(self) }
+
+    var englishTitle: String {
         switch self {
         case .clipboardText: return "Clipboard & Text"
         case .files: return "Files"
@@ -62,7 +65,8 @@ enum LuskoMenuPlacementMode: String, CaseIterable, Equatable {
 
 struct LuskoNavItem: Equatable, Identifiable {
     let id: String
-    let title: String
+    /// The name as the catalog writes it; `title` is the one to show.
+    let englishTitle: String
     let symbolName: String
     let kind: LuskoNavKind
     let category: LuskoNavCategory
@@ -76,6 +80,23 @@ struct LuskoNavItem: Equatable, Identifiable {
     let supportedPlacements: [LuskoMenuPlacementMode]
 
     var isApp: Bool { kind == .app }
+
+    /// The name in the language the app speaks (`LuskoLocale`).
+    var title: String { LuskoLocale.itemTitle(id: id, english: englishTitle) }
+
+    init(id: String, title: String, symbolName: String, kind: LuskoNavKind, category: LuskoNavCategory,
+         members: [String], primary: String, defaultPlacement: LuskoMenuPlacementMode,
+         supportedPlacements: [LuskoMenuPlacementMode]) {
+        self.id = id
+        self.englishTitle = title
+        self.symbolName = symbolName
+        self.kind = kind
+        self.category = category
+        self.members = members
+        self.primary = primary
+        self.defaultPlacement = defaultPlacement
+        self.supportedPlacements = supportedPlacements
+    }
 }
 
 enum LuskoNavCatalog {
@@ -107,6 +128,7 @@ enum LuskoNavCatalog {
         item("scratchpad", "Scratchpad", "note.text", .app, .clipboardText, placement: .inMenu),
         item("writer", "Strike", "text.cursor", .app, .clipboardText),
         item("dictation", "Dictation", "mic.fill", .app, .clipboardText),
+        item("askAI", "Ask AI", "text.bubble", .app, .clipboardText),
         item("textSnippets", "Text snippets", "text.badge.plus", .utility, .clipboardText),
         item("pastePlain", "Paste as plain text", "doc.plaintext", .utility, .clipboardText),
         item("urlCleaner", "Clean URLs", "link", .utility, .clipboardText),
@@ -123,7 +145,8 @@ enum LuskoNavCatalog {
         // Web & Media
         item("downloader", "Downloader", "arrow.down.circle", .app, .webMedia, placement: .inMenu),
         item("player", "Player", "play.circle", .app, .webMedia, placement: .ownIcon),
-        item("webPortal", "Web Portal", "globe", .app, .webMedia),
+        // Web Portal has no icon and no menu row of its own: each site is its own icon or row (WEB-PORTAL-REDESIGN §0).
+        item("webPortal", "Web Portal", "globe", .utility, .webMedia, supports: []),
         item("mediaTools", "Media tools", "wand.and.stars", .app, .webMedia),
         // Capture
         item("capturePlus", "Capture+", "camera.viewfinder", .app, .capture),
@@ -139,6 +162,7 @@ enum LuskoNavCatalog {
         item("dockPreview", "Dock preview", "dock.rectangle", .utility, .windowsDock),
         item("dockClick", "Dock clicks", "cursorarrow.click", .utility, .windowsDock),
         item("windowMaximizer", "Maximize", "arrow.up.left.and.arrow.down.right", .utility, .windowsDock),
+        item("deskSetups", "Desk setups", "macwindow.on.rectangle", .utility, .windowsDock),
         item("autoQuit", "Auto quit", "power", .utility, .windowsDock),
         item("quitWindowProtection", "Quit protection", "shield", .utility, .windowsDock),
         item("spacesOrder", "Spaces order", "rectangle.3.group", .utility, .windowsDock),

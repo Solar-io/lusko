@@ -117,6 +117,7 @@ struct LuskoDictationSettingsPage: View {
                         Text(LuskoDictationStrings.cleanupDetail).font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                LuskoAIModelLineView(tool: .dictation, identifier: "dictation.model")
             } header: {
                 Text(LuskoDictationStrings.cleanupHeader)
             }

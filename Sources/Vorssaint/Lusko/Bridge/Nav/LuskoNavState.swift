@@ -16,8 +16,31 @@ final class LuskoNavState: ObservableObject {
     @Published private(set) var favorites: [String]
     /// Installed items whose switch is off ("Off" at the end of their row).
     @Published private(set) var switchedOff: Set<String>
+    /// A sidebar section to open, asked for by adding an item on the
+    /// Additional applications page. A new value each time, so asking twice
+    /// for the same section still opens it.
+    @Published private(set) var revealRequest: (sectionID: Int, token: UUID)?
 
     private var observer: AnyCancellable?
+
+    func revealSection(of item: LuskoNavItem) {
+        guard let id = LuskoNavModel.sidebarSectionID(for: item.category) else { return }
+        revealRequest = (id, UUID())
+    }
+
+    /// Browse all, from a search that found nothing: every category opens
+    /// when the sidebar comes back. Kept until the sidebar takes it, because
+    /// the sidebar is rebuilt as the search clears.
+    @Published private(set) var expandAllPending = false
+
+    func requestExpandAll() { expandAllPending = true }
+
+    /// True once, for the sidebar that opens every category.
+    func takeExpandAll() -> Bool {
+        guard expandAllPending else { return false }
+        expandAllPending = false
+        return true
+    }
 
     private init() {
         favorites = UserDefaults.standard.stringArray(forKey: LuskoNavDefaults.favorites) ?? []
@@ -150,7 +173,7 @@ enum LuskoNavFeatures {
 
     static func summary(of item: LuskoNavItem) -> String {
         if item.kind == .monitor {
-            return "CPU, memory, disk, network, battery and processes, live. The readouts stay in the menu bar."
+            return LuskoSettingsStrings.current.monitorSummary
         }
         guard let feature = AppFeature(rawValue: item.primary) else { return "" }
         return feature.hubDescription(FeatureStrings.hub(L10n.shared.language))
@@ -163,8 +186,9 @@ enum LuskoNavFeatures {
             .flatMap(\.permissions)
         var seen = Set<AppPermission>()
         let names = permissions.filter { seen.insert($0).inserted }.map { $0.name(hub) }
-        guard !names.isEmpty else { return "No permissions" }
-        return "Needs " + ListFormatter.localizedString(byJoining: names)
+        let words = LuskoSettingsStrings.current
+        guard !names.isEmpty else { return words.noPermissions }
+        return String(format: words.needsFormat, LuskoLocale.list(names))
     }
 
     static func energyText(for item: LuskoNavItem) -> String {

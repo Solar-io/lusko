@@ -104,7 +104,7 @@ private struct FilerHistoryRunRow: View {
                 HStack(alignment: .center, spacing: 6) {
                     Text(run.listLine).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
-                    if run.kind == "automatic" { FilerStatusTag(text: "AUTO") }
+                    if run.kind == "automatic" { FilerStatusTag(text: LuskoToolWords.text("AUTO")) }
                 }
             }
             .padding(8)
@@ -141,7 +141,7 @@ private struct FilerHistoryDetail: View {
                 }
                 FilerHistoryFiles(history: history)
             } else {
-                Text("Choose a run.").font(.system(size: 13)).foregroundStyle(FilerTheme.t2).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(LuskoToolWords.text("Choose a run.")).font(.system(size: 13)).foregroundStyle(FilerTheme.t2).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             FilerStatusLine(service: service)
         }
@@ -160,18 +160,18 @@ private struct FilerHistoryDetail: View {
                 Button { history.redo(run.id) } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.uturn.forward").font(.system(size: 11, weight: .medium)).accessibilityHidden(true)
-                        Text("Redo")
+                        Text(LuskoToolWords.text("Redo"))
                     }
                 }
                 .buttonStyle(FilerPillButtonStyle())
                 .disabled(history.busy)
-                .help("Moves the files this run put back again, checking each one first.")
+                .help(LuskoToolWords.text("Moves the files this run put back again, checking each one first."))
                 .accessibilityIdentifier("filer.history.redo.\(run.id)")
             }
             Button { history.undo(run.id) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 11, weight: .medium)).accessibilityHidden(true)
-                    Text(history.busy ? "Working…" : FilerHistoryLook.undoLabel(lines: history.lines, run: run))
+                    Text(history.busy ? LuskoToolWords.text("Working…") : FilerHistoryLook.undoLabel(lines: history.lines, run: run))
                 }
             }
             .buttonStyle(FilerPillButtonStyle())
@@ -235,7 +235,7 @@ private struct FilerHistoryFiles: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(foldersOpen ? "Open" : "Closed")
+            .accessibilityValue(foldersOpen ? LuskoToolWords.sense("Open", "state") : LuskoToolWords.text("Closed"))
             .accessibilityIdentifier("filer.history.emptyFolders")
             if foldersOpen {
                 ForEach(history.emptyFolders) { folder in
@@ -243,9 +243,9 @@ private struct FilerHistoryFiles: View {
                         Image(systemName: "folder").font(.system(size: 11)).foregroundStyle(FilerTheme.t3).accessibilityHidden(true)
                         Text(folder.shown).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).lineLimit(1).truncationMode(.head)
                         Spacer(minLength: 0)
-                        Button("Show") { history.show(folder) }
+                        Button(LuskoToolWords.text("Show")) { history.show(folder) }
                             .buttonStyle(FilerLinkButtonStyle())
-                            .accessibilityLabel("Show \(folder.shown) in Finder")
+                            .accessibilityLabel(String(format: LuskoToolWords.text("Show %@ in Finder"), "\(folder.shown)"))
                     }
                     .padding(.leading, 16)
                 }
@@ -313,7 +313,7 @@ private struct FilerHistoryFileRow: View, Equatable {
 
     @ViewBuilder private var target: some View {
         if line.state == "failed" {
-            Text(line.note.isEmpty ? "It did not move." : line.note).font(.system(size: 12)).foregroundStyle(FilerTheme.warn).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            Text(line.note.isEmpty ? LuskoToolWords.text("It did not move.") : line.note).font(.system(size: 12)).foregroundStyle(FilerTheme.warn).lineLimit(3).fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 1) {
                 Text(line.toName).font(.system(size: 12.5, weight: .medium)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.middle)
@@ -325,14 +325,14 @@ private struct FilerHistoryFileRow: View, Equatable {
     /// A file that cannot go back gets a real button, as on the board: looking for it is the next thing to do. Elsewhere Show stays out of the way.
     @ViewBuilder private var trailing: some View {
         if line.blocked != nil {
-            Button("Show", action: show)
+            Button(LuskoToolWords.text("Show"), action: show)
                 .buttonStyle(FilerPillButtonStyle(small: true))
-                .accessibilityLabel("Show \(line.toName) in Finder")
+                .accessibilityLabel(String(format: LuskoToolWords.text("Show %@ in Finder"), "\(line.toName)"))
                 .accessibilityIdentifier("filer.history.show.\(line.id)")
         } else if line.showable {
-            Button("Show", action: show)
+            Button(LuskoToolWords.text("Show"), action: show)
                 .buttonStyle(FilerLinkButtonStyle())
-                .accessibilityLabel("Show \(line.fromName) in Finder")
+                .accessibilityLabel(String(format: LuskoToolWords.text("Show %@ in Finder"), "\(line.fromName)"))
                 .accessibilityIdentifier("filer.history.show.\(line.id)")
         }
     }

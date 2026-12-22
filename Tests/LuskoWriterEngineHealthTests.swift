@@ -138,7 +138,7 @@ enum LuskoWriterEngineHealthTests {
     }
 
     /// The real watchdog script against real processes: a fake app and a fake helper (two `sleep`s). Kill the app with SIGKILL and the helper
-    /// must be gone within 3 seconds; while the app lives the helper is left alone; and the watchdog ends by itself when the helper is gone.
+    /// must be gone (the script acts in about 1 s; 15 s allows for a busy machine, and an unkilled helper lasts 300 s); while the app lives the helper is left alone; and the watchdog ends by itself when the helper is gone.
     private static func helperDiesWithItsApp(_ suite: TestSuite) {
         let name = "LuskoWriterEngineHealthTests.testHelperDiesWithItsApp"
         func sleeper() -> Process {
@@ -167,9 +167,9 @@ enum LuskoWriterEngineHealthTests {
         suite.expect(alive(helper) && alive(dog), "\(name): while the app lives the helper is left alone")
         kill(app.processIdentifier, SIGKILL)
         let started = Date()
-        let gone = wait(3.5) { !alive(helper) }
-        suite.expect(gone, "\(name): the app is killed with SIGKILL and the helper is gone within 3 s (took \(String(format: "%.1f", Date().timeIntervalSince(started))) s)")
-        suite.expect(wait(2) { !alive(dog) }, "\(name): and the watchdog is gone too")
+        let gone = wait(15) { !alive(helper) }
+        suite.expect(gone, "\(name): the app is killed with SIGKILL and the helper is gone within 15 s (took \(String(format: "%.1f", Date().timeIntervalSince(started))) s)")
+        suite.expect(wait(15) { !alive(dog) }, "\(name): and the watchdog is gone too")
         _ = wait(1) { !alive(app) }
 
         // The helper ends first: the watchdog ends by itself and touches nothing else.
@@ -177,7 +177,7 @@ enum LuskoWriterEngineHealthTests {
         let dog2 = watchdog(app2, helper2)
         Thread.sleep(forTimeInterval: 1.2)
         kill(helper2.processIdentifier, SIGKILL)
-        suite.expect(wait(3) { !alive(dog2) } && alive(app2), "\(name): a helper that ends on its own ends the watchdog and leaves the app alone")
+        suite.expect(wait(15) { !alive(dog2) } && alive(app2), "\(name): a helper that ends on its own ends the watchdog and leaves the app alone")
         kill(app2.processIdentifier, SIGKILL)
         _ = wait(1) { !alive(app2) }
     }

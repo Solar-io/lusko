@@ -24,12 +24,12 @@ enum FilerCertainty: String, Equatable, Sendable, CaseIterable {
     /// The word on the boards (Main.dc.html `cert()`): "Sure", "Fairly sure", "Unsure", "No rule fits", and "Not read" (Preview's word).
     var word: String {
         switch self {
-        case .sure: return "Sure"
-        case .fair: return "Fairly sure"
-        case .unsure: return "Unsure"
-        case .none: return "No rule fits"
-        case .unread: return "Not read"
-        case .proposed: return "Proposed"
+        case .sure: return LuskoToolWords.text("Sure")
+        case .fair: return LuskoToolWords.text("Fairly sure")
+        case .unsure: return LuskoToolWords.text("Unsure")
+        case .none: return LuskoToolWords.text("No rule fits")
+        case .unread: return LuskoToolWords.text("Not read")
+        case .proposed: return LuskoToolWords.text("Proposed")
         }
     }
 }

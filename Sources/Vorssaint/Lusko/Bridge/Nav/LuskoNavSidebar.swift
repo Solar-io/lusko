@@ -21,6 +21,7 @@ struct LuskoNavSidebarRows: View {
     @ObservedObject private var router = SettingsRouter.shared
     @ObservedObject private var state = LuskoNavState.shared
     @ObservedObject private var features = FeatureRuntime.shared
+    @ObservedObject private var l10n = L10n.shared
     @State private var expanded: Set<Int> = []
     @State private var hovered: String?
     /// The favourite row last clicked, so the selection shows on that row
@@ -28,6 +29,8 @@ struct LuskoNavSidebarRows: View {
     @State private var pickedFavorite: String?
 
     private static var restoredOnce = false
+
+    private var words: LuskoSettingsStrings { .for(l10n.language) }
 
     private var currentItem: LuskoNavItem? {
         LuskoNavRoute.item(for: router.destination, sidebarFeature: router.sidebarFeature)
@@ -40,7 +43,7 @@ struct LuskoNavSidebarRows: View {
 
         Section {
             if favorites.isEmpty {
-                Text("Star an item to keep it here.")
+                Text(words.favoritesEmpty)
                     .font(.system(size: 12))
                     .foregroundStyle(LuskoTheme.muted)
                     .padding(.leading, 6)
@@ -54,7 +57,7 @@ struct LuskoNavSidebarRows: View {
                 .onMove { source, destination in state.moveFavorites(from: source, to: destination) }
             }
         } header: {
-            Text("Favorites")
+            Text(words.favorites)
         }
 
         Section {
@@ -79,11 +82,18 @@ struct LuskoNavSidebarRows: View {
             restoreOnFirstOpen()
             revealCurrent()
             state.noteShown(currentItem)
+            expandAllIfAsked()
         }
+        .onChange(of: state.expandAllPending) { _, _ in expandAllIfAsked() }
         .onChange(of: router.requestID) { _, _ in
             if let current = currentItem, pickedFavorite != current.id { pickedFavorite = nil }
             revealCurrent()
             state.noteShown(currentItem)
+        }
+        // An item just added on Additional applications: open its section so it can be seen arriving.
+        .onChange(of: state.revealRequest?.token) { _, _ in
+            guard let id = state.revealRequest?.sectionID else { return }
+            withAnimation(.easeOut(duration: 0.15)) { _ = expanded.insert(id) }
         }
     }
 
@@ -96,6 +106,12 @@ struct LuskoNavSidebarRows: View {
 
     private func navItem(for sidebarItem: SettingsSidebarItem) -> LuskoNavItem? {
         LuskoNavRoute.item(for: sidebarItem)
+    }
+
+    /// Browse all from an empty search (`LuskoNavState.requestExpandAll`).
+    private func expandAllIfAsked() {
+        guard state.takeExpandAll() else { return }
+        expanded = Set(categorySections.map(\.id))
     }
 
     private func revealCurrent() {
@@ -154,8 +170,8 @@ struct LuskoNavSidebarRows: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 ? "category.\(section.id)" : (hovered == "category.\(section.id)" ? nil : hovered) }
-        .accessibilityLabel("\(section.title), \(section.items.count) items")
-        .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+        .accessibilityLabel(words.format(words.categoryCountFormat, section.title, section.items.count))
+        .accessibilityValue(isOpen ? words.expanded : words.collapsed)
         .id("category.\(section.id)")
     }
 
@@ -192,7 +208,7 @@ struct LuskoNavSidebarRows: View {
             if inside { hovered = hoverID } else if hovered == hoverID { hovered = nil }
         }
         .help(item.title)
-        .accessibilityLabel(item.kind == .utility ? item.title : "\(item.title), app")
+        .accessibilityLabel(item.kind == .utility ? item.title : words.format(words.itemAppFormat, item.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu { contextMenu(for: item, inFavorites: inFavorites, isFavorite: isFavorite) }
     }
@@ -210,10 +226,11 @@ struct LuskoNavSidebarRows: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
-            .accessibilityLabel(isFavorite ? "Remove \(item.title) from Favorites" : "Add \(item.title) to Favorites")
+            .help(isFavorite ? words.removeFromFavorites : words.addToFavorites)
+            .accessibilityLabel(words.format(isFavorite ? words.removeItemFromFavoritesFormat : words.addItemToFavoritesFormat,
+                                             item.title))
         } else if state.switchedOff.contains(item.id) {
-            Text("Off")
+            Text(words.off)
                 .font(.system(size: 11.5))
                 .foregroundStyle(LuskoTheme.muted)
         }
@@ -222,15 +239,15 @@ struct LuskoNavSidebarRows: View {
     @ViewBuilder
     private func contextMenu(for item: LuskoNavItem, inFavorites: Bool, isFavorite: Bool) -> some View {
         if LuskoAppLaunch.canOpen(item.id) {
-            Button("Open \(item.title)") { LuskoAppLaunch.open(item.id) }
+            Button(words.format(words.openItemFormat, item.title)) { LuskoAppLaunch.open(item.id) }
             Divider()
         }
-        Button(isFavorite ? "Remove from Favorites" : "Add to Favorites") { state.toggleFavorite(item.id) }
+        Button(isFavorite ? words.removeFromFavorites : words.addToFavorites) { state.toggleFavorite(item.id) }
         if inFavorites {
             let visible = state.visibleFavorites().map(\.id)
-            Button("Move Up") { state.nudgeFavorite(item.id, by: -1) }
+            Button(words.moveUp) { state.nudgeFavorite(item.id, by: -1) }
                 .disabled(visible.first == item.id)
-            Button("Move Down") { state.nudgeFavorite(item.id, by: 1) }
+            Button(words.moveDown) { state.nudgeFavorite(item.id, by: 1) }
                 .disabled(visible.last == item.id)
         }
     }

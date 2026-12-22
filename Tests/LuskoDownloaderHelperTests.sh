@@ -41,10 +41,10 @@ cp "$fw/Versions/3.14/Python" "$fw/Python"
 cp -R "$fw/Versions/3.14/Resources" "$fw/Resources"
 cp -R "$fw/Versions/3.14" "$fw/Versions/Current"
 (cd "$fx/ytdlp" && /usr/bin/zip -qr "$fx/dl/yt-dlp_macos.zip" yt-dlp_macos _internal)
-cp /bin/echo "$fx/ff/ffmpeg"; cp /bin/echo "$fx/fp/ffprobe"
+cp /bin/echo "$fx/ff/ffmpeg"; cp /bin/echo "$fx/fp/ffprobe"; cp /bin/echo "$fx/dl/qjs-darwin-arm64"
 (cd "$fx/ff" && /usr/bin/zip -q "$fx/dl/ffmpeg.zip" ffmpeg)
 (cd "$fx/fp" && /usr/bin/zip -q "$fx/dl/ffprobe.zip" ffprobe)
-mkdir -p "$fx/notices"; echo "yt-dlp notice" > "$fx/notices/yt-dlp-NOTICE.txt"; echo "ffmpeg notice" > "$fx/notices/ffmpeg-NOTICE.txt"
+mkdir -p "$fx/notices"; echo "yt-dlp notice" > "$fx/notices/yt-dlp-NOTICE.txt"; echo "ffmpeg notice" > "$fx/notices/ffmpeg-NOTICE.txt"; echo "quickjs notice" > "$fx/notices/quickjs-NOTICE.txt"
 write_pin() { # <file> <yt sha>
   cat > "$1" <<EOF
 YTDLP_VERSION=fixture
@@ -55,6 +55,8 @@ FFMPEG_URL=https://example.invalid/ffmpeg.zip
 FFMPEG_SHA256=$(sha "$fx/dl/ffmpeg.zip")
 FFPROBE_URL=https://example.invalid/ffprobe.zip
 FFPROBE_SHA256=$(sha "$fx/dl/ffprobe.zip")
+QJS_URL=https://example.invalid/qjs-darwin-arm64
+QJS_SHA256=$(sha "$fx/dl/qjs-darwin-arm64")
 EOF
 }
 write_pin "$fx/PIN" "$(sha "$fx/dl/yt-dlp_macos.zip")"
@@ -117,6 +119,12 @@ grep -q 'com.apple.security' <<<"$ents2" && fail "ffmpeg must carry no entitleme
 env_for "$HELPER" stage-sign "$T/App.app" "" "" >/dev/null 2>&1; rc=$?
 expect_rc 0 $rc "stage-sign twice"
 /usr/bin/codesign --verify --deep --strict "$y/yt-dlp_macos" 2>/dev/null && ok || fail "second stage-sign left an invalid signature"
+
+[ -x "$fx/out/qjs" ] && [ -x "$T/App.app/Contents/Helpers/qjs" ] && ok || fail "qjs was not fetched and staged"
+/usr/bin/codesign --verify --strict "$T/App.app/Contents/Helpers/qjs" 2>/dev/null && ok || fail "qjs signature does not verify"
+[ "$(/usr/bin/codesign -dvv "$T/App.app/Contents/Helpers/qjs" 2>&1 | grep -c '^Identifier=cloud.test.app.qjs$')" -eq 1 ] && ok || fail "qjs was not signed as <bundle id>.qjs"
+
+[ -x "$T/App.app/Contents/Helpers/lusko-js" ] && [ "$(/usr/bin/codesign -dvv "$T/App.app/Contents/Helpers/lusko-js" 2>&1 | grep -c '^Identifier=cloud.test.app.js$')" -eq 1 ] && ok || fail "the lusko-js sandbox was not built, staged and signed"
 
 # --- tampering and staleness ------------------------------------------------------------------------
 cp -R "$fx/out" "$fx/out-tampered"

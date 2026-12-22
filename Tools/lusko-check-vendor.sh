@@ -8,7 +8,7 @@
 #
 #   Vendor/build-rclone      .complete: pin=<sha256 Vendor/rclone/PIN>, binary=<sha256 lusko-rclone>
 #   Vendor/build-e2fsprogs   .complete: pin=<sha256 Vendor/e2fsprogs/PIN>, e2fsck=, resize2fs=
-#   Vendor/ytdlp/build       .complete: pin=<sha256 Vendor/ytdlp/PIN>, ytdlp=, ffmpeg=, ffprobe=
+#   Vendor/ytdlp/build       .complete: pin=<sha256 Vendor/ytdlp/PIN>, ytdlp=, ffmpeg=, ffprobe=, qjs=
 #   Vendor/llama/build       .complete: pin=<sha256 Vendor/llama/PIN>, binary=<sha256 lusko-llm>
 #   Vendor/build-macos       MEGA SDK: .complete == recipe version, BUILD-INFO sdk_commit == the
 #                            Vendor/mega-sdk gitlink, sdk_patches == hash of Tools/mega-sdk-patches
@@ -36,7 +36,7 @@ LLM_BIN="$V/llama/build/lusko-llm"; [ -f "$LLM_BIN" ] || [ ! -f "$V/llama/build/
 check_marker rclone "$V/build-rclone" "$V/rclone/PIN" "binary=$RCLONE_BIN"
 check_marker e2fsprogs "$V/build-e2fsprogs" "$V/e2fsprogs/PIN" "e2fsck=$V/build-e2fsprogs/bin/e2fsck" "resize2fs=$V/build-e2fsprogs/bin/resize2fs"
 check_marker llama "$V/llama/build" "$V/llama/PIN" "binary=$LLM_BIN"
-check_marker downloader "$V/ytdlp/build" "$V/ytdlp/PIN" "ytdlp=$V/ytdlp/build/yt-dlp/yt-dlp_macos" "ffmpeg=$V/ytdlp/build/ffmpeg" "ffprobe=$V/ytdlp/build/ffprobe"
+check_marker downloader "$V/ytdlp/build" "$V/ytdlp/PIN" "ytdlp=$V/ytdlp/build/yt-dlp/yt-dlp_macos" "ffmpeg=$V/ytdlp/build/ffmpeg" "ffprobe=$V/ytdlp/build/ffprobe" "qjs=$V/ytdlp/build/qjs"
 
 # MEGA SDK
 M="$V/build-macos"

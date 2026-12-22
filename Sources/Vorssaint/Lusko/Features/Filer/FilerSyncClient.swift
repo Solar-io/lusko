@@ -123,7 +123,7 @@ final class FilerSyncClient: FilerSyncConnecting, @unchecked Sendable {
 
     func addAttachment(noteID: String, data: Data, name: String, type: String) async throws {
         try mine(noteID)
-        guard Int64(data.count) <= attachmentLimit else { throw FilerSyncFailure.refused("the file is over the sync server's \(attachmentLimit / 1_048_576) MB limit") }
+        guard Int64(data.count) <= attachmentLimit else { throw FilerSyncFailure.refused(String(format: LuskoToolWords.text("the file is over the sync server's %d MB limit"), Int(attachmentLimit / 1_048_576))) }
         var row = try await rowForWrite(noteID)
         let id = UUID().uuidString.lowercased()
         let taken = Set(row.attachments.compactMap { $0["name"]?.stringValue })
@@ -273,7 +273,7 @@ final class FilerSyncClient: FilerSyncConnecting, @unchecked Sendable {
     private func baseAddress() throws -> String {
         let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw FilerSyncFailure.notSetUp }
-        if let problem = LuskoAIEndpoints.baseURLProblem(text) { throw FilerSyncFailure.refused("the sync server's address cannot be used. \(problem)") }
+        if let problem = LuskoAIEndpoints.baseURLProblem(text) { throw FilerSyncFailure.refused(String(format: LuskoToolWords.text("the sync server's address cannot be used. %@"), problem)) }
         let host = LuskoAIEndpoints.normalizedHost(text) ?? ""
         guard !host.isEmpty else { throw FilerSyncFailure.refused("the sync address has no host.") }
         var base = text

@@ -190,6 +190,7 @@ enum CommandBarCatalog {
         entries.append(contentsOf: MainActor.assumeIsolated { LuskoModuleCommandBarLive.entries() })  // LUSKO: open rows
         entries.append(contentsOf: MainActor.assumeIsolated { LuskoDictationCommandBar.entries() })  // LUSKO: Dictation
         entries.append(contentsOf: MainActor.assumeIsolated { LuskoJigglerCommandBar.entries() })  // LUSKO: Jiggler
+        entries.append(contentsOf: MainActor.assumeIsolated { LuskoDeskSetupsCommandBar.entries() })  // LUSKO: Desk setups
         entries.append(contentsOf: systemAnswerEntries(s, bar: bar))
         entries.append(contentsOf: settingsEntries(s, language: language, bar: bar))
         entries.append(contentsOf: snippetEntries(bar))
@@ -1544,6 +1545,7 @@ enum CommandBarCatalog {
                                  exactly selected: String? = nil,
                                  typesOver: Bool = true,
                                  bar: CommandBarFeatureStrings,
+                                 askAI: ((LuskoAskAIAction) -> Void)? = nil,
                                  useInSearch: @escaping (String) -> Void) -> [CommandBarEntry] {
         guard !text.isEmpty else { return [] }
         let kind = bar.kindSelection
@@ -1582,6 +1584,20 @@ enum CommandBarCatalog {
                         : String(format: L10n.shared.s.urlCleanerRemovedFormat,
                                  cleaned.removed.joined(separator: ", ")))
                 }))
+        }
+
+        // LUSKO: Ask AI's Translate, Shorten and Explain for the selected text. The card does the refusals and the sending.
+        if let askAI {
+            let words = LuskoAskAIStrings.current
+            let titles: [LuskoAskAIAction: String] = [.translate: words.translate, .shorten: words.shorten, .explain: words.explain]
+            for row in LuskoAskAIBarRow.rows(hasText: true, featureOn: AppFeature.askAI.isAvailable) {
+                entries.append(CommandBarEntry(
+                    id: row.id,
+                    title: titles[row.action] ?? "",
+                    subtitle: kind,
+                    icon: .symbol("text.bubble"),
+                    run: { _ in askAI(row.action) }))
+            }
         }
 
         // Retyping a whole document would be slower than doing it by hand, and

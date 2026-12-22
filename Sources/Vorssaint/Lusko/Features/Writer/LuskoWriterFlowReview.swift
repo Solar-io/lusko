@@ -216,7 +216,7 @@ extension LuskoWriterFlowCore {
             let options = LuskoWriterSentenceReview.options(settings: ctx.settings, env: env)
             let timed = env.engineReady ? env.engine.map { LuskoWriterTimedEngine(inner: $0, clock: clock) } : nil
             result = LuskoWriterSentenceReview.review(target, options: options, spell: spell, engine: timed,
-                                                      useRulesFallback: ctx.settings.reviewFallbackRules, timeout: 1.2,
+                                                      useRulesFallback: ctx.settings.reviewFallbackRules, timeout: max(1.2, timed?.timeoutFloor ?? 0),
                                                       wordsOnly: !ctx.settings.t2Enabled, style: style, now: clock)
             phases.engine = timed?.elapsed ?? 0
             lock.withLock {
@@ -487,6 +487,7 @@ final class LuskoWriterTimedEngine: LuskoWriterCompleting {
     private let clock: () -> TimeInterval
     private(set) var elapsed: TimeInterval = 0
     init(inner: LuskoWriterCompleting, clock: @escaping () -> TimeInterval) { self.inner = inner; self.clock = clock }
+    var timeoutFloor: TimeInterval { inner.timeoutFloor }
     func complete(_ request: LuskoWriterCompletionRequest, timeout: TimeInterval) -> LuskoWriterCompletionResult {
         let start = clock()
         defer { elapsed += max(0, clock() - start) }

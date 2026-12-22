@@ -41,16 +41,16 @@ enum LuskoWriterWindowTests {
     private static func pages(_ suite: TestSuite) {
         let name = "LuskoWriterWindowTests.testPages"
         typealias P = LuskoWriterPage
-        suite.expect(P.allCases.map(\.title) == ["Overview", "Behavior", "Apps", "Dictionary", "Rewriting", "Appearance", "Language Model", "Prompt and Rules"],
-                     "\(name): the eight pages, in sidebar order (\(P.allCases.map(\.title)))")
+        suite.expect(P.allCases.map(\.title) == ["Overview", "Behavior", "Apps", "Dictionary", "Rewriting", "Appearance", "Prompt and Rules"],
+                     "\(name): the seven pages, in sidebar order (\(P.allCases.map(\.title)))")
         suite.expect(P.Group.top.pages == [.overview] && P.Group.writing.pages == [.behavior, .apps, .dictionary, .rewriting]
-                        && P.Group.system.pages == [.appearance, .model, .rules],
+                        && P.Group.system.pages == [.appearance, .rules],
                      "\(name): the sidebar's three groups")
         suite.expect(P.Group.top.title == nil && P.Group.writing.title == "Writing" && P.Group.system.title == "System", "\(name): the group headings")
         suite.expect(P.allCases.filter(\.followsMasterSwitch) == [.behavior, .apps, .dictionary, .rewriting],
                      "\(name): only the Writing pages go quiet while Strike is off")
-        suite.expect(Set(P.allCases.map(\.symbol)).count == 8, "\(name): every page has its own symbol")
-        suite.expect(P.allCases.map(\.stripTitle) == ["Overview", "Behavior", "Apps", "Dictionary", "Rewriting", "Look", "Model", "Rules"],
+        suite.expect(Set(P.allCases.map(\.symbol)).count == 7, "\(name): every page has its own symbol")
+        suite.expect(P.allCases.map(\.stripTitle) == ["Overview", "Behavior", "Apps", "Dictionary", "Rewriting", "Look", "Rules"],
                      "\(name): the section strip's short words, in order (\(P.allCases.map(\.stripTitle)))")
         suite.expect(P.allCases.allSatisfy { $0.stripTitle.count <= 10 }, "\(name): every strip word is short enough for eight to share Lusko's narrowest page")
         suite.expect(P.named("apps") == .apps && P.named("rules") == .rules, "\(name): a deep link names a page by its id")
@@ -81,11 +81,11 @@ enum LuskoWriterWindowTests {
         suite.expect(received == [.rules, .apps], "\(name): the next one too (\(received))")
         watching.cancel()
 
-        navigation.page = .model
+        navigation.page = .appearance
         var late: [LuskoWriterPage] = []
         let opening = navigation.requests.sink { late.append($0) }
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
-        suite.expect(late == [.model], "\(name): a window opening takes the request made just before it (\(late))")
+        suite.expect(late == [.appearance], "\(name): a window opening takes the request made just before it (\(late))")
         opening.cancel()
     }
 
@@ -387,14 +387,14 @@ enum LuskoWriterWindowTests {
             T.overviewOffDetail, T.overviewPausedDetail, T.overviewLastUsedApp, T.overviewNoFix, T.overviewHealth, T.rulesPromptDetail, T.rulesSafety,
             T.panelOffDetail, T.panelAutoSwitchedNote, T.panelEngineRulesOnly, T.modeHelpAutomatic, T.modeHelpSentenceEnd, T.modeHelpManual, T.modeHelpOff,
         ]
-        suite.expect(strings.count == 34,"\(name): the list this test means to cover: got \(strings.count)")
+        suite.expect(strings.count == 33,"\(name): the list this test means to cover: got \(strings.count)")
         for text in strings {
             suite.expect(!text.contains("Writer"), "\(name): a user-visible string says Writer: \(text.prefix(60))")
             // The Strike window is Today's record now and holds no setting, so nothing may send a person there to change one.
             suite.expect(!text.contains("Strike window") && !text.contains("in the window"), "\(name): the setup lives on Strike's page now, not in its window: \(text.prefix(60))")
         }
-        let pointers = [T.panelOffDetail, T.panelAutoSwitchedNote, T.panelEngineRulesOnly]
+        let pointers = [T.panelOffDetail, T.panelAutoSwitchedNote]
         suite.expect(pointers.allSatisfy { $0.contains("Strike\u{2019}s settings") || $0.contains("Strike's settings") },
-                     "\(name): the dropdown's pointers name Strike's settings, where the switch, Apps and the model are (\(pointers))")
+                     "\(name): the dropdown's pointers name Strike's settings, where the switch and Apps are (\(pointers))")
     }
 }

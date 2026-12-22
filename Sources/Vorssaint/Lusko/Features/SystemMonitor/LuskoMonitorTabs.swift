@@ -26,19 +26,8 @@ enum LuskoMonitorTab: String, CaseIterable, Identifiable, Equatable {
 
     var isCore: Bool { Self.core.contains(self) }
 
-    var title: String {
-        switch self {
-        case .cpu: return "CPU"
-        case .memory: return "Memory"
-        case .disk: return "Disk"
-        case .network: return "Network"
-        case .battery: return "Battery"
-        case .processes: return "Processes"
-        case .gpu: return "GPU"
-        case .fans: return "Fans"
-        case .devices: return "Devices"
-        }
-    }
+    /// The tab's name in the app's language (`LuskoMenuStrings`).
+    var title: String { LuskoMenuStrings.current.title(of: self) }
 
     var symbolName: String {
         switch self {
@@ -169,7 +158,7 @@ enum LuskoMonitorFormat {
         guard let freeBytes else { return nil }
         let (number, unit) = split(MetricFormat.diskBytes(freeBytes))
         let used = totalBytes.flatMap { $0 > 0 ? 1 - Double(min(freeBytes, $0)) / Double($0) : nil }
-        return LuskoMonitorReadout(number, "\(unit) free", fraction: used)
+        return LuskoMonitorReadout(number, String(format: LuskoMenuStrings.current.freeFormat, unit), fraction: used)
     }
 
     /// Download speed in the unit chosen for the panel. The bar is the speed
@@ -183,7 +172,10 @@ enum LuskoMonitorFormat {
 
     /// Charge. A Mac with no battery says so instead of showing a gap.
     static func battery(percent: Int?, hasBattery: Bool) -> LuskoMonitorReadout? {
-        guard hasBattery else { return LuskoMonitorReadout("AC", "power") }
+        guard hasBattery else {
+            let words = LuskoMenuStrings.current
+            return LuskoMonitorReadout(words.mainsValue, words.mainsUnit)
+        }
         guard let percent else { return nil }
         let clamped = max(0, min(100, percent))
         return LuskoMonitorReadout("\(clamped)%", fraction: Double(clamped) / 100)

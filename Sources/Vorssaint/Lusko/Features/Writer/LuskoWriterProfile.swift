@@ -58,6 +58,8 @@ struct LuskoWriterProfile: Codable, Equatable {
     var schema: String = LuskoWriterProfile.schema
     var id: String
     var name: String
+    /// What the page shows: the shipped names and the starter "Custom" in the language of the app, any name the person gave as typed.
+    var shownName: String { builtIn != nil || (id == Self.customID && name == "Custom") ? LuskoToolWords.text(name) : name }
     var instruction: String
     var strength: LuskoWriterProfileStrength
     var model: LuskoWriterProfileModel

@@ -141,21 +141,21 @@ enum FilerTidy {
 /// the text of the reply). Any other error keeps the shared wording.
 enum FilerPlanReason {
     static func words(for error: LuskoAIError, stage: String) -> String {
-        let reply = stage == "design" ? "the folder design reply" : "the organize reply"
+        let reply = stage == "design" ? LuskoToolWords.text("the folder design reply") : LuskoToolWords.text("the organize reply")
         // The server refused a request as too long for its window: the request, not the reply, is what ran over.
         if case .http(_, let body) = error, Self.refusedForLength(body) {
-            return "the request was larger than the model's context window, so the server refused it. Lower the batch size or set the provider's context window to the one the server runs"
+            return LuskoToolWords.text("the request was larger than the model's context window, so the server refused it. Lower the batch size or set the provider's context window to the one the server runs")
         }
         guard case .badOutput(let detail) = error else { return FilerReadStatus.plainReason(for: error) }
         if detail.contains("filled the model's context window") {
-            return "\(reply) ran into the model's context window before it finished, so it could not be used. Set the provider's context window to the one the server runs"
+            return String(format: LuskoToolWords.text("%@ ran into the model's context window before it finished, so it could not be used. Set the provider's context window to the one the server runs"), "\(reply)")
         }
-        if detail.contains("was cut off at its output limit") { return "\(reply) was cut off at its output limit, so it could not be used" }
-        if detail.contains("the reply contained no JSON object") { return "\(reply) had no JSON in it, so it could not be used" }
+        if detail.contains("was cut off at its output limit") { return String(format: LuskoToolWords.text("%@ was cut off at its output limit, so it could not be used"), "\(reply)") }
+        if detail.contains("the reply contained no JSON object") { return String(format: LuskoToolWords.text("%@ had no JSON in it, so it could not be used"), "\(reply)") }
         if detail.contains(" must be ") || detail.contains(" is missing \"") || detail.contains(" has an unexpected \"") {
-            return "\(reply) did not match the expected shape: \(detail)"
+            return String(format: LuskoToolWords.text("%@ did not match the expected shape: %@"), "\(reply)", "\(detail)")
         }
-        return "\(reply) could not be used"
+        return String(format: LuskoToolWords.text("%@ could not be used"), "\(reply)")
     }
 }
 
@@ -266,7 +266,7 @@ extension FilerPlanRunner {
             let costs = digests.map(cost)
             var start = 0
             while start < digests.count {
-                if isCancelled() { outcome.cancelled = true; outcome.failure = "Stopped."; return outcome }
+                if isCancelled() { outcome.cancelled = true; outcome.failure = LuskoToolWords.text("Stopped."); return outcome }
                 let lines = designed.map { "\($0.place)/\($0.folder)" }
                 let base = baseCost(rendered: rendered, trees: trees, chosen: lines, overhead: designOverhead)
                 var n = FilerStagePack.count(costs: costs, from: start, base: base, cap: settings.chunkFiles, limit: { inputLimit($0, window: window) })
@@ -284,7 +284,7 @@ extension FilerPlanRunner {
                     for folder in FilerStageParse.design(response.json, places: places) where !designed.contains(where: { $0.place == folder.place && $0.folder.lowercased() == folder.folder.lowercased() }) {
                         designed.append(folder)
                     }
-                } catch let error as LuskoAIError { outcome.failure = FilerPlanReason.words(for: error, stage: "design"); return outcome } catch { outcome.failure = "The provider did not answer."; return outcome }
+                } catch let error as LuskoAIError { outcome.failure = FilerPlanReason.words(for: error, stage: "design"); return outcome } catch { outcome.failure = LuskoToolWords.text("The provider did not answer."); return outcome }
             }
             if let data = try? JSONEncoder().encode(designed) { store.setMeta(Self.designKey(runID), String(decoding: data, as: UTF8.self)) }
         }
@@ -298,7 +298,7 @@ extension FilerPlanRunner {
             let costs = round.map(cost)
             var start = 0
             while start < round.count {
-                if isCancelled() { outcome.cancelled = true; outcome.failure = "Stopped."; return outcome }
+                if isCancelled() { outcome.cancelled = true; outcome.failure = LuskoToolWords.text("Stopped."); return outcome }
                 let chosen = Array(Set(designed.map { "\($0.place)/\($0.folder)" } + Self.chosenFolders(settled))).sorted()
                 let base = baseCost(rendered: rendered, trees: trees, chosen: chosen, overhead: overhead)
                 let n = FilerStagePack.count(costs: costs, from: start, base: base, cap: settings.chunkFiles, limit: { inputLimit($0, window: window) })
@@ -306,7 +306,7 @@ extension FilerPlanRunner {
                     // The record of this one file is larger than a request has room for. It gets a row that says so; nothing is cut and nothing is guessed.
                     let item = round[start]
                     start += 1
-                    let row = FilerOrganizeParse.problemRow(item, "This file's record is larger than a request has room for (\(inputLimit(1, window: window)) tokens in a \(window)-token window), so it was not sent.", settings: settings)
+                    let row = FilerOrganizeParse.problemRow(item, String(format: LuskoToolWords.text("This file's record is larger than a request has room for (%@ tokens in a %@-token window), so it was not sent."), "\(inputLimit(1, window: window))", "\(window)"), settings: settings)
                     settled[item.fileID] = row
                     try? store.savePlanRows(runID: runID, [row])
                     continue
@@ -319,7 +319,7 @@ extension FilerPlanRunner {
                 let response: LuskoAIResponse
                 do { response = try await provider.complete(request) } catch let error as LuskoAIError {
                     outcome.failure = FilerPlanReason.words(for: error, stage: "organize"); return outcome
-                } catch { outcome.failure = "The provider did not answer."; return outcome }
+                } catch { outcome.failure = LuskoToolWords.text("The provider did not answer."); return outcome }
                 tally.add(response)
                 let parsed = FilerOrganizeParse.rows(response.json, asked: chunk, places: places, ruleIDs: ruleIDs, enabledActions: Set(enabledActions), settings: settings, registry: registry)
                 outcome.notes.merge(FilerOrganizeParse.notes(response.json, settings: settings))
@@ -327,14 +327,14 @@ extension FilerPlanRunner {
                 for item in chunk {
                     if let row = parsed[item.id] { settled[item.fileID] = row; saved.append(row) } else { unanswered.append(item) }
                 }
-                do { try store.savePlanRows(runID: runID, saved) } catch { outcome.failure = "The plan could not be stored."; return outcome }
+                do { try store.savePlanRows(runID: runID, saved) } catch { outcome.failure = LuskoToolWords.text("The plan could not be stored."); return outcome }
             }
             round = unanswered
         }
         // A file still missing after every ask gets a row that says so.
         var last: [FilerPlanRow] = []
         for item in round {
-            let row = FilerOrganizeParse.problemRow(item, "Filer's answer left this file out.", settings: settings)
+            let row = FilerOrganizeParse.problemRow(item, LuskoToolWords.text("Filer's answer left this file out."), settings: settings)
             settled[item.fileID] = row
             last.append(row)
         }

@@ -24,7 +24,7 @@ struct FilerTemplatesView: View {
                         .id(template.id)
                         .frame(maxWidth: .infinity)
                 } else {
-                    Text("No template yet. Save one from Workbench.")
+                    Text(LuskoToolWords.text("No template yet. Save one from Workbench."))
                         .font(.system(size: 13))
                         .foregroundStyle(FilerTheme.t2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -44,25 +44,25 @@ struct FilerTemplatesView: View {
             if let notice = templates.notice {
                 FilerInlineNotice(text: notice, identifier: FilerIdentifiers.templatesNotice).lineLimit(2)
             } else {
-                Text("What a folder runs with.")
+                Text(LuskoToolWords.text("What a folder runs with."))
                     .font(.system(size: 12))
                     .foregroundStyle(FilerTheme.t2)
                     .lineLimit(1)
                     .accessibilityIdentifier(FilerIdentifiers.subtitle)
             }
             Spacer(minLength: 8)
-            Button("Duplicate") { templates.duplicateSelected() }
+            Button(LuskoToolWords.text("Duplicate")) { templates.duplicateSelected() }
                 .buttonStyle(FilerPillButtonStyle())
                 .disabled(templates.selected == nil)
                 .accessibilityIdentifier(FilerIdentifiers.templatesDuplicate)
-            Button("Delete") { templates.deleteSelected() }
+            Button(LuskoToolWords.text("Delete")) { templates.deleteSelected() }
                 .buttonStyle(FilerPillButtonStyle())
                 .disabled(templates.selected == nil)
                 .accessibilityIdentifier(FilerIdentifiers.templatesDelete)
-            Button("Open in Workbench") { if let id = templates.selected?.id { service.openInWorkbench(template: id) } }
+            Button(LuskoToolWords.text("Open in Workbench")) { if let id = templates.selected?.id { service.openInWorkbench(template: id) } }
                 .buttonStyle(FilerPillButtonStyle())
                 .disabled(templates.selected == nil)
-                .help("Loads this template into Workbench, to test it. Nothing moves.")
+                .help(LuskoToolWords.text("Loads this template into Workbench, to test it. Nothing moves."))
                 .accessibilityIdentifier(FilerIdentifiers.templatesWorkbench)
         }
         .padding(.leading, 14)
@@ -76,7 +76,7 @@ struct FilerTemplatesView: View {
                 ForEach(templates.templates) { template in
                     Button { templates.select(template.id) } label: { row(template) }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(template.name)
+                        .accessibilityLabel(LuskoToolWords.shownName(template.name))
                         .accessibilityAddTraits(template.id == templates.selected?.id ? .isSelected : [])
                         .accessibilityIdentifier(FilerIdentifiers.templateRow(template.id))
                 }
@@ -89,8 +89,8 @@ struct FilerTemplatesView: View {
     private func row(_ template: FilerTemplate) -> some View {
         let users = templates.folderNames(using: template.id)
         return VStack(alignment: .leading, spacing: 1) {
-            Text(template.name).font(.system(size: 13, weight: .medium)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.tail)
-            Text(users.isEmpty ? "No folder uses it" : users.joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3).lineLimit(1).truncationMode(.tail)
+            Text(LuskoToolWords.shownName(template.name)).font(.system(size: 13, weight: .medium)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.tail)
+            Text(users.isEmpty ? LuskoToolWords.text("No folder uses it") : users.joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3).lineLimit(1).truncationMode(.tail)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -170,29 +170,29 @@ private struct FilerTemplateForm: View {
     }
 
     private var nameSection: some View {
-        section("Name") {
-            FilerCommitField(value: template.name, label: "Template name", identifier: FilerIdentifiers.templatesName) { templates.setName($0) }
+        section(LuskoToolWords.text("Name")) {
+            FilerCommitField(value: LuskoToolWords.shownName(template.name), label: LuskoToolWords.text("Template name"), identifier: FilerIdentifiers.templatesName) { templates.setName($0) }
         }
     }
 
     // MARK: prompt and rules
 
-    private var promptName: String { service.config.prompts.first { $0.id == template.prompt.id }?.name ?? template.prompt.id }
+    private var promptName: String { service.config.prompts.first { $0.id == template.prompt.id }.map { LuskoToolWords.shownName($0.name) } ?? template.prompt.id }
 
     private var promptSection: some View {
-        section("Prompt", "A template that keeps to a version does not follow a new one.") {
+        section(LuskoToolWords.text("Prompt"), LuskoToolWords.text("A template that keeps to a version does not follow a new one.")) {
             HStack(spacing: 8) {
-                FilerMenuChip(text: promptName, identifier: FilerIdentifiers.templatesPrompt, label: "Prompt") {
+                FilerMenuChip(text: promptName, identifier: FilerIdentifiers.templatesPrompt, label: LuskoToolWords.text("Prompt")) {
                     ForEach(service.config.prompts) { prompt in
-                        Button(prompt.name) { templates.update { $0.prompt = FilerTemplate.PromptRef(id: prompt.id) } }
+                        Button(LuskoToolWords.shownName(prompt.name)) { templates.update { $0.prompt = FilerTemplate.PromptRef(id: prompt.id) } }
                     }
                 }
                 .frame(maxWidth: 190)
-                FilerMenuChip(text: template.prompt.version.map { "Keeps to version \($0)" } ?? "Follows the latest", identifier: FilerIdentifiers.templatesVersion, label: "Prompt version") {
-                    Button("Follow the Latest") { templates.update { $0.prompt.version = nil } }
+                FilerMenuChip(text: template.prompt.version.map { String(format: LuskoToolWords.text("Keeps to version %@"), "\($0)") } ?? LuskoToolWords.text("Follows the latest"), identifier: FilerIdentifiers.templatesVersion, label: LuskoToolWords.text("Prompt version")) {
+                    Button(LuskoToolWords.text("Follow the Latest")) { templates.update { $0.prompt.version = nil } }
                     Divider()
                     ForEach(service.promptVersions(id: template.prompt.id).reversed(), id: \.n) { version in
-                        Button(version.note.isEmpty ? "Version \(version.n)" : "Version \(version.n): \(version.note)") { templates.update { $0.prompt.version = version.n } }
+                        Button(version.note.isEmpty ? String(format: LuskoToolWords.text("Version %@"), "\(version.n)") : String(format: LuskoToolWords.text("Version %@: %@"), "\(version.n)", LuskoToolWords.shownName(version.note))) { templates.update { $0.prompt.version = version.n } }
                     }
                 }
                 .frame(maxWidth: 190)
@@ -202,13 +202,13 @@ private struct FilerTemplateForm: View {
 
     private var rulesSection: some View {
         let all = service.config.rules
-        return section("Rules", "A run with no rules still proposes for every file.") {
-            switchRow("Every rule that is on", on: template.rules == nil, identifier: FilerIdentifiers.templatesAllRules) {
+        return section(LuskoToolWords.text("Rules"), LuskoToolWords.text("A run with no rules still proposes for every file.")) {
+            switchRow(LuskoToolWords.text("Every rule that is on"), on: template.rules == nil, identifier: FilerIdentifiers.templatesAllRules) {
                 templates.update { $0.rules = $0.rules == nil ? all.filter(\.on).map(\.id) : nil }
             }
             if let chosen = template.rules {
                 if all.isEmpty {
-                    Text("There are no rules yet.").font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
+                    Text(LuskoToolWords.text("There are no rules yet.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
                 }
                 ForEach(all) { rule in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -228,24 +228,24 @@ private struct FilerTemplateForm: View {
     // MARK: actions and places
 
     private var actionsSection: some View {
-        section("Actions", "What the AI may do. Rules do not limit these.") {
+        section(LuskoToolWords.text("Actions"), LuskoToolWords.text("What the AI may do. Rules do not limit these.")) {
             ForEach(Array(FilerActionRegistry.standard.kinds.enumerated()), id: \.offset) { _, kind in
                 let on = template.actions.contains(kind.id)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     FilerCheckbox(on: on, label: kind.title, identifier: FilerIdentifiers.templatesAction(kind.id)) { templates.setKind(kind.id, on: !on) }
-                    Text(kind.title).font(.system(size: 12.5, weight: .medium)).frame(width: 52, alignment: .leading)
+                    Text(kind.title).font(.system(size: 12.5, weight: .medium)).frame(width: LuskoLocale.language == .de ? 92 : 52, alignment: .leading)
                     Text(kind.note).font(.system(size: 12)).filerLines(16, size: 12).foregroundStyle(FilerTheme.t3).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if !template.actions.contains(FilerFileAction.id) {
-                FilerInlineNotice(text: "With File off, a file has nowhere to go, so every file waits for you.")
+                FilerInlineNotice(text: LuskoToolWords.text("With File off, a file has nowhere to go, so every file waits for you."))
             }
             if template.actions.contains(FilerSyncNoteAction.id) {
-                switchRow("In an Auto folder, make notes without asking", on: template.organize.autoNotes, identifier: FilerIdentifiers.templatesAutoNotes) { templates.update { $0.organize.autoNotes.toggle() } }
+                switchRow(LuskoToolWords.text("In an Auto folder, make notes without asking"), on: template.organize.autoNotes, identifier: FilerIdentifiers.templatesAutoNotes) { templates.update { $0.organize.autoNotes.toggle() } }
                 if FilerService.syncAccount(config: service.config) == nil {
                     HStack(spacing: 8) {
-                        Text("Filer is not signed in to the sync server yet, so notes wait.").font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
-                        Button("Open Filer Settings") { FilerFeature.openSettings(at: FilerNavigation.syncAnchor) }
+                        Text(LuskoToolWords.text("Filer is not signed in to the sync server yet, so notes wait.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
+                        Button(LuskoToolWords.text("Open Filer Settings")) { FilerFeature.openSettings(at: FilerNavigation.syncAnchor) }
                             .buttonStyle(FilerLinkButtonStyle())
                             .accessibilityIdentifier("filer.templates.openSettings")
                     }
@@ -255,9 +255,9 @@ private struct FilerTemplateForm: View {
     }
 
     private var placesSection: some View {
-        section("Places", "The only folders a run may put files in.") {
+        section(LuskoToolWords.text("Places"), LuskoToolWords.text("The only folders a run may put files in.")) {
             if template.places.isEmpty {
-                Text("No place yet. A run stops and asks for one.").font(.system(size: 12.5)).foregroundStyle(FilerTheme.t2).accessibilityIdentifier(FilerIdentifiers.templatesNoPlace)
+                Text(LuskoToolWords.text("No place yet. A run stops and asks for one.")).font(.system(size: 12.5)).foregroundStyle(FilerTheme.t2).accessibilityIdentifier(FilerIdentifiers.templatesNoPlace)
             }
             ForEach(template.places, id: \.id) { place in
                 HStack(spacing: 6) {
@@ -269,13 +269,13 @@ private struct FilerTemplateForm: View {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .medium)).foregroundStyle(FilerTheme.t3).frame(width: 20, height: 24).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Remove this place")
-                    .accessibilityLabel("Remove \(place.path)")
+                    .help(LuskoToolWords.text("Remove this place"))
+                    .accessibilityLabel(String(format: LuskoToolWords.text("Remove %@"), "\(place.path)"))
                     .accessibilityIdentifier(FilerIdentifiers.templatesPlaceRemove(place.id))
                 }
             }
-            Button("Add Place\u{2026}") {
-                FilerFolderPanel.choose(message: "Choose a folder this template may put files in.", service: service) { templates.addPlace($0) }
+            Button(LuskoToolWords.text("Add Place\u{2026}")) {
+                FilerFolderPanel.choose(message: LuskoToolWords.text("Choose a folder this template may put files in."), service: service) { templates.addPlace($0) }
             }
             .buttonStyle(FilerPillButtonStyle(small: true))
             .accessibilityIdentifier(FilerIdentifiers.templatesPlaceAdd)
@@ -284,32 +284,32 @@ private struct FilerTemplateForm: View {
     }
 
     private var applySection: some View {
-        section("When applied", "What Apply and Auto do with a file.") {
-            FilerSegmented(items: [.init(value: "copy", label: "Copy", identifier: FilerIdentifiers.templatesApply("copy")), .init(value: "move", label: "Move", identifier: FilerIdentifiers.templatesApply("move"))],
-                           selected: template.apply, label: "When applied", pad: 12) { word in templates.update { $0.apply = word } }
-            Text(template.apply == "copy" ? "Copies each file to its place. The source stays as it is." : "Moves each file to its place.")
+        section(LuskoToolWords.text("When applied"), LuskoToolWords.text("What Apply and Auto do with a file.")) {
+            FilerSegmented(items: [.init(value: "copy", label: LuskoToolWords.text("Copy"), identifier: FilerIdentifiers.templatesApply("copy")), .init(value: "move", label: LuskoToolWords.text("Move"), identifier: FilerIdentifiers.templatesApply("move"))],
+                           selected: template.apply, label: LuskoToolWords.text("When applied"), pad: 12) { word in templates.update { $0.apply = word } }
+            Text(template.apply == "copy" ? LuskoToolWords.text("Copies each file to its place. The source stays as it is.") : LuskoToolWords.text("Moves each file to its place."))
                 .font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
-            switchRow("Write mapping.txt in the output folder", on: template.mapping, identifier: FilerIdentifiers.templatesMapping) { templates.update { $0.mapping.toggle() } }
+            switchRow(LuskoToolWords.text("Write mapping.txt in the output folder"), on: template.mapping, identifier: FilerIdentifiers.templatesMapping) { templates.update { $0.mapping.toggle() } }
         }
     }
 
     // MARK: models and budgets
 
     private var modelsSection: some View {
-        let providers = service.config.ai.providers
-        return section("Models", "Empty uses the provider's own model.") {
-            FilerMenuChip(text: providers.first { $0.id == template.models.provider }?.title ?? "Filer's provider", identifier: FilerIdentifiers.templatesProvider, label: "Provider") {
-                Button("Filer's Provider") { templates.update { $0.models.provider = "" } }
+        let providers = service.effectiveConfig.ai.providers
+        return section(LuskoToolWords.text("Models"), LuskoToolWords.text("Empty uses the provider's own model.")) {
+            FilerMenuChip(text: providers.first { $0.id == template.models.provider }.map { LuskoToolWords.text($0.title) } ?? LuskoToolWords.text("Filer's provider"), identifier: FilerIdentifiers.templatesProvider, label: LuskoToolWords.text("Provider")) {
+                Button(LuskoToolWords.text("Filer's Provider")) { templates.update { $0.models.provider = "" } }
                 ForEach(providers) { provider in
-                    Button(provider.title) { templates.update { $0.models.provider = provider.id } }
+                    Button(LuskoToolWords.text(provider.title)) { templates.update { $0.models.provider = provider.id } }
                 }
             }
             .frame(maxWidth: 240)
-            modelField("Reading", template.models.read, "read") { value in templates.update { $0.models.read = value } }
-            modelField("Pictures", template.models.readPictures, "pictures") { value in templates.update { $0.models.readPictures = value } }
-            modelField("Organizing", template.models.organize, "organize") { value in templates.update { $0.models.organize = value } }
-            switchRow("Send location", on: template.read.sendLocation, identifier: FilerIdentifiers.templatesLocation) { templates.update { $0.read.sendLocation.toggle() } }
-            switchRow("Web search and fetch", on: template.read.webTools && template.organize.webTools, identifier: FilerIdentifiers.templatesWeb) {
+            modelField(LuskoToolWords.text("Reading"), template.models.read, "read") { value in templates.update { $0.models.read = value } }
+            modelField(LuskoToolWords.text("Pictures"), template.models.readPictures, "pictures") { value in templates.update { $0.models.readPictures = value } }
+            modelField(LuskoToolWords.text("Organizing"), template.models.organize, "organize") { value in templates.update { $0.models.organize = value } }
+            switchRow(LuskoToolWords.text("Send location"), on: template.read.sendLocation, identifier: FilerIdentifiers.templatesLocation) { templates.update { $0.read.sendLocation.toggle() } }
+            switchRow(LuskoToolWords.text("Web search and fetch"), on: template.read.webTools && template.organize.webTools, identifier: FilerIdentifiers.templatesWeb) {
                 templates.update {
                     let next = !($0.read.webTools && $0.organize.webTools)
                     $0.read.webTools = next
@@ -322,7 +322,7 @@ private struct FilerTemplateForm: View {
     private func modelField(_ label: String, _ value: String, _ job: String, commit: @escaping (String) -> Void) -> some View {
         HStack(spacing: 8) {
             Text(label).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).frame(width: 70, alignment: .leading)
-            FilerCommitField(value: value, label: "Model for \(label.lowercased())", identifier: FilerIdentifiers.templatesModel(job), commit: commit)
+            FilerCommitField(value: value, label: String(format: LuskoToolWords.text("Model for %@"), "\(label.lowercased())"), identifier: FilerIdentifiers.templatesModel(job), commit: commit)
         }
     }
 
@@ -338,54 +338,54 @@ private struct FilerTemplateForm: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: open.wrappedValue ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold)).frame(width: 10)
-                Text("More").font(.system(size: 12))
+                Text(LuskoToolWords.text("More")).font(.system(size: 12))
             }
             .foregroundStyle(FilerTheme.t2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("More \(title) settings")
-        .accessibilityValue(open.wrappedValue ? "Open" : "Closed")
+        .accessibilityLabel(String(format: LuskoToolWords.text("More %@ settings"), "\(title)"))
+        .accessibilityValue(open.wrappedValue ? LuskoToolWords.sense("Open", "state") : LuskoToolWords.text("Closed"))
         .accessibilityIdentifier("filer.templates.more.\(title)")
     }
 
     private var readingSection: some View {
-        section("Reading", "How much of each file goes to the model.") {
+        section(LuskoToolWords.text("Reading"), LuskoToolWords.text("How much of each file goes to the model.")) {
             HStack(spacing: 6) {
                 FilerSegmented(items: FilerDeepReadSettings.presetNames.map { .init(value: $0, label: $0.prefix(1).uppercased() + $0.dropFirst(), identifier: FilerIdentifiers.templatesDepth($0)) },
-                               selected: template.read.presetName, label: "Reading depth", pad: 10) { name in templates.update { $0.read = $0.read.applying(preset: name) } }
-                if template.read.presetName == FilerDeepReadSettings.customPreset { FilerStatusTag(text: "CUSTOM") }
+                               selected: template.read.presetName, label: LuskoToolWords.text("Reading depth"), pad: 10) { name in templates.update { $0.read = $0.read.applying(preset: name) } }
+                if template.read.presetName == FilerDeepReadSettings.customPreset { FilerStatusTag(text: LuskoToolWords.text("CUSTOM")) }
             }
             numberRows(.reading)
-            switchRow("Listen to speech in videos", on: template.read.speech, identifier: FilerIdentifiers.templatesSpeech) { templates.update { $0.read.speech.toggle() } }
-            switchRow("Pick frames where the picture changes", on: template.read.sceneFrames, identifier: FilerIdentifiers.templatesScenes) { templates.update { $0.read.sceneFrames.toggle() } }
-            moreButton("reading", open: $moreReading)
+            switchRow(LuskoToolWords.text("Listen to speech in videos"), on: template.read.speech, identifier: FilerIdentifiers.templatesSpeech) { templates.update { $0.read.speech.toggle() } }
+            switchRow(LuskoToolWords.text("Pick frames where the picture changes"), on: template.read.sceneFrames, identifier: FilerIdentifiers.templatesScenes) { templates.update { $0.read.sceneFrames.toggle() } }
+            moreButton(LuskoToolWords.text("reading"), open: $moreReading)
             if moreReading {
                 numberRows(.readingMore)
                 HStack(spacing: 6) {
-                    Text("Speech language").font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
+                    Text(LuskoToolWords.text("Speech language")).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
                     Spacer(minLength: 0)
-                    FilerCommitField(value: template.read.speechLanguage, placeholder: "This Mac's own", label: "Speech language", identifier: FilerIdentifiers.templatesSpeechLanguage) { word in
+                    FilerCommitField(value: template.read.speechLanguage, placeholder: LuskoToolWords.text("This Mac's own"), label: LuskoToolWords.text("Speech language"), identifier: FilerIdentifiers.templatesSpeechLanguage) { word in
                         templates.update { $0.read.speechLanguage = word.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
                     .frame(width: 120)
                 }
-                .help("The language spoken in a recording, as fr-FR or en-US.")
+                .help(LuskoToolWords.text("The language spoken in a recording, as fr-FR or en-US."))
             }
         }
     }
 
     private var organizingSection: some View {
-        section("Organizing", "What one pass over the set may use.") {
-            FilerSegmented(items: [.init(value: FilerOrganizeSettings.everyLevel, label: "Every level", identifier: FilerIdentifiers.templatesScope(FilerOrganizeSettings.everyLevel)),
-                                   .init(value: FilerOrganizeSettings.topLevel, label: "Top level only", identifier: FilerIdentifiers.templatesScope(FilerOrganizeSettings.topLevel))],
-                           selected: template.organize.scope, label: "Which files a run covers", pad: 10) { word in templates.update { $0.organize.scope = word } }
+        section(LuskoToolWords.text("Organizing"), LuskoToolWords.text("What one pass over the set may use.")) {
+            FilerSegmented(items: [.init(value: FilerOrganizeSettings.everyLevel, label: LuskoToolWords.text("Every level"), identifier: FilerIdentifiers.templatesScope(FilerOrganizeSettings.everyLevel)),
+                                   .init(value: FilerOrganizeSettings.topLevel, label: LuskoToolWords.text("Top level only"), identifier: FilerIdentifiers.templatesScope(FilerOrganizeSettings.topLevel))],
+                           selected: template.organize.scope, label: LuskoToolWords.text("Which files a run covers"), pad: 10) { word in templates.update { $0.organize.scope = word } }
             numberRows(.organizing)
-            switchRow("Keep exact requests and replies for folder runs", on: template.organize.keepCalls, identifier: FilerIdentifiers.templatesKeepCalls) { templates.update { $0.organize.keepCalls.toggle() } }
+            switchRow(LuskoToolWords.text("Keep exact requests and replies for folder runs"), on: template.organize.keepCalls, identifier: FilerIdentifiers.templatesKeepCalls) { templates.update { $0.organize.keepCalls.toggle() } }
             moreButton("organizing", open: $moreOrganizing)
             if moreOrganizing {
                 numberRows(.organizingMore)
-                switchRow("Merge folders that are the same thing in large sets", on: template.organize.tidyFolders, identifier: FilerIdentifiers.templatesTidy) { templates.update { $0.organize.tidyFolders.toggle() } }
+                switchRow(LuskoToolWords.text("Merge folders that are the same thing in large sets"), on: template.organize.tidyFolders, identifier: FilerIdentifiers.templatesTidy) { templates.update { $0.organize.tidyFolders.toggle() } }
             }
         }
     }

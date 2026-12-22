@@ -24,8 +24,7 @@ struct LuskoAIOpenAICompatibleProvider: LuskoAIProvider {
     private var base: String { config.baseURL ?? "" }
 
     private func key() throws -> String? {
-        let stored = (try? keys.read(providerID: config.id)) ?? nil
-        if let stored, !stored.isEmpty { return stored }
+        if let stored = try LuskoAIKeyBinding.sendableKey(for: config, keys: keys) { return stored }
         // A server on this Mac (Ollama, LM Studio) or on a private network (tailnet, LAN) usually needs no key; a hosted one always does.
         if config.keyIsOptional { return nil }
         throw LuskoAIError.missingKey(provider: config.title)
@@ -88,7 +87,7 @@ struct LuskoAIOpenAICompatibleProvider: LuskoAIProvider {
             throw LuskoAIError.unsupported("\(config.title) has no \(capability.rawValue) model set. Choose one in the provider settings.")
         }
         let apiKey = try key()
-        let url = try LuskoAIHTTP.endpoint(base, "chat/completions")
+        let url = try LuskoAIHTTP.endpoint(base, "chat/completions", allowTailnetHTTP: true)
         let started = Date()
         let modes = jsonModes(for: request)
         for (index, mode) in modes.enumerated() {
@@ -114,6 +113,7 @@ struct LuskoAIOpenAICompatibleProvider: LuskoAIProvider {
             throw LuskoAIError.badOutput("the reply had no message text")
         }
         let usage = reply["usage"].map { LuskoAIUsage(inputTokens: $0["prompt_tokens"]?.intValue, outputTokens: $0["completion_tokens"]?.intValue) }
+        if choice["finish_reason"]?.stringValue == "content_filter" { throw LuskoAIError.badOutput("the reply was stopped by a content filter") }
         // "length" is the server saying the reply hit the output limit (a thinking model's reasoning counts against it too).
         return LuskoAIResponse(text: content, json: nil, modelUsed: reply["model"]?.stringValue ?? model, usage: usage,
                                elapsed: Date().timeIntervalSince(started), cutOff: choice["finish_reason"]?.stringValue == "length")
@@ -135,7 +135,7 @@ struct LuskoAIOpenAICompatibleProvider: LuskoAIProvider {
 
     func listModels() async throws -> [String] {
         let apiKey = try key()
-        let url = try LuskoAIHTTP.endpoint(base, "models")
+        let url = try LuskoAIHTTP.endpoint(base, "models", allowTailnetHTTP: true)
         var urlRequest = URLRequest(url: url)
         if let apiKey { urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
         let data = try await LuskoAIHTTP.perform(transport, urlRequest, timeout: 30, secrets: [apiKey].compactMap { $0 },

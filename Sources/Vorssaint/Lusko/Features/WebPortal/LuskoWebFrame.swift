@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lusko
 //
-// The web app window's frame (Lusko app windows, docs/design/apps, "Web apps"): a thin Lusko title bar and a rail of web app tiles,
-// with the web app inside keeping its own look. PURE and TEST-LINKED: Foundation only. The frame itself is drawn by
-// `Surface/LuskoWebFrameView.swift`, which needs Lusko's palette and so is app-only.
+// Small pieces a site's icon, row and panel bar share. PURE and TEST-LINKED: Foundation only. (The site window and its rail
+// are gone: a site opens only in the panel under its menu bar icon, WEB-PORTAL-REDESIGN §0.)
 //
 //   * `LuskoWebUnread`: the unread count a page puts in its title, "(3) Notes", which a tile shows as a badge.
-//   * `LuskoWebWindowSwitch`: what a click on a rail tile does, so a web app is never in two windows at once.
 //   * `LuskoWebTileLetters`: a tile's letters until the page offers an icon.
 //   * `LuskoWebAddress`: the short address beside the lock, "example.com/notes".
 
@@ -35,22 +33,6 @@ enum LuskoWebUnread {
         if digits.hasSuffix("+") { digits.removeLast() }
         guard !digits.isEmpty, digits.count <= 6, digits.allSatisfy(\.isASCII), let value = Int(digits), value > 0 else { return nil }
         return value
-    }
-}
-
-/// A click on a rail tile. One window per web app, at most (`LuskoWebWindows`): a web app that already has a window of its own is brought
-/// forward there rather than shown twice.
-enum LuskoWebWindowSwitch: Equatable {
-    /// This window already shows it.
-    case stay
-    /// It has its own window: bring that one forward.
-    case focusItsWindow
-    /// Show it in this window, in place of the one showing now.
-    case showHere
-
-    static func plan(showing: String, target: String, openRecordIDs: Set<String>) -> LuskoWebWindowSwitch {
-        if target == showing { return .stay }
-        return openRecordIDs.contains(target) ? .focusItsWindow : .showHere
     }
 }
 

@@ -68,7 +68,7 @@ struct LuskoDictationAICleanup: LuskoDictationCleaning {
         switch error {
         case .notEnabled: return "AI is turned off in Lusko"
         case .missingKey: return "its key is missing"
-        case .policyBlocked: return "you have not agreed to use it yet"
+        case .policyBlocked: return "Dictation has not been allowed to use it yet. Check Lusko settings, AI Models"
         case .unsupported(let why) where why.hasPrefix("Strike"):
             return why.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         case .unsupported: return "no model is chosen for text"

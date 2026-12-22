@@ -83,12 +83,13 @@ final class LuskoWriterManualRunner {
         DispatchQueue.main.asyncAfter(deadline: .now() + LuskoWriterManualLimits.hudDelay, execute: work)
 
         let engine = service.engineForManual
+        let routed = service.routedEngine
         let reverted = service.tap.ignoredWords
         let dictionary = service.dictionary.snapshot
         let capabilities = service.capabilities
         let ax = self.ax, paste = self.paste, spell = self.spell
         queue.async { [weak self] in
-            let readyEngine = LuskoWriterManualRunner.readyEngine(engine, started: started)
+            let readyEngine: LuskoWriterCompleting? = routed.remoteActive ? routed : LuskoWriterManualRunner.readyEngine(engine, started: started)
             let field = LuskoWriterAXManualField(ax: ax, book: capabilities, bundleID: { bundleID },
                                                  frontmost: { NSWorkspace.shared.frontmostApplication?.processIdentifier })
             var env = LuskoWriterManualEnvironment(settings: settings, spell: spell, engine: readyEngine)

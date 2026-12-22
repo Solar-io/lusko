@@ -18,19 +18,19 @@ enum FilerPage: String, CaseIterable, Identifiable, Equatable {
     static let sidebarOrder: [FilerPage] = [.inbox, .library, .history, .prompt, .rules, .templates, .workbench, .preview, .watched]
 
     /// Decision 41: what you use, and what you set up. Watched sits apart at the foot of the sidebar.
-    static let sidebarGroups: [(title: String, pages: [FilerPage])] = [("Work", [.inbox, .library, .history]), ("Set up", [.prompt, .rules, .templates, .workbench, .preview])]
+    static var sidebarGroups: [(title: String, pages: [FilerPage])] { [(LuskoToolWords.text("Work"), [.inbox, .library, .history]), (LuskoToolWords.text("Set up"), [.prompt, .rules, .templates, .workbench, .preview])] }
 
     var title: String {
         switch self {
-        case .inbox: return "Inbox"
-        case .rules: return "Rules"
-        case .library: return "Library"
-        case .history: return "History"
-        case .prompt: return "Prompt"
-        case .templates: return "Templates"
-        case .workbench: return "Workbench"
-        case .preview: return "Preview"
-        case .watched: return "Watched folders"
+        case .inbox: return LuskoToolWords.text("Inbox")
+        case .rules: return LuskoToolWords.text("Rules")
+        case .library: return LuskoToolWords.text("Library")
+        case .history: return LuskoToolWords.text("History")
+        case .prompt: return LuskoToolWords.text("Prompt")
+        case .templates: return LuskoToolWords.text("Templates")
+        case .workbench: return LuskoToolWords.text("Workbench")
+        case .preview: return LuskoToolWords.text("Preview")
+        case .watched: return LuskoToolWords.text("Watched folders")
         }
     }
 
@@ -38,8 +38,8 @@ enum FilerPage: String, CaseIterable, Identifiable, Equatable {
     var subtitle: String? {
         switch self {
         case .inbox, .library, .history, .prompt, .templates, .workbench, .preview: return nil
-        case .rules: return "Filer reads all of these together and uses judgement."
-        case .watched: return "New files wait in Inbox unless a folder has Auto on. Everything here is searchable in Library."
+        case .rules: return LuskoToolWords.text("Filer reads all of these together and uses judgement.")
+        case .watched: return LuskoToolWords.text("New files wait in Inbox unless a folder has Auto on. Everything here is searchable in Library.")
         }
     }
 
@@ -62,35 +62,41 @@ enum FilerPage: String, CaseIterable, Identifiable, Equatable {
     var shortcutNumber: Int { (Self.sidebarOrder.firstIndex(of: self) ?? 0) + 1 }
 
     /// The button in the Rules header (the board's word, on the page's own title line).
-    static let rulesPreviewTitle = "Preview"
+    static var rulesPreviewTitle: String { LuskoToolWords.text("Preview") }
 
     // MARK: honest empty states
 
     var emptyTitle: String {
         switch self {
-        case .inbox: return "Inbox is clear"
-        case .rules: return "No rules yet"
-        case .library: return "Library is empty"
-        case .history: return "No history yet"
-        case .prompt: return "No prompt yet"
-        case .templates: return "No templates yet"
-        case .workbench: return "Nothing to test yet"
-        case .preview: return "Nothing to preview yet"
-        case .watched: return "No watched folders"
+        case .inbox: return LuskoToolWords.text("Inbox is clear")
+        case .rules: return LuskoToolWords.text("No rules yet")
+        case .library: return LuskoToolWords.text("Library is empty")
+        case .history: return LuskoToolWords.text("No history yet")
+        case .prompt: return LuskoToolWords.text("No prompt yet")
+        case .templates: return LuskoToolWords.text("No templates yet")
+        case .workbench: return LuskoToolWords.text("Nothing to test yet")
+        case .preview: return LuskoToolWords.text("Nothing to preview yet")
+        case .watched: return LuskoToolWords.text("No watched folders")
         }
+    }
+
+    /// Inbox with files still waiting has nothing to approve yet, which is not the same as being clear.
+    func emptyTitle(waiting: Int, language: AppLanguage = LuskoLocale.language) -> String {
+        guard self == .inbox, waiting > 0 else { return emptyTitle }
+        return LuskoToolWords.text("Nothing to approve yet", language: language)
     }
 
     var emptyDetail: String {
         switch self {
-        case .inbox: return "New files land here once Filer has read them."
-        case .rules: return "Rules are sentences that say where files go. You will write them here."
-        case .library: return "Files Filer has read appear here, and you can search them by what is in them."
-        case .history: return "Every move Filer makes is listed here, and every move can be undone."
-        case .prompt: return "Your prompt opens here once the library is ready."
-        case .templates: return "Templates open once the library is ready."
-        case .workbench: return "Workbench opens once the library is ready."
-        case .preview: return "Preview opens once the library is ready."
-        case .watched: return "Folders you ask Filer to watch are listed here."
+        case .inbox: return LuskoToolWords.text("New files land here once Filer has read them.")
+        case .rules: return LuskoToolWords.text("Rules are sentences that say where files go. You will write them here.")
+        case .library: return LuskoToolWords.text("Files Filer has read appear here, and you can search them by what is in them.")
+        case .history: return LuskoToolWords.text("Every move Filer makes is listed here, and every move can be undone.")
+        case .prompt: return LuskoToolWords.text("Your prompt opens here once the library is ready.")
+        case .templates: return LuskoToolWords.text("Templates open once the library is ready.")
+        case .workbench: return LuskoToolWords.text("Workbench opens once the library is ready.")
+        case .preview: return LuskoToolWords.text("Preview opens once the library is ready.")
+        case .watched: return LuskoToolWords.text("Folders you ask Filer to watch are listed here.")
         }
     }
 
@@ -111,6 +117,14 @@ final class FilerNavigation: ObservableObject {
     @Published var page: FilerPage = .inbox
     /// Library's search field takes the keyboard when it next can (the panel's Search Files).
     @Published var wantsSearch = false
+    /// The Add Folder flow starts when the page can take it: the sidebar's and the empty Watched page's Add Folder set this.
+    @Published var wantsAddFolder = false
+
+    /// Add Folder from anywhere in the window: Watched folders comes up and its flow begins.
+    func requestAddFolder() {
+        page = .watched
+        wantsAddFolder = true
+    }
 
     /// The part of Filer's settings to scroll to, used once. The settings are Filer's page in Lusko's window, not a page of this one
     /// (`FilerFeature.openSettings(at:)` sets this and brings that page up).
@@ -148,6 +162,9 @@ enum FilerIdentifiers {
     static let settingsStartOver = "filer.settings.startOver"
     static let firstRun = "filer.firstrun"
     static let firstRunContinue = "filer.firstrun.continue"
+    static let firstRunWithoutAI = "filer.firstrun.withoutAI"
+    static let sidebarAddFolder = "filer.sidebar.addFolder"
+    static let emptyAddFolder = "filer.empty.watched.addFolder"
     static let firstRunBack = "filer.firstrun.back"
     static let firstRunSkip = "filer.firstrun.skip"
     static let firstRunStartOver = "filer.firstrun.startOver"
@@ -368,61 +385,64 @@ enum FilerIdentifiers {
 }
 
 enum FilerStrings {
-    static let windowTitle = "Filer"
+    static var windowTitle: String { LuskoToolWords.text("Filer") }
     /// One honest line for every page while the engine is not built: nothing is being read, nothing will move.
-    static let notReadingYet = "Filer is not reading files yet. Nothing has moved."
+    static var notReadingYet: String { LuskoToolWords.text("Filer is not reading files yet. Nothing has moved.") }
     /// What the provider section says with AI off, on Filer's own pages.
-    static let aiOff = "AI is off. Filer lists your files by name and reads nothing."
+    static var aiOff: String { LuskoToolWords.text("AI is off. Filer lists your files by name and reads nothing.") }
     /// Under Strike's model in the provider list.
     static func strikeNote(readsPictures: Bool) -> String {
         let pictures = readsPictures
-            ? "The model chosen in Strike can read pictures, so Filer shows it a picture itself (cut down to a small size, one at a time) along with the text Filer finds in it here."
-            : "The model chosen in Strike reads text only, so a picture is read from the text Filer finds in it here. Choose Qwen3.5 4B or Ornith in Strike's language model settings to have it look at the picture."
-        return "Strike's own model, on this Mac: nothing leaves it. \(pictures) It takes fewer, shorter files per request, so it is slower than a hosted model."
+            ? LuskoToolWords.text("The on-device model can read pictures, so Filer shows it a picture itself (cut down to a small size, one at a time) along with the text Filer finds in it here.")
+            : LuskoToolWords.text("The on-device model reads text only, so a picture is read from the text Filer finds in it here. Choose Qwen3.5 4B or Ornith in Lusko settings, AI Models, to have it look at the picture.")
+        return String(format: LuskoToolWords.text("Strike's own model, on this Mac: nothing leaves it. %@ It takes fewer, shorter files per request, so it is slower than a hosted model."), "\(pictures)")
     }
     /// The line once folders are watched, while nothing is being read. It says who can move a file, because that is the first thing to know.
     static func listingLine(autoFolders: Int) -> String {
-        let moves = autoFolders == 0 ? "Nothing moves until you say." : (autoFolders == 1 ? "Auto is on for 1 folder." : "Auto is on for \(autoFolders.formatted()) folders.")
-        return "Filer describes these files so you can find them. \(moves)"
+        let moves = autoFolders == 0 ? LuskoToolWords.text("Nothing moves until you say.") : (autoFolders == 1 ? LuskoToolWords.text("Auto is on for 1 folder.") : String(format: LuskoToolWords.text("Auto is on for %@ folders."), "\(autoFolders.formatted())"))
+        return String(format: LuskoToolWords.text("Filer describes these files so you can find them. %@"), "\(moves)")
     }
-    static let addFolder = "Add Folder"
-    static let pauseAll = "Pause All"
-    static let resumeAll = "Resume All"
-    static let stopWatching = "Stop Watching"
-    static let confirmTitle = "Add this folder?"
-    static let confirmSentReading = "Filer reads each file here on this Mac first, then sends only what it read to the provider, to describe the file. Nothing is moved or changed."
-    static let confirmSentNone = "Nothing is sent anywhere until you choose a provider."
-    static let proposeTick = "Also propose places for the files here"
-    static let proposeHelp = "They land in Inbox with a proposed name and place. Nothing moves."
-    static let setUpProvider = "Set up a provider"
-    static func reads(_ n: Int, capped: Bool) -> String { "Filer will read \(capped ? "up to " : "")\(n.formatted()) file\(n == 1 ? "" : "s")." }
+    static var addFolder: String { LuskoToolWords.text("Add Folder") }
+    static var pauseAll: String { LuskoToolWords.text("Pause All") }
+    static var resumeAll: String { LuskoToolWords.text("Resume All") }
+    static var stopWatching: String { LuskoToolWords.text("Stop Watching") }
+    static var confirmTitle: String { LuskoToolWords.text("Add this folder?") }
+    static var confirmSentReading: String { LuskoToolWords.text("Filer reads each file here on this Mac first, then sends only what it read to the provider, to describe the file. Nothing is moved or changed.") }
+    static var confirmSentNone: String { LuskoToolWords.text("Nothing is sent anywhere until you choose a provider.") }
+    static var proposeTick: String { LuskoToolWords.text("Also propose places for the files here") }
+    static var proposeHelp: String { LuskoToolWords.text("They land in Inbox with a proposed name and place. Nothing moves.") }
+    static var setUpProvider: String { LuskoToolWords.text("Set up a provider") }
+    static func reads(_ n: Int, capped: Bool) -> String { String(format: capped ? LuskoToolWords.text("Filer will read up to %@.") : LuskoToolWords.text("Filer will read %@."), FilerBenchLook.plural(n, "file")) }
 
     /// "just now", "2 minutes ago": when Filer last saw a file arrive.
     static func lastFile(_ date: Date, now: Date = Date()) -> String {
         let seconds = now.timeIntervalSince(date)
-        if seconds < 10 { return "Last file seen just now" }
+        if seconds < 10 { return LuskoToolWords.text("Last file seen just now") }
         let formatter = RelativeDateTimeFormatter()
+        formatter.locale = LuskoToolWords.locale()
         formatter.unitsStyle = .full
         formatter.dateTimeStyle = .named
-        return "Last file seen " + formatter.localizedString(for: date, relativeTo: now)
+        return LuskoToolWords.text("Last file seen ") + formatter.localizedString(for: date, relativeTo: now)
     }
-    static let noWatchedActivity = "Nothing has been filed yet."
-    static func filesInLibrary(_ n: Int) -> String { n == 1 ? "1 file in Library" : "\(n.formatted()) files in Library" }
-    static func countOfFiles(_ n: Int, capped: Bool) -> String { "\(capped ? "More than " : "")\(n.formatted()) file\(n == 1 ? "" : "s")" }
+    static var noWatchedActivity: String { LuskoToolWords.text("Nothing has been filed yet.") }
+    static func filesInLibrary(_ n: Int) -> String { n == 1 ? LuskoToolWords.text("1 file in Library") : String(format: LuskoToolWords.text("%@ files in Library"), "\(n.formatted())") }
+    static func countOfFiles(_ n: Int, capped: Bool) -> String {
+        "\(capped ? LuskoToolWords.text("More than ") : "")\(LuskoToolWords.counted(n, one: "file", many: "files"))"
+    }
     static func confirmCount(_ n: Int, capped: Bool, name: String) -> String {
-        "\(capped ? "More than " : "")\(n.formatted()) file\(n == 1 ? "" : "s") in \(name), including its subfolders."
+        String(format: capped ? LuskoToolWords.text("More than %@ in %@, including its subfolders.") : LuskoToolWords.text("%@ in %@, including its subfolders."), FilerBenchLook.plural(n, "file"), name)
     }
-    static let dropWellTitle = "Drop files or a folder"
-    static let dropWellHelp = "Drop files here and Filer reads them first. They wait in Inbox for you."
-    static let settingsLabel = "Filer settings"
-    static let noFileSelected = "No file selected"
-    static let showHideDetails = "Show or hide details"
-    static let nothingProposed = "Nothing proposed"
-    static let chooseFolder = "Choose Folder"
-    static let chooseEllipsis = "Choose…"
-    static let chooseFolderMessage = "Choose the folder for this rule."
-    static let chooseArchiveMessage = "Choose where Archive keeps its dated folders."
-    static let choosePlaceMessage = "Choose a folder Filer may suggest for files no rule covers. Nothing moves until you approve."
-    static let chooseDestinationMessage = "Choose where this file would go. Nothing moves until you approve."
+    static var dropWellTitle: String { LuskoToolWords.text("Drop files or a folder") }
+    static var dropWellHelp: String { LuskoToolWords.text("Drop files here and Filer reads them first. They wait in Inbox for you.") }
+    static var settingsLabel: String { LuskoToolWords.text("Filer settings") }
+    static var noFileSelected: String { LuskoToolWords.text("No file selected") }
+    static var showHideDetails: String { LuskoToolWords.text("Show or hide details") }
+    static var nothingProposed: String { LuskoToolWords.text("Nothing proposed") }
+    static var chooseFolder: String { LuskoToolWords.text("Choose Folder") }
+    static var chooseEllipsis: String { LuskoToolWords.text("Choose…") }
+    static var chooseFolderMessage: String { LuskoToolWords.text("Choose the folder for this rule.") }
+    static var chooseArchiveMessage: String { LuskoToolWords.text("Choose where Archive keeps its dated folders.") }
+    static var choosePlaceMessage: String { LuskoToolWords.text("Choose a folder Filer may suggest for files no rule covers. Nothing moves until you approve.") }
+    static var chooseDestinationMessage: String { LuskoToolWords.text("Choose where this file would go. Nothing moves until you approve.") }
     static func devChosen(_ count: Int) -> String { "Dev: \(count) file\(count == 1 ? "" : "s") handed over. Reading starts when it is dropped on the well." }
 }

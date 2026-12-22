@@ -32,12 +32,20 @@ enum LuskoShortcutOwners {
                            storageKey: LuskoMeasureDefaults.hotkeyShortcutKey, defaultShortcut: LuskoMeasureDefaults.defaultHotkey),
         LuskoShortcutOwner(title: "Dictation", enabledKey: LuskoDictationDefaults.hotkeyEnabledKey,
                            storageKey: LuskoDictationDefaults.hotkeyShortcutKey, defaultShortcut: LuskoDictationDefaults.defaultHotkey),
+        LuskoShortcutOwner(title: LuskoAskAIDefaults.shortcutOwnerTitle, enabledKey: LuskoAskAIDefaults.hotkeyEnabledKey,
+                           storageKey: LuskoAskAIDefaults.hotkeyShortcutKey, defaultShortcut: LuskoAskAIDefaults.defaultHotkey),
     ]
 
     /// The title of the Lusko feature that currently holds `shortcut` (its saved value, or its default when nothing is saved, with the
     /// feature's shortcut switched on), or nil.
-    static func holder(of shortcut: GlobalShortcut, defaults: UserDefaults = .standard) -> String? {
-        all.first { owner in
+    /// Desk setups keeps one shortcut per saved setup, in its file, not one preference key.
+    static func holder(of shortcut: GlobalShortcut, defaults: UserDefaults = .standard,
+                       deskSetups: [LuskoDeskSetup] = LuskoDeskSetupsStore().load()) -> String? {
+        if defaults.bool(forKey: AppFeature.deskSetups.availabilityKey),
+           let setup = LuskoDeskSetupsStore.holder(of: shortcut, in: deskSetups) {
+            return "\(LuskoDeskSetupsFeature.descriptor.title) (\(setup.name))"
+        }
+        return all.first { owner in
             guard defaults.bool(forKey: owner.enabledKey) else { return false }
             let saved = defaults.string(forKey: owner.storageKey).flatMap { GlobalShortcut(storageValue: $0) }
             return (saved ?? owner.defaultShortcut) == shortcut

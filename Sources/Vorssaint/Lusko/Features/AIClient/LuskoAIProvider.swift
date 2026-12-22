@@ -43,7 +43,7 @@ enum LuskoAIProviderPreset: String, CaseIterable, Sendable {
         case .openRouter: return "OpenRouter"
         case .anthropic: return "Anthropic"
         case .gemini: return "Google Gemini"
-        case .custom: return "Other OpenAI-compatible server"
+        case .custom: return "OpenAI-compatible (local or cloud)…"
         case .strike: return LuskoAIProviderConfig.strike.title
         }
     }
@@ -82,7 +82,9 @@ enum LuskoAIProviderPreset: String, CaseIterable, Sendable {
             return .strike
         case .custom:
             base = "custom"
-            config = LuskoAIProviderConfig(id: base, kind: .openAICompatible, displayName: "Custom server", baseURL: "http://localhost:8080/v1")
+            // Any server that speaks the OpenAI format, on this Mac or hosted (PLAN-CENTRAL-AI-MODELS §3.3). It starts at Ollama's usual
+            // address, the most common one; the person changes it in place. A key is optional while the address is this Mac or a private network.
+            config = LuskoAIProviderConfig(id: base, kind: .openAICompatible, displayName: "OpenAI-compatible server", baseURL: "http://localhost:11434/v1")
         }
         var id = base, n = 2
         while takenIDs.contains(id) { id = "\(base)\(n)"; n += 1 }

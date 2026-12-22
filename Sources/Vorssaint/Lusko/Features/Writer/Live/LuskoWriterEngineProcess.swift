@@ -177,7 +177,7 @@ final class LuskoWriterEngineProcess: LuskoWriterCompleting {
 
     /// One chat-completions call with a ready-made body: the path Strike's own jobs take (`complete`) and the one the Clipboard Organizer's AI takes
     /// (`LuskoWriterStrikeBridge`, which starts the engine and waits first). Same lifecycle use, same breaker, same fail-open when the engine is not ready.
-    func chat(body: Data, timeout: TimeInterval) -> LuskoWriterCompletionResult {
+    func chat(body: Data, timeout: TimeInterval, onCutOff: () -> Void = {}) -> LuskoWriterCompletionResult {
         let ready = lock.withLock { () -> Bool in
             if lifecycle.canServe { lifecycle.used(now: now()); return true }
             return false
@@ -204,6 +204,7 @@ final class LuskoWriterEngineProcess: LuskoWriterCompleting {
         case .response(let response):
             if response.status == 200, let content = LuskoWriterEngineWire.content(fromChat: response.body) {
                 lock.withLock { lastJobMs = Int(((now() - jobStart) * 1000).rounded()) }
+                if LuskoWriterEngineWire.cutOff(fromChat: response.body) { onCutOff() }
                 result = .text(content)
                 outcome = .success
             } else {

@@ -45,6 +45,7 @@ protocol LuskoPlayerExtracting: Sendable {
 /// The real yt-dlp, run through the Downloader's process runner.
 struct LuskoPlayerYTDLPClient: LuskoPlayerExtracting {
     let executable: String
+    var bundlePath: String = Bundle.main.bundlePath
     var environment: [String: String] = LuskoDLProcessRunner.minimalEnvironment()
     var metadataTimeout: TimeInterval = 60
     var playlistTimeout: TimeInterval = 120
@@ -94,7 +95,9 @@ struct LuskoPlayerYTDLPClient: LuskoPlayerExtracting {
 
     private func run(_ arguments: [String], timeout: TimeInterval) async throws -> Data {
         guard FileManager.default.isExecutableFile(atPath: executable) else { throw LuskoPlayerFailure.engineMissing }
-        let result = await LuskoDLProcessRunner.run(executable: executable, arguments: arguments,
+        let result = await LuskoDLProcessRunner.run(executable: executable,
+                                                    arguments: LuskoDLHelpers.jsRuntimeArguments(bundlePath: bundlePath)
+                                                        + arguments,
                                                     environment: environment, captureStdout: true, timeout: timeout)
         if result.cancelled { throw LuskoPlayerFailure.cancelled }
         if result.timedOut { throw LuskoPlayerFailure.timedOut }

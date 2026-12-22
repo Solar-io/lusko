@@ -23,7 +23,7 @@ struct FilerPreviewView: View {
                     VStack(spacing: 0) {
                         FilerPreviewMiddle(preview: preview)
                         FilerPreviewFoot(preview: preview)
-                        FilerStatusLine(service: service, override: preview.isRunning ? "Preview is running. Nothing moves." : nil)
+                        FilerStatusLine(service: service, override: preview.isRunning ? LuskoToolWords.text("Preview is running. Nothing moves.") : nil)
                     }
                     .frame(maxWidth: .infinity)
                     if !overlay {
@@ -64,7 +64,7 @@ struct FilerPreviewView: View {
                 .accessibilityIdentifier(FilerIdentifiers.subtitle)
             Spacer(minLength: 8)
             if !preview.folders.isEmpty {
-                FilerMenuChip(text: preview.folder.map { FilerFolderPolicy.displayName(for: $0.path) } ?? "Choose a folder", identifier: FilerIdentifiers.previewFolder, label: "Folder") {
+                FilerMenuChip(text: preview.folder.map { FilerFolderPolicy.displayName(for: $0.path) } ?? LuskoToolWords.text("Choose a folder"), identifier: FilerIdentifiers.previewFolder, label: LuskoToolWords.text("Folder")) {
                     ForEach(preview.folders) { folder in
                         Button(FilerFolderPolicy.displayName(for: folder.path)) { preview.open(folderID: folder.id, ask: false) }
                     }
@@ -75,7 +75,7 @@ struct FilerPreviewView: View {
             if preview.folderID != nil, !preview.listed.isEmpty {
                 FilerSegmented(items: [.init(value: FilerRunScope.sample, label: FilerPreviewLook.sampleLabel(preview.sampleSize), enabled: !preview.isRunning, identifier: FilerIdentifiers.previewScope(FilerRunScope.sample.rawValue)),
                                        .init(value: FilerRunScope.all, label: FilerPreviewLook.allLabel(preview.listed.count), enabled: !preview.isRunning, identifier: FilerIdentifiers.previewScope(FilerRunScope.all.rawValue))],
-                               selected: preview.scope, label: "How much of the folder", pad: 9) { preview.scope = $0 }
+                               selected: preview.scope, label: LuskoToolWords.text("How much of the folder"), pad: 9) { preview.scope = $0 }
             }
             if preview.runs.count > 1 { runsMenu }
             if overlay {
@@ -88,12 +88,12 @@ struct FilerPreviewView: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("Show or hide the tree and notes")
-                .accessibilityLabel("Show or hide the tree and notes")
+                .help(LuskoToolWords.text("Show or hide the tree and notes"))
+                .accessibilityLabel(LuskoToolWords.text("Show or hide the tree and notes"))
                 .accessibilityIdentifier(FilerIdentifiers.previewPane)
             }
             if preview.isRunning {
-                Button("Stop") { preview.stop() }
+                Button(LuskoToolWords.text("Stop")) { preview.stop() }
                     .buttonStyle(FilerPillButtonStyle())
                     .keyboardShortcut(".", modifiers: .command)
                     .accessibilityIdentifier(FilerIdentifiers.previewStop)
@@ -102,7 +102,7 @@ struct FilerPreviewView: View {
                 Button(runWords) { preview.runPressed() }
                     .buttonStyle(FilerPillButtonStyle(prominent: preview.stopped == nil))
                     .keyboardShortcut("r", modifiers: .command)
-                    .help("Reads what it must and plans the result. Nothing moves.")
+                    .help(LuskoToolWords.text("Reads what it must and plans the result. Nothing moves."))
                     .accessibilityIdentifier(FilerIdentifiers.previewRun)
             }
         }
@@ -112,8 +112,8 @@ struct FilerPreviewView: View {
     }
 
     private var runWords: String {
-        if case .workbench = preview.source { return "Back to Workbench" }
-        return preview.run == nil ? "Run" : "Run Again"
+        if case .workbench = preview.source { return LuskoToolWords.text("Back to Workbench") }
+        return preview.run == nil ? LuskoToolWords.text("Run") : LuskoToolWords.text("Run Again")
     }
 
     private var runsMenu: some View {
@@ -122,13 +122,13 @@ struct FilerPreviewView: View {
                 Button(FilerBenchWords.runLine(run)) { preview.show(run.id) }
             }
         } label: {
-            Text(preview.run.map { "Run \($0.id)" } ?? "Runs").font(.system(size: 13, weight: .medium)).lineLimit(1)
+            Text(preview.run.map { String(format: LuskoToolWords.text("Run %@"), "\($0.id)") } ?? LuskoToolWords.text("Runs")).font(.system(size: 13, weight: .medium)).lineLimit(1)
         }
         .menuStyle(.button)
         .buttonStyle(FilerPillButtonStyle())
         .fixedSize()
         .disabled(preview.isRunning)
-        .accessibilityLabel("Kept runs")
+        .accessibilityLabel(LuskoToolWords.text("Kept runs"))
         .accessibilityIdentifier(FilerIdentifiers.previewRuns)
     }
 
@@ -143,7 +143,7 @@ struct FilerPreviewView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(FilerIdentifiers.previewStale)
             Spacer(minLength: 8)
-            Button(bench ? "Back to Workbench" : "Run Again") { preview.runPressed() }
+            Button(bench ? LuskoToolWords.text("Back to Workbench") : LuskoToolWords.text("Run Again")) { preview.runPressed() }
                 .buttonStyle(FilerPillButtonStyle(small: true))
                 .accessibilityIdentifier(FilerIdentifiers.previewStaleRun)
         }
@@ -189,7 +189,7 @@ private struct FilerPreviewMiddle: View {
     private var emptyWords: String {
         if let problem = preview.problem { return problem }
         if preview.source == .nothing { return FilerPreviewLook.empty }
-        return "Press Run to read a sample and plan where each file would go."
+        return LuskoToolWords.text("Press Run to read a sample and plan where each file would go.")
     }
 
     private var finished: Bool { !preview.isRunning && preview.run?.state == "done" }
@@ -220,18 +220,18 @@ private struct FilerPreviewMiddle: View {
     }
 
     private var folderWords: String {
-        guard let folder = preview.filter.folder else { return "All folders" }
-        return folder.isEmpty ? "Top of the output" : folder
+        guard let folder = preview.filter.folder else { return LuskoToolWords.text("All folders") }
+        return folder.isEmpty ? LuskoToolWords.text("Top of the output") : folder
     }
 
     private var filterBar: some View {
         let shown = preview.shownRows.filter(\.isPlaced)
         let allTicked = !shown.isEmpty && shown.allSatisfy(\.ticked)
         return HStack(spacing: 8) {
-            FilerCheckbox(on: allTicked, label: "Tick every file shown", identifier: FilerIdentifiers.previewTickAll) { preview.setAllShown(on: !allTicked) }
+            FilerCheckbox(on: allTicked, label: LuskoToolWords.text("Tick every file shown"), identifier: FilerIdentifiers.previewTickAll) { preview.setAllShown(on: !allTicked) }
                 .padding(.leading, 2)
-            FilerMenuChip(text: folderWords, identifier: FilerIdentifiers.previewFilterFolder, label: "Show one folder") {
-                Button("All Folders") { preview.filter.folder = nil }
+            FilerMenuChip(text: folderWords, identifier: FilerIdentifiers.previewFilterFolder, label: LuskoToolWords.text("Show one folder")) {
+                Button(LuskoToolWords.text("All Folders")) { preview.filter.folder = nil }
                 Divider()
                 ForEach(FilerPreviewFilter.folders(preview.rows), id: \.folder) { item in
                     Button("\(item.folder.isEmpty ? "Top of the output" : item.folder) (\(item.files))") { preview.filter.folder = item.folder }
@@ -240,7 +240,7 @@ private struct FilerPreviewMiddle: View {
             .frame(maxWidth: 170)
             FilerSegmented(items: FilerPreviewFilter.choices(preview.rows).map {
                 .init(value: $0.id, label: $0.id == FilerPreviewFilter.everything ? $0.label : "\($0.label) \($0.count)", identifier: FilerIdentifiers.previewFilter($0.id))
-            }, selected: preview.filter.action, label: "Which files", pad: 8) { preview.filter.action = $0 }
+            }, selected: preview.filter.action, label: LuskoToolWords.text("Which files"), pad: 8) { preview.filter.action = $0 }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14)
@@ -255,9 +255,9 @@ private struct FilerPreviewProgress: View {
     private var line: String {
         switch preview.phase {
         case .idle: return ""
-        case .listing: return "Listing the files"
-        case .reading(let done, let total): return "Reading \(done.formatted()) of \(FilerBenchLook.plural(total, "file"))"
-        case .organizing: return "Organizing \(FilerBenchLook.plural(preview.rows.count, "file"))"
+        case .listing: return LuskoToolWords.text("Listing the files")
+        case .reading(let done, let total): return String(format: LuskoToolWords.text("Reading %@ of %@"), "\(done.formatted())", "\(FilerBenchLook.plural(total, "file"))")
+        case .organizing: return String(format: LuskoToolWords.text("Organizing %@"), "\(FilerBenchLook.plural(preview.rows.count, "file"))")
         }
     }
 
@@ -302,7 +302,7 @@ private struct FilerPreviewList: View {
     var body: some View {
         let rows = preview.shownRows
         if rows.isEmpty {
-            Text("No file matches. Show all folders to see the rest.")
+            Text(LuskoToolWords.text("No file matches. Show all folders to see the rest."))
                 .font(.system(size: 13))
                 .foregroundStyle(FilerTheme.t2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -341,11 +341,11 @@ private struct FilerPreviewRow: View, Equatable {
 
     static func == (a: FilerPreviewRow, b: FilerPreviewRow) -> Bool { a.row == b.row && a.inputWidth == b.inputWidth && a.open == b.open && a.running == b.running }
 
-    private var fromWords: String { row.fromFolder.isEmpty ? "Top of the folder" : row.fromFolder }
+    private var fromWords: String { row.fromFolder.isEmpty ? LuskoToolWords.text("Top of the folder") : row.fromFolder }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            FilerCheckbox(on: row.ticked && row.isPlaced && !row.moved, label: "Include \(row.name)", identifier: FilerIdentifiers.previewRowBox(row.id), action: tick)
+            FilerCheckbox(on: row.ticked && row.isPlaced && !row.moved, label: String(format: LuskoToolWords.text("Include %@"), "\(row.name)"), identifier: FilerIdentifiers.previewRowBox(row.id), action: tick)
                 .disabled(!row.isPlaced || row.moved)
                 .opacity(row.isPlaced && !row.moved ? 1 : 0.35)
                 .padding(.top, 2)
@@ -374,7 +374,7 @@ private struct FilerPreviewRow: View, Equatable {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibleWords)
-            .accessibilityValue(open ? "Open" : "Closed")
+            .accessibilityValue(open ? LuskoToolWords.sense("Open", "state") : LuskoToolWords.text("Closed"))
             .accessibilityIdentifier(FilerIdentifiers.previewRow(row.id))
         }
         .padding(.horizontal, 8)
@@ -384,8 +384,8 @@ private struct FilerPreviewRow: View, Equatable {
     }
 
     private var accessibleWords: String {
-        if row.isPlaced { return "\(row.name) goes to \(row.folder.isEmpty ? "the top" : row.folder) as \(row.newName). \(row.why)" }
-        return row.planned ? "\(row.name) waits. \(row.waitWords)" : "\(row.name). \(row.readWords)"
+        if row.isPlaced { return String(format: LuskoToolWords.text("%@ goes to %@ as %@. %@"), "\(row.name)", row.folder.isEmpty ? LuskoToolWords.text("the top") : row.folder, "\(row.newName)", "\(row.why)") }
+        return row.planned ? String(format: LuskoToolWords.text("%@ waits. %@"), "\(row.name)", "\(row.waitWords)") : "\(row.name). \(row.readWords)"
     }
 
     private var hasTags: Bool { row.waits || row.handEdited || row.moved || (row.isPlaced && row.newFolder) || !row.extras.isEmpty }
@@ -394,22 +394,22 @@ private struct FilerPreviewRow: View, Equatable {
         if row.isPlaced {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.newName).font(.system(size: 12.5, weight: .medium)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.middle)
-                Text(row.folder.isEmpty ? "Top of the output" : row.folder).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).lineLimit(1).truncationMode(.head)
+                Text(row.folder.isEmpty ? LuskoToolWords.text("Top of the output") : row.folder).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).lineLimit(1).truncationMode(.head)
             }
         } else if row.planned {
             Text(row.waitWords).font(.system(size: 12)).foregroundStyle(FilerTheme.warn).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         } else {
-            Text(row.read == .queued && !running ? "Not read" : row.readWords).font(.system(size: 12)).foregroundStyle(running ? FilerTheme.t3 : FilerTheme.t2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Text(row.read == .queued && !running ? LuskoToolWords.text("Not read") : row.readWords).font(.system(size: 12)).foregroundStyle(running ? FilerTheme.t3 : FilerTheme.t2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var tags: some View {
         HStack(spacing: 4) {
-            if row.waits { FilerStatusTag(text: "WAITS", tone: .warn) }
-            if row.moved { FilerStatusTag(text: "APPLIED") }
-            if row.isPlaced, row.newFolder { FilerStatusTag(text: "NEW FOLDER") }
-            if row.handEdited { FilerStatusTag(text: "EDITED", tone: .accent) }
-            ForEach(row.extras, id: \.kind) { extra in FilerStatusTag(text: extra.tag, tone: .accent).help(extra.line) }
+            if row.waits { FilerStatusTag(text: LuskoToolWords.text("WAITS"), tone: .warn) }
+            if row.moved { FilerStatusTag(text: LuskoToolWords.text("APPLIED")) }
+            if row.isPlaced, row.newFolder { FilerStatusTag(text: LuskoToolWords.text("NEW FOLDER")) }
+            if row.handEdited { FilerStatusTag(text: LuskoToolWords.text("EDITED"), tone: .accent) }
+            ForEach(row.extras, id: \.kind) { extra in FilerStatusTag(text: LuskoToolWords.text(extra.tag), tone: .accent).help(extra.line) }
         }
     }
 }
@@ -427,18 +427,18 @@ private struct FilerPreviewDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !row.summary.isEmpty { fact("Filer read", row.summary) }
-            if !row.why.isEmpty { fact("Why", row.why) }
-            if !row.date.isEmpty { fact("Best date", row.date) }
+            if !row.summary.isEmpty { fact(LuskoToolWords.text("Filer read"), row.summary) }
+            if !row.why.isEmpty { fact(LuskoToolWords.text("Why"), row.why) }
+            if !row.date.isEmpty { fact(LuskoToolWords.text("Best date"), row.date) }
             ForEach(row.extras, id: \.kind) { extra in fact(String(extra.tag.prefix(1)) + extra.tag.dropFirst().lowercased(), extra.line) }
             if !preview.isRunning, preview.run?.state == "done" {
                 VStack(alignment: .leading, spacing: 6) {
-                    field("Name", text: $name, identifier: FilerIdentifiers.previewEditName(row.id))
-                    field("Folder", text: $folder, identifier: FilerIdentifiers.previewEditFolder(row.id))
+                    field(LuskoToolWords.text("Name"), text: $name, identifier: FilerIdentifiers.previewEditName(row.id))
+                    field(LuskoToolWords.text("Folder"), text: $folder, identifier: FilerIdentifiers.previewEditFolder(row.id))
                     if preview.placeChoices.count > 1 {
                         HStack(spacing: 8) {
-                            label("Place")
-                            FilerMenuChip(text: preview.placeChoices.first { $0.key == place }?.label ?? place, identifier: FilerIdentifiers.previewEditPlace(row.id), label: "Place") {
+                            label(LuskoToolWords.text("Place"))
+                            FilerMenuChip(text: preview.placeChoices.first { $0.key == place }?.label ?? place, identifier: FilerIdentifiers.previewEditPlace(row.id), label: LuskoToolWords.text("Place")) {
                                 ForEach(preview.placeChoices, id: \.key) { choice in
                                     Button(choice.label) { place = choice.key }
                                 }
@@ -449,7 +449,7 @@ private struct FilerPreviewDetail: View {
                     HStack(spacing: 8) {
                         if let problem = preview.editProblems[row.id] { FilerInlineNotice(text: problem, identifier: FilerIdentifiers.previewEditProblem(row.id)) }
                         Spacer(minLength: 0)
-                        Button("Save Change") { preview.edit(row.id, place: place, folder: folder, name: name) }
+                        Button(LuskoToolWords.text("Save Change")) { preview.edit(row.id, place: place, folder: folder, name: name) }
                             .buttonStyle(FilerPillButtonStyle(small: true))
                             .disabled(!changed)
                             .accessibilityIdentifier(FilerIdentifiers.previewEditSave(row.id))
@@ -522,7 +522,7 @@ private struct FilerPreviewFoot: View {
                         .buttonStyle(FilerPillButtonStyle())
                         .accessibilityIdentifier(FilerIdentifiers.previewAll)
                 }
-                Button(preview.applying ? "Applying…" : FilerPreviewLook.apply(preview.tickedCount)) { preview.applyPressed() }
+                Button(preview.applying ? LuskoToolWords.text("Applying…") : FilerPreviewLook.apply(preview.tickedCount)) { preview.applyPressed() }
                     .buttonStyle(FilerPillButtonStyle(prominent: true))
                     .disabled(!preview.canApply)
                     .help(preview.stale ? FilerPreviewLook.applyStale : FilerPreviewLook.applyNote)
@@ -541,14 +541,14 @@ private struct FilerPreviewSide: View {
     @ObservedObject var preview: FilerPreviewModel
 
     private func words(_ side: FilerPreviewModel.Side) -> String {
-        if side == .tree { return "Tree" }
-        return preview.attentionCount > 0 ? "Notes (\(preview.attentionCount))" : "Notes"
+        if side == .tree { return LuskoToolWords.text("Tree") }
+        return preview.attentionCount > 0 ? String(format: LuskoToolWords.text("Notes (%@)"), "\(preview.attentionCount)") : LuskoToolWords.text("Notes")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                FilerSegmented(items: FilerPreviewModel.Side.allCases.map { .init(value: $0, label: words($0), identifier: FilerIdentifiers.previewSide($0.rawValue)) }, selected: preview.side, label: "Tree or notes", pad: 11) { preview.side = $0 }
+                FilerSegmented(items: FilerPreviewModel.Side.allCases.map { .init(value: $0, label: words($0), identifier: FilerIdentifiers.previewSide($0.rawValue)) }, selected: preview.side, label: LuskoToolWords.text("Tree or notes"), pad: 11) { preview.side = $0 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
@@ -557,7 +557,7 @@ private struct FilerPreviewSide: View {
             Rectangle().fill(FilerTheme.hair).frame(height: 1)
             Group {
                 if preview.run?.state != "done" {
-                    Text(preview.isRunning ? "The plan appears here when the run ends." : "No plan yet.")
+                    Text(preview.isRunning ? LuskoToolWords.text("The plan appears here when the run ends.") : LuskoToolWords.text("No plan yet."))
                         .font(.system(size: 12.5))
                         .foregroundStyle(FilerTheme.t2)
                         .multilineTextAlignment(.center)
@@ -573,7 +573,7 @@ private struct FilerPreviewSide: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tree and notes")
+        .accessibilityLabel(LuskoToolWords.text("Tree and notes"))
         .accessibilityIdentifier(FilerIdentifiers.previewPane + ".content")
     }
 }
@@ -585,8 +585,8 @@ private struct FilerPreviewConfirm: View {
     @ObservedObject var preview: FilerPreviewModel
 
     private var title: String {
-        if let id = preview.continuing { return "Continue run \(id)?" }
-        return preview.scope == .sample ? "Run this sample?" : "Run every file?"
+        if let id = preview.continuing { return String(format: LuskoToolWords.text("Continue run %@?"), "\(id)") }
+        return preview.scope == .sample ? LuskoToolWords.text("Run this sample?") : LuskoToolWords.text("Run every file?")
     }
 
     var body: some View {
@@ -594,18 +594,18 @@ private struct FilerPreviewConfirm: View {
             Text(title).font(.system(size: 15, weight: .semibold))
             Text(preview.estimate.line).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(FilerIdentifiers.previewEstimate)
             VStack(alignment: .leading, spacing: 5) {
-                line("Provider: \(preview.confirmProvider).")
+                line(String(format: LuskoToolWords.text("Provider: %@."), "\(preview.confirmProvider)"))
                 line(preview.confirmPictures)
                 line(preview.confirmWeb)
-                line("Nothing moves. You see every file's new place here first.")
+                line(LuskoToolWords.text("Nothing moves. You see every file's new place here first."))
             }
             HStack {
                 Spacer()
-                Button("Cancel") { preview.confirming = false }
+                Button(LuskoToolWords.text("Cancel")) { preview.confirming = false }
                     .buttonStyle(FilerPillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier(FilerIdentifiers.previewConfirmCancel)
-                Button(preview.continuing == nil ? "Run" : "Continue") { preview.confirmRun() }
+                Button(preview.continuing == nil ? LuskoToolWords.text("Run") : LuskoToolWords.text("Continue")) { preview.confirmRun() }
                     .buttonStyle(FilerPillButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier(FilerIdentifiers.previewConfirmRun)

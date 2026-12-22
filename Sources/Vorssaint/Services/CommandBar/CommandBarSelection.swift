@@ -23,15 +23,16 @@ enum CommandBarSelectionReader {
     /// (the field's own text is not a selection). `typesOver` is false for a
     /// web page read through a text marker range: typed letters reach the
     /// page, not the selection.
-    static func readSelection() -> (text: String, exact: String, typesOver: Bool) {
-        guard AXIsProcessTrusted() else { return ("", "", false) }
+    /// `processID` and `bundleID` name the app the text came from, so an Ask AI row can check it and Replace can find it again.
+    static func readSelection() -> (text: String, exact: String, typesOver: Bool, processID: pid_t, bundleID: String) {
+        guard AXIsProcessTrusted() else { return ("", "", false, 0, "") }
         guard let front = NSWorkspace.shared.frontmostApplication,
               front.bundleIdentifier != Bundle.main.bundleIdentifier,
               let selection = SelectedTextReader.read(processID: front.processIdentifier)
-        else { return ("", "", false) }
+        else { return ("", "", false, 0, "") }
         let trimmed = selection.text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.count <= maximumLength
-            ? (trimmed, selection.text, !selection.fromTextMarkers)
-            : ("", "", false)
+            ? (trimmed, selection.text, !selection.fromTextMarkers, front.processIdentifier, front.bundleIdentifier ?? "")
+            : ("", "", false, 0, "")
     }
 }

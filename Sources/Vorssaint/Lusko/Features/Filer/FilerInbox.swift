@@ -17,23 +17,23 @@ enum FilerInboxMode: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .folder: return "By folder"
-        case .certainty: return "By how sure"
-        case .all: return "All files"
+        case .folder: return LuskoToolWords.text("By folder")
+        case .certainty: return LuskoToolWords.text("By how sure")
+        case .all: return LuskoToolWords.text("All files")
         }
     }
 }
 
 /// Copy that is the same on every screen.
 enum FilerInboxCopy {
-    static let disabledNote = "Filer only proposes for now. Approve and Skip turn on in the next update, and nothing moves until you approve."
-    static let enabledNote = "Nothing moves until you approve it. Approved files go to exactly the folder shown, nothing is replaced, and History can undo it."
-    static let keepsName = "Keeps its name"
-    static let empty = "Inbox is clear"
-    static let emptyDetail = "New files land here once Filer has read them."
-    static let lookNote = "Filer has a guess but won’t act on it alone"
-    static let archiveNote = "No rule fits. From Ask me folders, so these wait for you"
-    static func trashNote(days: Int) -> String { "No rule fits and untouched for \(days) days. Nothing moves until you approve" }
+    static var disabledNote: String { LuskoToolWords.text("Filer only proposes for now. Approve and Skip turn on in the next update, and nothing moves until you approve.") }
+    static var enabledNote: String { LuskoToolWords.text("Nothing moves until you approve it. Approved files go to exactly the folder shown, nothing is replaced, and History can undo it.") }
+    static var keepsName: String { LuskoToolWords.text("Keeps its name") }
+    static var empty: String { LuskoToolWords.text("Inbox is clear") }
+    static var emptyDetail: String { LuskoToolWords.text("New files land here once Filer has read them.") }
+    static var lookNote: String { LuskoToolWords.text("Filer has a guess but won’t act on it alone") }
+    static var archiveNote: String { LuskoToolWords.text("No rule fits. From Ask me folders, so these wait for you") }
+    static func trashNote(days: Int) -> String { String(format: LuskoToolWords.text("No rule fits and untouched for %@ days. Nothing moves until you approve"), "\(days)") }
 }
 
 struct FilerInboxRow: Identifiable, Equatable, Sendable {
@@ -115,11 +115,11 @@ struct FilerInboxSection: Identifiable, Equatable, Sendable {
 enum FilerInboxLayout {
     static let showMoreStep = 40
 
-    static func plural(_ n: Int) -> String { "\(n.formatted()) file\(n == 1 ? "" : "s")" }
+    static func plural(_ n: Int) -> String { FilerBenchLook.plural(n, "file") }
 
     /// "/Users/tester/Documents/Finance" as "Documents/Finance". Anything outside the home folder keeps its whole path.
     static func displayPath(_ path: String, home: String) -> String {
-        if path == home { return "Home" }
+        if path == home { return LuskoToolWords.text("Home") }
         if path.hasPrefix(home + "/") { return String(path.dropFirst(home.count + 1)) }
         return path
     }
@@ -142,10 +142,10 @@ enum FilerInboxLayout {
         }
         switch mode {
         case .all:
-            for row in rows { add(Definition(id: "all", prefix: "", leaf: "All files", isFolder: false, note: nil, peek: 40, canApprove: true, openByDefault: true), row) }
+            for row in rows { add(Definition(id: "all", prefix: "", leaf: LuskoToolWords.text("All files"), isFolder: false, note: nil, peek: 40, canApprove: true, openByDefault: true), row) }
         case .certainty:
-            let order: [(FilerCertainty, String, Bool, Bool)] = [(.unsure, "Unsure", false, true), (.none, "No rule fits", true, true),
-                                                                (.unread, "Not read", false, true), (.proposed, "Proposed", true, true), (.fair, "Fairly sure", true, true), (.sure, "Sure", true, false)]
+            let order: [(FilerCertainty, String, Bool, Bool)] = [(.unsure, LuskoToolWords.text("Unsure"), false, true), (.none, LuskoToolWords.text("No rule fits"), true, true),
+                                                                (.unread, LuskoToolWords.text("Not read"), false, true), (.proposed, LuskoToolWords.text("Proposed"), true, true), (.fair, LuskoToolWords.text("Fairly sure"), true, true), (.sure, LuskoToolWords.text("Sure"), true, false)]
             for row in rows {
                 guard let entry = order.first(where: { $0.0 == row.certainty }) else { continue }
                 add(Definition(id: "c-\(entry.0.rawValue)", prefix: "", leaf: entry.1, isFolder: false, note: nil, peek: 4, canApprove: entry.2, openByDefault: entry.3), row)
@@ -155,17 +155,17 @@ enum FilerInboxLayout {
             for row in rows {
                 switch row.bucket {
                 case .look, .notRead:
-                    add(Definition(id: "look", prefix: "", leaf: "Needs a look", isFolder: false, note: FilerInboxCopy.lookNote, peek: 2, canApprove: false, openByDefault: true), row)
+                    add(Definition(id: "look", prefix: "", leaf: LuskoToolWords.text("Needs a look"), isFolder: false, note: FilerInboxCopy.lookNote, peek: 2, canApprove: false, openByDefault: true), row)
                 case .trash:
-                    add(Definition(id: "trash", prefix: "", leaf: "Ready for Trash", isFolder: false, note: FilerInboxCopy.trashNote(days: trashDays), peek: 2, canApprove: false, openByDefault: true), row)
+                    add(Definition(id: "trash", prefix: "", leaf: LuskoToolWords.text("Ready for Trash"), isFolder: false, note: FilerInboxCopy.trashNote(days: trashDays), peek: 2, canApprove: false, openByDefault: true), row)
                 case .archive:
-                    let shown = displayPath(destinations[row.id] ?? "Archive", home: home)
+                    let shown = displayPath(destinations[row.id] ?? LuskoToolWords.text("Archive"), home: home)
                     let parts = split(shown)
                     add(Definition(id: "archive:\(shown)", prefix: parts.prefix, leaf: parts.leaf, isFolder: true, note: FilerInboxCopy.archiveNote, peek: 3, canApprove: true, openByDefault: true), row)
                 case .file:
                     let shown = displayPath(destinations[row.id] ?? "", home: home)
                     let parts = split(shown)
-                    add(Definition(id: "dest:\(shown)", prefix: parts.prefix, leaf: parts.leaf.isEmpty ? "Here" : parts.leaf, isFolder: true, note: nil, peek: 4, canApprove: true,
+                    add(Definition(id: "dest:\(shown)", prefix: parts.prefix, leaf: parts.leaf.isEmpty ? LuskoToolWords.text("Here") : parts.leaf, isFolder: true, note: nil, peek: 4, canApprove: true,
                                    openByDefault: true), row)
                 }
             }
@@ -179,13 +179,13 @@ enum FilerInboxLayout {
             let open = openOverride[definition.id] ?? definition.openByDefault
             let limit = limits[definition.id] ?? definition.peek
             let more = members.count - limit
-            let summary = definition.note ?? ([sure > 0 ? "\(sure.formatted()) Sure" : "", fair > 0 ? "\(fair.formatted()) Fairly sure" : ""].filter { !$0.isEmpty }.joined(separator: ", ").nonEmpty ?? "Review and approve")
+            let summary = definition.note ?? ([sure > 0 ? String(format: LuskoToolWords.text("%@ Sure"), sure.formatted()) : "", fair > 0 ? String(format: LuskoToolWords.text("%@ Fairly sure"), "\(fair.formatted())") : ""].filter { !$0.isEmpty }.joined(separator: ", ").nonEmpty ?? LuskoToolWords.text("Review and approve"))
             // Group Approve counts only what can be approved in bulk: a Needs a look or Trash row inside "All files" is not in it.
             let eligible = members.filter(\.canCheck).map(\.id)
             return FilerInboxSection(id: definition.id, prefix: definition.prefix, leaf: definition.leaf, isFolder: definition.isFolder, count: members.count,
-                                     countLabel: plural(members.count), summary: summary, canApprove: definition.canApprove && !eligible.isEmpty, approveLabel: "Approve \(eligible.count.formatted())", isOpen: open,
+                                     countLabel: plural(members.count), summary: summary, canApprove: definition.canApprove && !eligible.isEmpty, approveLabel: String(format: LuskoToolWords.text("Approve %@"), "\(eligible.count.formatted())"), isOpen: open,
                                      rowIDs: members.map(\.id), visible: open ? Array(members.prefix(max(0, limit))) : [],
-                                     moreLabel: open && more > 0 ? "Show \(min(more, showMoreStep)) more" : nil, sureCount: sure, fairCount: fair, eligibleIDs: eligible,
+                                     moreLabel: open && more > 0 ? String(format: LuskoToolWords.text("Show %@ more"), "\(min(more, showMoreStep))") : nil, sureCount: sure, fairCount: fair, eligibleIDs: eligible,
                                      destinationIsNew: definition.isFolder && !members.isEmpty && members.allSatisfy(\.destinationIsNew))
         }
     }
@@ -202,14 +202,14 @@ enum FilerInboxRows {
         let dest = p.destDir.map { FilerInboxLayout.displayPath($0, home: home) }
         let destination: String
         switch p.bucket {
-        case .trash: destination = "Trash"
+        case .trash: destination = LuskoToolWords.text("Trash")
         case .look, .file, .archive: destination = dest ?? ""
         case .notRead: destination = ""
         }
         let row = FilerInboxRow(id: p.id, fileID: p.fileID, file: p.fileName, ext: p.ext.uppercased(), description: p.description,
                                 newName: p.newName, nameLabel: keeps ? FilerInboxCopy.keepsName : (p.newName ?? ""), keepsName: keeps,
                                 destination: destination, destinationIsNew: p.newFolder, rule: p.ruleText ?? "", certainty: p.certainty, word: p.certainty.word, bucket: p.bucket,
-                                why: p.why, problem: p.problem, from: p.folderID.flatMap { folderNames[$0] } ?? (p.origin == "dropped" ? "Dropped on Filer" : "Library"),
+                                why: p.why, problem: p.problem, from: p.folderID.flatMap { folderNames[$0] } ?? (p.origin == "dropped" ? LuskoToolWords.text("Dropped on Filer") : LuskoToolWords.text("Library")),
                                 when: when(p.added, now: now), sizeText: ByteCountFormatter.string(fromByteCount: p.size, countStyle: .file),
                                 nameEdited: p.nameEdited, destEdited: p.destEdited, canCheck: p.bucket == .file || p.bucket == .archive,
                                 onlyName: p.readState == FilerReadState.nameOnly, path: p.path, destPlace: p.destPlace, destRel: p.destRel, destDir: p.destDir ?? "")
@@ -218,9 +218,9 @@ enum FilerInboxRows {
 
     static func when(_ added: Double, now: Date) -> String {
         let days = Int(max(0, now.timeIntervalSince1970 - added) / 86_400)
-        if days < 1 { return "today" }
-        if days == 1 { return "yesterday" }
-        return "\(days) days ago"
+        if days < 1 { return LuskoToolWords.text("today") }
+        if days == 1 { return LuskoToolWords.text("yesterday") }
+        return String(format: LuskoToolWords.text("%@ days ago"), "\(days)")
     }
 }
 
@@ -304,17 +304,17 @@ final class FilerInboxModel: ObservableObject {
     }
 
     /// "237 files, 7 need a look".
-    var subtitle: String { FilerInboxLayout.plural(total) + (needLook > 0 ? ", \(needLook.formatted()) need a look" : "") }
+    var subtitle: String { FilerInboxLayout.plural(total) + (needLook > 0 ? String(format: LuskoToolWords.text(", %@ need a look"), "\(needLook.formatted())") : "") }
     /// "Approve 207 Sure" (disabled in this slice).
-    var sureLabel: String { "Approve \(sureCount.formatted()) Sure" }
+    var sureLabel: String { String(format: LuskoToolWords.text("Approve %@ Sure"), "\(sureCount.formatted())") }
     var noSure: Bool { sureCount == 0 }
     var checkedCount: Int { checked.count }
-    var approveCheckedLabel: String { "Approve \(checked.count.formatted())" }
-    var skipCheckedLabel: String { "Skip \(checked.count.formatted())" }
+    var approveCheckedLabel: String { String(format: LuskoToolWords.text("Approve %@"), "\(checked.count.formatted())") }
+    var skipCheckedLabel: String { String(format: LuskoToolWords.text("Skip %@"), "\(checked.count.formatted())") }
     /// "12 selected", and when Select all took everything it could, what it left out: "230 selected, not the 7 that need a look".
     var selectionLabel: String {
-        let base = "\(checked.count.formatted()) selected"
-        return allChecked && needLook > 0 ? base + ", not the \(needLook.formatted()) that need a look" : base
+        let base = String(format: LuskoToolWords.text("%@ selected"), checked.count.formatted())
+        return allChecked && needLook > 0 ? base + String(format: LuskoToolWords.text(", not the %@ that need a look"), "\(needLook.formatted())") : base
     }
 
     /// Every row that can be ticked is ticked (the Select all box).
@@ -338,7 +338,7 @@ final class FilerInboxModel: ObservableObject {
     func row(id: Int64) -> FilerInboxRow? { allRows.first { $0.id == id } }
 
     /// "Approve Guess" for a row Filer is unsure about, "Approve" otherwise (still disabled).
-    func approveLabel(for row: FilerInboxRow) -> String { row.certainty == .unsure ? "Approve Guess" : "Approve" }
+    func approveLabel(for row: FilerInboxRow) -> String { row.certainty == .unsure ? LuskoToolWords.text("Approve Guess") : LuskoToolWords.text("Approve") }
 
     // MARK: view state
 
@@ -413,7 +413,7 @@ final class FilerInboxModel: ObservableObject {
 
     /// Every row Select all would tick.
     var approvableIDs: [Int64] { allRows.filter { canApprove($0) }.map(\.id) }
-    var approveAllLabel: String { "Approve All \(approvableIDs.count.formatted())" }
+    var approveAllLabel: String { String(format: LuskoToolWords.text("Approve All %@"), "\(approvableIDs.count.formatted())") }
 
     func toggleOpen(_ sectionID: String) {
         guard let section = sections.first(where: { $0.id == sectionID }) else { return }
@@ -440,10 +440,10 @@ final class FilerInboxModel: ObservableObject {
         var stored: String?
         if !name.isEmpty, name != row.file {
             // The check's words are about Filer's answer; here the person typed the name, so the reason is about what they typed.
-            if let why = FilerNameCheck.problem(forFileName: name, original: row.file) { notice = why.replacingOccurrences(of: "Filer suggested a name that", with: "That name"); return false }
+            if let why = FilerNameCheck.problem(forFileName: name, original: row.file) { notice = LuskoLocale.language == .de ? (FilerPathProblem.handWords(forReplyWords: why) ?? why) : why.replacingOccurrences(of: "Filer suggested a name that", with: "That name"); return false }
             stored = FilerNameCheck.normalised(name, original: row.file)
         }
-        do { try store.setName(proposalID: id, name: stored) } catch { notice = "That change could not be saved."; return false }
+        do { try store.setName(proposalID: id, name: stored) } catch { notice = LuskoToolWords.text("That change could not be saved."); return false }
         notice = nil
         reload()
         return true
@@ -457,10 +457,10 @@ final class FilerInboxModel: ObservableObject {
     @discardableResult
     func changeDestination(_ id: Int64, to path: String) -> Bool {
         guard allRows.contains(where: { $0.id == id }) else { return false }
-        if let why = FilerRuleEditing.folderProblem(path, home: home) { notice = "Filer can't use that folder: \(why)."; return false }
+        if let why = FilerRuleEditing.folderProblem(path, home: home) { notice = String(format: LuskoToolWords.text("Filer can't use that folder: %@."), "\(why)"); return false }
         let expanded = LuskoRulePaths.expand(path, home: home)
         let key = destinationList().first { $0.path == expanded }?.key
-        do { try store.setDestination(proposalID: id, key: key, dir: expanded, newFolder: !exists(expanded)) } catch { notice = "That change could not be saved."; return false }
+        do { try store.setDestination(proposalID: id, key: key, dir: expanded, newFolder: !exists(expanded)) } catch { notice = LuskoToolWords.text("That change could not be saved."); return false }
         notice = nil
         reload()
         return true

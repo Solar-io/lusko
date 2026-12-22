@@ -5,13 +5,14 @@
 # WP-I packaging step for Lusko's Downloader engine (docs/lusko/WPI-DOWNLOADER.md §4.1, §7).
 #
 #   lusko-downloader-helper.sh fetch
-#       Downloads the pinned yt-dlp (onedir release zip), ffmpeg and ffprobe named in
+#       Downloads the pinned yt-dlp (onedir release zip), ffmpeg, ffprobe and qjs named in
 #       Vendor/ytdlp/PIN, checks each archive's SHA-256 against the PIN, unpacks them into
 #       Vendor/ytdlp/build/ and writes Vendor/ytdlp/build/.complete. A checksum mismatch discards
 #       the archive and exits 3. Needs the network; build.sh never calls it.
 #   lusko-downloader-helper.sh stage-sign <bundle> [<developer-id>] [<legacy-identity>]
 #       Called by build.sh (sign_bundle). Copies the fetched tree into
-#       <bundle>/Contents/Resources/Downloader/yt-dlp/ and <bundle>/Contents/Helpers/{ffmpeg,ffprobe}, and the notices into
+#       <bundle>/Contents/Resources/Downloader/yt-dlp/ and <bundle>/Contents/Helpers/{ffmpeg,ffprobe,qjs}, builds the
+#       lusko-js sandbox (Tools/lusko-js) into Contents/Helpers, copies the notices into
 #       <bundle>/Contents/Resources/Licenses/downloader/, then signs it. If nothing was fetched it
 #       prints a warning and exits 0, so the app still builds and the Downloader reports
 #       "unavailable" (that absence is the signal, as for the rclone helper).
@@ -83,6 +84,7 @@ fetch() {
   fetch_archive "$(pin_value YTDLP_URL)"   "$(pin_value YTDLP_SHA256)"   "$work/yt-dlp.zip"
   fetch_archive "$(pin_value FFMPEG_URL)"  "$(pin_value FFMPEG_SHA256)"  "$work/ffmpeg.zip"
   fetch_archive "$(pin_value FFPROBE_URL)" "$(pin_value FFPROBE_SHA256)" "$work/ffprobe.zip"
+  fetch_archive "$(pin_value QJS_URL)"     "$(pin_value QJS_SHA256)"     "$work/qjs"   # a bare executable
 
   rm -rf "$OUT"
   mkdir -p "$OUT/yt-dlp" "$OUT/licenses"
@@ -92,8 +94,8 @@ fetch() {
   /usr/bin/ditto -x -k "$work/ffprobe.zip" "$work/fp"
   [ -f "$OUT/yt-dlp/yt-dlp_macos" ] && [ -f "$work/ff/ffmpeg" ] && [ -f "$work/fp/ffprobe" ] \
     || { echo "lusko-downloader-helper: an archive did not unpack to the expected files" >&2; rm -rf "$OUT"; exit 3; }
-  cp "$work/ff/ffmpeg" "$OUT/ffmpeg"; cp "$work/fp/ffprobe" "$OUT/ffprobe"
-  chmod 0755 "$OUT/yt-dlp/yt-dlp_macos" "$OUT/ffmpeg" "$OUT/ffprobe"
+  cp "$work/ff/ffmpeg" "$OUT/ffmpeg"; cp "$work/fp/ffprobe" "$OUT/ffprobe"; cp "$work/qjs" "$OUT/qjs"
+  chmod 0755 "$OUT/yt-dlp/yt-dlp_macos" "$OUT/ffmpeg" "$OUT/ffprobe" "$OUT/qjs"
 
   cp "$NOTICES"/*.txt "$OUT/licenses/"
   [ -f "$OUT/yt-dlp/_internal/THIRD_PARTY_LICENSES.txt" ] \
@@ -103,8 +105,9 @@ fetch() {
     echo "ytdlp=$(sha256_of "$OUT/yt-dlp/yt-dlp_macos")"
     echo "ffmpeg=$(sha256_of "$OUT/ffmpeg")"
     echo "ffprobe=$(sha256_of "$OUT/ffprobe")"
+    echo "qjs=$(sha256_of "$OUT/qjs")"
   } > "$OUT/.complete"
-  echo "  ✓ Downloader engine fetched: yt-dlp $(pin_value YTDLP_VERSION), ffmpeg $(pin_value FFMPEG_VERSION) ($OUT)"
+  echo "  ✓ Downloader engine fetched: yt-dlp $(pin_value YTDLP_VERSION), ffmpeg $(pin_value FFMPEG_VERSION), qjs $(pin_value QJS_VERSION) ($OUT)"
 }
 
 # --- stage + sign ------------------------------------------------------------------------------
@@ -121,7 +124,7 @@ resolve_source() {
     warn "the fetched engine is from a different PIN; skipping it. Re-run Tools/lusko-downloader-helper.sh fetch."
     return 1
   fi
-  for rec in "ytdlp=$OUT/yt-dlp/yt-dlp_macos" "ffmpeg=$OUT/ffmpeg" "ffprobe=$OUT/ffprobe"; do
+  for rec in "ytdlp=$OUT/yt-dlp/yt-dlp_macos" "ffmpeg=$OUT/ffmpeg" "ffprobe=$OUT/ffprobe" "qjs=$OUT/qjs"; do
     if [ ! -f "${rec#*=}" ] || ! grep -qx "${rec%%=*}=$(sha256_of "${rec#*=}")" "$OUT/.complete"; then
       echo "lusko-downloader-helper: ${rec#*=} does not match its recorded checksum — refusing" >&2
       exit 3
@@ -183,12 +186,16 @@ stage_sign() {
   id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$bundle/Contents/Info.plist" 2>/dev/null || echo cloud.noet.lusko)"
   y="$bundle/$YTDLP_REL"
 
-  rm -rf "$y" "$bundle/$HELPERS_REL/ffmpeg" "$bundle/$HELPERS_REL/ffprobe" "$bundle/$LICENSES_REL"
+  rm -rf "$y" "$bundle/$HELPERS_REL/ffmpeg" "$bundle/$HELPERS_REL/ffprobe" "$bundle/$HELPERS_REL/qjs" "$bundle/$HELPERS_REL/lusko-js" "$bundle/$LICENSES_REL"
   mkdir -p "$bundle/$HELPERS_REL" "$bundle/$LICENSES_REL" "$(dirname "$y")"
   /usr/bin/ditto "$OUT/yt-dlp" "$y"
   cp "$OUT/ffmpeg" "$bundle/$HELPERS_REL/ffmpeg"
   cp "$OUT/ffprobe" "$bundle/$HELPERS_REL/ffprobe"
-  chmod 0755 "$bundle/$HELPERS_REL/ffmpeg" "$bundle/$HELPERS_REL/ffprobe"
+  cp "$OUT/qjs" "$bundle/$HELPERS_REL/qjs"
+  # The only way qjs is run: a deny-by-default sandbox (docs/lusko/WPI-DOWNLOADER.md §14).
+  /usr/bin/xcrun clang -Wall -Werror -Os -target arm64-apple-macosx14.0 -o "$bundle/$HELPERS_REL/lusko-js" "$HERE/Tools/lusko-js/lusko-js.c" \
+    || { echo "lusko-downloader-helper: lusko-js did not compile" >&2; exit 1; }
+  chmod 0755 "$bundle/$HELPERS_REL/ffmpeg" "$bundle/$HELPERS_REL/ffprobe" "$bundle/$HELPERS_REL/qjs"
   cp "$OUT/licenses/"* "$bundle/$LICENSES_REL/"
   # Lusko's yt-dlp plugins (plain Python, sealed by the app signature): LuskoDLHelpers.pluginArguments.
   rm -rf "$bundle/Contents/Resources/Downloader/plugins"
@@ -202,12 +209,16 @@ stage_sign() {
   sign_one "$id.yt-dlp" "$ENTITLEMENTS" "$y/yt-dlp_macos"       # 4 (last)
   sign_one "$id.ffmpeg" "" "$bundle/$HELPERS_REL/ffmpeg"
   sign_one "$id.ffprobe" "" "$bundle/$HELPERS_REL/ffprobe"
+  sign_one "$id.qjs" "" "$bundle/$HELPERS_REL/qjs"              # an interpreter, no JIT: no entitlement
+  sign_one "$id.js" "" "$bundle/$HELPERS_REL/lusko-js"
 
   /usr/bin/codesign --verify --deep --strict "$y/yt-dlp_macos"
   [ -d "$y/_internal/Python.framework" ] && /usr/bin/codesign --verify --deep --strict "$y/_internal/Python.framework"
   /usr/bin/codesign --verify --strict "$bundle/$HELPERS_REL/ffmpeg"
   /usr/bin/codesign --verify --strict "$bundle/$HELPERS_REL/ffprobe"
-  echo "  ✓ Downloader engine staged and signed: $YTDLP_REL, ffmpeg, ffprobe ($count inner Mach-O files, $id)"
+  /usr/bin/codesign --verify --strict "$bundle/$HELPERS_REL/qjs"
+  /usr/bin/codesign --verify --strict "$bundle/$HELPERS_REL/lusko-js"
+  echo "  ✓ Downloader engine staged and signed: $YTDLP_REL, ffmpeg, ffprobe, qjs, lusko-js ($count inner Mach-O files, $id)"
 }
 
 # --- check-notarizable -------------------------------------------------------------------------
@@ -237,14 +248,14 @@ check_notarizable() {
     done
   fi
   while IFS= read -r -d '' f; do check_one "$f"; n=$((n + 1)); done < <(inner_macho "$y")
-  check_one "$y/yt-dlp_macos"; check_one "$bundle/$HELPERS_REL/ffmpeg"; check_one "$bundle/$HELPERS_REL/ffprobe"
+  check_one "$y/yt-dlp_macos"; check_one "$bundle/$HELPERS_REL/ffmpeg"; check_one "$bundle/$HELPERS_REL/ffprobe"; check_one "$bundle/$HELPERS_REL/qjs"; check_one "$bundle/$HELPERS_REL/lusko-js"
   [ -d "$fw" ] && check_one "$fw"
   ents="$(/usr/bin/codesign -d --entitlements - "$y/yt-dlp_macos" 2>&1 || true)"
   grep -q 'com.apple.security.cs.disable-library-validation' <<<"$ents" \
     || { echo "lusko-downloader-helper: yt-dlp lacks disable-library-validation, so its Python will not load" >&2; exit 3; }
   [ "$(grep -c 'com.apple.security' <<<"$ents")" -eq 1 ] \
     || { echo "lusko-downloader-helper: yt-dlp carries entitlements beyond disable-library-validation" >&2; exit 3; }
-  echo "  ✓ Downloader engine meets notarization signature requirements ($((n + 3)) Mach-O files plus Python.framework; Developer ID, runtime, timestamp, no get-task-allow, symlinks intact)"
+  echo "  ✓ Downloader engine meets notarization signature requirements ($((n + 5)) Mach-O files plus Python.framework; Developer ID, runtime, timestamp, no get-task-allow, symlinks intact)"
 }
 
 case "${1:-}" in

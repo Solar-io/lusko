@@ -331,9 +331,9 @@ enum FilerFolderPolicy {
     /// Why this folder may not be watched, or nil. Re-judged whenever a scan starts, not only when the folder is added.
     static func refusal(path: String, home: String = NSHomeDirectory(), appSupport: String? = nil,
                         isLink: (String) -> Bool = FilerFolderPolicy.isLink) -> String? {
-        guard LuskoRulePaths.isAbsoluteOrHome(path) else { return "the folder must start with / or ~" }
+        guard LuskoRulePaths.isAbsoluteOrHome(path) else { return LuskoToolWords.text("the folder must start with / or ~") }
         if let why = LuskoRuleSafety.refusedReason(forFolder: path, depth: 8, home: home, appSupport: appSupport) { return why }
-        if isLink(LuskoRulePaths.expand(path, home: home)) { return "this folder is a link; watch the real folder instead" }
+        if isLink(LuskoRulePaths.expand(path, home: home)) { return LuskoToolWords.text("this folder is a link; watch the real folder instead") }
         return nil
     }
 
@@ -343,7 +343,7 @@ enum FilerFolderPolicy {
                            isLink: (String) -> Bool = FilerFolderPolicy.isLink) -> String? {
         if let why = refusal(path: path, home: home, appSupport: appSupport, isLink: isLink) { return why }
         for other in existing where overlaps(path, other.path, home: home) {
-            return "it is already covered by \(displayName(for: other.path)) (\(other.path))"
+            return String(format: LuskoToolWords.text("it is already covered by %@ (%@)"), "\(displayName(for: other.path))", "\(other.path)")
         }
         return nil
     }
@@ -384,5 +384,22 @@ enum FilerFolderPolicy {
     static func isLink(_ path: String) -> Bool {
         var info = stat()
         return lstat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFLNK
+    }
+}
+
+// MARK: - The central model choice (docs/lusko/PLAN-CENTRAL-AI-MODELS.md §3.2, Track C1)
+
+extension FilerConfig {
+    /// What the AI gate reads for Filer: the models, keys' ids and Filer's own agreements come from the central `ai` section; the switch, privacy
+    /// and batch size stay Filer's (`filer.ai`). A section that cannot be read gives a closed gate. Never written back: it is a view of two places.
+    func gateAI(from store: LuskoConfigStore) -> LuskoAIConfig {
+        LuskoAICentralStore.gateConfig(store, tool: .filer, toolEnabled: ai.enabled, privacy: ai.privacy, batch: ai.batch)
+    }
+
+    /// This configuration with `ai` replaced by `gateAI`, for everything that asks the gate or lists providers. Not for saving.
+    func readingModels(from store: LuskoConfigStore) -> FilerConfig {
+        var copy = self
+        copy.ai = gateAI(from: store)
+        return copy
     }
 }

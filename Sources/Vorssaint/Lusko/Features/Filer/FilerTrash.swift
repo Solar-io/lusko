@@ -123,13 +123,13 @@ enum FilerTrashVerdict: Equatable, Sendable {
 
 enum FilerTrashPolicy {
     static func verdict(doing: FilerPlanRow.Doing, said: String, problem: String?, readState: String, path: String, settings: FilerTrashSettings, signals: FilerTrashSignals, now: Date) -> FilerTrashVerdict {
-        guard settings.on else { return .no("Trash is off.") }
-        guard doing == .noHome else { return .no("Only a file with no home can be listed.") }
-        guard problem == nil else { return .no("The answer for this file had a problem.") }
-        guard said.lowercased() != "unsure" else { return .no("Filer was unsure.") }
-        guard FilerReadState.countsAsRead(readState) else { return .no("A file Filer only knew by name is never listed.") }
-        guard !isInATrash(path) else { return .no("It is in a Trash already.") }
-        guard let days = FilerTrashAge.days(signals, now: now) else { return .no("macOS did not say when it was last changed.") }
+        guard settings.on else { return .no(LuskoToolWords.text("Trash is off.")) }
+        guard doing == .noHome else { return .no(LuskoToolWords.text("Only a file with no home can be listed.")) }
+        guard problem == nil else { return .no(LuskoToolWords.text("The answer for this file had a problem.")) }
+        guard said.lowercased() != "unsure" else { return .no(LuskoToolWords.text("Filer was unsure.")) }
+        guard FilerReadState.countsAsRead(readState) else { return .no(LuskoToolWords.text("A file Filer only knew by name is never listed.")) }
+        guard !isInATrash(path) else { return .no(LuskoToolWords.text("It is in a Trash already.")) }
+        guard let days = FilerTrashAge.days(signals, now: now) else { return .no(LuskoToolWords.text("macOS did not say when it was last changed.")) }
         return days >= max(1, settings.afterDays) ? .ready(days: days) : .waits(days: days)
     }
 
@@ -138,7 +138,7 @@ enum FilerTrashPolicy {
     }
 
     static func readyWords(days: Int) -> String {
-        "No place fits, and it has not been opened or changed for \(days) day\(days == 1 ? "" : "s"), as far as macOS can tell."
+        String(format: days == 1 ? LuskoToolWords.text("No place fits, and it has not been opened or changed for %@ day, as far as macOS can tell.") : LuskoToolWords.text("No place fits, and it has not been opened or changed for %@ days, as far as macOS can tell."), "\(days)")
     }
 }
 
@@ -157,9 +157,9 @@ enum FilerFinderTrash {
 
     static func footer(_ setting: Bool?) -> String {
         switch setting {
-        case true?: return "Finder is set to empty the Trash after 30 days, so a file Filer puts there is erased for good after that. You can turn that off in Finder, under Settings, Advanced."
-        case false?: return "Finder does not empty the Trash by itself, as far as macOS reports. A file stays there until you empty it."
-        case nil: return "Filer could not tell whether Finder empties the Trash by itself. Check Finder, under Settings, Advanced."
+        case true?: return LuskoToolWords.text("Finder is set to empty the Trash after 30 days, so a file Filer puts there is erased for good after that. You can turn that off in Finder, under Settings, Advanced.")
+        case false?: return LuskoToolWords.text("Finder does not empty the Trash by itself, as far as macOS reports. A file stays there until you empty it.")
+        case nil: return LuskoToolWords.text("Filer could not tell whether Finder empties the Trash by itself. Check Finder, under Settings, Advanced.")
         }
     }
 }
@@ -177,14 +177,16 @@ final class FilerTrashModel: ObservableObject {
     private let count: (Int) -> Int
 
     /// The sentence-for-sentence safety list. The sheet shows these as they are.
-    static let safety: [String] = [
-        "Filer never erases anything. It moves a file to the Trash, and you empty the Trash yourself.",
-        "Only files Filer read and found no place for are ever listed. Files it is unsure about, could not read or knew only by name are never listed.",
-        "A file is listed only when it has not been opened or changed for the days you choose, as far as macOS can tell.",
-        "Nothing goes to the Trash until you click Move to Trash. Automatic folders ask you too.",
-        "History can put a file back, as long as it is still in the Trash.",
-    ]
-    static let agreement = "I understand. Filer lists files for the Trash, and nothing moves until I click."
+    static var safety: [String] {
+        [
+            LuskoToolWords.text("Filer never erases anything. It moves a file to the Trash, and you empty the Trash yourself."),
+            LuskoToolWords.text("Only files Filer read and found no place for are ever listed. Files it is unsure about, could not read or knew only by name are never listed."),
+            LuskoToolWords.text("A file is listed only when it has not been opened or changed for the days you choose, as far as macOS can tell."),
+            LuskoToolWords.text("Nothing goes to the Trash until you click Move to Trash. Automatic folders ask you too."),
+            LuskoToolWords.text("History can put a file back, as long as it is still in the Trash."),
+        ]
+    }
+    static var agreement: String { LuskoToolWords.text("I understand. Filer lists files for the Trash, and nothing moves until I click.") }
 
     init(days: Int = 90, finder: Bool? = FilerFinderTrash.emptiesItself(), count: @escaping (Int) -> Int = { _ in 0 }, apply: @escaping (Int) -> Bool) {
         self.days = FilerTrashSettings.waitChoices.contains(days) ? days : 90
@@ -204,7 +206,7 @@ final class FilerTrashModel: ObservableObject {
 
     func countLabel(_ choice: Int) -> String {
         let n = counts[choice] ?? 0
-        return "\(n.formatted()) file\(n == 1 ? "" : "s") in watched folders last changed over \(choice) days ago"
+        return String(format: LuskoToolWords.text("%@ in watched folders last changed over %@ days ago"), "\(FilerBenchLook.plural(n, "file"))", "\(choice)")
     }
 
     /// True when Trash was turned on. Without the agreement nothing is called.
@@ -294,14 +296,14 @@ enum FilerTrashCheck {
         }
         for proposal in store.openProposals() where proposal.bucket == .trash {
             if !settings.on {
-                store.returnToLook(id: proposal.id, why: "Trash is off now, so this waits for you.", now: stamp)
+                store.returnToLook(id: proposal.id, why: LuskoToolWords.text("Trash is off now, so this waits for you."), now: stamp)
                 report.returned += 1
                 continue
             }
             let verdict = FilerTrashPolicy.verdict(doing: .noHome, said: "", problem: proposal.problem, readState: proposal.readState, path: proposal.path, settings: settings,
                                                    signals: signals(proposal.path), now: now)
             if case .ready = verdict { continue }
-            store.returnToLook(id: proposal.id, why: "This was touched since Filer listed it, so it is not ready for the Trash.", now: stamp)
+            store.returnToLook(id: proposal.id, why: LuskoToolWords.text("This was touched since Filer listed it, so it is not ready for the Trash."), now: stamp)
             report.returned += 1
         }
         return report
@@ -319,9 +321,9 @@ enum FilerTrashFacts {
 // MARK: - from a listed proposal to the request the mover is given
 
 enum FilerTrashBuilder {
-    static let notListed = "This one is not listed for the Trash, so there is nothing to move."
-    static let trashOff = "Trash is off now, so nothing was moved to it."
-    static let touched = "This file was opened or changed since Filer listed it, so it was not moved to the Trash."
+    static var notListed: String { LuskoToolWords.text("This one is not listed for the Trash, so there is nothing to move.") }
+    static var trashOff: String { LuskoToolWords.text("Trash is off now, so nothing was moved to it.") }
+    static var touched: String { LuskoToolWords.text("This file was opened or changed since Filer listed it, so it was not moved to the Trash.") }
 
     /// The request for one Ready for Trash proposal a person clicked. The age is checked AGAIN here, from the file as it is now: a file used since it was listed is refused.
     static func item(proposal: FilerProposal, file: FilerFileRow, settings: FilerTrashSettings, store: FilerStore, now: Date = Date(), shaLimit: Int64 = 2_147_483_648,
@@ -335,6 +337,6 @@ enum FilerTrashBuilder {
         if let record = store.latestRecord(fileKey: file.fileKey), record.forHash == proposal.forHash { sha = record.contentSHA }
         let request = FilerMoveRequest(fileID: file.id, fromPath: file.path, fileKey: file.fileKey, forHash: proposal.forHash, contentSHA: sha, placePath: (file.path as NSString).deletingLastPathComponent,
                                        folder: "", name: file.name, op: .move, shaLimit: shaLimit)
-        return .success(FilerApplyItem(request: request, name: file.name, description: proposal.description, proposalID: proposal.id, placeName: "Trash", folderID: file.folderID))
+        return .success(FilerApplyItem(request: request, name: file.name, description: proposal.description, proposalID: proposal.id, placeName: LuskoToolWords.text("Trash"), folderID: file.folderID))
     }
 }

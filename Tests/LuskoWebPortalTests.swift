@@ -119,10 +119,28 @@ enum LuskoWebPortalTests {
         browserHandoff(suite)
         hostFieldParsing(suite)
         resourceAccounting(suite)
+        rowStatus(suite)
         runMainActorChecks(suite)
         LuskoWebMenuBarTests.run(suite)
         LuskoWebChromeTests.run(suite)
         LuskoWebFrameTests.run(suite)
+    }
+
+    // MARK: The settings row's status
+
+    private static func rowStatus(_ suite: TestSuite) {
+        let url = URL(string: "http://127.0.0.1:8765")!
+        let notLoaded: [LuskoWebLoadState] = [.failed(.hostUnreachable(host: "127.0.0.1")), .failed(.httpError(code: 500, host: "127.0.0.1")), .loading(url), .idle, .blocked(url)]
+        for state in notLoaded {
+            suite.expect(LuskoWebStrings.loaded(state: state, megabytes: 10) == nil,
+                         "a web view that holds no arrived page is not called loaded: \(state)")
+        }
+        suite.expect(LuskoWebStrings.loaded(state: .ready, megabytes: nil) != nil,
+                     "a page that arrived is called loaded")
+        suite.expect(LuskoWebStrings.loaded(state: .ready, megabytes: 10)?.contains("10 MB") == true,
+                     "and names what it holds")
+        suite.expect(LuskoWebStrings.status(openNames: []) == nil,
+                     "with no panel open the header says nothing: the count is already beside the heading")
     }
 
     // MARK: Link policy (ARCH §7.4)
@@ -205,7 +223,7 @@ enum LuskoWebPortalTests {
                      "even under allowInPanel, because the panel cannot render it")
 
         for policy in [LuskoExternalLinkPolicy.openInDefaultBrowser, .allowInPanel, .ask] {
-            for trigger in [LuskoWebLinkPolicy.Trigger.linkActivated, .newWindow, .other] {
+            for trigger in [LuskoWebLinkPolicy.Trigger.linkActivated, .newWindow, .popup, .other] {
                 suite.expect(decide("about:blank", trigger: trigger, policy: policy) == .allow,
                              "about:blank never goes to the system: \(policy) \(trigger)")
                 suite.expect(decide("about:srcdoc", trigger: trigger, policy: policy) == .allow,
@@ -224,10 +242,43 @@ enum LuskoWebPortalTests {
         // A redirect or a form post to another host is NOT waved through: the
         // policy applies to `.other` too, or a redirect chain walks the panel
         // off its own app.
-        let tracker = URL(string: "https://tracker.example.net/r?u=1")!
-        suite.expect(decide("https://tracker.example.net/r?u=1", trigger: .other)
-                        == .openExternally(tracker),
-                     "an off-host redirect obeys the policy")
+        suite.expect(decide("https://tracker.example.net/r?u=1", trigger: .other) == .allow,
+                     "an off-host redirect / sub-frame load stays in the window")
+        for policy in [LuskoExternalLinkPolicy.openInDefaultBrowser, .allowInPanel, .ask] {
+            suite.expect(decide("https://accounts.google.com/signin", trigger: .popup, policy: policy) == .allow,
+                         "a script popup (OAuth sign-in) stays in the window: \(policy)")
+            suite.expect(decide("https://login.disney.com/x", trigger: .other, policy: policy) == .allow,
+                         "a redirect to a login host stays in the window: \(policy)")
+        }
+        let clicked = URL(string: "https://github.com/example-org")!
+        suite.expect(decide("https://github.com/example-org", trigger: .linkActivated)
+                        == .openExternally(clicked),
+                     "a user click on an unrelated site still follows the policy")
+        // A popup's own navigations are decided exactly like the main view's.
+        let ext = URL(string: "https://github.com/example-org")!
+        let clickedInPopup = LuskoWebLinkPolicy.trigger(hasTargetFrame: true, linkActivated: true)
+        suite.expect(decide("https://github.com/example-org", trigger: clickedInPopup) == .openExternally(ext),
+                     "a user click to an unrelated site inside a popup follows the policy")
+        let redirectInPopup = LuskoWebLinkPolicy.trigger(hasTargetFrame: true, linkActivated: false)
+        suite.expect(decide("https://github.com/example-org", trigger: redirectInPopup) == .allow,
+                     "a redirect or form post inside a popup stays")
+        let blankInPopup = LuskoWebLinkPolicy.trigger(hasTargetFrame: false, linkActivated: true)
+        suite.expect(!LuskoWebLinkPolicy.opensChildWindow(blankInPopup)
+                     && decide("https://github.com/example-org", trigger: blankInPopup, policy: .ask) == .block(ext),
+                     "a clicked _blank inside a popup is a link decision, not a nested child")
+        suite.expect(LuskoWebLinkPolicy.originLabel(for: URL(string: "https://accounts.google.com/o/oauth2/x")) == "accounts.google.com"
+                     && LuskoWebLinkPolicy.originLabel(for: nil) == "",
+                     "the sheet shows the popup's host")
+        suite.expect(LuskoWebLinkPolicy.opensChildWindow(.popup)
+                     && !LuskoWebLinkPolicy.opensChildWindow(.newWindow)
+                     && !LuskoWebLinkPolicy.opensChildWindow(.linkActivated)
+                     && !LuskoWebLinkPolicy.opensChildWindow(.other),
+                     "only a script popup gets a child window; a clicked _blank does not")
+        suite.expect(LuskoWebLinkPolicy.trigger(hasTargetFrame: true, linkActivated: true) == .linkActivated
+                     && LuskoWebLinkPolicy.trigger(hasTargetFrame: false, linkActivated: true) == .newWindow
+                     && LuskoWebLinkPolicy.trigger(hasTargetFrame: false, linkActivated: false) == .popup
+                     && LuskoWebLinkPolicy.trigger(hasTargetFrame: true, linkActivated: false) == .other,
+                     "WebKit signals map to triggers: only a click is a click")
         suite.expect(decide("https://work.example.test/after-login", trigger: .other) == .allow,
                      "and an on-host redirect is fine")
 
@@ -448,10 +499,10 @@ enum LuskoWebPortalTests {
             suite.expect(false, "both fixture environments exist")
             return
         }
-        suite.expect(work.allowedHosts == ["work.example.test"],
-                     "allowedHosts defaults to the URL's own host: got \(work.allowedHosts)")
+        suite.expect(work.allowedHosts == ["*.example.test"],
+                     "allowedHosts defaults to the URL's domain and subdomains: got \(work.allowedHosts)")
         suite.expect(home.allowedHosts == ["home.example.ts.net"],
-                     "including the port-bearing one: got \(home.allowedHosts)")
+                     "a tailnet host (shared ts.net suffix) stays exact: got \(home.allowedHosts)")
         suite.expect(!work.allowsInsecureTLS && !home.allowsInsecureTLS, "TLS verification is on by default")
         suite.expect(LuskoWebFailure.isTailnetHost(home.url.host()), "home is a tailnet host, which is why the classifier has that case")
         suite.expect(!LuskoWebFailure.isTailnetHost(work.url.host()), "and work is not")
@@ -875,7 +926,7 @@ enum LuskoWebPortalTests {
         var completed = false
         Task { @MainActor in
             await sessionChecks(suite)
-            addRecordChecks(suite)
+            await siteChecks(suite)
             completed = true
         }
         let deadline = Date().addingTimeInterval(20)
@@ -918,38 +969,6 @@ enum LuskoWebPortalTests {
             return nil
         }
         return (scratch, domain)
-    }
-
-    @MainActor
-    /// Evaluator item gjwfes69sqsx: + must hand back the row it made (so the window can select it and
-    /// show its editor), and the session list the window draws from must say so through `sessionsDidChange`.
-    private static func addRecordChecks(_ suite: TestSuite) {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("lusko-web-add-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = LuskoConfigStore(fileURL: directory.appendingPathComponent("config.json"),
-                                     autosaveDelay: 60)
-        let scratch = UserDefaults(suiteName: "com.vorssaint.tests.lusko-web-add.\(UUID().uuidString)")!
-        let service = LuskoWebPortalService(store: store, defaults: scratch)
-        suite.expect(service.orderedSessions.isEmpty, "a fresh portal has no web apps")
-
-        var changes = 0
-        let token = NotificationCenter.default.addObserver(
-            forName: LuskoWebPortalService.sessionsDidChange, object: service, queue: nil) { _ in
-                changes += 1
-            }
-        defer { NotificationCenter.default.removeObserver(token) }
-
-        let first = service.addRecord()
-        suite.expect(first == "web.new", "the first + returns the id it made: got \(first)")
-        suite.expect(service.orderedSessions.map(\.record.id) == ["web.new"],
-                     "and its session is listed at once")
-        let second = service.addRecord()
-        suite.expect(second == "web.new2", "a second + returns a different id: got \(second)")
-        suite.expect(service.orderedSessions.map(\.record.id) == ["web.new", "web.new2"],
-                     "so two presses are two visible rows")
-        suite.expect(changes == 2, "each + announces the change once: got \(changes)")
     }
 
     private static func sessionChecks(_ suite: TestSuite) async {
@@ -1224,6 +1243,26 @@ enum LuskoWebPortalTests {
         suite.expect(builtBefore == 1 && built.count == 1 && session.controller === controllerBefore,
                      "a menu bar change or an unchanged save keeps the page: built \(builtBefore) -> \(built.count)")
         suite.expect(session.record.showInMenuBar, "and the record takes the menu bar change")
+
+        // A new panel size or Keep on top re-frames the panel; it doesn't reload the page (solar.io, 2026-12-21).
+        var framed = pinned
+        framed.panelSize = .wide
+        framed.keepOnTop = true
+        session.apply(framed)
+        suite.expect(built.count == 1 && session.controller === controllerBefore,
+                     "a size or Keep on top change keeps the page: built \(built.count)")
+        suite.expect(session.record.panelSize == .wide && session.record.keepOnTop,
+                     "and the record takes the new size and the pin")
+
+        // Where a pinned panel was left, and whether it was open, are saved on the record without reloading the page.
+        var remembered = framed
+        remembered.panelTopLeft = LuskoWebPanelPoint(x: 40, y: 700)
+        remembered.panelOpen = true
+        session.apply(remembered)
+        suite.expect(built.count == 1 && session.controller === controllerBefore,
+                     "a saved panel position or open flag keeps the page: built \(built.count)")
+        suite.expect(session.record.panelTopLeft == LuskoWebPanelPoint(x: 40, y: 700) && session.record.panelOpen,
+                     "and the record takes them")
 
         // Deleting the selected environment falls back rather than leaving the
         // session pointing at nothing.

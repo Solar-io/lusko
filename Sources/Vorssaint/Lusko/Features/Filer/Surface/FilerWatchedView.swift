@@ -106,18 +106,18 @@ private struct FilerFolderRow: View {
     private var name: String { FilerFolderPolicy.displayName(for: folder.path) }
 
     private var templateName: String {
-        service.config.folder(id: folder.id).flatMap { FilerTemplatePolicy.template(for: $0, in: service.config) }?.name ?? "No template"
+        service.config.folder(id: folder.id).flatMap { FilerTemplatePolicy.template(for: $0, in: service.config) }.map { LuskoToolWords.shownName($0.name) } ?? LuskoToolWords.text("No template")
     }
 
     private var stateLine: String {
         if let problem = folder.problem, !folder.watching { return problem }
-        if folder.paused { return "Paused" }
-        if folder.scanning { return folder.scanned > 0 ? "Looking at the files: \(folder.scanned.formatted()) so far" : "Looking at the files" }
-        return "Watching"
+        if folder.paused { return LuskoToolWords.text("Paused") }
+        if folder.scanning { return folder.scanned > 0 ? String(format: LuskoToolWords.text("Looking at the files: %@ so far"), "\(folder.scanned.formatted())") : LuskoToolWords.text("Looking at the files") }
+        return LuskoToolWords.text("Watching")
     }
 
     private var lastLine: String {
-        guard let latest = folder.latestAdded else { return "No files yet" }
+        guard let latest = folder.latestAdded else { return LuskoToolWords.text("No files yet") }
         return FilerStrings.lastFile(latest)
     }
 
@@ -152,16 +152,16 @@ private struct FilerFolderRow: View {
                         .accessibilityIdentifier(FilerIdentifiers.folderFiles(folder.id))
                     if let problem = folder.problem, folder.watching {
                         Text(problem).font(.system(size: 12)).foregroundStyle(FilerTheme.warn).fixedSize(horizontal: false, vertical: true)
-                        Button("Look Again") { service.rescan(id: folder.id) }
+                        Button(LuskoToolWords.text("Look Again")) { service.rescan(id: folder.id) }
                             .buttonStyle(FilerLinkButtonStyle())
                             .accessibilityIdentifier(FilerIdentifiers.folderAgain(folder.id))
                     }
                     if let stopped = service.stoppedRuns[folder.id] {
                         HStack(spacing: 6) {
                             Text(stopped.headline).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                            Button("Continue…") { service.openStoppedRun(folderID: folder.id) }
+                            Button(LuskoToolWords.text("Continue…")) { service.openStoppedRun(folderID: folder.id) }
                                 .buttonStyle(FilerLinkButtonStyle())
-                                .help("Opens the run in Preview, with what is left to do.")
+                                .help(LuskoToolWords.text("Opens the run in Preview, with what is left to do."))
                                 .accessibilityIdentifier("filer.folder.\(folder.id).continue")
                         }
                         .padding(.top, 2)
@@ -169,18 +169,18 @@ private struct FilerFolderRow: View {
                 }
                 Spacer(minLength: 8)
                 HStack(spacing: 8) {
-                    FilerMenuChip(text: templateName, identifier: FilerIdentifiers.folderTemplate(folder.id), label: "Template for \(name)") {
+                    FilerMenuChip(text: templateName, identifier: FilerIdentifiers.folderTemplate(folder.id), label: String(format: LuskoToolWords.text("Template for %@"), "\(name)")) {
                         ForEach(service.config.templates) { template in
-                            Button(template.name) { service.setFolderTemplate(id: folder.id, template: template.id) }
+                            Button(LuskoToolWords.shownName(template.name)) { service.setFolderTemplate(id: folder.id, template: template.id) }
                         }
                     }
                     .frame(width: 150)
-                    .help("What this folder runs with. Change it on Templates.")
-                    Button("Run Now") { service.runNow(folderID: folder.id) }
+                    .help(LuskoToolWords.text("What this folder runs with. Change it on Templates."))
+                    Button(LuskoToolWords.text("Run Now")) { service.runNow(folderID: folder.id) }
                         .buttonStyle(FilerPillButtonStyle(prominent: true))
-                        .help("Plans a sample of this folder in Preview. Nothing moves.")
+                        .help(LuskoToolWords.text("Plans a sample of this folder in Preview. Nothing moves."))
                         .accessibilityIdentifier(FilerIdentifiers.folderRun(folder.id))
-                    Button(folder.paused ? "Resume" : "Pause") {
+                    Button(folder.paused ? LuskoToolWords.text("Resume") : LuskoToolWords.text("Pause")) {
                         service.setFolderPaused(id: folder.id, paused: !(service.config.folder(id: folder.id)?.paused ?? false))
                     }
                     .buttonStyle(FilerPillButtonStyle())
@@ -207,12 +207,12 @@ private struct FilerWatchedActivity: View {
     var body: some View {
         let runs = Array(history.runs.prefix(6))
         HStack(alignment: .firstTextBaseline) {
-            Text("Latest activity")
+            Text(LuskoToolWords.text("Latest activity"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(FilerTheme.t2)
             Spacer(minLength: 0)
             if !runs.isEmpty {
-                Button("See All in History") { service.openHistory(run: nil) }
+                Button(LuskoToolWords.text("See All in History")) { service.openHistory(run: nil) }
                     .buttonStyle(FilerLinkButtonStyle())
                     .accessibilityIdentifier("filer.watched.allHistory")
             }
@@ -256,7 +256,7 @@ private struct FilerWatchedActivityRow: View {
                 Text(run.shortWhen).font(.system(size: 12)).monospacedDigit().foregroundStyle(FilerTheme.t3).frame(width: 64, alignment: .leading)
                 Text(run.title).font(.system(size: 12.5)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 8)
-                if run.kind == "automatic" { FilerStatusTag(text: "AUTO") }
+                if run.kind == "automatic" { FilerStatusTag(text: LuskoToolWords.text("AUTO")) }
                 if let tag = run.tag { FilerStatusTag(text: tag) }
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(FilerTheme.t3).accessibilityHidden(true)
             }
@@ -295,8 +295,8 @@ final class FilerAddFlow: ObservableObject {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
-        panel.message = "Choose a folder for Filer to watch. Filer will list its files by name; it will not read or move them."
+        panel.prompt = LuskoToolWords.text("Choose")
+        panel.message = LuskoToolWords.text("Choose a folder for Filer to watch. Filer will list its files by name; it will not read or move them.")
         let handle: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
             Task { @MainActor in self?.choose(path: url.path, service: service) }
@@ -357,11 +357,11 @@ struct FilerAddFolderSheet: View {
                 }
             }
             if flow.counting {
-                Text("Counting the files...").font(.system(size: 13)).foregroundStyle(FilerTheme.t2)
+                Text(LuskoToolWords.text("Counting the files...")).font(.system(size: 13)).foregroundStyle(FilerTheme.t2)
                     .accessibilityIdentifier(FilerIdentifiers.addCount)
             } else if let preview = flow.preview {
                 if let refusal = preview.refusal {
-                    Text("Filer cannot watch this folder: \(refusal).")
+                    Text(String(format: LuskoToolWords.text("Filer cannot watch this folder: %@."), "\(refusal)"))
                         .font(.system(size: 13)).foregroundStyle(FilerTheme.warn)
                         .accessibilityIdentifier(FilerIdentifiers.addError)
                 } else if let stalled = preview.stalled {
@@ -404,7 +404,7 @@ struct FilerAddFolderSheet: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { flow.dismiss() }
+                Button(LuskoToolWords.text("Cancel")) { flow.dismiss() }
                     .buttonStyle(FilerPillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier(FilerIdentifiers.addCancel)

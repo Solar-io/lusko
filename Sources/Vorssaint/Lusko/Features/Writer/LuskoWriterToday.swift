@@ -138,13 +138,13 @@ struct LuskoWriterProofLine: Equatable {
             switch pieces[index] {
             case .struck(let old):
                 if index + 1 < pieces.count, case .added(let new) = pieces[index + 1] {
-                    changes.append("\u{201C}\(old)\u{201D} to \u{201C}\(new)\u{201D}")
+                    changes.append(String(format: LuskoToolWords.text("\u{201C}%@\u{201D} to \u{201C}%@\u{201D}"), old, new))
                     index += 1
                 } else {
-                    changes.append("removed \u{201C}\(old)\u{201D}")
+                    changes.append(String(format: LuskoToolWords.text("removed \u{201C}%@\u{201D}"), old))
                 }
             case .added(let new):
-                changes.append("added \u{201C}\(new)\u{201D}")
+                changes.append(String(format: LuskoToolWords.text("added \u{201C}%@\u{201D}"), new))
             case .kept:
                 break
             }

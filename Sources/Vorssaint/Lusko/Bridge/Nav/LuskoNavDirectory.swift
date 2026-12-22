@@ -17,6 +17,8 @@ import SwiftUI
 enum LuskoNavRoute {
     /// The Lusko settings page under the gear.
     static let gearPageID = "_mixerSettings"
+    /// AI Models under the gear: every model setting, for every tool (docs/lusko/PLAN-CENTRAL-AI-MODELS.md §3.3).
+    static let aiModelsPageID = LuskoAIModelsPageState.pageID
     /// Prefix of a header-only item page.
     static let itemPagePrefix = "_item."
 
@@ -104,7 +106,8 @@ enum LuskoNavRoute {
         case .general, .shortcuts, .advanced, .about, .releaseNotes, .support:
             return LuskoNavRoute.item(for: destination, sidebarFeature: nil) == nil
         case .mixer(let pageID):
-            return pageID == gearPageID || LuskoRegistry.resolveSettingsPage(pageID)?.featureID == "mixerConfig"
+            return pageID == gearPageID || pageID == aiModelsPageID
+                || LuskoRegistry.resolveSettingsPage(pageID)?.featureID == "mixerConfig"
         default:
             return false
         }
@@ -125,7 +128,9 @@ enum LuskoNavDirectory {
     static let isEnabled = true
 
     /// The sidebar search field's placeholder. Upstream's localized text when the nav is off.
-    static func searchPlaceholder(_ fallback: String) -> String { isEnabled ? "Search Lusko" : fallback }
+    static func searchPlaceholder(_ fallback: String) -> String {
+        isEnabled ? LuskoSettingsStrings.current.searchPlaceholder : fallback
+    }
 
     /// Id of the hidden last section that holds the pages under the gear. The
     /// sidebar does not draw it; it is there so upstream's own checks (which
@@ -161,7 +166,7 @@ enum LuskoNavDirectory {
         let available: (String) -> Bool = { id in AppFeature(rawValue: id).map(isAvailable) ?? false }
         let categories = LuskoNavModel.installedSections(isAvailable: available).map { section in
             SettingsSidebarSection(
-                id: 200 + (LuskoNavCategory.navigable.firstIndex(of: section.category) ?? 0),
+                id: LuskoNavModel.sidebarSectionID(for: section.category) ?? 200,
                 title: section.category.title,
                 items: section.items.map(sidebarItem(for:)))
         }
@@ -183,33 +188,38 @@ enum LuskoNavDirectory {
     /// Everything about Lusko itself, in the order the Lusko settings page
     /// lists it.
     static func gearPages(_ s: Strings, language: AppLanguage) -> [GearPage] {
+        let words = LuskoSettingsStrings.for(language)
         var pages = [
             GearPage(id: .page(.general), destination: FeatureSettingsDestination(.general),
                      title: s.tabGeneral, icon: "gearshape",
-                     caption: "Start at login, language, appearance."),
+                     caption: words.captionGeneral),
             GearPage(id: .setting(.panelConfiguration),
                      destination: FeatureSettingsDestination(.general, sectionAnchor: .panelConfiguration),
                      title: s.menuBarSection, icon: "menubar.rectangle",
-                     caption: "The Lusko icon and what its menu shows."),
+                     caption: words.captionMenuBar),
             GearPage(id: .page(.shortcuts), destination: FeatureSettingsDestination(.shortcuts),
                      title: s.shortcutsPageTitle, icon: "command",
-                     caption: "Keyboard shortcuts for every tool."),
+                     caption: words.captionShortcuts),
+            GearPage(id: .page(.mixer(LuskoNavRoute.aiModelsPageID)),
+                     destination: FeatureSettingsDestination(.mixer(LuskoNavRoute.aiModelsPageID)),
+                     title: LuskoAIModelsStrings.for(language).pageTitle, icon: "cpu",
+                     caption: words.captionAIModels),
         ]
         if let config = LuskoRegistry.settingsPages.first(where: { $0.descriptor.id == "mixerConfig" }) {
             pages.append(GearPage(id: .page(.mixer(config.pageID)), destination: FeatureSettingsDestination(.mixer(config.pageID)),
-                                  title: config.descriptor.title, icon: "doc.text",
-                                  caption: "The config file, web apps and menu bar items it sets up."))
+                                  title: LuskoLocale.featureTitle(config.descriptor, language: language), icon: "doc.text",
+                                  caption: words.captionConfig))
         }
         pages += [
             GearPage(id: .page(.advanced), destination: FeatureSettingsDestination(.advanced),
                      title: s.tabAdvanced, icon: "wrench.and.screwdriver",
-                     caption: "Backups, resets and diagnostics."),
+                     caption: words.captionAdvanced),
             GearPage(id: .page(.releaseNotes), destination: FeatureSettingsDestination(.releaseNotes),
                      title: s.tabReleaseNotes, icon: "list.bullet.rectangle",
-                     caption: "What changed in each build."),
+                     caption: words.captionWhatsNew),
             GearPage(id: .page(.about), destination: FeatureSettingsDestination(.about),
                      title: s.tabAbout, icon: "info.circle",
-                     caption: "Version and updates."),
+                     caption: words.captionAbout),
         ]
         return pages.filter { LuskoUpstreamPrompts.isSettingsPageShown($0.destination.page) }
     }
@@ -227,18 +237,27 @@ enum LuskoNavDirectory {
 
     /// The Lusko pages the command bar and the sidebar search index, in place
     /// of the old single "Lusko" section: every registry page under its nav
-    /// title, plus the Lusko settings page and Available.
+    /// title, plus the Lusko settings page and Available. A page's summary
+    /// finds it without being listed as a result of its own
+    /// (`LuskoSearchTerms.attach`); its registry title is a row only where
+    /// it differs from the nav title.
     static func searchSections() -> [(title: String, items: [SettingsDirectoryItem])] {
         var items = LuskoRegistry.settingsPages.map { page -> SettingsDirectoryItem in
-            let navTitle = LuskoNavCatalog.item(forID: page.descriptor.id)?.title
+            let item = LuskoNavCatalog.item(forID: page.descriptor.id)
+            // Compared in English, so a translated name does not add the English one as a row of its own
+            // (`LuskoSearchTerms.attach` makes it find the page instead).
+            let english = item?.englishTitle ?? page.descriptor.title
             return SettingsDirectoryItem(page: .mixer(page.pageID),
-                                         title: navTitle ?? page.descriptor.title,
+                                         title: item?.title ?? LuskoLocale.featureTitle(page.descriptor),
                                          icon: page.descriptor.symbolName,
-                                         keywords: [page.descriptor.title, page.descriptor.summary, "mixer"])
+                                         keywords: page.descriptor.title == english ? [] : [page.descriptor.title])
         }
         items.append(SettingsDirectoryItem(page: .mixer(LuskoNavRoute.gearPageID),
                                            title: LuskoNavCategory.gear.title, icon: "gearshape",
                                            keywords: ["Lusko", "preferences", "permissions", "about"]))
+        // AI Models: found by its name in the app's language; `LuskoSearchTerms.aiModelsSynonyms` adds what people type for it.
+        items.append(SettingsDirectoryItem(page: .mixer(LuskoNavRoute.aiModelsPageID),
+                                           title: LuskoAIModelsStrings.current.pageTitle, icon: "cpu"))
         if let disk = LuskoNavCatalog.item(forID: "diskImageInstaller") {
             items.append(SettingsDirectoryItem(page: .mixer(LuskoNavRoute.itemPagePrefix + disk.id),
                                                title: disk.title, icon: disk.symbolName,

@@ -6,7 +6,7 @@
 //
 // Precedence matters and is pinned by tests: a site that is unsupported also prints "Unable to
 // download webpage", and a geo block is also an HTTP 403, so the SPECIFIC reasons are checked
-// before the generic network one. Only `ERROR:` lines are read when there are any, because
+// before the 403 one, and that before the generic network one. Only `ERROR:` lines are read when there are any, because
 // yt-dlp's `WARNING:` lines mention the same words (for instance, a missing ffmpeg warning).
 //
 // TEST-LINKED and PURE.
@@ -20,6 +20,10 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
     case ffmpegMissing
     case unavailable
     case network
+    /// The site answered HTTP 403: it was reached and said no, which is not a connection problem.
+    case siteRefused
+    /// yt-dlp had no working JavaScript runtime for the site's challenge.
+    case jsRuntimeMissing
     case engineMissing
     /// D4: the download finished but the file is not what the chosen profile promised.
     case profileUnmet
@@ -54,6 +58,8 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
         case .ffmpegMissing:  return LuskoDLStrings.ffmpegMissing
         case .unavailable:    return LuskoDLStrings.unavailable
         case .network:        return LuskoDLStrings.network
+        case .siteRefused:    return LuskoDLStrings.siteRefused
+        case .jsRuntimeMissing: return LuskoDLStrings.jsRuntimeMissing
         case .engineMissing:  return LuskoDLStrings.engineMissing
         case .profileUnmet:   return LuskoDLProfileStrings.profileUnmet
         case .cookiesUnreadable: return LuskoDLLoginStrings.cookiesUnreadable(nil)
@@ -65,7 +71,7 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
     /// A retry can help only for these. A private video stays private. A login failure is retryable
     /// because the person may now have chosen a browser or granted the permission (F14).
     var isRetryable: Bool { self == .network || self == .other || self == .loginRequired || self == .cookiesUnreadable
-        || self == .signInRequired }
+        || self == .signInRequired || self == .siteRefused || self == .jsRuntimeMissing }
 
     // Ordered: first match wins. Lowercased substrings.
     private static let table: [(LuskoDLFailure, [String])] = [
@@ -79,6 +85,7 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
                        "blocked it in your country", "not made this video available in your country"]),
         (.unavailable, ["video unavailable", "has been removed", "no longer available", "this video does not exist",
                         "account associated with this video has been terminated"]),
+        (.siteRefused, ["http error 403"]),
         (.network, ["unable to download", "temporary failure in name resolution", "timed out", "connection reset",
                     "connection refused", "network is unreachable", "http error 5", "getaddrinfo",
                     "nodename nor servname", "no address associated", "the internet connection appears to be offline",
@@ -99,6 +106,9 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
         "failed to decrypt cookie",
     ]
 
+    // yt-dlp says these as WARNINGs; the run then dies on a 403 or with no usable format.
+    private static let jsRuntimeWarningNeedles = ["no supported javascript runtime", "challenge solving failed"]
+
     /// Classify yt-dlp's stderr (or stdout tail) from a failed run.
     static func classify(stderr: String) -> LuskoDLFailure {
         let lines = stderr.split(whereSeparator: \.isNewline).map(String.init)
@@ -112,9 +122,12 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
         if cookieErrorNeedles.contains(where: { haystack.contains($0) }) { return .cookiesUnreadable }
         let everything = lines.joined(separator: "\n").lowercased()
         let cookieWarning = cookieWarningNeedles.contains(where: { everything.contains($0) })
+        let noRuntime = jsRuntimeWarningNeedles.contains(where: { everything.contains($0) })
         for (failure, needles) in table where needles.contains(where: { haystack.contains($0) }) {
+            if noRuntime && failure == .siteRefused { return .jsRuntimeMissing }
             return cookieWarning && failure == .loginRequired ? .cookiesUnreadable : failure
         }
-        return cookieWarning ? .cookiesUnreadable : .other
+        if cookieWarning { return .cookiesUnreadable }
+        return noRuntime ? .jsRuntimeMissing : .other
     }
 }

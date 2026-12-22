@@ -50,10 +50,20 @@ struct LuskoWriterCapability: Codable, Equatable {
     /// Key-plan writes that were checked against AX before they were sent.
     var keysVerified = 0
     var failures: [Failure] = []
-    /// Set when the app was switched to Manual; cleared by Reset.
+    /// Set when the app was switched to Manual; cleared by Reset, or at `retryAt`.
     var downgradeReason: String?
+    /// When a switch made by time-outs alone lapses by itself. Nil for every other switch: an app that refused an edit or did not read it
+    /// back stays Manual until Reset. Never stored.
+    var retryAt: TimeInterval?
+    /// Time-out switches since the last fix that worked. Never stored.
+    var timeoutTrips = 0
 
     var isDowngraded: Bool { downgradeReason != nil }
+
+    /// `retryAt` and `timeoutTrips` are about this session only, so they are not keys.
+    private enum CodingKeys: String, CodingKey {
+        case axRead, axWrite, pasteWrite, keysVerified, failures, downgradeReason
+    }
 
     init() {}
 
@@ -75,6 +85,10 @@ final class LuskoWriterCapabilityBook {
     static let failureThreshold = 3
     /// ... within ten minutes (inclusive of the boundary).
     static let failureWindow: TimeInterval = 600
+    /// A switch made only by time-outs (a busy browser, a loaded Mac) lapses after this long, doubling each time it trips again with no
+    /// fix that worked in between, up to `retryCeiling`. After a lapse ONE more time-out switches the app again.
+    static let retryAfter: TimeInterval = 120
+    static let retryCeiling: TimeInterval = 1800
 
     private let lock = NSLock()
     private var apps: [String: LuskoWriterCapability] = [:]
@@ -91,20 +105,31 @@ final class LuskoWriterCapabilityBook {
     // MARK: reading
 
     func capability(for bundleID: String) -> LuskoWriterCapability {
-        lock.withLock { apps[bundleID] ?? LuskoWriterCapability() }
+        lock.withLock { lapseLocked(bundleID); return apps[bundleID] ?? LuskoWriterCapability() }
     }
 
     func isDowngraded(_ bundleID: String) -> Bool {
-        lock.withLock { apps[bundleID]?.isDowngraded ?? false }
+        lock.withLock { lapseLocked(bundleID); return apps[bundleID]?.isDowngraded ?? false }
     }
 
     func downgradeReason(for bundleID: String) -> String? {
-        lock.withLock { apps[bundleID]?.downgradeReason }
+        lock.withLock { lapseLocked(bundleID); return apps[bundleID]?.downgradeReason }
     }
 
     /// WPW-8: every app Strike has switched to Manual on its own, for the Apps table.
     var downgradedBundleIDs: [String] {
-        lock.withLock { apps.filter { $0.value.isDowngraded }.map(\.key).sorted() }
+        lock.withLock {
+            apps.keys.forEach(lapseLocked)
+            return apps.filter { $0.value.isDowngraded }.map(\.key).sorted()
+        }
+    }
+
+    /// A time-out switch whose wait is over is lifted here, on the next question about the app: no timer. The caller holds `lock`.
+    private func lapseLocked(_ bundleID: String) {
+        guard let retryAt = apps[bundleID]?.retryAt, clock() >= retryAt else { return }
+        apps[bundleID]?.retryAt = nil
+        apps[bundleID]?.downgradeReason = nil
+        apps[bundleID]?.failures = []
     }
 
     // MARK: learning
@@ -125,9 +150,9 @@ final class LuskoWriterCapabilityBook {
         update(bundleID) { $0.keysVerified += 1 }
     }
 
-    /// A write that worked: the failures so far were not consecutive any more, so the count starts again.
+    /// A write that worked: the failures so far were not consecutive any more, so the count (and the time-out backoff) starts again.
     func recordSuccess(_ bundleID: String) {
-        update(bundleID) { $0.failures = [] }
+        update(bundleID) { $0.failures = []; $0.timeoutTrips = 0 }
     }
 
     func wasResetThisSession(_ bundleID: String) -> Bool { lock.withLock { resetThisSession.contains(bundleID) } }
@@ -138,13 +163,21 @@ final class LuskoWriterCapabilityBook {
         let now = clock()
         var switched = false
         let alreadyReset = wasResetThisSession(bundleID)
+        lock.withLock { lapseLocked(bundleID) }
         update(bundleID) { cap in
             cap.failures.append(.init(at: now, reason: reason))
             cap.failures.removeAll { now - $0.at > Self.failureWindow }
-            if !cap.isDowngraded, cap.failures.count >= Self.failureThreshold, !alreadyReset {
+            // Half-open: an app just let back after time-outs gets one try, not three.
+            let halfOpen = reason == .axTimeout && cap.timeoutTrips > 0
+            if !cap.isDowngraded, halfOpen || cap.failures.count >= Self.failureThreshold, !alreadyReset {
+                if cap.failures.allSatisfy({ $0.reason == .axTimeout }) {
+                    cap.retryAt = now + min(Self.retryCeiling, Self.retryAfter * pow(2, Double(min(cap.timeoutTrips, 10))))
+                    cap.timeoutTrips += 1
+                }
                 cap.downgradeReason = Self.reasonText(cap.failures)
                 switched = true
             }
+            if cap.isDowngraded, reason != .axTimeout { cap.retryAt = nil }
         }
         return switched
     }
@@ -155,6 +188,8 @@ final class LuskoWriterCapabilityBook {
         update(bundleID) { cap in
             cap.failures = []
             cap.downgradeReason = nil
+            cap.retryAt = nil
+            cap.timeoutTrips = 0
         }
     }
 
@@ -172,7 +207,7 @@ final class LuskoWriterCapabilityBook {
         for failure in failures { counts[failure.reason, default: 0] += 1 }
         let parts = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.rawValue < $1.key.rawValue }
             .map { "\($0.key.summary)\($0.value > 1 ? " (\($0.value)x)" : "")" }
-        return "\(failures.count) failed fixes in 10 minutes: " + parts.joined(separator: "; ")
+        return "\(failures.count) failed \(failures.count == 1 ? "fix" : "fixes") in 10 minutes: " + parts.joined(separator: "; ")
     }
 
     // MARK: persistence (counts and reasons only)

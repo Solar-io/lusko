@@ -1,4 +1,4 @@
-# Build, test and secret-scan every push to main and every pull request on the public repo.
+# Build, test, secret-scan and conflict-marker check every push to main and every pull request on the public repo.
 # Runs only on Solar-io/lusko, so it costs nothing on private copies.
 name: CI
 
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # .gitleaks.toml uses betterleaks rule names, so the scan uses betterleaks (pinned, checksum-verified).
+      # .gitleaks.toml uses betterleaks rule names (gitleaks 8 refuses to load it), so the scan uses betterleaks (pinned, checksum-verified).
       - name: Secret scan
         env:
           BL_VERSION: 1.10.1
@@ -47,3 +47,15 @@ jobs:
           echo "${BL_SHA256}  $f" | sha256sum -c -
           tar -xzf "$f" betterleaks
           ./betterleaks git . --config .gitleaks.toml --redact --no-banner --exit-code 1
+      # A line that is exactly a git conflict marker, diff3's ||||||| included. git grep exits 1 when nothing matches; 2+ is a real error.
+      - name: Conflict markers
+        run: |
+          set +e
+          git grep -n -I -E '^(<{7}|={7}|>{7}|\|{7})( |$)' -- .
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "::error::conflict markers in the files above"; exit 1 ;;
+            1) echo "no conflict markers" ;;
+            *) echo "::error::git grep failed ($rc)"; exit "$rc" ;;
+          esac

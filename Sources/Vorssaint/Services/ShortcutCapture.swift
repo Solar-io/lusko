@@ -41,5 +41,6 @@ enum ShortcutCapture {
         isCapturing = false
         AppSwitcher.shared.setCapturingShortcut(false)
         FeatureRuntime.shared.sync(GlobalShortcutRole.featuresToSilenceWhileRecording)
+        FeatureRuntime.shared.sync([.deskSetups])  // LUSKO: Desk setups' keys come back too
     }
 }

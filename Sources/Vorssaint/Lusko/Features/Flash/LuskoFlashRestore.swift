@@ -167,8 +167,8 @@ enum RestoreExpandDecision {
         func blocked(_ why: String) -> FlashExpandOffer {
             FlashExpandOffer(
                 available: false, defaultOn: false,
-                notice: shrunk ? FlashNotice(kind: .shrunkWithoutExpand, severity: .warning, title: "The partition will not be grown",
-                                             detail: "This backup was shrunk, but its partition will not be grown on the drive: \(why).")
+                notice: shrunk ? FlashNotice(kind: .shrunkWithoutExpand, severity: .warning, title: LuskoToolWords.text("The partition will not be grown"),
+                                             detail: String(format: LuskoToolWords.text("This backup was shrunk, but its partition will not be grown on the drive: %@."), "\(why)"))
                     : nil)
         }
         guard helperCanExpand else { return blocked(LuskoFlashStrings.expandHelperMissing) }
@@ -187,12 +187,12 @@ enum RestoreExpandDecision {
     /// Why an image cannot be grown, in a clause ("the last partition is not ext2, ext3 or ext4").
     static func explanation(_ reason: FlashExpandReason) -> String {
         switch reason {
-        case .noTable: return "the image has no partition table"
-        case .notExt: return "its last partition is not ext2, ext3 or ext4"
-        case .rootNotLast: return "the ext partition is not the last one"
-        case .unsupportedLayout: return "its partition layout (hybrid, extended or damaged table) cannot be grown safely"
-        case .imageUnaligned: return "the image is not a whole number of sectors"
-        default: return "the layout cannot be grown safely"
+        case .noTable: return LuskoToolWords.text("the image has no partition table")
+        case .notExt: return LuskoToolWords.text("its last partition is not ext2, ext3 or ext4")
+        case .rootNotLast: return LuskoToolWords.text("the ext partition is not the last one")
+        case .unsupportedLayout: return LuskoToolWords.text("its partition layout (hybrid, extended or damaged table) cannot be grown safely")
+        case .imageUnaligned: return LuskoToolWords.text("the image is not a whole number of sectors")
+        default: return LuskoToolWords.text("the layout cannot be grown safely")
         }
     }
 }

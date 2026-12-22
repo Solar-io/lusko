@@ -13,7 +13,7 @@ import Foundation
 
 enum LuskoClipAITests {
     /// The number of cases `run` starts; the suite fails if it started a different number (a runner that skipped cases reports success).
-    static let expectedCases = 35
+    static let expectedCases = 36
 
     private static var ran = 0
 
@@ -22,6 +22,7 @@ enum LuskoClipAITests {
         func named(_ name: String, _ body: @escaping () -> Void) { ran += 1; suite.run(name, body) }
 
         named("ClipAI.switchOffSendsNothing") { switchOffSendsNothing(suite) }
+        named("ClipAI.revokeMidRunBlocksTheNextRequest") { revokeMidRunBlocksTheNextRequest(suite) }
         named("ClipAI.organizerConsentIsNotOurs") { organizerConsentIsNotOurs(suite) }
         named("ClipAI.endpointChangeVoidsConsent") { endpointChangeVoidsConsent(suite) }
         named("ClipAI.sensitiveExcludedWithFilterOff") { sensitiveExcludedWithFilterOff(suite) }
@@ -183,6 +184,47 @@ enum LuskoClipAITests {
     }
 
     private static let nothingFits = #"{"items":[{"id":"i1","collection":"none","confidence":0.1,"reason":"nothing fits"}]}"#
+
+    // MARK: Central AI: a change on AI Models reaches a run that is already going
+
+    /// The gate is asked again before EVERY request, from the central section as it stands then. Clipboard agreed to OpenAI; one item per request;
+    /// the agreement is revoked while the first request is being answered; the second request must not be made.
+    private static func revokeMidRunBlocksTheNextRequest(_ suite: TestSuite) {
+        let n = "ClipAI.revokeMidRun"
+        withStore { store, root in
+            add(store, "first note about the budget review", at: 0)
+            add(store, "second note about the travel plan", at: 1)
+            let text = """
+            { "ai": { "providers": [ { "id": "openai", "kind": "openAICompatible", "baseURL": "\(LuskoAICentralFixtures.openAIBase)", "models": { "text": "m" } } ],
+                      "defaults": { "text": "openai" },
+                      "tools": { "clipboardOrganizer": { "text": "openai",
+                        "consents": [ { "provider": "openai", "endpoint": "\(LuskoAICentralFixtures.openAIEndpoint)", "at": "2026-11-03T09:00:00Z" } ] } } },
+              "clipboardOrganizer": { "ai": { "enabled": true } } }
+            """
+            let file = root.appendingPathComponent("config.json")
+            try? Data(text.utf8).write(to: file)
+            let live = LuskoConfigStore(fileURL: file, autosaveDelay: 3600, dictationCleanupOn: { false })
+            let keys = LuskoAICentralFixtures.keysForOpenAI()
+            let recorder = Recorder()
+            recorder.script = { _ in
+                // The person revokes on AI Models while this request is being answered.
+                _ = LuskoAICentralStore.commit(live, keys: keys) { $0.revokeConsent(tool: .clipboardOrganizer, providerID: "openai") }
+                return #"{"items":[]}"#
+            }
+            let provider: LuskoClipAIBatch.ProviderSource = {
+                switch LuskoAIGate(keys: keys).provider(config: LuskoClipAIConfig.liveGate(from: live), capability: .text) {
+                case .success: return .success(recorder)
+                case .failure(let error): return .failure(error)
+                }
+            }
+            var ours = LuskoClipAIConfig()
+            ours.enabled = true
+            let out = run(LuskoClipAIBatch(store: store, settings: LuskoClipAIRunSettings(ours, batchSize: 1), provider: provider, now: { base }))
+            suite.expect(recorder.requests.count == 1, "\(n): exactly one request was made before the revoke, got \(recorder.requests.count)")
+            suite.expect(out.blocked?.contains("agreed") == true, "\(n): the next request is refused for the missing agreement, got \(String(describing: out.blocked))")
+            suite.expect(out.sent == 1, "\(n): only the first item was sent, got \(out.sent)")
+        }
+    }
 
     // MARK: Q31 to Q33: the two switches, and consent that is ours
 

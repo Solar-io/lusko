@@ -18,7 +18,7 @@ enum LuskoRulesFeature: LuskoFeatureKind {
         group: .clipboardFiles,
         symbolName: "folder.badge.gearshape",
         title: "Filer",
-        summary: "Tidy folders automatically: when a file in a watched folder matches a rule, Filer moves, renames, tags or archives it. New rules only preview what they would do, every run can be undone, and nothing is ever deleted; the Trash is as far as it goes. Filer also holds Organizer, which renames and sorts files from what is inside them; its AI part stays off until you turn it on and choose a provider.",
+        summary: "Sorts and renames the files in folders you choose. You write the rules and an overall prompt; the AI reads each file, including what is inside it, and proposes where it goes and what it is called. Every proposal is a preview you approve unless you switch Auto on for that folder, every run can be undone, and nothing is ever deleted; the Trash is as far as it goes. This is Organizer, which Filer holds; its AI part stays off until you turn it on and choose a provider.",
         enabledKeys: [LuskoRulesDefaults.enabledKey],
         // Folders such as Downloads, Desktop and Documents ask on first use. Nothing is read
         // until a folder is chosen.

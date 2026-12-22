@@ -34,10 +34,10 @@ enum FlashPageMode: String, CaseIterable, Equatable, Identifiable {
 
     var title: String {
         switch self {
-        case .write: return "Write image"
-        case .backup: return "Back up"
-        case .restore: return "Restore"
-        case .disks: return "Disks"
+        case .write: return LuskoToolWords.text("Write image")
+        case .backup: return LuskoToolWords.text("Back up")
+        case .restore: return LuskoToolWords.text("Restore")
+        case .disks: return LuskoToolWords.text("Disks")
         }
     }
 }
@@ -86,19 +86,21 @@ enum FlashModeSwitch {
 enum FlashScreenCopy {
     /// The four step titles at the top of a flow.
     static func stepTitles(mode: FlashPageMode, kind: FlashFlowKind) -> [String] {
-        if mode == .restore || kind == .restore { return ["Backup", "Drive", "Confirm", "Restore"] }
-        if kind == .clone { return ["Source", "Drives", "Confirm", "Copy"] }
+        if mode == .restore || kind == .restore { return [LuskoToolWords.text("Backup"), LuskoToolWords.text("Drive"), LuskoToolWords.text("Confirm"), LuskoToolWords.text("Restore")] }
+        if kind == .clone { return [LuskoToolWords.text("Source"), LuskoToolWords.text("Drives"), LuskoToolWords.text("Confirm"), LuskoToolWords.text("Copy")] }
         return FlashStepIndicator.titles
     }
 
-    static let backupStepTitles = ["Drive", "Save as", "Confirm", "Back up"]
+    static var backupStepTitles: [String] {
+        [LuskoToolWords.text("Drive"), LuskoToolWords.text("Save as"), LuskoToolWords.text("Confirm"), LuskoToolWords.text("Back up")]
+    }
 
     /// The button that leaves the drive step.
     static func startButton(kind: FlashFlowKind) -> String {
         switch kind {
         case .flash: return LuskoFlashStrings.flashButton
-        case .restore: return "Restore…"
-        case .clone: return "Copy…"
+        case .restore: return LuskoToolWords.text("Restore…")
+        case .clone: return LuskoToolWords.text("Copy…")
         }
     }
 
@@ -107,26 +109,27 @@ enum FlashScreenCopy {
         guard success else { return LuskoFlashStrings.startOver }
         switch kind {
         case .flash: return LuskoFlashStrings.flashAnother
-        case .restore: return "Restore another"
-        case .clone: return "Copy another"
+        case .restore: return LuskoToolWords.text("Restore another")
+        case .clone: return LuskoToolWords.text("Copy another")
         }
     }
 
     /// The confirm sheet's title: one drive, or the number of drives.
     static func confirmTitle(count: Int) -> String {
-        count > 1 ? "Erase \(count) drives?" : LuskoFlashStrings.confirmTitle
+        count > 1 ? String(format: LuskoToolWords.text("Erase %d drives?"), count) : LuskoFlashStrings.confirmTitle
     }
 
     /// The confirm sheet's sentence, naming what replaces the drives' contents.
     static func confirmBody(kind: FlashFlowKind, image: String, source: String?, drives: [String]) -> String {
-        let target = drives.count == 1 ? drives[0] : "these \(drives.count) drives"
+        let target = drives.count == 1 ? drives[0] : String(format: LuskoToolWords.text("these %d drives"), drives.count)
         switch kind {
         case .clone:
-            return "Everything on \(target) will be erased and replaced with a copy of \(source ?? "the source drive"). This cannot be undone."
+            let copied = source ?? LuskoToolWords.text("the source drive")
+            return String(format: LuskoToolWords.text("Everything on %@ will be erased and replaced with a copy of %@. This cannot be undone."), target, copied)
         case .restore:
-            return "Everything on \(target) will be erased and replaced with the backup \(image). This cannot be undone."
+            return String(format: LuskoToolWords.text("Everything on %@ will be erased and replaced with the backup %@. This cannot be undone."), target, image)
         case .flash:
-            return "Everything on \(target) will be erased and replaced with \(image). This cannot be undone."
+            return String(format: LuskoToolWords.text("Everything on %@ will be erased and replaced with %@. This cannot be undone."), target, image)
         }
     }
 
@@ -148,28 +151,33 @@ enum FlashScreenCopy {
         let noun: String
         switch kind {
         case .flash: return title
-        case .restore: noun = "Restore"
-        case .clone: noun = "Copy"
+        case .restore: noun = LuskoToolWords.text("Restore")
+        case .clone: noun = LuskoToolWords.text("Copy")
         }
-        return title.hasPrefix("Flash ") ? noun + title.dropFirst("Flash".count) : title
+        // The outcome table opens with the flow's own word: "Flash" in English, "Flashen" in German.
+        let lead = LuskoLocale.language == .de ? "Flashen" : "Flash"
+        return title.hasPrefix(lead) ? noun + title.dropFirst(lead.count) : title
     }
 
     /// The sentence under the result title. A validated restore that also grew its partition says so.
     static func resultDetail(kind: FlashFlowKind, outcome: FlashOutcome?, expanded: Bool) -> String {
         guard let outcome else { return "" }
         if kind == .restore, expanded, outcome.kind == .success, outcome.verified, outcome.devices.isEmpty {
-            return "The backup was written and validated, and its Linux partition now fills the drive. The drive was ejected; you can unplug it now."
+            return LuskoToolWords.text("The backup was written and validated, and its Linux partition now fills the drive. The drive was ejected; you can unplug it now.")
         }
         return outcome.detail
     }
 
     /// Under a disabled Cancel button while the partition is being resized.
-    static let cancelLockedDuringResize =
-        "Cancel is not available while the filesystem is resized: stopping it half way would damage the drive. It takes a minute or two."
+    static var cancelLockedDuringResize: String {
+        LuskoToolWords.text("Cancel is not available while the filesystem is resized: stopping it half way would damage the drive. It takes a minute or two.")
+    }
 
-    static let chooseDrives = "Choose drives"
-    static let chooseDrivesHint = "Choose one or more, up to 8. Each one is erased."
-    static func chosenCount(_ n: Int) -> String { n == 1 ? "1 chosen" : "\(n) chosen" }
+    static var chooseDrives: String { LuskoToolWords.text("Choose drives") }
+    static var chooseDrivesHint: String { LuskoToolWords.text("Choose one or more, up to 8. Each one is erased.") }
+    static func chosenCount(_ n: Int) -> String {
+        n == 1 ? LuskoToolWords.text("1 chosen") : String(format: LuskoToolWords.text("%d chosen"), n)
+    }
 }
 
 // MARK: - Drive rows in a multi-drive selection
@@ -204,8 +212,8 @@ struct FlashURLDraft: Equatable {
 
     static func hint(allowHTTP: Bool) -> String {
         allowHTTP
-            ? "Plain http:// is allowed in Options, but never with a username or password. The image is downloaded first, then checked like a file."
-            : "Only https:// addresses. The image is downloaded first, then checked like a file. A username and password are used for this download only and are never saved."
+            ? LuskoToolWords.text("Plain http:// is allowed in Options, but never with a username or password. The image is downloaded first, then checked like a file.")
+            : LuskoToolWords.text("Only https:// addresses. The image is downloaded first, then checked like a file. A username and password are used for this download only and are never saved.")
     }
 }
 
@@ -213,7 +221,7 @@ struct FlashURLDraft: Equatable {
 
 enum FlashDownloadCopy {
     static func line(received: UInt64, total: UInt64?) -> String {
-        if let total, total > 0 { return "\(FlashFormat.bytes(received)) of \(FlashFormat.bytes(total))" }
+        if let total, total > 0 { return String(format: LuskoToolWords.text("%@ of %@"), "\(FlashFormat.bytes(received))", "\(FlashFormat.bytes(total))") }
         return "\(FlashFormat.bytes(received)) downloaded"
     }
 
@@ -231,8 +239,8 @@ enum FlashRestoreCopy {
         guard let meta else { return nil }
         var parts: [String] = []
         // `sourceModel` is the drive's label ("SanDisk Extreme, 63.9 GB"), which already carries its size.
-        if !meta.sourceModel.isEmpty { parts.append("From \(meta.sourceModel)") }
-        else if meta.sourceMediaBytes > 0 { parts.append("From a \(FlashFormat.bytes(meta.sourceMediaBytes)) drive") }
+        if !meta.sourceModel.isEmpty { parts.append(String(format: LuskoToolWords.text("From %@"), meta.sourceModel)) }
+        else if meta.sourceMediaBytes > 0 { parts.append(String(format: LuskoToolWords.text("From a %@ drive"), FlashFormat.bytes(meta.sourceMediaBytes))) }
         if let date = ISO8601DateFormatter().date(from: meta.created) {
             let f = DateFormatter()
             f.locale = Locale(identifier: "en_GB")
@@ -248,10 +256,10 @@ enum FlashRestoreCopy {
         guard let info else { return [] }
         var out: [(String, FlashTagTone)] = []
         switch info.checksum {
-        case .verified: out.append(("Checksum OK", .positive))
-        case .absent: out.append(("No checksum file", .caution))
+        case .verified: out.append((LuskoToolWords.text("Checksum OK"), .positive))
+        case .absent: out.append((LuskoToolWords.text("No checksum file"), .caution))
         }
-        if info.meta?.shrunk == true { out.append(("Shrunk", .neutral)) }
+        if info.meta?.shrunk == true { out.append((LuskoToolWords.text("Shrunk"), .neutral)) }
         return out
     }
 }
@@ -267,22 +275,25 @@ enum FlashLogEvents {
         let noun: String
         switch new.kind {
         case .flash: noun = "Flash"
-        case .restore: noun = "Restore"
-        case .clone: noun = "Clone"
+        case .restore: noun = LuskoToolWords.text("Restore")
+        case .clone: noun = LuskoToolWords.text("Clone")
         }
         var out: [String] = []
         if old.image == nil, let image = new.image {
-            out.append("\(noun): \(new.kind == .restore ? "backup" : "image") ready, \(image.name), \(FlashFormat.bytes(image.bytes)), SHA-256 \(image.sha256.prefix(16))")
+            out.append(String(format: LuskoToolWords.text(new.kind == .restore ? "%@: backup ready, %@, %@, SHA-256 %@" : "%@: image ready, %@, %@, SHA-256 %@"),
+                              noun, image.name, FlashFormat.bytes(image.bytes), String(image.sha256.prefix(16))))
         }
         if case .failed(let why) = new.imageStatus, old.imageStatus != new.imageStatus {
-            out.append("\(noun): not usable: \(why)")
+            out.append(String(format: LuskoToolWords.text("%@: not usable: %@"), noun, why))
         }
         if old.cloneSource == nil, let source = new.cloneSource {
-            out.append("Clone: copying \(source.label) (\(source.facts.bsdName))")
+            out.append(String(format: LuskoToolWords.text("Clone: copying %@ (%@)"), source.label, source.facts.bsdName))
         }
         if old.step != .progress, new.step == .progress {
             let drives = new.selectedRows.map { "\($0.label) (\($0.facts.bsdName))" }.joined(separator: ", ")
-            out.append("\(noun): started on \(drives)\(new.verify ? "" : ", without validation")\(new.expandOn ? ", growing the partition" : "")")
+            out.append(String(format: LuskoToolWords.text("%@: started on %@%@%@"), noun, drives,
+                              new.verify ? "" : LuskoToolWords.text(", without validation"),
+                              new.expandOn ? LuskoToolWords.text(", growing the partition") : ""))
         }
         if new.step == .progress, let status = new.tracker?.statusText, status != old.tracker?.statusText {
             out.append("\(noun): \(status)")
@@ -340,10 +351,10 @@ enum FlashWindowCopy {
     static func origin(_ image: FlashImageSummary) -> String? {
         switch image.origin {
         case .url(let address):
-            return URLComponents(string: address)?.host.map { "from \($0)" }
+            return URLComponents(string: address)?.host.map { String(format: LuskoToolWords.text("from %@"), "\($0)") }
         case .file:
             let folder = ((image.path as NSString).deletingLastPathComponent as NSString).lastPathComponent
-            return folder.isEmpty || folder == "/" ? nil : "from \(folder)"
+            return folder.isEmpty || folder == "/" ? nil : String(format: LuskoToolWords.text("from %@"), "\(folder)")
         }
     }
 
@@ -359,29 +370,29 @@ enum FlashWindowCopy {
     static func holds(_ volumes: [FlashMountedVolume]) -> String {
         let names = volumes.map(\.name).filter { !$0.isEmpty }
         switch names.count {
-        case 0: return "Nothing on it is mounted. Everything on it is erased."
-        case 1: return "Holds \(names[0]) today."
-        case 2: return "Holds \(names[0]) and \(names[1]) today."
-        default: return "Holds \(names[0]) and \(names.count - 1) other volumes today."
+        case 0: return LuskoToolWords.text("Nothing on it is mounted. Everything on it is erased.")
+        case 1: return String(format: LuskoToolWords.text("Holds %@ today."), names[0])
+        case 2: return String(format: LuskoToolWords.text("Holds %@ and %@ today."), names[0], names[1])
+        default: return String(format: LuskoToolWords.text("Holds %@ and %d other volumes today."), names[0], names.count - 1)
         }
     }
 
     /// The Write slot's big two lines: "2.8 GB onto" / "SanDisk Ultra" (or "3 drives").
     static func writeHeadline(kind: FlashFlowKind, bytes: UInt64, drives: [FlashDriveRow]) -> (String, String)? {
         guard !drives.isEmpty else { return nil }
-        let target = drives.count == 1 ? drives[0].name : "\(drives.count) drives"
+        let target = drives.count == 1 ? drives[0].name : String(format: LuskoToolWords.text("%d drives"), drives.count)
         switch kind {
-        case .clone: return ("Copy \(FlashFormat.bytes(bytes)) onto", target)
-        case .restore: return ("Restore \(FlashFormat.bytes(bytes)) onto", target)
-        case .flash: return ("\(FlashFormat.bytes(bytes)) onto", target)
+        case .clone: return (String(format: LuskoToolWords.text("Copy %@ onto"), FlashFormat.bytes(bytes)), target)
+        case .restore: return (String(format: LuskoToolWords.text("Restore %@ onto"), FlashFormat.bytes(bytes)), target)
+        case .flash: return (String(format: LuskoToolWords.text("%@ onto"), FlashFormat.bytes(bytes)), target)
         }
     }
 
     /// The last step of the route strip and what it means.
     static func finishStep(verify: Bool, expand: Bool) -> (title: String, detail: String) {
-        if verify && expand { return ("Validate, grow, eject", "Reads every block back, then grows the partition") }
-        if verify { return ("Validate, then eject", "Reads every block back") }
-        return ("Eject when done", "Not read back")
+        if verify && expand { return (LuskoToolWords.text("Validate, grow, eject"), LuskoToolWords.text("Reads every block back, then grows the partition")) }
+        if verify { return (LuskoToolWords.text("Validate, then eject"), LuskoToolWords.text("Reads every block back")) }
+        return (LuskoToolWords.text("Eject when done"), LuskoToolWords.text("Not read back"))
     }
 
     /// The big number: whole percent, never 100 until the phase has really finished.
@@ -398,12 +409,12 @@ enum FlashWindowCopy {
             // "3.8 GB of 6.1 GB" reads as "3.8 of 6.1 GB" when the units match.
             let doneParts = done.split(separator: " "), totalParts = total.split(separator: " ")
             let left = doneParts.last == totalParts.last ? String(doneParts.first ?? "") : done
-            return "\(left) of \(total) "
+            return String(format: LuskoToolWords.text("%@ of %@ "), "\(left)", "\(total)")
         }()
         switch tracker.stage {
-        case .flashing: return ("Writing", "\(amount)to \(target)")
-        case .verifying: return ("Validating", "\(amount)on \(target)")
-        case .expanding: return (tracker.statusText, "on \(target)")
+        case .flashing: return (LuskoToolWords.text("Writing"), String(format: LuskoToolWords.text("%@to %@"), "\(amount)", "\(target)"))
+        case .verifying: return (LuskoToolWords.text("Validating"), String(format: LuskoToolWords.text("%@on %@"), "\(amount)", "\(target)"))
+        case .expanding: return (tracker.statusText, String(format: LuskoToolWords.text("on %@"), "\(target)"))
         case .finishing, .finished: return (LuskoFlashStrings.phaseFinishing, target)
         case .authorising, .preparing: return (tracker.statusText, "")
         }
@@ -412,11 +423,11 @@ enum FlashWindowCopy {
     /// "about 4 min", "under a minute", "about 1 h 5 min". Nil when there is no honest estimate.
     static func timeLeft(seconds: Double?) -> String? {
         guard let seconds, seconds.isFinite, seconds >= 0, seconds < 100 * 3600 else { return nil }
-        if seconds < 60 { return "under a minute" }
+        if seconds < 60 { return LuskoToolWords.text("under a minute") }
         let minutes = Int((seconds / 60).rounded())
-        if minutes < 60 { return "about \(minutes) min" }
+        if minutes < 60 { return String(format: LuskoToolWords.text("about %@ min"), "\(minutes)") }
         let rest = minutes % 60
-        return rest == 0 ? "about \(minutes / 60) h" : "about \(minutes / 60) h \(rest) min"
+        return rest == 0 ? String(format: LuskoToolWords.text("about %@ h"), "\(minutes / 60)") : String(format: LuskoToolWords.text("about %@ h %@ min"), "\(minutes / 60)", "\(rest)")
     }
 
     /// The lanes under the number, one per byte-moving phase: write, then validate, then grow.
@@ -425,23 +436,23 @@ enum FlashWindowCopy {
         return rows.map { row in
             let title: String = {
                 switch row.id {
-                case .verifying: return "Validate"
-                case .expanding: return "Grow"
-                default: return "Write"
+                case .verifying: return LuskoToolWords.text("Validate")
+                case .expanding: return LuskoToolWords.text("Grow")
+                default: return LuskoToolWords.text("Write")
                 }
             }()
             let weight: Double = row.id == .flashing ? 6 : (row.id == .verifying ? 3 : 2)
             switch row.state {
             case .done:
-                return FlashLane(id: row.id, title: title, fraction: 1, caption: "Done", weight: weight, active: false)
+                return FlashLane(id: row.id, title: title, fraction: 1, caption: LuskoToolWords.text("Done"), weight: weight, active: false)
             case .pending:
-                let caption = row.id == .flashing ? "Not started yet"
-                    : (row.id == .verifying ? "Waits for the write" : "Waits for the check")
+                let caption = row.id == .flashing ? LuskoToolWords.text("Not started yet")
+                    : (row.id == .verifying ? LuskoToolWords.text("Waits for the write") : LuskoToolWords.text("Waits for the check"))
                 return FlashLane(id: row.id, title: title, fraction: 0, caption: caption, weight: weight, active: false)
             case .active:
                 let caption: String = {
                     if row.id == .expanding { return tracker.statusText }
-                    guard tracker.total > 0 else { return "Starting" }
+                    guard tracker.total > 0 else { return LuskoToolWords.text("Starting") }
                     return "\(FlashFormat.bytes(tracker.done)) / \(FlashFormat.bytes(tracker.total))"
                 }()
                 return FlashLane(id: row.id, title: title, fraction: tracker.fraction ?? 0, caption: caption,
@@ -459,9 +470,9 @@ enum FlashWindowCopy {
         case .verifying:
             // Reading back is at least as fast as writing, so the write speed gives an upper bound.
             let estimate = tracker.bytesPerSecond.flatMap { $0 > 0 && tracker.total > 0 ? Double(tracker.total) / $0 : nil }
-            return ("Validate", estimate.flatMap(timeLeft(seconds:)).map { $0.replacingOccurrences(of: "about ", with: "~") })
-        case .expanding: return ("Grow", nil)
-        case .finishing: return ("Eject", nil)
+            return (LuskoToolWords.text("Validate"), estimate.flatMap(timeLeft(seconds:)).map { $0.replacingOccurrences(of: "about ", with: "~") })
+        case .expanding: return (LuskoToolWords.text("Grow"), nil)
+        case .finishing: return (LuskoToolWords.text("Eject"), nil)
         case .flashing, .decompressing: return nil
         }
     }
@@ -469,9 +480,9 @@ enum FlashWindowCopy {
     /// The plain line beside Cancel: which drive must stay in.
     static func keepPluggedIn(_ drives: [String]) -> String {
         switch drives.count {
-        case 0: return "Keep the drive plugged in. Flash tells you when it is safe to remove."
-        case 1: return "Keep \(drives[0]) plugged in. Flash tells you when it is safe to remove."
-        default: return "Keep all \(drives.count) drives plugged in. Flash tells you when they are safe to remove."
+        case 0: return LuskoToolWords.text("Keep the drive plugged in. Flash tells you when it is safe to remove.")
+        case 1: return String(format: LuskoToolWords.text("Keep %@ plugged in. Flash tells you when it is safe to remove."), drives[0])
+        default: return String(format: LuskoToolWords.text("Keep all %d drives plugged in. Flash tells you when they are safe to remove."), drives.count)
         }
     }
 }

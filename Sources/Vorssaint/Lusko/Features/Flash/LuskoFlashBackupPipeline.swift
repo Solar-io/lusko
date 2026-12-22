@@ -145,11 +145,11 @@ enum BackupMessages {
         switch reason {
         case .preflight(let refusal): return refusal.message
         case .shrinkDoesNotFit(let needed):
-            return "There is not enough room to shrink while backing up (it needs about \(BackupFormat.size(needed))). Back up without shrinking, or choose a drive with more free space."
+            return String(format: LuskoToolWords.text("There is not enough room to shrink while backing up (it needs about %@). Back up without shrinking, or choose a drive with more free space."), BackupFormat.size(needed))
         case .read(let failure): return describe(failure)
-        case .shrink(let text): return "The image could not be shrunk: \(text). The complete unshrunk image was kept."
-        case .compress(let text): return "The backup could not be compressed: \(text). The complete image was kept."
-        case .verify(let text): return "The finished backup did not check out: \(text). The complete image was kept."
+        case .shrink(let text): return String(format: LuskoToolWords.text("The image could not be shrunk: %@. The complete unshrunk image was kept."), text)
+        case .compress(let text): return String(format: LuskoToolWords.text("The backup could not be compressed: %@. The complete image was kept."), text)
+        case .verify(let text): return String(format: LuskoToolWords.text("The finished backup did not check out: %@. The complete image was kept."), text)
         case .io(let text): return text
         }
     }
@@ -157,36 +157,36 @@ enum BackupMessages {
     static func describe(_ failure: BackupReadFailure) -> String {
         switch failure {
         case .tool(let code, let message, _):
-            if code == "busy" { return "The drive is in use and could not be unmounted. Close anything using it, or force the unmount." }
+            if code == "busy" { return LuskoToolWords.text("The drive is in use and could not be unmounted. Close anything using it, or force the unmount.") }
             return message
-        case .noResult(let exit, _): return "The read helper stopped without finishing (exit \(exit)). The drive was not changed."
-        case .notAuthorised: return "The administrator password was not provided. The drive was not read."
-        case .launch(let text): return "The read helper could not be started: \(text)"
+        case .noResult(let exit, _): return String(format: LuskoToolWords.text("The read helper stopped without finishing (exit %@). The drive was not changed."), "\(exit)")
+        case .notAuthorised: return LuskoToolWords.text("The administrator password was not provided. The drive was not read.")
+        case .launch(let text): return String(format: LuskoToolWords.text("The read helper could not be started: %@"), text)
         case .writer(let error):
             switch error {
-            case .io(let code) where code == ENOSPC: return "The destination drive is full."
-            case .io(let code): return "The image could not be written (error \(code))."
-            case .sizeMismatch(let expected, let got): return "The drive delivered \(got) bytes, expected \(expected)."
-            case .toolHashMismatch: return "The image received does not match what the helper read (the data was corrupted on the way). Try again."
+            case .io(let code) where code == ENOSPC: return LuskoToolWords.text("The destination drive is full.")
+            case .io(let code): return String(format: LuskoToolWords.text("The image could not be written (error %@)."), "\(code)")
+            case .sizeMismatch(let expected, let got): return String(format: LuskoToolWords.text("The drive delivered %@ bytes, expected %@."), "\(got)", "\(expected)")
+            case .toolHashMismatch: return LuskoToolWords.text("The image received does not match what the helper read (the data was corrupted on the way). Try again.")
             }
-        case .destinationFull: return "The destination ran out of space, so the backup was stopped and the partial image deleted."
+        case .destinationFull: return LuskoToolWords.text("The destination ran out of space, so the backup was stopped and the partial image deleted.")
         }
     }
 
     static func describe(_ failure: LuskoFlashShrinkFailure) -> String {
         switch failure {
-        case .spaceLow(let needed): return "not enough free space (about \(BackupFormat.size(needed)) needed)"
-        case .outputIsInput: return "the output is the input file"
-        case .cannotRead(let path): return "cannot read \(path)"
-        case .helperMissing(let name): return "the \(name) helper is missing"
-        case .fsck(let exit): return "the filesystem check exited \(exit)"
-        case .minimumSizeUnreadable: return "the filesystem's minimum size could not be determined"
-        case .resize(let exit): return "the resize exited \(exit)"
-        case .resizedSizeWrong: return "the resized filesystem has the wrong size"
-        case .postCheck(let exit): return "the filesystem check after resizing exited \(exit)"
-        case .imageSizeWrong: return "the composed image has the wrong size"
+        case .spaceLow(let needed): return String(format: LuskoToolWords.text("not enough free space (about %@ needed)"), BackupFormat.size(needed))
+        case .outputIsInput: return LuskoToolWords.text("the output is the input file")
+        case .cannotRead(let path): return String(format: LuskoToolWords.text("cannot read %@"), path)
+        case .helperMissing(let name): return String(format: LuskoToolWords.text("the %@ helper is missing"), name)
+        case .fsck(let exit): return String(format: LuskoToolWords.text("the filesystem check exited %@"), "\(exit)")
+        case .minimumSizeUnreadable: return LuskoToolWords.text("the filesystem's minimum size could not be determined")
+        case .resize(let exit): return String(format: LuskoToolWords.text("the resize exited %@"), "\(exit)")
+        case .resizedSizeWrong: return LuskoToolWords.text("the resized filesystem has the wrong size")
+        case .postCheck(let exit): return String(format: LuskoToolWords.text("the filesystem check after resizing exited %@"), "\(exit)")
+        case .imageSizeWrong: return LuskoToolWords.text("the composed image has the wrong size")
         case .verify(let text): return text
-        case .notLarger: return "the image is not smaller than the target"
+        case .notLarger: return LuskoToolWords.text("the image is not smaller than the target")
         case .io(let text): return text
         }
     }
@@ -311,7 +311,7 @@ final class BackupPipeline {
         case .refuse(let refusal): return failedResult(.preflight, .preflight(refusal), paths)
         }
         if isCancelled { return cancelledResult(.preflight, paths) }
-        let shrinkNote0: String? = (request.shrink && e2fs == nil) ? "Shrinking is not available on this Mac (the e2fsprogs helpers are not installed)." : nil
+        let shrinkNote0: String? = (request.shrink && e2fs == nil) ? LuskoToolWords.text("Shrinking is not available on this Mac (the e2fsprogs helpers are not installed).") : nil
 
         func report(_ stage: BackupStage, _ fraction: Double?, done: UInt64 = 0, total: UInt64 = 0, detail: String? = nil) {
             progress(BackupProgress(stage: stage, fraction: fraction,
@@ -358,34 +358,34 @@ final class BackupPipeline {
                 imagePath = paths.image
                 paths.made.append(paths.image)
                 do {
-                    report(.shrinking, 1, detail: "Checking the shrunk image")
+                    report(.shrinking, 1, detail: LuskoToolWords.text("Checking the shrunk image"))
                     imageSHA = try LuskoFlashRestoreSource.fileSHA256(path: imagePath, cancel: { self.isCancelled })
                 } catch FlashSourceError.cancelled {
                     try? FileManager.default.removeItem(atPath: paths.image)
                     return cancelledResult(.shrinking, paths)
                 } catch {
                     try? FileManager.default.removeItem(atPath: paths.image)
-                    return failedResult(.shrinking, .shrink("the shrunk image cannot be read back"), paths)
+                    return failedResult(.shrinking, .shrink(LuskoToolWords.text("the shrunk image cannot be read back")), paths)
                 }
                 imageBytes = shrinkReport.outputBytes
             case .alreadyMinimal:
-                shrinkNote = "The filesystem is already close to its minimum size, so the image was not shrunk."
+                shrinkNote = LuskoToolWords.text("The filesystem is already close to its minimum size, so the image was not shrunk.")
             case .refused(let refusal):
-                shrinkNote = refusal.message
+                shrinkNote = refusal.words
             case .failed(let failure):
                 return failedResult(.shrinking, .shrink(BackupMessages.describe(failure)), paths)
             case .cancelled:
                 return cancelledResult(.shrinking, paths)
             }
         } else if request.shrink, shrinkNote == nil {
-            shrinkNote = "Shrinking was skipped."
+            shrinkNote = LuskoToolWords.text("Shrinking was skipped.")
         }
         if isCancelled { return cancelledResult(.compressing, paths) }
 
         // Nothing shrank: the raw image IS the image, under its final name.
         if !shrunk {
             guard rename(paths.raw, paths.image) == 0 else {
-                return failedResult(.compressing, .io("The image could not be renamed (errno \(errno))."), paths)
+                return failedResult(.compressing, .io(String(format: LuskoToolWords.text("The image could not be renamed (errno %@)."), "\(errno)")), paths)
             }
             imagePath = paths.image
             paths.made = [paths.image]
@@ -402,12 +402,12 @@ final class BackupPipeline {
             do {
                 let again = try LuskoFlashRestoreSource.fileSHA256(path: imagePath, cancel: { self.isCancelled })
                 guard again == imageSHA else {
-                    return failedResult(.verifying, .verify("the image on disk does not match the drive's contents"), paths)
+                    return failedResult(.verifying, .verify(LuskoToolWords.text("the image on disk does not match the drive's contents")), paths)
                 }
             } catch FlashSourceError.cancelled {
                 return cancelledResult(.verifying, paths)
             } catch {
-                return failedResult(.verifying, .verify("the image cannot be read back"), paths)
+                return failedResult(.verifying, .verify(LuskoToolWords.text("the image cannot be read back")), paths)
             }
         } else {
             enter(.compressing)
@@ -448,7 +448,7 @@ final class BackupPipeline {
         do {
             try BackupSidecars.write(artifactPath: artifactPath, meta: meta)
         } catch {
-            return failedResult(.finishing, .io("The checksum files could not be written: \(error)"), paths)
+            return failedResult(.finishing, .io(String(format: LuskoToolWords.text("The checksum files could not be written: %@"), "\(error)")), paths)
         }
 
         // 6. Intermediates. The artifact is verified, so the working images can go.
@@ -484,7 +484,7 @@ final class BackupPipeline {
     private func readDrive(_ request: BackupRequest, _ paths: Paths,
                            report: @escaping (BackupStage, Double?, UInt64, UInt64, String?) -> Void) -> ReadStep {
         guard let writer = BackupRawWriter(path: paths.rawPartial) else {
-            return .failure(failedResult(.reading, .io("The image file could not be created in the destination folder."), paths))
+            return .failure(failedResult(.reading, .io(LuskoToolWords.text("The image file could not be created in the destination folder.")), paths))
         }
         let args = FlashReadArgs(source: request.source, forceUnmount: request.forceUnmount, hashOnly: false,
                                  protocolVersion: FlashProtocol.version)
@@ -502,7 +502,7 @@ final class BackupPipeline {
         case .complete(let summary):
             guard rename(paths.rawPartial, paths.raw) == 0 else {
                 try? FileManager.default.removeItem(atPath: paths.rawPartial)
-                return .failure(failedResult(.reading, .io("The image could not be moved into place (errno \(errno))."), paths))
+                return .failure(failedResult(.reading, .io(String(format: LuskoToolWords.text("The image could not be moved into place (errno %@)."), "\(errno)")), paths))
             }
             paths.made = [paths.raw]
             return .success(summary)

@@ -47,6 +47,8 @@ enum RestoreScripts {
     }
 
     /// Waits inside the expand step `step` until it is told to stop (exit 6, like the tool's cancel).
+    /// It waits in short foreground sleeps: a backgrounded `sleep` outlived the stub, even when the trap killed it (the TERM can
+    /// reach the child before it has exec'd).
     static func waitsInExpand(step: String) -> String {
         """
         trap 'echo "{\\"v\\":2,\\"t\\":\\"error\\",\\"code\\":\\"cancelled\\",\\"msg\\":\\"cancelled\\",\\"wrote\\":4194304}"; exit 6' TERM
@@ -56,8 +58,7 @@ enum RestoreScripts {
         echo '{"v":2,"t":"phase","p":"verify"}'
         echo '{"v":2,"t":"phase","p":"expand"}'
         echo '{"v":2,"t":"progress","p":"\(step)","done":100,"total":1000}'
-        sleep 60 >/dev/null 2>&1 &
-        wait $!
+        for i in {1..600}; do sleep 0.1; done
         """
     }
 

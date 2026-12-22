@@ -35,6 +35,11 @@
     "description": "Open the Jiggler switches."
   },
   {
+    "address": "tool/deskSetups",
+    "title": "Desk Setups",
+    "description": "Bring back or save a desk setup."
+  },
+  {
     "address": "tool/folderRules",
     "title": "Filer",
     "description": "Open the Filer panel."
@@ -95,6 +100,11 @@
     "description": "Open the Jiggler settings page."
   },
   {
+    "address": "settings/deskSetups",
+    "title": "Desk Setups Settings",
+    "description": "Open the Desk setups settings page."
+  },
+  {
     "address": "settings/dictation",
     "title": "Dictation Settings",
     "description": "Open the Dictation settings page."
@@ -133,6 +143,11 @@
     "address": "settings/otp",
     "title": "One-time Codes Settings",
     "description": "Open the One-time codes settings page to add, edit or reorder accounts. Codes stay in the menu bar."
+  },
+  {
+    "address": "settings/askAI",
+    "title": "Ask AI Settings",
+    "description": "Open the Ask AI settings page: its shortcut, its translation language and the AI model it uses."
   },
   {
     "address": "settings/renamer",

@@ -41,10 +41,16 @@ enum LuskoNavModel {
 
     /// Items that are not installed, by category. The Available page lists
     /// exactly these (plus add-ons of installed items, below).
-    static func availableSections(isAvailable: IsAvailable)
+    ///
+    /// `keeping` holds what was just added on this visit: those rows stay where
+    /// they were, turned into an "Added" row with Open and Undo, so the row
+    /// under the pointer never becomes the next item's + (Astra tzqz7).
+    static func availableSections(isAvailable: IsAvailable, keeping: Set<String> = [])
         -> [(category: LuskoNavCategory, items: [LuskoNavItem])] {
         LuskoNavCategory.navigable.compactMap { category in
-            let items = LuskoNavCatalog.items(in: category).filter { !isInstalled($0, isAvailable: isAvailable) }
+            let items = LuskoNavCatalog.items(in: category).filter {
+                !isInstalled($0, isAvailable: isAvailable) || keeping.contains($0.id)
+            }
             return items.isEmpty ? nil : (category, items)
         }
     }
@@ -55,12 +61,23 @@ enum LuskoNavModel {
 
     /// Members of installed multi-feature items that are not installed yet:
     /// System Monitor's tabs and the Dynamic Island's extensions.
-    static func addOns(isAvailable: IsAvailable) -> [(parent: LuskoNavItem, members: [String])] {
+    /// `keeping`, as for `availableSections`: members just added stay in place.
+    /// A parent added on this visit is still listed under its category, so its
+    /// add-ons wait until the next visit rather than appearing beside it.
+    static func addOns(isAvailable: IsAvailable, keeping: Set<String> = [])
+        -> [(parent: LuskoNavItem, members: [String])] {
         LuskoNavCatalog.all.compactMap { item in
-            guard item.members.count > 1, isInstalled(item, isAvailable: isAvailable) else { return nil }
-            let missing = item.members.filter { !isAvailable($0) }
+            guard item.members.count > 1, isInstalled(item, isAvailable: isAvailable),
+                  !keeping.contains(item.id) else { return nil }
+            let missing = item.members.filter { !isAvailable($0) || keeping.contains($0) }
             return missing.isEmpty ? nil : (item, missing)
         }
+    }
+
+    /// The sidebar section an item is listed under once installed, so adding
+    /// it can open that section instead of leaving it collapsed.
+    static func sidebarSectionID(for category: LuskoNavCategory) -> Int? {
+        LuskoNavCategory.navigable.firstIndex(of: category).map { 200 + $0 }
     }
 
     /// What Install installs for an item. One feature for most; the Dynamic

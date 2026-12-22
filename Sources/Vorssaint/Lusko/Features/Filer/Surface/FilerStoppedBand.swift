@@ -16,7 +16,7 @@ struct FilerStoppedBand: View {
 
     private var headline: String {
         if let stopped { return stopped.headline }
-        return run.state == "stopped" ? "Run \(run.id) was stopped." : "Run \(run.id) did not finish."
+        return run.state == "stopped" ? String(format: LuskoToolWords.text("Run %@ was stopped."), "\(run.id)") : String(format: LuskoToolWords.text("Run %@ did not finish."), "\(run.id)")
     }
 
     /// A stop a person pressed is told by the meters. A failure, or a run that can't be carried on, keeps its stored reason.
@@ -38,8 +38,8 @@ struct FilerStoppedBand: View {
             }
             if let stopped {
                 HStack(spacing: 20) {
-                    meter("Read", done: stopped.read, total: stopped.total)
-                    meter("Placed", done: stopped.placed, total: stopped.total)
+                    meter(LuskoToolWords.sense("Read", "done"), done: stopped.read, total: stopped.total)
+                    meter(LuskoToolWords.text("Placed"), done: stopped.placed, total: stopped.total)
                 }
             }
             if let reason {
@@ -47,7 +47,7 @@ struct FilerStoppedBand: View {
                     FilerInlineNotice(text: reason, identifier: noticeID)
                     // A failure is most often the provider, and its settings are the way on (Slice 10, acceptance 5).
                     if run.state != "stopped" {
-                        Button("Open Filer Settings") { FilerFeature.openSettings() }
+                        Button(LuskoToolWords.text("Open AI Models")) { LuskoAIModelsRoute.open() }
                             .buttonStyle(FilerLinkButtonStyle())
                             .accessibilityIdentifier("\(continueID).settings")
                     }
@@ -61,10 +61,10 @@ struct FilerStoppedBand: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("\(continueID).left")
                     Spacer(minLength: 0)
-                    Button("Continue Run", action: action)
+                    Button(LuskoToolWords.text("Continue Run"), action: action)
                         .buttonStyle(FilerPillButtonStyle(prominent: true))
                         .keyboardShortcut(.return, modifiers: .command)
-                        .help("Carries on this run, set up as it was. Nothing moves.")
+                        .help(LuskoToolWords.text("Carries on this run, set up as it was. Nothing moves."))
                         .accessibilityIdentifier(continueID)
                 }
             }
@@ -80,7 +80,7 @@ struct FilerStoppedBand: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(word).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
                 Spacer(minLength: 0)
-                Text("\(done.formatted()) of \(total.formatted())").font(.system(size: 12)).monospacedDigit().foregroundStyle(FilerTheme.t3)
+                Text(String(format: LuskoToolWords.text("%@ of %@"), "\(done.formatted())", "\(total.formatted())")).font(.system(size: 12)).monospacedDigit().foregroundStyle(FilerTheme.t3)
             }
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
@@ -92,6 +92,6 @@ struct FilerStoppedBand: View {
         }
         .frame(maxWidth: 220)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(word): \(done) of \(total)")
+        .accessibilityLabel(String(format: LuskoToolWords.text("%@: %@ of %@"), "\(word)", "\(done)", "\(total)"))
     }
 }
