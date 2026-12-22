@@ -53,6 +53,7 @@ final class LuskoPlayerStatusItem: NSObject, NSPopoverDelegate {
     private var statusItem: NSStatusItem?
     private let pill: LuskoPlayerPillView
     private var popover: NSPopover?
+    private let dismissal = LuskoPopoverDismissal()
     private var cancellable: AnyCancellable?
     private var layoutCancellable: AnyCancellable?
 
@@ -93,6 +94,7 @@ final class LuskoPlayerStatusItem: NSObject, NSPopoverDelegate {
 
     func dispose() {
         popover?.close()
+        dismissal.end()
         popover = nil
         cancellable = nil
         layoutCancellable = nil
@@ -121,7 +123,7 @@ final class LuskoPlayerStatusItem: NSObject, NSPopoverDelegate {
             return
         }
         let panel = NSPopover()
-        panel.behavior = .transient
+        panel.behavior = .applicationDefined
         panel.delegate = self
         // The main Lusko panel's popover set-up: the panel paints its own surface across the whole
         // balloon (macOS 26), instead of sitting on the popover's frosted material.
@@ -134,10 +136,12 @@ final class LuskoPlayerStatusItem: NSObject, NSPopoverDelegate {
         panel.contentViewController = host
         panel.show(relativeTo: pill.bounds, of: pill, preferredEdge: .minY)
         popover = panel
+        dismissal.begin(panel, button: statusItem?.button)
         statusItem?.button?.highlight(true)
     }
 
     func popoverDidClose(_ notification: Notification) {
+        dismissal.end()
         statusItem?.button?.highlight(false)
     }
 }
@@ -500,21 +504,24 @@ enum LuskoPlayerArtwork {
         return cache
     }()
 
-    private static let session: URLSession = {
+    private static let session = guardedSession(hosts: LuskoPlayerArtworkPolicy.allowedHostSuffixes)
+
+    /// A session that keeps no cookies and refuses a redirect to anywhere but `hosts`. Shared with Now Playing.
+    static func guardedSession(hosts: [String]) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 30
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
-        return URLSession(configuration: configuration, delegate: LuskoPlayerRedirectGuard(), delegateQueue: nil)
-    }()
+        return URLSession(configuration: configuration, delegate: LuskoPlayerRedirectGuard(hosts: hosts), delegateQueue: nil)
+    }
 
     static func image(for urlString: String) async -> NSImage? {
         // Checked again here, not only where metadata was parsed: this is the last gate before a request.
         guard let url = LuskoPlayerArtworkPolicy.safeURL(urlString) else { return nil }
         let key = url.absoluteString as NSString
         if let hit = cache.object(forKey: key) { return hit }
-        guard let body = await fetchBounded(url), let bitmap = boundedBitmap(from: body.data) else { return nil }
+        guard let body = await fetchBounded(url, session: session), let bitmap = boundedBitmap(from: body.data) else { return nil }
         let image = NSImage(cgImage: bitmap, size: NSSize(width: bitmap.width, height: bitmap.height))
         let cost = LuskoPlayerArtworkPolicy.decodedCost(width: bitmap.width, height: bitmap.height)
         cache.setObject(image, forKey: key, cost: cost)
@@ -545,7 +552,7 @@ enum LuskoPlayerArtwork {
 
     /// Reads at most `maxBytes`. Returns nil on a non-200 status, a declared length over the limit,
     /// a body that passes the limit, or any transport error.
-    private static func fetchBounded(_ url: URL) async -> LuskoPlayerBoundedBody? {
+    static func fetchBounded(_ url: URL, session: URLSession) async -> LuskoPlayerBoundedBody? {
         do {
             let (bytes, response) = try await session.bytes(from: url)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return nil }
@@ -564,10 +571,14 @@ enum LuskoPlayerArtwork {
 
 /// Refuses any redirect whose target is not an allowed artwork URL.
 final class LuskoPlayerRedirectGuard: NSObject, URLSessionTaskDelegate {
+    private let hosts: [String]
+
+    init(hosts: [String]) { self.hosts = hosts }
+
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
-        let allowed = request.url.map(LuskoPlayerArtworkPolicy.isAllowed) ?? false
+        let allowed = request.url.map { LuskoPlayerArtworkPolicy.isAllowed($0, hosts: hosts) } ?? false
         completionHandler(allowed ? request : nil)
     }
 }

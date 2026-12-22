@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "4579",
+      "date": "2026-12-22",
+      "features": [
+        "AI Agents can follow a different Claude Code account: choose a signed-in profile folder in the Dynamic Island's AI Agents settings, and its sessions, usage and plan limits are shown on their own.",
+        "AI Agents in the Dynamic Island now follows Cursor too: the project it is working in, its turns, a notice when a long one finishes, and token use when Cursor records it. A total with missing data is marked as a minimum.",
+        "Recent Captures can copy a screenshot straight to the clipboard from the menu bar panel. The copy is skipped if the clipboard changed during the short delay.",
+        "Edit File: drop a picture to crop, rotate, resize, brighten or mark it up, or to remove its background, and save it as a JPEG, PNG or HEIC copy. Videos open in the video editor. The original file is never changed. Add it from Additional applications.",
+        "Video files opened in the editor can be turned, flipped, cropped to 16:9, 9:16, 4:5 or 1:1 with a chosen position by dragging the picture, joined with another clip at the end, and undone, with the original file left unchanged.",
+        "Time Zones, a new tool: a menu bar clock for the cities you work with, a panel that shows them all at one moment, \"3pm Berlin\" read in your own time, and a meeting finder that shows when everyone is at work. Works offline.",
+        "Zoom, Teams and Google Meet events in the Dynamic Island calendar can be joined from there. An optional Join button, off by default, also shows beside the countdown on the closed island and stays until the meeting ends.",
+        "Now Playing: see and control Apple Music and Spotify from the menu bar, as a card, a line of text, the album cover or buttons, and in a small floating player. Add it from Additional applications.",
+        "Quit apps lists every open app so you can quit them one at a time, all at once, or all but the one in front. Lusko asks first, and apps on the keep list stay open.",
+        "Screen recorder can record Mac audio, the microphone, or both without recording the screen. Audio still being written is finished before Lusko quits, and a recording that cannot be saved is kept for recovery in Screen recorder settings.",
+        "The Scratchpad can live at the side of the screen: choose the left or right edge under Where it opens, then slide it out with its shortcut or by holding Command and pushing the pointer against that edge. Your notes stack as full-width tabs, and you can drag the pad to the width you like.",
+        "After you move an app to the Trash, Lusko can offer to review its leftover files. It is off by default and needs Full Disk Access. Nothing is removed unless you confirm, and nothing is touched if the app is reinstalled or still running."
+      ],
+      "fixes": [
+        "While a Command Bar script is running, its row now says Running… until the script ends.",
+        "Words you type after a script name in the Command Bar and take back right away no longer run the script.",
+        "Command Bar scripts now have 30 seconds instead of 5, and one stopped at the limit says so instead of showing part of its output or that the file could not run.",
+        "A Command Bar script that prints nothing now runs once per opening when results refresh on their own, instead of again each time a file or currency result arrives. Return still runs it.",
+        "Player: its menu bar icon keeps working when another icon appears in the menu bar while the player is open, as macOS does when a song starts.",
+        "Clicking a tool in Settings, such as Scratchpad, Paste as plain text, Middle click, Dock clicks or Rename in Finder, opens that tool's own settings instead of a long page it shares with others.",
+        "Screen recorder: undo after dragging a trim end or the volume now takes back the whole drag, not one small step of it.",
+        "Screen recorder: long text on a recording now wraps onto new lines and stays inside the picture, in the preview and in the saved file. It used to run off both sides of narrow videos.",
+        "Scratchpad opens in the place you chose from its menu bar icon, the Open button and the sidebar too, not only from its shortcut.",
+        "Settings search finds every tool by the name shown in the sidebar, including Rename in Finder, Auto quit and System Monitor.",
+        "Settings search finds the screen recorder when you type recorder or record audio.",
+        "Settings: choosing a folder or file for Capture and the clipboard now opens the picker on top of the Settings window. It could come up hidden behind it.",
+        "Strike no longer switches a browser to Manual when a busy page is slow to show a correction: it waits a little longer for it before counting a time-out.",
+        "Uninstalling a tool that has its own menu bar icon now removes the icon at once, and installing it again brings it back.",
+        "Window layout: the left third shortcut is now Control-Option-S by default. It used to share Control-Option-D with Dictation."
+      ]
+    },
+    {
       "version": "4514",
       "date": "2026-12-22",
       "features": [],

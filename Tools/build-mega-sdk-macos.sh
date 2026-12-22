@@ -19,7 +19,7 @@
 #     to Dash's tree); vcpkg's content-addressed binary archive is shared.
 #
 # Output (cached by SDK commit):
-#   ${LUSKO_MEGA_SDK_CACHE:-~/Library/Caches/lusko-mega-sdk}/<sdk-sha>/macos-arm64/
+#   ${LUSKO_MEGA_SDK_CACHE:-~/Library/Caches/lusko-mega-sdk}/<sdk-sha>-m<patches>-r<recipe>/macos-arm64/
 #     lib/{libSDKlib.a,libmegathirdparty.a,libmegabindings.a}
 #     include/  (vcpkg headers)          modules/MEGASdk/{module.modulemap,*.h}
 #     licenses/ (vcpkg share/*/copyright) BUILD-INFO.txt  .complete
@@ -85,16 +85,19 @@ if [[ ${#PATCHES[@]} -gt 0 ]]; then
 fi
 
 CACHE_ROOT="${LUSKO_MEGA_SDK_CACHE:-${HOME}/Library/Caches/lusko-mega-sdk}"
-OUT_DIR="${CACHE_ROOT}/${SDK_SHA}${PATCH_TAG}/macos-arm64"
-WORK_DIR="${CACHE_ROOT}/work/${SDK_SHA}${PATCH_TAG}"
 VCPKG_DIR="${CACHE_ROOT}/vcpkg"
 DASH_VCPKG="${HOME}/Library/Caches/dash-mega-sdk/vcpkg"   # read-only reference for the clone
-STAMP="${OUT_DIR}/.complete"
 # Bump when the build recipe (flags, packaging) changes so cached output is rebuilt.
 # 2 (WP-H M2): Tools/mega-webdav/MEGASdk+LuskoWebDav.mm joins libmegabindings.a and its header joins the module.
 # 3 (WP-H M4): the SDK is built with Tools/mega-sdk-patches (WebDAV DELETE goes to the Rubbish Bin); the patch set
 #   is in the cache directory name.
-RECIPE_VERSION=4
+# 5: source and cache paths are mapped out of the objects (__FILE__ put the builder's home folder in the shipped app).
+#   The recipe is in the cache directory name too, so checkouts still on an older recipe keep their build.
+RECIPE_VERSION=5
+OUT_DIR="${CACHE_ROOT}/${SDK_SHA}${PATCH_TAG}-r${RECIPE_VERSION}/macos-arm64"
+WORK_DIR="${CACHE_ROOT}/work/${SDK_SHA}${PATCH_TAG}-r${RECIPE_VERSION}"
+STAMP="${OUT_DIR}/.complete"
+PREFIX_MAP="-ffile-prefix-map=${SDK_SRC}=mega-sdk -ffile-prefix-map=${CACHE_ROOT}=mega-build"
 LUSKO_WEBDAV_DIR="${REPO_ROOT}/Tools/mega-webdav"
 DEPLOYMENT_TARGET=14.0     # Lusko targets macOS 14 (build.sh)
 TRIPLET=arm64-osx-mega
@@ -131,7 +134,7 @@ compile_bindings() {
   files+=("${LUSKO_WEBDAV_DIR}/MEGASdk+LuskoWebDav.mm")
   printf '%s\n' "${files[@]}" | xargs -P "${CORES}" -I{} sh -c '
     f="$1"; o="$2/$(basename "$f" .mm).o"
-    clang++ -std=c++17 -fobjc-arc -fmodules -arch arm64 -mmacosx-version-min='"${DEPLOYMENT_TARGET}"' -O2 -g0 \
+    clang++ -std=c++17 -fobjc-arc -fmodules -arch arm64 -mmacosx-version-min='"${DEPLOYMENT_TARGET}"' -O2 -g0 '"${PREFIX_MAP}"' \
       -DENABLE_CHAT -DHAVE_LIBUV -Wno-deprecated-declarations -Wno-nullability-completeness \
       -I"'"${SDK_SRC}"'/bindings/ios/include" -I"'"${SDK_SRC}"'/bindings/ios/Private" \
       -I"'"${SDK_SRC}"'/include" -I"'"${SDK_SRC}"'/bindings/ios" \
@@ -209,6 +212,7 @@ log "Configuring ${BUILD_DIR##*/}"
   -DUSE_LIBUV=ON -DENABLE_CHAT=ON \
   -DENABLE_SDKLIB_EXAMPLES=OFF -DENABLE_SDKLIB_TESTS=OFF \
   -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET}" \
+  -DCMAKE_C_FLAGS="${PREFIX_MAP}" -DCMAKE_CXX_FLAGS="${PREFIX_MAP}" \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo)
 log "Building SDKlib"
 cmake --build "${BUILD_DIR}" --target SDKlib -j"${CORES}"
@@ -225,6 +229,9 @@ rm -rf "${NEW_OUT}"; mkdir -p "${NEW_OUT}/lib" "${NEW_OUT}/licenses"
 SDKLIB="$(find "${BUILD_DIR}" -name 'libSDKlib.a' -not -path '*/vcpkg_installed/*' | head -1)"
 [[ -n "${SDKLIB}" ]] || die "libSDKlib.a not found"
 cp "${SDKLIB}" "${NEW_OUT}/lib/libSDKlib.a"
+if LC_ALL=C grep -qF "${HOME}/" "${NEW_OUT}/lib/libSDKlib.a"; then
+  die "libSDKlib.a still contains ${HOME} (see PREFIX_MAP)"
+fi
 
 libs=()
 # LUSKO: libsqlite3.a is NOT merged. The app links macOS's own libsqlite3 (-lsqlite3), which has FTS5; a second copy

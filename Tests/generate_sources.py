@@ -48,13 +48,17 @@ def availability_declaration(path, prefix):
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     recorder = "Sources/Vorssaint/Services/Recorder/ScreenRecorderService.swift"
-    write("RecorderPreparation.swift", "import Foundation\nextension RecorderPreparationTests {\n"
+    write("RecorderPreparation.swift", "import AppKit\nimport CoreFoundation\nextension RecorderPreparationTests {\n"
           + "final class Service: Fixture {\n"
           + "".join(declaration(recorder, prefix).replace("private func", "func", 1)
-                    for prefix in ["    private func beginRecording(", "    private func pendingStartIsAuthorized(",
+                    for prefix in ["    func recordAudio(", "    private func beginRecording(", "    private func pendingStartIsAuthorized(",
                                    "    private func invalidatePendingStart()", "    var hasActiveCapture:",
-                                   "    func stopOrCancelActiveCapture()", "    func prepareForSelection()"])
-          + "}\n}\n")
+                                   "    func stopOrCancelActiveCapture()", "    func prepareForSelection()",
+                                   "    func beginTermination()", "    func finishAudioBeforeTermination(",
+                                   "    func cancelTermination()", "    private func updateAudioFile("])
+          + "}\n}\nextension RecorderPreparationTests.RecorderWriter {\n"
+          + declaration("Sources/Vorssaint/Services/Recorder/RecorderWriter.swift", "    static func onMainRunLoop(")
+          + "}\n")
     write("SwitcherFullscreenScope.swift", "import AppKit\nimport ApplicationServices\nimport CoreGraphics\n"
           + "extension SwitcherFullscreenScopeTests.Enumerator {\n"
           + "".join(declaration("Sources/Vorssaint/Services/Switcher/WindowEnumerator.swift", prefix)
@@ -76,8 +80,15 @@ def main():
                         "    private static func windowTags(of", "    static func isExcludedFromWindowCycle("])
           + "}\n")
     write("RecorderSystemAudioTapLifecycle.swift", "import CoreAudio\nimport Foundation\n"
-          + "extension RecorderSystemAudioTapLifecycleTests {\nfinal class Tap: Fixture, @unchecked Sendable {\n"
+          + "extension RecorderSystemAudioTapLifecycleTests {\n"
+          + declaration("Sources/Vorssaint/Services/Recorder/RecorderCaptureEngine.swift",
+                        "final class RecorderAudioDeviceWatch:")
+              .replace("AudioObjectGetPropertyData(", "RouteHAL.read(")
+              .replace("AudioObjectAddPropertyListenerBlock(", "RouteHAL.add(")
+              .replace("AudioObjectRemovePropertyListenerBlock(", "RouteHAL.remove(")
+          + "final class Tap: Fixture, @unchecked Sendable {\n"
           + declaration("Sources/Vorssaint/Services/Recorder/RecorderSystemAudioTap.swift", "    func stop() async")
+          + declaration("Sources/Vorssaint/Services/Recorder/RecorderSystemAudioTap.swift", "    private func rebuildPipelineIfChanged()").replace("private func", "func", 1)
           + "}\n}\n")
     tap = "Sources/Vorssaint/Services/Recorder/RecorderSystemAudioTap.swift"
     write("RecorderSystemAudioTrust.swift", "import Accelerate\nimport AVFoundation\nimport Darwin\n"
@@ -551,6 +562,11 @@ def main():
                         "    private static func runScript(").replace("private static", "static", 1)
           + declaration("Sources/Vorssaint/Services/CommandBar/CommandBarScriptRunner.swift",
                         "final class CommandBarScriptRunner {")
+          + "}\nextension CommandBarFeatureTests.ScriptRunHost.Bar {\n"
+          + declaration("Sources/Vorssaint/Services/CommandBar/CommandBarService.swift",
+                        "    private func watchScriptRuns() {").replace("private func", "func", 1)
+          + declaration("Sources/Vorssaint/Services/CommandBar/CommandBarService.swift",
+                        "    func subtitle(for entry: CommandBarEntry) -> String {")
           + "}\n")
     write("CommandBarSelection.swift", "import Foundation\nextension CommandBarSelectionTests {\n"
           + declaration("Sources/Vorssaint/Services/CommandBar/CommandBarSupport.swift", "enum CommandBarText {")
@@ -585,6 +601,7 @@ def main():
               "    var isRemoving: Bool", "    func select(appURL:",
               "    func reset()", "    func setInclude(", "    struct HomebrewRemovalConfirmation",
               "    var homebrewRemovalConfirmation:", "    func removeSelectedWithHomebrew("])
+          + declaration(uninstall, "    private static func trashMoveIsCurrent(").replace("private static func", "static func", 1)
           + "}\nfinal class Service: ServiceState {\n"
           + "".join(declaration(bar, prefix).replace("private func", "func", 1) for prefix in [
               "    @Published var query", "    private func beginUninstallReview(",
@@ -941,6 +958,25 @@ def main():
     write("QuickTogglesAlert.swift", "import AppKit\nextension QuickTogglesAlertTests {\nfinal class Host: Fixture {\n"
           + declaration("Sources/Vorssaint/Services/QuickTools/QuickTogglesService.swift", "    func emptyTrash()")
           + "}\n}\n")
+    quit_panel = "Sources/Vorssaint/Services/QuickTools/QuitAppsPanelController.swift"
+    quit_service = "Sources/Vorssaint/Services/QuickTools/QuickTogglesService.swift"
+    write("QuitAppsRuntime.swift", "import AppKit\nimport Carbon.HIToolbox\nimport Combine\nimport SwiftUI\n"
+          + "extension QuitAppsRuntimeTests {\n"
+          + declaration(quit_panel, "final class QuitAppsPanelController {")
+              .replace("private ", "")
+          + declaration(quit_panel, "final class QuitAppsModel:")
+          + declaration(quit_panel, "private struct QuitAppsView:").replace("private struct", "struct", 1)
+          + declaration(quit_panel, "private struct QuitAppsRowView:").replace("private struct", "struct", 1)
+          + "final class QuickTogglesService: ServiceState {\nstatic let shared = QuickTogglesService()\n"
+          + "".join(declaration(quit_service, prefix)
+                    for prefix in ["    func showQuitApps(", "    func quitAllApps(", "    func quitApp(",
+                                   "    private static func candidate(", "    func frontmostAppPID()"])
+          + "}\nfinal class AppDelegate {\nvar panelActivationSource: NSRunningApplication?\n"
+          + declaration("Sources/Vorssaint/App/AppDelegate.swift", "    var panelActivationSourcePID:")
+          + "}\nstruct Editor {\n"
+          + availability_declaration("Sources/Vorssaint/UI/Settings/RadialMenuSettings.swift",
+                                     "    private var availableQuickToggles:").replace("private var", "var", 1)
+          + "}\n}\n")
     write("OverlayPanelDeclaration.swift", "import AppKit\n"
           + declaration("Sources/Vorssaint/UI/OverlayPanel.swift", "class OverlayPanel:"))
     shelf = "Sources/Vorssaint/Services/Shelf/ShelfService.swift"
@@ -978,7 +1014,7 @@ def main():
           + declaration(recorder, "    @Published var document:").replace("@Published var", "override var", 1)
           + declaration(recorder, "    @Published var selectedZoomID:")
           + "".join(declaration(recorder, prefix) for prefix in [
-              "    private func documentDidChange(", "    func undo()", "    func redo()",
+              "    private func documentDidChange(", "    private func applyEffects(", "    func undo()", "    func redo()",
               "    private func apply(_ next:", "    func zoom(_ id:",
               "    func beginAiming(", "    func endAiming(", "    func aim(",
               "    func setSelectedZoomFocus(", "    private func applyDuringInteraction(",
@@ -1001,8 +1037,15 @@ def main():
           + declaration("Sources/Vorssaint/UI/Notch/NotchCameraView.swift", "struct NotchCameraStopButton:")
           + declaration("Sources/Vorssaint/UI/Notch/NotchCalendarView.swift", "private struct NotchCalendarEventRow:")
               .replace("private struct", "struct", 1)
-          + declaration("Sources/Vorssaint/UI/Notch/NotchCalendarView.swift", "private struct NotchCountdownChoice:")
+          + declaration("Sources/Vorssaint/UI/Notch/NotchCalendarView.swift", "private struct NotchCalendarEventMenu:")
               .replace("private struct", "struct", 1)
+          + declaration("Sources/Vorssaint/UI/Notch/NotchCalendarView.swift", "private struct NotchJoinAccessibilityAction:")
+              .replace("private struct", "struct", 1)
+          + declaration("Sources/Vorssaint/UI/Notch/NotchCalendarView.swift", "private struct NotchCountdownAccessibilityAction:")
+              .replace("private struct", "struct", 1)
+          # Event menus append the island's own actions; without this type the
+          # compact target stops before those calendar contracts run.
+          + declaration("Sources/Vorssaint/UI/Notch/NotchComponents.swift", "struct NotchIslandContextMenu:")
           + declaration("Sources/Vorssaint/UI/Notch/NotchComponents.swift", "struct NotchRail<")
           + declaration("Sources/Vorssaint/UI/PlainTextEditor.swift", "struct PlainTextEditor:")
               .replace("        private func moveLine(", "        func moveLine(", 1)
@@ -2174,10 +2217,27 @@ def main():
           + declaration(dock, "    func endWindowDrag(")
           + "}\n")
 
+    agent_view = "Sources/Vorssaint/UI/Notch/NotchAgentsView.swift"
+    write("NotchAgentCostCards.swift", "import SwiftUI\nextension NotchAgentCostReadingTests {\n"
+          # Seed chart selection in the offscreen host without sending pointer events.
+          + "".join(declaration(agent_view, "private struct " + name + ":").replace("private struct", "struct", 1)
+                    .replace("@State private var hovered: Date?", "@State var hovered: Date? = nil")
+                    for name in ["NotchAgentTrendCard", "NotchAgentActivityCard", "NotchAgentShareCard"])
+          + declaration(agent_view, "private struct NotchAgentInlineLabel:")
+          + "}\n")
+    components = "Sources/Vorssaint/UI/Notch/NotchComponents.swift"
+    write("NotchControlSurface.swift", "import SwiftUI\n"
+          + declaration(components, "private struct NotchGlassSurfaceKey:")
+          + "extension EnvironmentValues {\n"
+          + "var notchGlassSurface: Bool {\n"
+          + "get { self[NotchGlassSurfaceKey.self] }\n"
+          + "set { self[NotchGlassSurfaceKey.self] = newValue }\n}\n}\n"
+          + declaration(components, "struct NotchControlSurface:"))
+
     write("AgentUsageEventDelivery.swift", "import Foundation\n"
           + "extension AgentUsageEventDeliveryTests {\nfinal class Host: Fixture {\n"
-          + declaration("Sources/Vorssaint/Services/AgentUsage/AgentUsageService.swift",
-                        "    private func report(").replace("private func", "func", 1)
+          + "".join(declaration("Sources/Vorssaint/Services/AgentUsage/AgentUsageService.swift", prefix)
+                    .replace("private func", "func", 1) for prefix in ["    private func report(", "    private func checkBudget("])
           + "}\n}\n")
 
     write("ScrollingTitleMotion.swift", "import Foundation\n"
@@ -2188,6 +2248,8 @@ def main():
 
     write("AgentUsageArchiveSave.swift", "import Foundation\n"
           + "extension AgentUsageArchiveSaveTests {\nfinal class Host: Fixture {\n"
+          + declaration("Sources/Vorssaint/Services/AgentUsage/AgentUsageService.swift",
+                        "    private var progressMark:").replace("private var", "var", 1)
           + declaration("Sources/Vorssaint/Services/AgentUsage/AgentUsageService.swift",
                         "    private func saveProgress(").replace("private func", "func", 1)
           + "}\n}\n")
@@ -2200,17 +2262,20 @@ def main():
 
     write("AgentUsageRead.swift", "import Foundation\n"
           + "extension AgentUsageReadTests {\nfinal class Host: Fixture {\n"
+          + declaration("Sources/Vorssaint/Services/AgentUsage/AgentUsageService.swift",
+                        "    private var progressMark:").replace("private var", "var", 1)
           + "".join(declaration("Sources/Vorssaint/Services/AgentUsage/AgentUsageService.swift", prefix)
                     .replace("private func", "func", 1)
                     .replace("func read(", "@discardableResult func read(", 1)
-                    for prefix in ["    private func start(", "    private func read(", "    private func filesChanged("])
+                    for prefix in ["    private func start(", "    private func read(", "    private func filesChanged(",
+                                   "    private func pollOpenLogs("])
           + "}\n}\n")
 
     write("AgentClaudeServerService.swift", "import Foundation\n"
           + "extension AgentClaudeServerTests {\nfinal class Host: Fixture {\n"
           + "".join(declaration("Sources/Vorssaint/Services/AgentUsage/AgentUsageService.swift", prefix)
                     .replace("private func", "func", 1)
-                    for prefix in ["    private func readClaudeApp(", "    private func checkLimits(",
+                    for prefix in ["    private func readClaudePlan(", "    private func readClaudeApp(", "    private func checkLimits(",
                                    "    private func reportRenewals(", "    private func claudeLimitsDue(",
                                    "    private func noteClaudeCheck(", "    private func networkChanged("])
           + "}\n}\n")

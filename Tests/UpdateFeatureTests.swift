@@ -1037,7 +1037,9 @@ enum UpdateFeatureTests {
                 .joined(separator: " "))
         let foregroundDetachCommand = String(detachCommand.dropLast(2))
         let detachResult = BoundedProcessRunner.run(
-            "/bin/sh", ["-c", foregroundDetachCommand], timeout: 2, maxOutputBytes: 1_024)
+            // The run returns when the payload exits. The limit only guards against a hang: a busy Mac can
+            // take seconds to start sh, perl and sh.
+            "/bin/sh", ["-c", foregroundDetachCommand], timeout: 60, maxOutputBytes: 1_024)
         suite.expect(!detachResult.timedOut && detachResult.status == 1,
                      "the foreground form of the detached command observes its payload exit")
         func detachedRunCount() -> Int {

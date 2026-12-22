@@ -205,6 +205,35 @@ extension LuskoToolWords {
         "Each write, backup, restore and image tool adds its steps here.":
             "Jedes Schreiben, jede Sicherung, Wiederherstellung und jedes Abbild-Werkzeug trägt hier seine Schritte ein.",
 
+        // Settings > Scratchpad: where the pad opens, and the docked pad itself
+        "Where it opens": "Öffnet sich",
+        "Dynamic Island": "Dynamic Island",
+        "Window": "Fenster",
+        "Left edge": "Linker Rand",
+        "Right edge": "Rechter Rand",
+        "Opens in the Dynamic Island. Double-click it in the sidebar.":
+            "Öffnet sich in der Dynamic Island. Doppelklicke es in der Seitenleiste, um es zu öffnen.",
+        "Opens at the left edge. Double-click it in the sidebar to open it.":
+            "Öffnet sich am linken Rand. Doppelklicke es in der Seitenleiste, um es zu öffnen.",
+        "Opens at the right edge. Double-click it in the sidebar to open it.":
+            "Öffnet sich am rechten Rand. Doppelklicke es in der Seitenleiste, um es zu öffnen.",
+        "The pad stays hidden at the side of the screen. The shortcut below slides it out and puts it away.":
+            "Der Schmierzettel bleibt am Bildschirmrand verborgen. Der Kurzbefehl unten holt ihn hervor und räumt ihn wieder weg.",
+        "Pointer at the screen edge": "Mauszeiger am Bildschirmrand",
+        "With Command held": "Mit gedrückter Befehlstaste",
+        "On its own, after a pause": "Von allein, nach kurzer Pause",
+        "Hold Command and push the pointer against the left edge of the screen. Do it again to put the pad away.":
+            "Befehlstaste halten und den Mauszeiger an den linken Bildschirmrand schieben. Noch einmal, und der Schmierzettel verschwindet wieder.",
+        "Hold Command and push the pointer against the right edge of the screen. Do it again to put the pad away.":
+            "Befehlstaste halten und den Mauszeiger an den rechten Bildschirmrand schieben. Noch einmal, und der Schmierzettel verschwindet wieder.",
+        "Rest the pointer against the edge for a moment. With Command held the pad opens at once.":
+            "Den Mauszeiger kurz am Rand ruhen lassen. Mit gedrückter Befehlstaste öffnet sich der Schmierzettel sofort.",
+        "Only the shortcut, the menu and the Open button bring the pad out.":
+            "Nur Kurzbefehl, Menü und Öffnen-Taste holen den Schmierzettel hervor.",
+        "Width": "Breite",
+        "You can also drag the inner edge of the pad.": "Auch der innere Rand des Schmierzettels lässt sich ziehen.",
+        "Hide": "Ausblenden",
+
         // Words the same in German: a product name, technical words, and "Standard", which German uses too
         "Strike": "Strike",
         "AX": "AX",

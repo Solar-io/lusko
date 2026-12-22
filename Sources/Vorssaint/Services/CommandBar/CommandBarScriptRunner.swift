@@ -19,9 +19,24 @@ final class CommandBarScriptRunner {
     /// How long the query has to sit still before a script actually runs.
     static let debounce: TimeInterval = 0.25
 
+    /// A script still going after this long is stopped. Only the tests pass a
+    /// shorter one.
+    let timeLimit: TimeInterval
+
+    init(timeLimit: TimeInterval = TimeInterval(CommandBarLinks.scriptTimeLimitSeconds)) {
+        self.timeLimit = timeLimit
+    }
+
     /// Called on the main thread whenever a result becomes ready, so the
     /// caller can refresh what is on screen.
     var onResult: (() -> Void)?
+
+    /// Called on the main thread when a script's process starts or stops
+    /// counting as going, with the ids of the rows whose script is. Also
+    /// for a run that ends with nothing to show, which `onResult` skips; a
+    /// caller must not schedule from here, or such a script, having no cached
+    /// answer, would be launched over and over.
+    var onRunningChange: ((Set<String>) -> Void)?
 
     private var cache: [String: Result] = [:]
     /// The keys whose process is running right now. Without it, a script
@@ -29,6 +44,11 @@ final class CommandBarScriptRunner {
     /// while the first one is still going, since nothing is cached yet.
     /// Touched only from the main thread, like the cache, so it needs no lock.
     private var inFlight: Set<String> = []
+    /// The keys whose run ended with nothing to show. Nothing is cached for
+    /// them, so without this set a refresh nobody typed for would launch the
+    /// script again. Return still runs it. Cleared with the rest of the
+    /// session when the bar closes.
+    private var silentKeys: Set<String> = []
     /// What to do with a run's answer once it lands, keyed like the cache.
     /// It holds one at most: the bar copies one answer and closes once, so
     /// only the last Return on a script row decides what happens.
@@ -44,11 +64,13 @@ final class CommandBarScriptRunner {
         cancelPending()
         cache.removeAll()
         inFlight.removeAll()
+        silentKeys.removeAll()
         answerHandlers.removeAll()
+        publishRunning()
     }
 
     /// A query that no longer names a script must not leave its delayed run
-    /// behind. Work already executing is bounded by Shell's timeout and its
+    /// behind. Work already executing is bounded by the time limit and its
     /// result is ignored unless this opening still owns it.
     func cancelPending() {
         pendingWorkItem?.cancel()
@@ -63,11 +85,16 @@ final class CommandBarScriptRunner {
 
     /// Schedules a debounced run, replacing whatever was pending. Does
     /// nothing when a result is already cached for this exact link and
-    /// argument, or when that same run is still going.
+    /// argument, when that same run is still going, or when it already ran
+    /// in this opening and printed nothing.
     func schedule(link: CommandBarLink, argument: String) {
+        // Whatever waits belongs to words no longer typed, also when this
+        // query has nothing to run.
+        cancelPending()
+        let cacheKey = key(link.id, argument)
         guard cachedResult(linkID: link.id, argument: argument) == nil,
-              !inFlight.contains(key(link.id, argument)) else { return }
-        pendingWorkItem?.cancel()
+              !inFlight.contains(cacheKey),
+              !silentKeys.contains(cacheKey) else { return }
         let workItem = DispatchWorkItem { [weak self] in self?.execute(link: link, argument: argument) }
         pendingWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.debounce, execute: workItem)
@@ -98,9 +125,12 @@ final class CommandBarScriptRunner {
         let runGeneration = generation
         let path = (link.destination as NSString).expandingTildeInPath
         inFlight.insert(cacheKey)
+        publishRunning()
+        let timeLimit = timeLimit
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let (status, output) = Shell.run(path, [argument], maxOutputBytes: 64 * 1024)
-            let text = CommandBarLinks.resultText(output)
+            let run = BoundedProcessRunner.run(path, [argument], timeout: timeLimit,
+                                               maxOutputBytes: 64 * 1024)
+            let printed = CommandBarLinks.resultText(String(decoding: run.output, as: UTF8.self))
             // The hop back happens whatever the script printed: a run that
             // ends with nothing to show still has to stop counting as one in
             // flight, or that key would never be runnable again.
@@ -108,8 +138,16 @@ final class CommandBarScriptRunner {
                 guard let self else { return }
                 guard self.generation == runGeneration else { return }
                 self.inFlight.remove(cacheKey)
+                self.publishRunning()
                 let whenAnswered = self.answerHandlers.removeValue(forKey: cacheKey)
-                guard let text = text ?? (status == 0 ? nil : self.failureText) else { return }
+                // What a stopped script had printed is only part of its
+                // answer, so it is never shown or copied as one.
+                let text = run.timedOut ? self.timedOutText
+                    : printed ?? (run.status == 0 ? nil : self.failureText)
+                guard let text else {
+                    self.silentKeys.insert(cacheKey)
+                    return
+                }
                 let result = Result(text: text)
                 self.cache[cacheKey] = result
                 self.onResult?()
@@ -118,8 +156,16 @@ final class CommandBarScriptRunner {
         }
     }
 
+    private func publishRunning() {
+        onRunningChange?(Set(inFlight.map { "link." + $0.prefix { $0 != "|" } }))
+    }
+
     private var failureText: String {
         FeatureStrings.commandBar(L10n.shared.language).scriptRunFailed
+    }
+
+    private var timedOutText: String {
+        FeatureStrings.commandBar(L10n.shared.language).scriptTimedOut
     }
 
     private func key(_ linkID: UUID, _ argument: String) -> String {

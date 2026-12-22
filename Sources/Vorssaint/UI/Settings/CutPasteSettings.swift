@@ -25,13 +25,19 @@ struct CutPasteSettings: View {
     }
 
     private var needsAccessibility: Bool {
-        (AppFeature.finderCutPaste.isAvailable && enabled)
-            || (AppFeature.finderRename.isAvailable && renameEnabled)
+        (shows(.finderCutPaste) && enabled) || (shows(.finderRename) && renameEnabled)
+    }
+
+    /// LUSKO: the tool this page was opened for; only that one is drawn (LuskoToolPage).
+    var focus: SettingsSectionAnchor?
+
+    private func shows(_ feature: AppFeature) -> Bool {
+        feature.isAvailable && LuskoToolPage.shows(feature, focus: focus)
     }
 
     var body: some View {
         Form {
-            if AppFeature.finderCutPaste.isAvailable {
+            if shows(.finderCutPaste) {
                 Section {
                     Toggle(l10n.s.cutPasteEnable, isOn: $enabled)
                         .onChange(of: enabled) { _, _ in
@@ -66,7 +72,7 @@ struct CutPasteSettings: View {
                 }
             }
 
-            if AppFeature.finderRename.isAvailable {
+            if shows(.finderRename) {
                 Section {
                     Toggle(renameText.enableLabel, isOn: $renameEnabled)
                         .onChange(of: renameEnabled) { _, _ in
@@ -129,7 +135,7 @@ struct CutPasteSettings: View {
                         )
                     }
                 } header: {
-                    Text(renameText.hubTitle)
+                    if focus == nil { Text(renameText.hubTitle) }  // LUSKO: the page title already says it
                 }
                 .settingsFormSectionAnchor(.finderRename)
             }
@@ -137,7 +143,7 @@ struct CutPasteSettings: View {
             if needsAccessibility, !permissions.accessibility {
                 Section(l10n.s.permissionRequired) {
                     PermissionRow(kind: .accessibility)
-                    if AppFeature.finderCutPaste.isAvailable, enabled {
+                    if shows(.finderCutPaste), enabled {
                         Text(l10n.s.cutPasteAutomationNote)
                             .font(.caption)
                             .foregroundStyle(.secondary)

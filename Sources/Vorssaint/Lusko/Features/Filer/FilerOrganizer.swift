@@ -63,6 +63,8 @@ final class FilerOrganizer: @unchecked Sendable {
     private var paused = false
     private var stopped = false
     private var running = false
+    /// A wake that was asked for and that no pass has picked up yet.
+    private var woken = false
     private var budget = FilerReadBudget(perHour: 500)
     private var failures = 0
     private var retryAt: Date?
@@ -120,6 +122,7 @@ final class FilerOrganizer: @unchecked Sendable {
     func stop() {
         lock.lock()
         stopped = true
+        woken = false
         wakeTimer?.cancel()
         let continuation = wakeContinuation
         wakeContinuation = nil
@@ -133,6 +136,7 @@ final class FilerOrganizer: @unchecked Sendable {
         lock.lock()
         if resetBackoff { failures = 0; retryAt = nil }
         let continuation = wakeContinuation
+        if continuation != nil { woken = true }
         lock.unlock()
         continuation?.yield()
     }
@@ -144,8 +148,9 @@ final class FilerOrganizer: @unchecked Sendable {
 
     private var isStopped: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
     private var isPaused: Bool { lock.lock(); defer { lock.unlock() }; return paused }
-    private var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
-    private func setRunning(_ value: Bool) { lock.lock(); running = value; lock.unlock() }
+    /// A pass is running, or one has been asked for. The worker task may not have been scheduled yet on a busy Mac.
+    private var isBusy: Bool { lock.lock(); defer { lock.unlock() }; return running || woken }
+    private func setRunning(_ value: Bool) { lock.lock(); running = value; if value { woken = false }; lock.unlock() }
 
     private func publish(_ next: FilerReadStatus) {
         lock.lock(); status = next; lock.unlock()
@@ -157,7 +162,7 @@ final class FilerOrganizer: @unchecked Sendable {
         let end = Date().addingTimeInterval(timeout)
         try? await Task.sleep(for: .milliseconds(30))
         while Date() < end {
-            if !isRunning { try? await Task.sleep(for: .milliseconds(30)); if !isRunning { return true } }
+            if !isBusy { try? await Task.sleep(for: .milliseconds(30)); if !isBusy { return true } }
             try? await Task.sleep(for: .milliseconds(20))
         }
         return false

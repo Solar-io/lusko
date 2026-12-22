@@ -163,7 +163,7 @@ enum LuskoFilerArrivalTests {
         return e.store.row(id: row.id)
     }
 
-    private static func organizer(_ e: Env, _ provider: FitProvider, config: FilerConfig? = nil, retry: [TimeInterval] = [0.3], pace: (perHour: Int, local: Bool) = (1_000_000, true)) -> FilerOrganizer {
+    private static func organizer(_ e: Env, _ provider: FitProvider, config: FilerConfig? = nil, retry: [TimeInterval] = [0.3], pace: (perHour: Int, local: Bool) = (1_000_000, true), paused: Bool = false) -> FilerOrganizer {
         let cfg = config ?? self.config(e)
         let setup = e.setup
         let paths = ["f1": e.watched.path]
@@ -172,6 +172,8 @@ enum LuskoFilerArrivalTests {
                                        providers: { _ in .success(FilerWorkbenchProviders(read: provider, organize: provider, picturesAllowed: false)) },
                                        pacing: { (pace.perHour, pace.local, false) }, now: { clock.now }, retryDelays: retry, renderer: NoRender(), vision: NoVision(), home: e.dir.path, account: account,
                                        tree: { place in FilerPlaceTree.folders(in: place, limit: 100) })
+        // Paused before the start, as `FilerService` does it: started first, the worker may already have sent.
+        organizer.setPaused(paused)
         organizer.start()
         return organizer
     }
@@ -469,8 +471,7 @@ enum LuskoFilerArrivalTests {
         suite.expect(pausedProvider.requests.isEmpty && e.store.openProposal(fileID: late.id) == nil, "\(name): a paused folder's files wait and nothing is sent")
         paused.stop()
         // Pause All.
-        let held = organizer(e, pausedProvider)
-        held.setPaused(true)
+        let held = organizer(e, pausedProvider, paused: true)
         settle(held)
         suite.expect(pausedProvider.requests.isEmpty, "\(name): Pause All sends nothing")
         held.stop()

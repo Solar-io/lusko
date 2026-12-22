@@ -2203,7 +2203,8 @@ enum PointerInputFeatureTests {
             .filter { !$0.isWhitespace }
         suite.expect(!settingsShortcutProperty.isEmpty && !settingsSpacesProperty.isEmpty
                 && settingsCode.contains("(\(settingsShortcutProperty)||\(settingsSpacesProperty))"
-                    + "&&AppFeature.mouseButtonShortcuts.isAvailable"),
+                    + "&&shows(.mouseButtonShortcuts)")  // LUSKO: only on that tool's own page
+                && settingsCode.contains("funcshows(_feature:AppFeature)->Bool{feature.isAvailable&&"),
                "the Mouse permission section treats either mouse-button switch as engaged")
 
         let panelShortcutProperty = appStorageProperty(shortcutKey, in: menuPanelLines) ?? ""

@@ -25,9 +25,12 @@ enum LuskoPlayerArtworkPolicy {
         return url.absoluteString
     }
 
-    static func safeURL(_ raw: String) -> URL? {
+    static func safeURL(_ raw: String) -> URL? { safeURL(raw, hosts: allowedHostSuffixes) }
+
+    /// The same checks against another allowlist (Now Playing's Spotify covers).
+    static func safeURL(_ raw: String, hosts: [String]) -> URL? {
         guard raw.count <= maxURLLength, !hasForbiddenCharacters(raw),
-              let url = URL(string: raw), isAllowed(url) else { return nil }
+              let url = URL(string: raw), isAllowed(url, hosts: hosts) else { return nil }
         return url
     }
 
@@ -45,13 +48,15 @@ enum LuskoPlayerArtworkPolicy {
     /// HTTPS only, no credentials, default port only, a DNS name (never an IP literal or localhost),
     /// a strictly-formed host, and a host on the allowlist. Loopback, private and link-local
     /// addresses fail the allowlist rule.
-    static func isAllowed(_ url: URL) -> Bool {
+    static func isAllowed(_ url: URL) -> Bool { isAllowed(url, hosts: allowedHostSuffixes) }
+
+    static func isAllowed(_ url: URL, hosts: [String]) -> Bool {
         guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil,
               url.port == nil || url.port == 443,
               let host = url.host?.lowercased(), !host.isEmpty else { return false }
         if host == "localhost" || host.contains(":") || isIPv4Literal(host) { return false }
         guard hasStrictHostGrammar(host) else { return false }
-        return allowedHostSuffixes.contains { host == $0 || host.hasSuffix("." + $0) }
+        return hosts.contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
     /// After lowercasing, a host is letters, digits, '.' and '-' only; every label is non-empty and

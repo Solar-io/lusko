@@ -354,6 +354,10 @@ extension Strings {
         uninstallerCommandBarBrowseTitle: "Desinstalar aplicación",
         uninstallerCommandBarToggle: "Mostrar en la Barra de Comandos",
         uninstallerCommandBarCaption: "Elige y desinstala apps en la Barra de Comandos.",
+        uninstallerWatchTrashToggle: "Ofrecer limpieza al mover una app a la Papelera",
+        uninstallerWatchTrashCaption: "Abre el Desinstalador cuando eliminas una app en el Finder. Requiere Acceso total al disco.",
+        uninstallerConfirmTrashCleanup: "Si has movido esta app a la papelera para desinstalarla, confirma para mover también los datos seleccionados. Si la app se está actualizando, cancela para conservar sus datos.",
+        uninstallerTrashUnavailable: "La limpieza requiere mover la última copia instalada desde una carpeta Aplicaciones a la papelera. Los datos se conservan si la app sigue instalada o se está actualizando.",
         uninstallerCommandBarFinderTitle: "Desinstalar la app seleccionada en Finder",
         uninstallerSelectionUnavailable: "Selecciona en Finder una app que se pueda desinstalar o elige otra de la lista.",
         uninstallerRefusedNotApp: "Solo se pueden desinstalar apps.",
@@ -1108,6 +1112,8 @@ extension Strings {
         shelfShortcutFinderSelection: "Añadir la selección del Finder con el atajo",
         shelfShortcutFinderSelectionCaption: "Con el Finder al frente, el atajo abre el estante con los archivos seleccionados ya dentro. Sin selección, se abre como siempre.",
         spacesOrderName: "Mantener los Espacios en un orden fijo",
-        spacesOrderCaption: "Evita que macOS reorganice los Espacios según el uso más reciente, para que sigan en el orden que elegiste. Tu ajuste anterior vuelve al desactivar esta opción. El Dock puede reiniciarse una vez para aplicar el cambio."
+        spacesOrderCaption: "Evita que macOS reorganice los Espacios según el uso más reciente, para que sigan en el orden que elegiste. Tu ajuste anterior vuelve al desactivar esta opción. El Dock puede reiniciarse una vez para aplicar el cambio.",
+        quitAppsName: "Salir de apps",
+        quitAppsCaption: "Muestra tus apps abiertas para salir de ellas una a una, todas a la vez o todas menos la del frente. La lista siempre aparece antes de que se cierre alguna."
     )
 }

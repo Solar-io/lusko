@@ -99,6 +99,9 @@ enum CommandBarLinkPlaceholder: String, CaseIterable, Identifiable {
 enum CommandBarLinks {
     /// Enough for a person, few enough that the list stays a list.
     static let limit = 60
+    /// How long a script may run before it is stopped. The message that says
+    /// so and the hint in Settings quote this number.
+    static let scriptTimeLimitSeconds = 30
 
     static func decode(_ data: Data?) -> [CommandBarLink] {
         guard let data, let links = try? JSONDecoder().decode([CommandBarLink].self, from: data)

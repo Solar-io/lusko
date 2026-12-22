@@ -66,41 +66,6 @@ enum CommandBarDates {
         return map
     }()
 
-    /// Places whose everyday name differs from the one the time zone database
-    /// uses. The database covers the rest on its own, so this stays a handful
-    /// rather than a table to maintain.
-    private static let placeAliases: [String: String] = [
-        "londres": "London", "lisboa": "Lisbon", "roma": "Rome",
-        "moscou": "Moscow", "moscovo": "Moscow", "москва": "Moscow",
-        "nova york": "New_York", "nueva york": "New_York", "nova iorque": "New_York",
-        "cidade do mexico": "Mexico_City", "ciudad de mexico": "Mexico_City",
-        "pequim": "Beijing", "pequin": "Beijing", "toquio": "Tokyo", "tokio": "Tokyo",
-        "genebra": "Geneva", "viena": "Vienna", "copenhague": "Copenhagen",
-        "praga": "Prague", "atenas": "Athens", "varsovia": "Warsaw",
-        "bruxelas": "Brussels", "zurique": "Zurich", "munique": "Munich",
-        "colonia": "Cologne", "estocolmo": "Stockholm", "hamburgo": "Hamburg",
-    ]
-
-    /// Every time zone by the folded name of the city in its identifier, built
-    /// once. "America/Sao_Paulo" answers to "sao paulo".
-    private static let zonesByCity: [String: TimeZone] = {
-        var map: [String: TimeZone] = [:]
-        for identifier in TimeZone.knownTimeZoneIdentifiers {
-            guard let zone = TimeZone(identifier: identifier) else { continue }
-            guard let city = identifier.split(separator: "/").last else { continue }
-            let name = CommandBarSearch.normalized(
-                city.replacingOccurrences(of: "_", with: " "))
-            // The first identifier wins: the list is sorted, and the plain
-            // "Europe/London" comes before any legacy link to it.
-            if map[name] == nil { map[name] = zone }
-        }
-        for (alias, city) in placeAliases {
-            let name = CommandBarSearch.normalized(city.replacingOccurrences(of: "_", with: " "))
-            if let zone = map[name] { map[alias] = zone }
-        }
-        return map
-    }()
-
     // MARK: - Answering
 
     static func evaluate(_ input: String,
@@ -193,7 +158,11 @@ enum CommandBarDates {
             && $0 != "a" && $0 != "at" && $0 != "de" }
         guard !rest.isEmpty else { return nil }
         let name = rest.joined(separator: " ")
-        guard let zone = zonesByCity[name] ?? zonesByCity[rest[rest.count - 1]] else { return nil }
+        // LUSKO: the places come from Time Zones' city index, so both answer to the same names. A lone last word must be
+        // a name: a short code there ("est", "ist") is an ordinary word in some languages.
+        guard let city = LuskoCityIndex.match(name)
+            ?? LuskoCityIndex.match(rest[rest.count - 1], includingCodes: false) else { return nil }
+        let zone = city.timeZone
 
         let time = DateFormatter()
         time.locale = locale
@@ -205,10 +174,8 @@ enum CommandBarDates {
         day.timeZone = zone
         day.dateStyle = .full
         day.timeStyle = .none
-        let place = zone.identifier.split(separator: "/").last
-            .map { $0.replacingOccurrences(of: "_", with: " ") } ?? zone.identifier
         return Result(formatted: time.string(from: now),
-                      detail: place + " · " + day.string(from: now))
+                      detail: city.name + " · " + day.string(from: now))
     }
 
     // MARK: - Writing and reading dates

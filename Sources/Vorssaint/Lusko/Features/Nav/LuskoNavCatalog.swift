@@ -145,8 +145,11 @@ enum LuskoNavCatalog {
         // Web & Media
         item("downloader", "Downloader", "arrow.down.circle", .app, .webMedia, placement: .inMenu),
         item("player", "Player", "play.circle", .app, .webMedia, placement: .ownIcon),
+        // Its own page picks how it looks in the menu bar, so no placement here.
+        item("nowPlaying", "Now Playing", "music.quarternote.3", .utility, .webMedia, supports: []),
         // Web Portal has no icon and no menu row of its own: each site is its own icon or row (WEB-PORTAL-REDESIGN §0).
         item("webPortal", "Web Portal", "globe", .utility, .webMedia, supports: []),
+        item("editFile", "Edit File", "crop.rotate", .app, .webMedia, placement: .inMenu),
         item("mediaTools", "Media tools", "wand.and.stars", .app, .webMedia),
         // Capture
         item("capturePlus", "Capture+", "camera.viewfinder", .app, .capture),
@@ -202,6 +205,7 @@ enum LuskoNavCatalog {
         item("commandBar", "Command bar", "command.square", .utility, .launchers),
         item("radialMenu", "Radial menu", "circle.grid.cross", .utility, .launchers),
         item("quickToggles", "Quick toggles", "switch.2", .utility, .launchers),
+        item("quitApps", "Quit apps", "xmark.app", .utility, .launchers),
         // System
         item("systemMonitor", "System Monitor", "chart.xyaxis.line", .monitor, .system,
              members: monitorMembers, primary: "monitorCPU", placement: .inMenu, supports: [.inMenu, .off]),
@@ -210,6 +214,7 @@ enum LuskoNavCatalog {
         item("uninstaller", "Uninstaller", "trash", .app, .system),
         item("cleaner", "Cleaner", "wand.and.rays", .app, .system),
         item("otp", "One-time codes", "lock.rotation", .utility, .system, placement: .ownIcon, supports: [.ownIcon, .off]),
+        item("timeZones", "Time Zones", "clock", .utility, .system, placement: .ownIcon, supports: [.ownIcon, .off]),
         // Under the Lusko settings gear
         item("mixerConfig", "Lusko Config", "gearshape", .utility, .gear, supports: []),
     ]

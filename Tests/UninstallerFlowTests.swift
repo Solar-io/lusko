@@ -75,6 +75,7 @@ enum UninstallerFlowTests {
         var homebrewRemovalObservation: AnyCancellable?
         var targetFileIdentity: UninstallerSupport.FileIdentity?
         var targetInfoIdentity: UninstallerSupport.FileIdentity?
+        var targetTrashMove: UninstallerSupport.TrashMove?
         var allowedRemovalPaths = Set<String>()
         var items: [Leftover] = []
         var scanCancellation: UninstallerSupport.ScanCancellation?

@@ -9,17 +9,19 @@ struct QuickToolsSettings: View {
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var micMute = MicMuteService.shared
+    @ObservedObject private var quickToggles = QuickTogglesService.shared
     @ObservedObject private var launcher = QuickLauncherService.shared
     @ObservedObject private var cameraPreview = CameraPreviewService.shared
     @ObservedObject private var scratchpad = ScratchpadService.shared
     @ObservedObject private var brightness = BrightnessService.shared
     @AppStorage(DefaultsKey.quickLauncherShortcutEnabled) private var launcherShortcutEnabled = true
     @AppStorage(DefaultsKey.micMuteShortcutEnabled) private var micShortcutEnabled = false
+    @AppStorage(DefaultsKey.quitAppsShortcutEnabled) private var quitAllShortcutEnabled = false
+    @AppStorage(DefaultsKey.quitAppsExceptFrontShortcutEnabled) private var quitOthersShortcutEnabled = false
     @AppStorage(DefaultsKey.cameraPreviewShortcutEnabled) private var cameraShortcutEnabled = false
     @AppStorage(DefaultsKey.scratchpadShortcutEnabled) private var scratchpadShortcutEnabled = false
     @AppStorage(DefaultsKey.scratchpadRetention) private var scratchpadRetention = ScratchpadRetention.never.rawValue
     @AppStorage(DefaultsKey.scratchpadCloseOnClickOutside) private var scratchpadCloseOnClickOutside = true
-    @AppStorage(DefaultsKey.luskoScratchpadStandalone) private var scratchpadStandalone = false
     @AppStorage(DefaultsKey.scratchpadBackgroundOpacity) private var scratchpadBackgroundOpacity = 0.0
     @AppStorage(DefaultsKey.luskoScratchpadColor) private var scratchpadColor = LuskoPadColor.defaultsValue  // LUSKO: pad colour preset
     @AppStorage(DefaultsKey.scratchpadTextSize) private var scratchpadTextSize = ScratchpadSupport.defaultTextSize
@@ -29,9 +31,30 @@ struct QuickToolsSettings: View {
     @AppStorage(DefaultsKey.micMuteMenuBarIndicator) private var micMenuBarIndicator = false
     @AppStorage(DefaultsKey.cleaningModeKeepScreenVisible) private var cleaningModeKeepScreenVisible = false
 
+    /// LUSKO: the tool this page was opened for; only that one is drawn (LuskoToolPage).
+    var focus: SettingsSectionAnchor?
+
+    private func shows(_ feature: AppFeature) -> Bool {
+        feature.isAvailable && LuskoToolPage.shows(feature, focus: focus)
+    }
+
+    /// LUSKO: one tool's page already has its name as the page title.
+    @ViewBuilder
+    private func sectionTitle(_ title: String) -> some View {
+        if focus == nil { Text(title) }
+    }
+
+    private var openScratchpadButton: some View {
+        Button {
+            ScratchpadService.shared.show()
+        } label: {
+            Label(FeatureStrings.scratchpad(l10n.language).openButton, systemImage: "note.text")
+        }
+    }
+
     var body: some View {
         Form {
-            if AppFeature.quickLauncher.isAvailable {
+            if shows(.quickLauncher) {
                 Section {
                     Button {
                         QuickLauncherService.shared.show()
@@ -58,12 +81,12 @@ struct QuickToolsSettings: View {
                             .foregroundStyle(.orange)
                     }
                 } header: {
-                    Text(l10n.s.launcherName)
+                    sectionTitle(l10n.s.launcherName)
                 }
                 .settingsFormSectionAnchor(.quickLauncher)
             }
 
-            if AppFeature.quickToggles.isAvailable {
+            if shows(.quickToggles) {
                 Section {
                     Button {
                         QuickTogglesService.shared.toggleDarkMode()
@@ -99,13 +122,59 @@ struct QuickToolsSettings: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } header: {
-                    Text(FeatureStrings.quickToggles(l10n.language).pageTitle)
+                    sectionTitle(FeatureStrings.quickToggles(l10n.language).pageTitle)
                 }
                 .settingsFormSectionAnchor(.quickToggles)
                 .onAppear { brightness.refreshKeyboardLight() }
             }
 
-            if AppFeature.micMute.isAvailable {
+            if shows(.quitApps) {
+                Section {
+                    Button {
+                        QuickTogglesService.shared.showQuitApps()
+                    } label: {
+                        Label(FeatureStrings.quickToggles(l10n.language).quitAllTitle,
+                              systemImage: "xmark.app")
+                    }
+                    QuitAllExceptionsList()
+                    Toggle("\(l10n.s.quickToolShortcutToggle): \(FeatureStrings.quickToggles(l10n.language).quitAllTitle)",
+                           isOn: $quitAllShortcutEnabled)
+                        .onChange(of: quitAllShortcutEnabled) { _, _ in
+                            QuickTogglesService.shared.syncWithPreferences()
+                        }
+                    ShortcutPreferenceRow(role: .quitAll,
+                                          isEnabled: quitAllShortcutEnabled) {
+                        QuickTogglesService.shared.syncWithPreferences()
+                    }
+                    if quitAllShortcutEnabled, quickToggles.shortcutRegistrationFailed {
+                        Text(l10n.s.shortcutUnavailable)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    Toggle("\(l10n.s.quickToolShortcutToggle): \(FeatureStrings.quickToggles(l10n.language).quitOthersTitle)",
+                           isOn: $quitOthersShortcutEnabled)
+                        .onChange(of: quitOthersShortcutEnabled) { _, _ in
+                            QuickTogglesService.shared.syncWithPreferences()
+                        }
+                    ShortcutPreferenceRow(role: .quitAllExceptFront,
+                                          isEnabled: quitOthersShortcutEnabled) {
+                        QuickTogglesService.shared.syncWithPreferences()
+                    }
+                    if quitOthersShortcutEnabled, quickToggles.othersShortcutRegistrationFailed {
+                        Text(l10n.s.shortcutUnavailable)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    Text(l10n.s.quitAppsCaption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    sectionTitle(l10n.s.quitAppsName)
+                }
+                .settingsFormSectionAnchor(.quitApps)
+            }
+
+            if shows(.micMute) {
                 Section {
                     Button {
                         MicMuteService.shared.toggle()
@@ -139,12 +208,12 @@ struct QuickToolsSettings: View {
                             .foregroundStyle(.orange)
                     }
                 } header: {
-                    Text(l10n.s.micMuteName)
+                    sectionTitle(l10n.s.micMuteName)
                 }
                 .settingsFormSectionAnchor(.micMute)
             }
 
-            if AppFeature.cameraPreview.isAvailable {
+            if shows(.cameraPreview) {
                 Section {
                     Button {
                         CameraPreviewService.shared.show()
@@ -172,12 +241,12 @@ struct QuickToolsSettings: View {
                         CameraPermissionRow()
                     }
                 } header: {
-                    Text(FeatureStrings.cameraPreview(l10n.language).pageTitle)
+                    sectionTitle(FeatureStrings.cameraPreview(l10n.language).pageTitle)
                 }
                 .settingsFormSectionAnchor(.cameraPreview)
             }
 
-            if AppFeature.wallpaper.isAvailable {
+            if shows(.wallpaper) {
                 Section {
                     Toggle(FeatureStrings.wallpaper(l10n.language).applyAllDisplays,
                            isOn: Binding(
@@ -191,22 +260,21 @@ struct QuickToolsSettings: View {
                               systemImage: "gearshape")
                     }
                 } header: {
-                    Text(FeatureStrings.wallpaper(l10n.language).pageTitle)
+                    sectionTitle(FeatureStrings.wallpaper(l10n.language).pageTitle)
                 }
                 .settingsFormSectionAnchor(.wallpaper)
             }
 
-            if AppFeature.scratchpad.isAvailable {
+            if shows(.scratchpad) {
                 Section {
-                    Button {
-                        ScratchpadService.shared.show()
-                    } label: {
-                        Label(FeatureStrings.scratchpad(l10n.language).openButton,
-                              systemImage: "note.text")
+                    // LUSKO: the page header already has Open and this description.
+                    if focus == nil {
+                        openScratchpadButton
+                        Text(FeatureStrings.scratchpad(l10n.language).panelCaption)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    Text(FeatureStrings.scratchpad(l10n.language).panelCaption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    LuskoPadPlaceRows()  // LUSKO: island, window or docked at a side of the screen
                     Picker(FeatureStrings.scratchpad(l10n.language).retentionTitle,
                            selection: $scratchpadRetention) {
                         Text(FeatureStrings.scratchpad(l10n.language).retentionNever)
@@ -219,11 +287,6 @@ struct QuickToolsSettings: View {
                             .tag(ScratchpadRetention.month.rawValue)
                     }
                     Text(FeatureStrings.scratchpad(l10n.language).retentionCaption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Toggle("Scratchpad opens as its own window (not in the island)",
-                           isOn: $scratchpadStandalone)
-                    Text("Applies to the shortcut and the Open button. Off by default: the pad opens in the Dynamic Island when the island is on.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Toggle(FeatureStrings.scratchpad(l10n.language).closeOnClickOutside,
@@ -287,12 +350,12 @@ struct QuickToolsSettings: View {
                             .foregroundStyle(.orange)
                     }
                 } header: {
-                    Text(FeatureStrings.scratchpad(l10n.language).pageTitle)
+                    sectionTitle(FeatureStrings.scratchpad(l10n.language).pageTitle)
                 }
                 .settingsFormSectionAnchor(.scratchpad)
             }
 
-            if AppFeature.cleaningMode.isAvailable {
+            if shows(.cleaningMode) {
                 Section {
                     Button {
                         CleaningModeManager.shared.activate()
@@ -307,7 +370,7 @@ struct QuickToolsSettings: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } header: {
-                    Text(l10n.s.cleaningMenuItem)
+                    sectionTitle(l10n.s.cleaningMenuItem)
                 }
                 .settingsFormSectionAnchor(.cleaningMode)
             }

@@ -24,9 +24,13 @@ enum AgentClaudeServerTests {
         var claudeAccountUnreachable = 0
         var home = FileManager.default.temporaryDirectory
         var enabled: Set<AgentProvider> = [.claude]
-        var claudeOrganization: String? = "account"
-        var claudeAppModified: Date?
-        var claudeAppSamples: [AgentClaudeAppUsage.Sample] = []
+        var claudeProfileReading = ClaudeAccountProfile.Reading()
+        var claudeOrganization: String? { claudeIdentity?.organization }
+        var claudeIdentity: ClaudeAccountProfile.Identity? { claudeProfileReading.identity }
+        var claudePlan: AgentPlan? { claudeProfileReading.plan }
+        var readerClaudeProfile = ClaudeAccountProfile()
+        var claudeAppHistory: AgentClaudeAppUsage.History?
+        var claudeAppSamples: [AgentClaudeAppUsage.Sample] { claudeAppHistory?.samples ?? [] }
         var claudeAccountLimits: AgentLimits?
         let store = AgentUsageStore()
         var previousLimits: [AgentProvider: AgentLimits] = [:]
@@ -120,6 +124,7 @@ enum AgentClaudeServerTests {
             let tool = folder.appending(path: "claude")
             try Data(standIn.utf8).write(to: tool)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+            try settingsTrust(suite, home: folder, tool: tool)
             func run(_ mode: String, timeout: TimeInterval = 2) -> Result<AgentClaudeServer.Summary, AgentClaudeServer.Failure> {
                 AgentClaudeServer.Request().run(tool, home: folder,
                     environment: ["PATH": "/usr/bin:/bin", "HOME": folder.path, "STAND_IN": mode, "CLAUDECODE": "nested"],
@@ -170,6 +175,7 @@ enum AgentClaudeServerTests {
                 "org": "account", "u": ["fh": 34, "sd": 8]]]]).write(to: desktop)
             let host = Host()
             host.home = folder
+            host.claudeProfileReading.identity = .init(account: nil, email: nil, organization: "account")
             host.claudeAccountLimits = limits
             host.readClaudeApp(now: now)
             suite.expect(host.store.limits[.claude] == limits,
@@ -181,7 +187,7 @@ enum AgentClaudeServerTests {
             // must not trade places with the exact one, or the warning repeats.
             try JSONSerialization.data(withJSONObject: ["version": 2, "samples": [["t": now.addingTimeInterval(120).timeIntervalSince1970 * 1000,
                 "org": "account", "u": ["fh": 90, "sd": 8]]]]).write(to: desktop)
-            host.claudeAppModified = nil
+            host.claudeAppHistory = nil
             host.readClaudeApp(now: now.addingTimeInterval(150))
             let kept = host.store.limits[.claude]?.source == .account
             host.readClaudeApp(now: now.addingTimeInterval(AgentClaudeAppUsage.freshness + 60))
@@ -200,6 +206,43 @@ enum AgentClaudeServerTests {
 
     /// The production reading and alert methods, replayed tick by tick over
     /// what the account and the Claude app report.
+    /// settings.json reaches the check's environment, so a file someone else
+    /// could have written stops the check instead of being read or skipped.
+    private static func settingsTrust(_ suite: TestSuite, home: URL, tool: URL) throws {
+        let files = FileManager.default
+        let chosen = home.appending(path: "chosen-profile")
+        try files.createDirectory(at: chosen, withIntermediateDirectories: true)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: chosen.path)
+        try Data("{}".utf8).write(to: chosen.appending(path: ".claude.json"))
+        let target = home.appending(path: "dotfiles-settings.json")
+        try Data(#"{"env":{"DISABLE_TELEMETRY":"1"}}"#.utf8).write(to: target)
+        let profile = ClaudeAccountProfile(directory: chosen.path)
+        let own = chosen.appending(path: "settings.json")
+        let usual = home.appending(path: ".claude/settings.json")
+        func telemetry(_ profile: ClaudeAccountProfile) -> String? {
+            AgentClaudeServer.environment([:], home: home, profile: profile)?["DISABLE_TELEMETRY"]
+        }
+        func refused(_ profile: ClaudeAccountProfile) -> Bool {
+            AgentClaudeServer.environment([:], home: home, profile: profile) == nil
+                && AgentClaudeServer.Request().run(tool, home: home, environment: ["PATH": "/usr/bin:/bin", "STAND_IN": "ok"],
+                                                   profile: profile, timeout: 2) == .failure(.unsafeSettings)
+        }
+        try files.copyItem(at: target, to: own)
+        suite.expect(telemetry(profile) == "1", "a chosen profile's own settings apply to its check")
+        try files.setAttributes([.posixPermissions: 0o620], ofItemAtPath: own.path)
+        suite.expect(refused(profile), "group-writable settings in a chosen profile stop the check")
+        try files.removeItem(at: own)
+        try files.createSymbolicLink(at: own, withDestinationURL: target)
+        suite.expect(refused(profile), "linked settings in a chosen profile stop the check")
+        try files.createSymbolicLink(at: usual, withDestinationURL: target)
+        suite.expect(telemetry(ClaudeAccountProfile()) == "1",
+                     "the default profile follows a dotfile link to the person's own settings")
+        try files.setAttributes([.posixPermissions: 0o602], ofItemAtPath: target.path)
+        suite.expect(refused(ClaudeAccountProfile()), "a default link to a world-writable file stops the check")
+        try files.removeItem(at: usual)
+        try files.removeItem(at: target)
+    }
+
     private static func alerts(_ suite: TestSuite) {
         let at = { (time: String) in AgentTimestamp.parse(time)! }
         let folder = FileManager.default.temporaryDirectory.appending(path: "vorssaint-claude-alerts-\(UUID())")
@@ -208,6 +251,7 @@ enum AgentClaudeServerTests {
         func host() -> Host {
             let host = Host()
             host.home = folder
+            host.claudeProfileReading.identity = .init(account: nil, email: nil, organization: "account")
             host.store.reportsTransitions = true
             return host
         }
@@ -222,7 +266,7 @@ enum AgentClaudeServerTests {
             if let samples {
                 try JSONSerialization.data(withJSONObject: ["version": 2, "samples": samples.map { sample, used in
                     ["t": at(sample).timeIntervalSince1970 * 1_000, "org": "account", "u": used] }]).write(to: desktop)
-                host.claudeAppModified = nil
+                host.claudeAppHistory = nil
             }
             if let reading { host.claudeAccountLimits = reading }
             host.clock = at(time)

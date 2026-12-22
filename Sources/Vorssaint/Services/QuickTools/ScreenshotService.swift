@@ -206,10 +206,10 @@ final class ScreenshotService: ObservableObject {
         invalidateLatestCaptureUploads()
         preview?.close()
         preview = nil
-        for editor in editors {
+        for editor in editors where editor.luskoFile == nil {  // LUSKO: Edit File's windows are not Screenshot's to close
             editor.close()
         }
-        editors.removeAll()
+        editors.removeAll { $0.luskoFile == nil }
         ScreenshotPinController.shared.closeAll()
     }
 
@@ -645,6 +645,20 @@ final class ScreenshotService: ObservableObject {
         editor.show()
     }
 
+    /// LUSKO: Edit File. The same editor on a file, whether or not Screenshot is added. The latest capture has nothing to do
+    /// with it and stays available.
+    func openEditor(luskoFile: LuskoEditFileSession) {
+        WindowActivationPolicy.retain()
+        let editor = ScreenshotEditorController(luskoFile: luskoFile)
+        editors.append(editor)
+        editor.show()
+    }
+
+    /// LUSKO: Edit File was removed, so its windows go.
+    func closeLuskoFileEditors() {
+        for editor in editors where editor.luskoFile != nil { editor.close() }
+    }
+
     @MainActor
     private func uploadLastCapture() {
         guard AppFeature.screenshot.isAvailable,
@@ -653,7 +667,7 @@ final class ScreenshotService: ObservableObject {
             preview.shareLink()
             return
         }
-        guard editors.isEmpty, !latestCaptureWithheld, !ScreenshotLastCaptureStore.isWithheld else {
+        guard editors.allSatisfy({ $0.luskoFile != nil }), !latestCaptureWithheld, !ScreenshotLastCaptureStore.isWithheld else {
             NSSound.beep()
             return
         }
@@ -1011,8 +1025,8 @@ final class ScreenshotService: ObservableObject {
             downscaleTo1x: UserDefaults.standard.bool(forKey: DefaultsKey.screenshotDownscale))
     }
 
-    private static func flatten(_ capture: ScreenshotSelectionController.Capture,
-                                downscaleTo1x: Bool) -> ScreenshotRenderer.Export? {
+    static func flatten(_ capture: ScreenshotSelectionController.Capture,
+                        downscaleTo1x: Bool) -> ScreenshotRenderer.Export? {
         ScreenshotRenderer.renderExport(
             baseImage: capture.image,
             annotations: [],

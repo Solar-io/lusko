@@ -65,6 +65,11 @@
     "description": "Open the Camera & Mic panel."
   },
   {
+    "address": "tool/timeZones",
+    "title": "Time Zones Panel",
+    "description": "Open the Time Zones (world clock and meeting finder) panel."
+  },
+  {
     "address": "settings/config",
     "title": "Lusko Config Settings",
     "description": "Open the Lusko Config settings page."
@@ -98,6 +103,21 @@
     "address": "settings/jiggler",
     "title": "Jiggler Settings",
     "description": "Open the Jiggler settings page."
+  },
+  {
+    "address": "settings/editFile",
+    "title": "Edit File Settings",
+    "description": "Open the Edit File (crop, resize, mark up, trim) settings page."
+  },
+  {
+    "address": "settings/nowPlaying",
+    "title": "Now Playing Settings",
+    "description": "Open the Now Playing (Apple Music and Spotify controls) settings page."
+  },
+  {
+    "address": "settings/timeZones",
+    "title": "Time Zones Settings",
+    "description": "Open the Time Zones (world clock and meeting finder) settings page."
   },
   {
     "address": "settings/deskSetups",

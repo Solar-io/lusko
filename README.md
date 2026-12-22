@@ -73,15 +73,18 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 - **Web Portal.** Pins web apps in their own windows, each environment with its own separate login. Adding one is an edit to Lusko's config file.
 - **Measure.** Press a shortcut and measure anything on screen: hover for the size of the space under the pointer, or drag a box that snaps to the object inside it.
 - **Float.** Pins any window as a small always-on-top view that keeps updating while you work in something else. Needs Screen Recording; protected streaming video appears black. A Raycast extension for it lives in [integrations/raycast-lusko-float](integrations/raycast-lusko-float).
-- **Capture+.** Extends screenshots with annotation tools and sends a capture straight to a folder you choose or to your MEGA account. The built-in cloud share link can be hidden. Nothing is sent anywhere until you pick a destination.
+- **Edit File.** Drop a picture to crop, rotate, resize, brighten or mark it up, or to remove its background, all on your Mac. Drop a video to trim, crop, turn or flip it, cut out a part, add text, or join another clip. It always saves a copy and never changes the original file.
+- **Capture+.** Extends screenshots with annotation tools and sends a capture straight to a folder you choose or to your MEGA account. Nothing is sent anywhere until you pick a destination.
 - **Desk setups** (pre-release builds). Saves which windows go where across your monitors and brings it all back with one shortcut.
 
 ### Everyday
 
 - **One-time codes.** Keeps the two-factor codes for your websites in the menu bar: click a code to copy it, and the clipboard clears itself 30 seconds later. Add accounts by scanning a setup QR code on screen, pasting a setup link or typing the key, including a Google Authenticator export. The keys stay in your login Keychain, and by default the codes appear only after Touch ID or your password.
+- **Time Zones** (pre-release builds). Shows the time in the cities you work with, in the menu bar and in a panel where one slider moves them all together. Type "3pm Berlin" to read it in your own time, or let it find a time when everyone is at work and copy the times to send. City data comes with macOS, so it works offline and never asks for your location.
 - **Camera & Mic.** Keeps your webcam's settings after a replug or a wake, pins the microphone your calls use, and checks whether it is ready for a call.
 - **Processes.** Shows how much memory each app really uses, with all of its helper processes added together, and where each process starts from.
 - **Player.** Plays the audio of a YouTube video, playlist or live stream from the menu bar. Audio only.
+- **Now Playing.** Shows and controls what is playing in Apple Music and Spotify: as a card, a line of text, the album cover or buttons in the menu bar, and in a small floating player.
 - **Jiggler.** Keeps your Mac and your chat status awake by nudging the pointer or tapping a harmless key now and then, each with its own switch and interval.
 - **Menu bar apps and Lusko Config.** Place Lusko tools, or other apps, as their own menu bar icons. Lusko Config is the settings page for Lusko's config file.
 - **Feedback reports.** Send a redacted problem report from inside the app. Nothing is sent unless you choose to.
@@ -147,10 +150,11 @@ Everything below comes from Vorssaint and is part of Lusko.
 ### Everyday tools
 
 - **Dynamic Island.** Keep music, notifications, calendars, timers, downloads and everyday controls around the camera cutout, or a simulated one on other Macs, with optional lyrics, a live equalizer and camera preview.
-- **AI agents.** Follow Claude, Codex, OpenCode and GitHub Copilot in the Dynamic Island: plan limits where available, tokens, models, projects and live work, with a notice when a long task finishes.
+- **AI agents.** Follow Claude, Codex, OpenCode, GitHub Copilot and Cursor in the Dynamic Island: plan limits where available, tokens, models, projects and live work, with a notice when a long task finishes.
 - **Command Bar.** Search apps, windows, files, clipboard history, snippets and app menu commands from one field. Calculate, convert units, find emoji or run saved scripts.
 - **Quick panel.** Open a floating palette of favorite tools.
 - **Quick toggles.** Switch appearance, hide desktop icons, eject disks, empty the Trash, lock the screen and more.
+- **Quit apps.** See every open app in one list and quit them one by one, all at once or all but the one in front.
 - **Radial menu.** Open a customizable wheel of apps, files, shortcuts and tools around the pointer.
 - **Scratchpad.** Keep autosaved notes in tabs, with Markdown preview and export, in a floating window or Dynamic Island.
 - **Cleaning Mode.** Lock keyboard input while cleaning, with a black screen or a small visible indicator.

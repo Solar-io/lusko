@@ -12,7 +12,9 @@ enum ScreenshotCanvasModelTests {
         var editingTextID: UUID?
         var newTextID: UUID?
         var cropDraft: CGRect?
-        let scale: CGFloat = 1
+        var scale: CGFloat = 1  // LUSKO: a resized file changes it (Edit File)
+        var luskoIsFile = false, luskoPreview: CGImage?  // LUSKO: Edit File
+        var luskoGripScale: CGFloat { scale }  // LUSKO: Edit File
         var tool: ScreenshotSupport.Tool = .select
         var expansionFill = ScreenshotCanvasSupport.Fill.white
         var expansionDraft: CGRect?
@@ -24,8 +26,8 @@ enum ScreenshotCanvasModelTests {
         var textRuns: [CGRect]?
         var textWords: [ScreenshotSupport.RecognizedWord] = []
         var carriedRuns: [ObjectIdentifier: [CGRect]] = [:]
-        var undoStack: [(image: CGImage, annotations: [ScreenshotSupport.Annotation])] = []
-        var redoStack: [(image: CGImage, annotations: [ScreenshotSupport.Annotation])] = []
+        var undoStack: [(image: CGImage, annotations: [ScreenshotSupport.Annotation], scale: CGFloat)] = []
+        var redoStack: [(image: CGImage, annotations: [ScreenshotSupport.Annotation], scale: CGFloat)] = []
         static let undoLimit = 60
         var canUndo = false, canRedo = false, isDirty = false
         var textSelectionAnchor: CGPoint?

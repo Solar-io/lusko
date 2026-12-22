@@ -652,7 +652,7 @@ struct CommandBarView: View {
     /// Everything the eye gets from a row, said in words: the name, where it
     /// lives, its value or shortcut, and the states that are only a colour.
     private func accessibilityLabel(_ entry: CommandBarEntry) -> String {
-        var parts = [entry.title, entry.subtitle]
+        var parts = [entry.title, service.subtitle(for: entry)]
         if let value = entry.answerValue { parts.append(value) }
         if let shortcut = service.rowShortcut(for: entry)?.displayString
             ?? entry.shortcut?.displayString ?? entry.menuShortcut { parts.append(shortcut) }
@@ -729,8 +729,9 @@ struct CommandBarView: View {
             // A row under a heading that already names its area carries no
             // caption at all, which makes the browse list read as one column
             // of names instead of a wall of repetition.
-            if !entry.subtitle.isEmpty {
-                Text(entry.subtitle)
+            let subtitle = service.subtitle(for: entry)
+            if !subtitle.isEmpty {
+                Text(subtitle)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

@@ -35,7 +35,7 @@ struct NotchAgentStrings {
     let empty: String
     let loading: String
     let noCards: String
-    let unpriced: String
+    let partialCostNote: String
     let streak: String
     let activeDays: String
     let busiestDay: String
@@ -79,6 +79,7 @@ struct NotchAgentStrings {
     let claudeCodeSignedOut: String
     let claudeCodeOutdated: String
     let claudeCodeUnreachable: String
+    let claudeCodeSettingsRefused: String
     let openClaude: String
     let getClaude: String
     let priceUpdates: String
@@ -106,6 +107,9 @@ struct NotchAgentStrings {
     func cached(_ share: String) -> String { String(format: cachedFormat, share) }
     func written(_ count: String) -> String { String(format: writtenFormat, count) }
     func saved(_ amount: String) -> String { String(format: savedFormat, amount) }
+    func costDescription(_ reading: String, partial: Bool) -> String {
+        partial ? reading + " · " + partialCostNote : reading
+    }
     func planMultiple(_ multiple: String, plan: String) -> String { String(format: planMultipleFormat, multiple, plan) }
     func finished(_ agent: String) -> String { String(format: finishedFormat, agent) }
     func left(_ share: String) -> String { String(format: leftFormat, share) }
@@ -123,6 +127,7 @@ struct NotchAgentStrings {
         case .needsSignIn: return claudeCodeSignedOut
         case .outdated: return claudeCodeOutdated
         case .unreachable: return claudeCodeUnreachable
+        case .unsafeSettings: return claudeCodeSettingsRefused
         }
     }
 
@@ -188,8 +193,8 @@ extension FeatureStrings {
 extension NotchAgentStrings {
     static let enUS = NotchAgentStrings(
         title: "AI Agents",
-        hubDescription: "Follow plan limits, tokens, API value and the work in progress of Claude, Codex, OpenCode and GitHub Copilot in the Dynamic Island.",
-        settingsDescription: "Reads the usage Claude Code, Codex, OpenCode and GitHub Copilot record on this Mac and the plan limits the Claude app saves. Prompts, replies and files are never kept, and your usage never leaves your Mac.",
+        hubDescription: "Follow plan limits, tokens, API value and the work in progress of Claude, Codex, OpenCode, GitHub Copilot and Cursor in the Dynamic Island.",
+        settingsDescription: "Reads the usage Claude Code, Codex, OpenCode, GitHub Copilot and Cursor record on this Mac and the plan limits the Claude app saves. Prompts, replies and files are never kept, and your usage never leaves your Mac.",
         restingTitle: "AI limits",
         limitsCard: "Limits",
         spendCard: "Spending",
@@ -215,10 +220,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%1$@ the price of %2$@",
         idle: "Idle",
         noActivity: "Nothing in this period",
-        empty: "No usage from Claude Code, Codex, OpenCode or GitHub Copilot yet. It appears here as soon as any of them works on this Mac.",
+        empty: "No usage from Claude Code, Codex, OpenCode, GitHub Copilot or Cursor yet. It appears here as soon as any of them works on this Mac.",
         loading: "Reading usage…",
         noCards: "Choose what this page shows in Dynamic Island settings.",
-        unpriced: "Some models have no known price, so this is a minimum.",
+        partialCostNote: "Missing token counts or model prices can leave costs incomplete. Any amount shown is a lower bound. A dash means the cost is unknown.",
         streak: "Days in a row",
         activeDays: "Active days",
         busiestDay: "Busiest day",
@@ -262,6 +267,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "Sign in to Claude Code so it can check your account’s limits.",
         claudeCodeOutdated: "Update Claude Code so it can check your account’s limits.",
         claudeCodeUnreachable: "Claude Code could not check your account’s limits. It tries again later.",
+        claudeCodeSettingsRefused: "Limits were not checked: this Claude Code profile’s settings.json must be yours, writable only by you and, in a chosen account folder, not a link.",
         openClaude: "Open Claude",
         getClaude: "Get the Claude app",
         priceUpdates: "Keep prices up to date",
@@ -287,8 +293,8 @@ extension NotchAgentStrings {
 
     static let uk = NotchAgentStrings(
         title: "ШІ-агенти",
-        hubDescription: "Стежте за лімітами плану, токенами, вартістю API та поточною роботою Claude, Codex, OpenCode і GitHub Copilot у Dynamic Island.",
-        settingsDescription: "Читає дані про використання, які Claude Code, Codex, OpenCode і GitHub Copilot записують на цьому Mac, та ліміти плану, збережені програмою Claude. Запити, відповіді й файли не зберігаються, а дані про використання не залишають ваш Mac.",
+        hubDescription: "Стежте за лімітами плану, токенами, вартістю API та поточною роботою Claude, Codex, OpenCode, GitHub Copilot і Cursor у Dynamic Island.",
+        settingsDescription: "Читає дані про використання, які Claude Code, Codex, OpenCode, GitHub Copilot і Cursor записують на цьому Mac, та ліміти плану, збережені програмою Claude. Запити, відповіді й файли не зберігаються, а дані про використання не залишають ваш Mac.",
         restingTitle: "Ліміти ШІ",
         limitsCard: "Ліміти",
         spendCard: "Витрати",
@@ -314,10 +320,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%1$@ від ціни %2$@",
         idle: "Неактивно",
         noActivity: "За цей період нічого немає",
-        empty: "Claude Code, Codex, OpenCode або GitHub Copilot ще не використовувалися. Дані з’являться тут, щойно один із них почне працювати на цьому Mac.",
+        empty: "Claude Code, Codex, OpenCode, GitHub Copilot або Cursor ще не використовувалися. Дані з’являться тут, щойно один із них почне працювати на цьому Mac.",
         loading: "Читання даних…",
         noCards: "Виберіть, що показувати на цій сторінці в налаштуваннях Dynamic Island.",
-        unpriced: "Ціна деяких моделей невідома, тому це мінімальна оцінка.",
+        partialCostNote: "Якщо бракує даних про кількість токенів або ціни моделей, сума може бути неповною. Показана сума є нижньою межею. Тире означає, що вартість невідома.",
         streak: "Днів поспіль",
         activeDays: "Активних днів",
         busiestDay: "Найактивніший день",
@@ -361,6 +367,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "Увійдіть у Claude Code, щоб він міг перевіряти ліміти облікового запису.",
         claudeCodeOutdated: "Оновіть Claude Code, щоб він міг перевіряти ліміти облікового запису.",
         claudeCodeUnreachable: "Claude Code не зміг перевірити ліміти облікового запису. Він спробує знову пізніше.",
+        claudeCodeSettingsRefused: "Ліміти не перевірено: settings.json цього профілю Claude Code має належати вам, бути доступним для запису лише вам і, у вибраній теці облікового запису, не бути посиланням.",
         openClaude: "Відкрити Claude",
         getClaude: "Завантажити програму Claude",
         priceUpdates: "Підтримувати ціни актуальними",
@@ -386,8 +393,8 @@ extension NotchAgentStrings {
 
     static let ptBR = NotchAgentStrings(
         title: "Agentes de IA",
-        hubDescription: "Acompanhe no Dynamic Island os limites do plano, os tokens, o valor de API e o trabalho em andamento do Claude, do Codex, do OpenCode e do GitHub Copilot.",
-        settingsDescription: "Lê o uso que o Claude Code, o Codex, o OpenCode e o GitHub Copilot registram neste Mac e os limites do plano que o app Claude salva. Prompts, respostas e arquivos nunca são guardados, e o seu uso nunca sai do seu Mac.",
+        hubDescription: "Acompanhe no Dynamic Island os limites do plano, os tokens, o valor de API e o trabalho em andamento do Claude, do Codex, do OpenCode, do GitHub Copilot e do Cursor.",
+        settingsDescription: "Lê o uso que o Claude Code, o Codex, o OpenCode, o GitHub Copilot e o Cursor registram neste Mac e os limites do plano que o app Claude salva. Prompts, respostas e arquivos nunca são guardados, e o seu uso nunca sai do seu Mac.",
         restingTitle: "Limites de IA",
         limitsCard: "Limites",
         spendCard: "Gastos",
@@ -413,10 +420,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%1$@ o preço do %2$@",
         idle: "Parado",
         noActivity: "Nada neste período",
-        empty: "Ainda não há uso do Claude Code, do Codex, do OpenCode nem do GitHub Copilot. Ele aparece aqui assim que um deles trabalhar neste Mac.",
+        empty: "Ainda não há uso do Claude Code, do Codex, do OpenCode, do GitHub Copilot nem do Cursor. Ele aparece aqui assim que um deles trabalhar neste Mac.",
         loading: "Lendo o uso…",
         noCards: "Escolha o que esta página mostra nos ajustes do Dynamic Island.",
-        unpriced: "Alguns modelos não têm preço conhecido, então este é um valor mínimo.",
+        partialCostNote: "Podem faltar contagens de tokens ou preços de modelos. O valor exibido é um limite inferior. Um travessão indica custo desconhecido.",
         streak: "Dias seguidos",
         activeDays: "Dias ativos",
         busiestDay: "Dia mais intenso",
@@ -460,6 +467,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "Entre no Claude Code para que ele possa verificar os limites da sua conta.",
         claudeCodeOutdated: "Atualize o Claude Code para que ele possa verificar os limites da sua conta.",
         claudeCodeUnreachable: "O Claude Code não conseguiu verificar os limites da sua conta. Ele tenta de novo mais tarde.",
+        claudeCodeSettingsRefused: "Os limites não foram verificados: o settings.json deste perfil do Claude Code precisa ser seu, gravável apenas por você e, em uma pasta de conta escolhida, não pode ser um link.",
         openClaude: "Abrir o Claude",
         getClaude: "Baixar o app Claude",
         priceUpdates: "Manter os preços atualizados",
@@ -485,8 +493,8 @@ extension NotchAgentStrings {
 
     static let es = NotchAgentStrings(
         title: "Agentes de IA",
-        hubDescription: "Sigue en el Dynamic Island los límites del plan, los tokens, el valor de API y el trabajo en curso de Claude, Codex, OpenCode y GitHub Copilot.",
-        settingsDescription: "Lee el uso que Claude Code, Codex, OpenCode y GitHub Copilot registran en este Mac y los límites del plan que guarda la app de Claude. Nunca se guardan instrucciones, respuestas ni archivos, y tu uso nunca sale de tu Mac.",
+        hubDescription: "Sigue en el Dynamic Island los límites del plan, los tokens, el valor de API y el trabajo en curso de Claude, Codex, OpenCode, GitHub Copilot y Cursor.",
+        settingsDescription: "Lee el uso que Claude Code, Codex, OpenCode, GitHub Copilot y Cursor registran en este Mac y los límites del plan que guarda la app de Claude. Nunca se guardan instrucciones, respuestas ni archivos, y tu uso nunca sale de tu Mac.",
         restingTitle: "Límites de IA",
         limitsCard: "Límites",
         spendCard: "Gasto",
@@ -512,10 +520,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%1$@ el precio de %2$@",
         idle: "Inactivo",
         noActivity: "Nada en este periodo",
-        empty: "Aún no hay uso de Claude Code, Codex, OpenCode ni de GitHub Copilot. Aparece aquí en cuanto cualquiera de ellos trabaje en este Mac.",
+        empty: "Aún no hay uso de Claude Code, Codex, OpenCode, GitHub Copilot ni de Cursor. Aparece aquí en cuanto cualquiera de ellos trabaje en este Mac.",
         loading: "Leyendo el uso…",
         noCards: "Elige qué muestra esta página en los ajustes del Dynamic Island.",
-        unpriced: "Algunos modelos no tienen precio conocido, así que es un mínimo.",
+        partialCostNote: "Pueden faltar recuentos de tokens o precios de modelos. El importe mostrado es un límite inferior. Una raya indica que se desconoce el coste.",
         streak: "Días seguidos",
         activeDays: "Días activos",
         busiestDay: "Día de más uso",
@@ -559,6 +567,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "Inicia sesión en Claude Code para que pueda comprobar los límites de tu cuenta.",
         claudeCodeOutdated: "Actualiza Claude Code para que pueda comprobar los límites de tu cuenta.",
         claudeCodeUnreachable: "Claude Code no pudo comprobar los límites de tu cuenta. Volverá a intentarlo más tarde.",
+        claudeCodeSettingsRefused: "No se comprobaron los límites: el settings.json de este perfil de Claude Code debe ser tuyo, modificable solo por ti y, en una carpeta de cuenta elegida, no ser un enlace.",
         openClaude: "Abrir Claude",
         getClaude: "Descargar la app de Claude",
         priceUpdates: "Mantener los precios al día",
@@ -584,8 +593,8 @@ extension NotchAgentStrings {
 
     static let de = NotchAgentStrings(
         title: "KI-Agenten",
-        hubDescription: "Verfolge im Dynamic Island die Planlimits, Tokens, den API-Wert und die laufende Arbeit von Claude, Codex, OpenCode und GitHub Copilot.",
-        settingsDescription: "Liest die Nutzung, die Claude Code, Codex, OpenCode und GitHub Copilot auf diesem Mac protokollieren, und die Planlimits, die die Claude-App speichert. Prompts, Antworten und Dateien werden nie gespeichert, und deine Nutzung verlässt nie deinen Mac.",
+        hubDescription: "Verfolge im Dynamic Island die Planlimits, Tokens, den API-Wert und die laufende Arbeit von Claude, Codex, OpenCode, GitHub Copilot und Cursor.",
+        settingsDescription: "Liest die Nutzung, die Claude Code, Codex, OpenCode, GitHub Copilot und Cursor auf diesem Mac protokollieren, und die Planlimits, die die Claude-App speichert. Prompts, Antworten und Dateien werden nie gespeichert, und deine Nutzung verlässt nie deinen Mac.",
         restingTitle: "KI-Limits",
         limitsCard: "Limits",
         spendCard: "Ausgaben",
@@ -611,10 +620,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%1$@ so viel wie %2$@",
         idle: "Inaktiv",
         noActivity: "Nichts in diesem Zeitraum",
-        empty: "Noch keine Nutzung von Claude Code, Codex, OpenCode oder GitHub Copilot. Sie erscheint hier, sobald eines davon auf diesem Mac arbeitet.",
+        empty: "Noch keine Nutzung von Claude Code, Codex, OpenCode, GitHub Copilot oder Cursor. Sie erscheint hier, sobald eines davon auf diesem Mac arbeitet.",
         loading: "Nutzung wird gelesen…",
         noCards: "Wähle in den Dynamic Island-Einstellungen, was diese Seite zeigt.",
-        unpriced: "Für einige Modelle ist kein Preis bekannt, daher ist dies ein Mindestwert.",
+        partialCostNote: "Tokenzahlen oder Modellpreise können fehlen. Der angezeigte Betrag ist eine Untergrenze. Ein Strich bedeutet, dass die Kosten unbekannt sind.",
         streak: "Tage in Folge",
         activeDays: "Aktive Tage",
         busiestDay: "Stärkster Tag",
@@ -658,6 +667,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "Melde dich in Claude Code an, damit es die Limits deines Kontos prüfen kann.",
         claudeCodeOutdated: "Aktualisiere Claude Code, damit es die Limits deines Kontos prüfen kann.",
         claudeCodeUnreachable: "Claude Code konnte die Limits deines Kontos nicht prüfen. Es versucht es später erneut.",
+        claudeCodeSettingsRefused: "Limits nicht geprüft: Die settings.json dieses Claude-Code-Profils muss dir gehören, darf nur von dir beschreibbar sein und in einem gewählten Kontoordner kein Link sein.",
         openClaude: "Claude öffnen",
         getClaude: "Claude-App laden",
         priceUpdates: "Preise aktuell halten",
@@ -683,8 +693,8 @@ extension NotchAgentStrings {
 
     static let fr = NotchAgentStrings(
         title: "Agents IA",
-        hubDescription: "Suivez dans le Dynamic Island les limites du forfait, les jetons, la valeur API et le travail en cours de Claude, Codex, OpenCode et GitHub Copilot.",
-        settingsDescription: "Lit l’usage que Claude Code, Codex, OpenCode et GitHub Copilot enregistrent sur ce Mac et les limites du forfait que l’app Claude enregistre. Les requêtes, réponses et fichiers ne sont jamais conservés, et votre usage ne quitte jamais votre Mac.",
+        hubDescription: "Suivez dans le Dynamic Island les limites du forfait, les jetons, la valeur API et le travail en cours de Claude, Codex, OpenCode, GitHub Copilot et Cursor.",
+        settingsDescription: "Lit l’usage que Claude Code, Codex, OpenCode, GitHub Copilot et Cursor enregistrent sur ce Mac et les limites du forfait que l’app Claude enregistre. Les requêtes, réponses et fichiers ne sont jamais conservés, et votre usage ne quitte jamais votre Mac.",
         restingTitle: "Limites IA",
         limitsCard: "Limites",
         spendCard: "Dépenses",
@@ -710,10 +720,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%1$@ le prix de %2$@",
         idle: "Inactif",
         noActivity: "Rien sur cette période",
-        empty: "Aucun usage de Claude Code, Codex, d’OpenCode ou de GitHub Copilot pour l’instant. Il apparaît ici dès que l’un d’eux travaille sur ce Mac.",
+        empty: "Aucun usage de Claude Code, Codex, d’OpenCode, de GitHub Copilot ou de Cursor pour l’instant. Il apparaît ici dès que l’un d’eux travaille sur ce Mac.",
         loading: "Lecture de l’usage…",
         noCards: "Choisissez ce que montre cette page dans les réglages du Dynamic Island.",
-        unpriced: "Certains modèles n’ont pas de prix connu, ce montant est donc un minimum.",
+        partialCostNote: "Le décompte des jetons ou le tarif du modèle peut manquer pour certaines réponses. Le montant affiché est un minimum. Un tiret indique que le coût est inconnu.",
         streak: "Jours d’affilée",
         activeDays: "Jours actifs",
         busiestDay: "Jour le plus chargé",
@@ -757,6 +767,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "Connectez-vous à Claude Code pour qu’il puisse vérifier les limites de votre compte.",
         claudeCodeOutdated: "Mettez à jour Claude Code pour qu’il puisse vérifier les limites de votre compte.",
         claudeCodeUnreachable: "Claude Code n’a pas pu vérifier les limites de votre compte. Il réessaiera plus tard.",
+        claudeCodeSettingsRefused: "Limites non vérifiées : le fichier settings.json de ce profil Claude Code doit vous appartenir, n’être modifiable que par vous et, dans un dossier de compte choisi, ne pas être un lien.",
         openClaude: "Ouvrir Claude",
         getClaude: "Télécharger l’app Claude",
         priceUpdates: "Garder les prix à jour",
@@ -782,8 +793,8 @@ extension NotchAgentStrings {
 
     static let it = NotchAgentStrings(
         title: "Agenti IA",
-        hubDescription: "Segui nel Dynamic Island i limiti del piano, i token, il valore API e il lavoro in corso di Claude, Codex, OpenCode e GitHub Copilot.",
-        settingsDescription: "Legge l’utilizzo che Claude Code, Codex, OpenCode e GitHub Copilot registrano su questo Mac e i limiti del piano che l’app Claude salva. Prompt, risposte e file non vengono mai conservati, e il tuo utilizzo non lascia mai il tuo Mac.",
+        hubDescription: "Segui nel Dynamic Island i limiti del piano, i token, il valore API e il lavoro in corso di Claude, Codex, OpenCode, GitHub Copilot e Cursor.",
+        settingsDescription: "Legge l’utilizzo che Claude Code, Codex, OpenCode, GitHub Copilot e Cursor registrano su questo Mac e i limiti del piano che l’app Claude salva. Prompt, risposte e file non vengono mai conservati, e il tuo utilizzo non lascia mai il tuo Mac.",
         restingTitle: "Limiti IA",
         limitsCard: "Limiti",
         spendCard: "Spesa",
@@ -809,10 +820,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%1$@ il prezzo di %2$@",
         idle: "Inattivo",
         noActivity: "Niente in questo periodo",
-        empty: "Ancora nessun utilizzo di Claude Code, Codex, OpenCode o GitHub Copilot. Compare qui appena uno di loro lavora su questo Mac.",
+        empty: "Ancora nessun utilizzo di Claude Code, Codex, OpenCode, GitHub Copilot o Cursor. Compare qui appena uno di loro lavora su questo Mac.",
         loading: "Lettura dell’utilizzo…",
         noCards: "Scegli cosa mostra questa pagina nelle impostazioni del Dynamic Island.",
-        unpriced: "Alcuni modelli non hanno un prezzo noto, quindi questo è un minimo.",
+        partialCostNote: "Per alcune risposte potrebbero mancare il conteggio dei token o il prezzo del modello. L’importo mostrato è un limite inferiore. Un trattino indica che il costo è sconosciuto.",
         streak: "Giorni di fila",
         activeDays: "Giorni attivi",
         busiestDay: "Giorno più intenso",
@@ -856,6 +867,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "Accedi a Claude Code perché possa controllare i limiti del tuo account.",
         claudeCodeOutdated: "Aggiorna Claude Code perché possa controllare i limiti del tuo account.",
         claudeCodeUnreachable: "Claude Code non è riuscito a controllare i limiti del tuo account. Riproverà più tardi.",
+        claudeCodeSettingsRefused: "Limiti non controllati: il settings.json di questo profilo di Claude Code deve essere tuo, modificabile solo da te e, in una cartella account scelta, non essere un collegamento.",
         openClaude: "Apri Claude",
         getClaude: "Scarica l’app Claude",
         priceUpdates: "Mantieni i prezzi aggiornati",
@@ -881,8 +893,8 @@ extension NotchAgentStrings {
 
     static let ru = NotchAgentStrings(
         title: "ИИ-агенты",
-        hubDescription: "Следите в Dynamic Island за лимитами тарифа, токенами, стоимостью по API и текущей работой Claude, Codex, OpenCode и GitHub Copilot.",
-        settingsDescription: "Читает сведения об использовании, которые Claude Code, Codex, OpenCode и GitHub Copilot записывают на этом Mac, и лимиты тарифа, которые сохраняет приложение Claude. Запросы, ответы и файлы не сохраняются, а сведения об использовании никогда не покидают ваш Mac.",
+        hubDescription: "Следите в Dynamic Island за лимитами тарифа, токенами, стоимостью по API и текущей работой Claude, Codex, OpenCode, GitHub Copilot и Cursor.",
+        settingsDescription: "Читает сведения об использовании, которые Claude Code, Codex, OpenCode, GitHub Copilot и Cursor записывают на этом Mac, и лимиты тарифа, которые сохраняет приложение Claude. Запросы, ответы и файлы не сохраняются, а сведения об использовании никогда не покидают ваш Mac.",
         restingTitle: "Лимиты ИИ",
         limitsCard: "Лимиты",
         spendCard: "Расходы",
@@ -908,10 +920,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%1$@ от цены %2$@",
         idle: "Простой",
         noActivity: "За этот период ничего нет",
-        empty: "Пока нет данных об использовании Claude Code, Codex, OpenCode или GitHub Copilot. Они появятся здесь, как только один из них начнёт работу на этом Mac.",
+        empty: "Пока нет данных об использовании Claude Code, Codex, OpenCode, GitHub Copilot или Cursor. Они появятся здесь, как только один из них начнёт работу на этом Mac.",
         loading: "Чтение данных…",
         noCards: "Выберите, что показывает эта страница, в настройках Dynamic Island.",
-        unpriced: "Для некоторых моделей цена неизвестна, поэтому это минимальная сумма.",
+        partialCostNote: "Данные о количестве токенов или ценах моделей могут быть неполными. Общая стоимость не ниже указанной суммы. Тире означает, что стоимость неизвестна.",
         streak: "Дней подряд",
         activeDays: "Активные дни",
         busiestDay: "Самый активный день",
@@ -955,6 +967,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "Войдите в Claude Code, чтобы он мог проверять лимиты аккаунта.",
         claudeCodeOutdated: "Обновите Claude Code, чтобы он мог проверять лимиты аккаунта.",
         claudeCodeUnreachable: "Claude Code не смог проверить лимиты аккаунта. Он попробует снова позже.",
+        claudeCodeSettingsRefused: "Лимиты не проверены: settings.json этого профиля Claude Code должен принадлежать вам, быть доступен для записи только вам и, в выбранной папке аккаунта, не быть ссылкой.",
         openClaude: "Открыть Claude",
         getClaude: "Скачать приложение Claude",
         priceUpdates: "Обновлять цены",
@@ -980,8 +993,8 @@ extension NotchAgentStrings {
 
     static let ja = NotchAgentStrings(
         title: "AIエージェント",
-        hubDescription: "Claude、Codex、OpenCode、GitHub Copilotのプラン上限、トークン、API換算額、進行中の作業をDynamic Islandで確認できます。",
-        settingsDescription: "Claude Code、Codex、OpenCode、GitHub CopilotがこのMacに記録する使用状況と、Claudeアプリが保存するプラン上限を読み取ります。プロンプト、応答、ファイルは保持せず、使用状況がMacの外に送信されることはありません。",
+        hubDescription: "Claude、Codex、OpenCode、GitHub Copilot、Cursorのプラン上限、トークン、API換算額、進行中の作業をDynamic Islandで確認できます。",
+        settingsDescription: "Claude Code、Codex、OpenCode、GitHub Copilot、CursorがこのMacに記録する使用状況と、Claudeアプリが保存するプラン上限を読み取ります。プロンプト、応答、ファイルは保持せず、使用状況がMacの外に送信されることはありません。",
         restingTitle: "AIの上限",
         limitsCard: "上限",
         spendCard: "使用額",
@@ -1007,10 +1020,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%2$@の料金の%1$@",
         idle: "待機中",
         noActivity: "この期間の記録はありません",
-        empty: "Claude Code、Codex、OpenCode、GitHub Copilotの使用状況はまだありません。いずれかがこのMacで動作するとここに表示されます。",
+        empty: "Claude Code、Codex、OpenCode、GitHub Copilot、Cursorの使用状況はまだありません。いずれかがこのMacで動作するとここに表示されます。",
         loading: "使用状況を読み込み中…",
         noCards: "このページに表示する内容はDynamic Islandの設定で選べます。",
-        unpriced: "一部のモデルは料金が不明なため、最低額を表示しています。",
+        partialCostNote: "応答によってはトークン数やモデルの料金が不明な場合があります。表示される金額は下限です。ダッシュは費用が不明なことを示します。",
         streak: "連続日数",
         activeDays: "アクティブな日数",
         busiestDay: "最も多かった日",
@@ -1054,6 +1067,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "アカウントの上限を確認できるよう、Claude Codeにサインインしてください。",
         claudeCodeOutdated: "アカウントの上限を確認できるよう、Claude Codeをアップデートしてください。",
         claudeCodeUnreachable: "Claude Codeがアカウントの上限を確認できませんでした。あとでもう一度試します。",
+        claudeCodeSettingsRefused: "利用上限を確認しませんでした。この Claude Code プロファイルの settings.json は、自分が所有し、自分だけが書き込める必要があります。選択したアカウントフォルダではリンクにできません。",
         openClaude: "Claudeを開く",
         getClaude: "Claudeアプリを入手",
         priceUpdates: "価格を最新に保つ",
@@ -1079,8 +1093,8 @@ extension NotchAgentStrings {
 
     static let ko = NotchAgentStrings(
         title: "AI 에이전트",
-        hubDescription: "Claude, Codex, OpenCode, GitHub Copilot의 플랜 한도, 토큰, API 환산 금액, 진행 중인 작업을 Dynamic Island에서 확인하세요.",
-        settingsDescription: "Claude Code, Codex, OpenCode, GitHub Copilot이 이 Mac에 기록하는 사용량과 Claude 앱이 저장하는 플랜 한도를 읽습니다. 프롬프트, 응답, 파일은 보관하지 않으며, 사용량은 Mac 밖으로 나가지 않습니다.",
+        hubDescription: "Claude, Codex, OpenCode, GitHub Copilot, Cursor의 플랜 한도, 토큰, API 환산 금액, 진행 중인 작업을 Dynamic Island에서 확인하세요.",
+        settingsDescription: "Claude Code, Codex, OpenCode, GitHub Copilot, Cursor가 이 Mac에 기록하는 사용량과 Claude 앱이 저장하는 플랜 한도를 읽습니다. 프롬프트, 응답, 파일은 보관하지 않으며, 사용량은 Mac 밖으로 나가지 않습니다.",
         restingTitle: "AI 한도",
         limitsCard: "한도",
         spendCard: "사용 금액",
@@ -1106,10 +1120,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%2$@ 요금의 %1$@",
         idle: "대기 중",
         noActivity: "이 기간에는 기록이 없습니다",
-        empty: "아직 Claude Code, Codex, OpenCode, GitHub Copilot 사용량이 없습니다. 이 중 하나가 이 Mac에서 작업하면 바로 여기에 표시됩니다.",
+        empty: "아직 Claude Code, Codex, OpenCode, GitHub Copilot, Cursor 사용량이 없습니다. 이 중 하나가 이 Mac에서 작업하면 바로 여기에 표시됩니다.",
         loading: "사용량을 읽는 중…",
         noCards: "Dynamic Island 설정에서 이 페이지에 표시할 항목을 선택하세요.",
-        unpriced: "일부 모델은 가격을 알 수 없어 최소 금액으로 표시합니다.",
+        partialCostNote: "일부 응답은 토큰 수나 모델 요금을 알 수 없습니다. 표시된 금액은 하한값입니다. 대시는 비용을 알 수 없다는 뜻입니다.",
         streak: "연속 일수",
         activeDays: "활동한 날",
         busiestDay: "가장 많이 쓴 날",
@@ -1153,6 +1167,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "계정 한도를 확인할 수 있도록 Claude Code에 로그인하세요.",
         claudeCodeOutdated: "계정 한도를 확인할 수 있도록 Claude Code를 업데이트하세요.",
         claudeCodeUnreachable: "Claude Code가 계정 한도를 확인하지 못했습니다. 나중에 다시 시도합니다.",
+        claudeCodeSettingsRefused: "한도를 확인하지 않았습니다. 이 Claude Code 프로필의 settings.json은 본인 소유이고 본인만 쓸 수 있어야 하며, 선택한 계정 폴더에서는 링크일 수 없습니다.",
         openClaude: "Claude 열기",
         getClaude: "Claude 앱 받기",
         priceUpdates: "가격을 최신으로 유지",
@@ -1178,8 +1193,8 @@ extension NotchAgentStrings {
 
     static let zhHans = NotchAgentStrings(
         title: "AI 智能体",
-        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode 和 GitHub Copilot 的套餐额度、令牌、API 价值与正在进行的工作。",
-        settingsDescription: "读取 Claude Code、Codex、OpenCode 和 GitHub Copilot 在这台 Mac 上记录的用量，以及 Claude App 保存的套餐额度。不会保留提示、回复和文件，你的用量也不会离开你的 Mac。",
+        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 和 Cursor 的套餐额度、令牌、API 价值与正在进行的工作。",
+        settingsDescription: "读取 Claude Code、Codex、OpenCode、GitHub Copilot 和 Cursor 在这台 Mac 上记录的用量，以及 Claude App 保存的套餐额度。不会保留提示、回复和文件，你的用量也不会离开你的 Mac。",
         restingTitle: "AI 额度",
         limitsCard: "额度",
         spendCard: "花费",
@@ -1205,10 +1220,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%2$@ 价格的 %1$@",
         idle: "空闲",
         noActivity: "此期间没有记录",
-        empty: "还没有 Claude Code、Codex、OpenCode 或 GitHub Copilot 的用量。只要其中任何一个在这台 Mac 上工作，就会显示在这里。",
+        empty: "还没有 Claude Code、Codex、OpenCode、GitHub Copilot 或 Cursor 的用量。只要其中任何一个在这台 Mac 上工作，就会显示在这里。",
         loading: "正在读取用量…",
         noCards: "在 Dynamic Island 设置中选择此页面显示的内容。",
-        unpriced: "部分模型价格未知，因此这是最低金额。",
+        partialCostNote: "部分回复可能缺少令牌数或模型价格。显示的金额为下限。破折号表示费用未知。",
         streak: "连续天数",
         activeDays: "活跃天数",
         busiestDay: "用量最多的一天",
@@ -1252,6 +1267,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "请登录 Claude Code，以便它检查账户额度。",
         claudeCodeOutdated: "请更新 Claude Code，以便它检查账户额度。",
         claudeCodeUnreachable: "Claude Code 无法检查账户额度，稍后会再试。",
+        claudeCodeSettingsRefused: "未检查限额：此 Claude Code 配置的 settings.json 必须归你所有且仅你可写；在所选账户文件夹中，它不能是链接。",
         openClaude: "打开 Claude",
         getClaude: "获取 Claude App",
         priceUpdates: "保持价格最新",
@@ -1277,8 +1293,8 @@ extension NotchAgentStrings {
 
     static let zhTW = NotchAgentStrings(
         title: "AI 代理",
-        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode 與 GitHub Copilot 的方案額度、Token、API 價值與進行中的工作。",
-        settingsDescription: "讀取 Claude Code、Codex、OpenCode 與 GitHub Copilot 在這台 Mac 上記錄的用量，以及 Claude App 儲存的方案額度。不會保留提示、回覆與檔案，你的用量也不會離開你的 Mac。",
+        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 與 Cursor 的方案額度、Token、API 價值與進行中的工作。",
+        settingsDescription: "讀取 Claude Code、Codex、OpenCode、GitHub Copilot 與 Cursor 在這台 Mac 上記錄的用量，以及 Claude App 儲存的方案額度。不會保留提示、回覆與檔案，你的用量也不會離開你的 Mac。",
         restingTitle: "AI 額度",
         limitsCard: "額度",
         spendCard: "花費",
@@ -1304,10 +1320,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%2$@ 價格的 %1$@",
         idle: "閒置",
         noActivity: "此期間沒有紀錄",
-        empty: "目前還沒有 Claude Code、Codex、OpenCode 或 GitHub Copilot 的用量。只要其中一個在這台 Mac 上運作，就會顯示在這裡。",
+        empty: "目前還沒有 Claude Code、Codex、OpenCode、GitHub Copilot 或 Cursor 的用量。只要其中一個在這台 Mac 上運作，就會顯示在這裡。",
         loading: "正在讀取用量…",
         noCards: "在 Dynamic Island 設定中選擇此頁面顯示的內容。",
-        unpriced: "部分模型價格不明，因此這是最低金額。",
+        partialCostNote: "部分回覆可能缺少 Token 數量或模型價格。顯示的金額為下限。破折號表示費用未知。",
         streak: "連續天數",
         activeDays: "活躍天數",
         busiestDay: "用量最多的一天",
@@ -1351,6 +1367,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "請登入 Claude Code，讓它檢查帳戶額度。",
         claudeCodeOutdated: "請更新 Claude Code，讓它檢查帳戶額度。",
         claudeCodeUnreachable: "Claude Code 無法檢查帳戶額度，稍後會再試一次。",
+        claudeCodeSettingsRefused: "未檢查限額：此 Claude Code 設定檔的 settings.json 必須歸你所有且僅你可寫入；在所選帳號資料夾中，它不可以是連結。",
         openClaude: "打開 Claude",
         getClaude: "取得 Claude App",
         priceUpdates: "保持價格最新",
@@ -1376,8 +1393,8 @@ extension NotchAgentStrings {
 
     static let zhHK = NotchAgentStrings(
         title: "AI 代理",
-        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode 與 GitHub Copilot 的計劃額度、Token、API 價值與進行中的工作。",
-        settingsDescription: "讀取 Claude Code、Codex、OpenCode 與 GitHub Copilot 在這部 Mac 上記錄的用量，以及 Claude App 儲存的計劃額度。不會保留提示、回覆與檔案，你的用量也不會離開你的 Mac。",
+        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 與 Cursor 的計劃額度、Token、API 價值與進行中的工作。",
+        settingsDescription: "讀取 Claude Code、Codex、OpenCode、GitHub Copilot 與 Cursor 在這部 Mac 上記錄的用量，以及 Claude App 儲存的計劃額度。不會保留提示、回覆與檔案，你的用量也不會離開你的 Mac。",
         restingTitle: "AI 額度",
         limitsCard: "額度",
         spendCard: "花費",
@@ -1403,10 +1420,10 @@ extension NotchAgentStrings {
         planMultipleFormat: "%2$@ 價格的 %1$@",
         idle: "閒置",
         noActivity: "此期間沒有記錄",
-        empty: "目前還沒有 Claude Code、Codex、OpenCode 或 GitHub Copilot 的用量。只要其中一個在這部 Mac 上運作，就會顯示在這裡。",
+        empty: "目前還沒有 Claude Code、Codex、OpenCode、GitHub Copilot 或 Cursor 的用量。只要其中一個在這部 Mac 上運作，就會顯示在這裡。",
         loading: "正在讀取用量…",
         noCards: "在 Dynamic Island 設定中選擇此頁面顯示的內容。",
-        unpriced: "部分模型價格不明，因此這是最低金額。",
+        partialCostNote: "部分回覆可能缺少 Token 數量或模型價格。顯示的金額為下限。破折號表示費用不詳。",
         streak: "連續天數",
         activeDays: "活躍日數",
         busiestDay: "用量最多的一天",
@@ -1450,6 +1467,7 @@ extension NotchAgentStrings {
         claudeCodeSignedOut: "請登入 Claude Code，讓它檢查帳戶額度。",
         claudeCodeOutdated: "請更新 Claude Code，讓它檢查帳戶額度。",
         claudeCodeUnreachable: "Claude Code 無法檢查帳戶額度，稍後會再試一次。",
+        claudeCodeSettingsRefused: "未檢查限額：此 Claude Code 設定檔的 settings.json 必須由你擁有且只有你可寫入；在所選帳戶資料夾中，它不可以是連結。",
         openClaude: "打開 Claude",
         getClaude: "取得 Claude App",
         priceUpdates: "保持價格最新",

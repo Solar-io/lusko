@@ -641,6 +641,25 @@ enum CommandBarCatalog {
                 run: { _ in QuickTogglesService.shared.emptyTrashConfirmed() }))
         }
 
+        if AppFeature.quitApps.isAvailable {
+            let quitText = FeatureStrings.quickToggles(L10n.shared.language)
+            // Both open the Quit apps window, which is the confirmation.
+            entries.append(CommandBarEntry(
+                id: "action.quitAllApps",
+                title: quitText.quitAllTitle,
+                subtitle: area(.quitApps),
+                icon: .symbol("xmark.app"),
+                shortcut: roleShortcut(.quitAll),
+                run: { _ in QuickTogglesService.shared.showQuitApps(scope: .all) }))
+            entries.append(CommandBarEntry(
+                id: "action.quitAllExceptFront",
+                title: quitText.quitOthersTitle,
+                subtitle: area(.quitApps),
+                icon: .symbol("xmark.app"),
+                shortcut: roleShortcut(.quitAllExceptFront),
+                run: { _ in QuickTogglesService.shared.showQuitApps(scope: .allExceptFront) }))
+        }
+
         if AppFeature.urlCleaner.isAvailable {
             entries.append(CommandBarEntry(
                 id: "action.cleanURL",
@@ -875,7 +894,8 @@ enum CommandBarCatalog {
                 id: id,
                 title: item.title,
                 subtitle: s.settingsTitle,
-                keywords: item.keywords.joined(separator: " "),
+                // LUSKO: a tool carries the sidebar's name; upstream's name still finds it.
+                keywords: (item.keywords + [item.upstreamTitle].compactMap { $0 }).joined(separator: " "),
                 icon: .symbol(item.icon),
                 run: { _ in
                     let routed = SettingsSearchSupport.route(for: item)

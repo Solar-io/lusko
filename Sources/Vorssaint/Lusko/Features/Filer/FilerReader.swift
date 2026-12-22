@@ -68,6 +68,8 @@ final class FilerReader: @unchecked Sendable {
     private var paused = false
     private var stopped = false
     private var running = false
+    /// A wake that was asked for and that no pass has picked up yet.
+    private var woken = false
     private var budget = FilerReadBudget(perHour: 500)
     private var failures = 0
     private var retryAt: Date?
@@ -122,6 +124,7 @@ final class FilerReader: @unchecked Sendable {
     func stop() {
         lock.lock()
         stopped = true
+        woken = false
         wakeTimer?.cancel()
         let continuation = wakeContinuation
         wakeContinuation = nil
@@ -137,6 +140,7 @@ final class FilerReader: @unchecked Sendable {
         lock.lock()
         if resetBackoff { failures = 0; retryAt = nil }
         let continuation = wakeContinuation
+        if continuation != nil { woken = true }
         lock.unlock()
         continuation?.yield()
     }
@@ -146,7 +150,8 @@ final class FilerReader: @unchecked Sendable {
         if value { publish(.paused(left: store.unreadCount(excludingFolders: pausedFolders()))) } else { kick() }
     }
 
-    private var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
+    /// A pass is running, or one has been asked for. The worker task may not have been scheduled yet on a busy Mac.
+    private var isBusy: Bool { lock.lock(); defer { lock.unlock() }; return running || woken }
     private func noteRequest() { lock.lock(); requestCount += 1; lock.unlock() }
     private func noteSuccess() { lock.lock(); failures = 0; retryAt = nil; lock.unlock() }
     private func noteMissing(_ id: Int64) -> Int { lock.lock(); defer { lock.unlock() }; attempts[id, default: 0] += 1; return attempts[id] ?? 1 }
@@ -158,7 +163,7 @@ final class FilerReader: @unchecked Sendable {
         let end = Date().addingTimeInterval(timeout)
         try? await Task.sleep(for: .milliseconds(30))
         while Date() < end {
-            if !isRunning { try? await Task.sleep(for: .milliseconds(30)); if !isRunning { return true } }
+            if !isBusy { try? await Task.sleep(for: .milliseconds(30)); if !isBusy { return true } }
             try? await Task.sleep(for: .milliseconds(20))
         }
         return false
@@ -203,7 +208,7 @@ final class FilerReader: @unchecked Sendable {
         onStatus?(next)
     }
 
-    private func setRunning(_ value: Bool) { lock.lock(); running = value; lock.unlock() }
+    private func setRunning(_ value: Bool) { lock.lock(); running = value; if value { woken = false }; lock.unlock() }
 
     private func pump() async {
         setRunning(true)

@@ -45,9 +45,8 @@ final class LuskoMegaListingGuard: @unchecked Sendable {
     private let upstreamHosts: [String]
     private let config: Config
     private let lock = NSLock()
-    private var listener: Int32 = -1
+    private var listener: Listener?
     private var upstreamPort: UInt16 = 0
-    private var running = false
     private var open: Set<Int32> = []
     private var tooLarge: Date?
     private var tooLargeEvents = 0
@@ -67,8 +66,8 @@ final class LuskoMegaListingGuard: @unchecked Sendable {
     /// running guard for the same upstream is returned as it is.
     func start(upstreamPort: UInt16, preferredPort: UInt16?) throws -> UInt16 {
         lock.lock()
-        let previous = running ? Self.boundPort(of: listener) : nil
-        if running, self.upstreamPort == upstreamPort, let port = previous {
+        let previous = listener.flatMap { Self.boundPort(of: $0.fd) }
+        if listener != nil, self.upstreamPort == upstreamPort, let port = previous {
             lock.unlock()
             return port
         }
@@ -97,32 +96,28 @@ final class LuskoMegaListingGuard: @unchecked Sendable {
         var bound = false
         if let preferredPort, preferredPort > 0 { bound = bindTo(preferredPort) }
         if !bound { bound = bindTo(0) }
-        guard bound, Darwin.listen(fd, 64) == 0, let port = Self.boundPort(of: fd) else {
+        guard bound, Darwin.listen(fd, 64) == 0, let port = Self.boundPort(of: fd), let listening = Listener(fd: fd) else {
             Darwin.close(fd)
             throw LuskoMegaError.network
         }
         lock.lock()
-        listener = fd
+        listener = listening
         self.upstreamPort = upstreamPort
-        running = true
         lock.unlock()
         // Plain threads: every connection blocks in recv/send, which a dispatch pool is not for.
-        Thread.detachNewThread { [weak self] in self?.acceptLoop(fd) }
+        Thread.detachNewThread { [self] in listening.run { accepted($0, on: listening) } }
         return port
     }
 
+    /// The listening port is closed and free again when this returns.
     func stop() {
         lock.lock()
-        let fd = listener
+        let stopping = listener
         let connections = open
-        listener = -1
-        running = false
+        listener = nil
         open = []
         lock.unlock()
-        if fd >= 0 {
-            Darwin.shutdown(fd, SHUT_RDWR)
-            Darwin.close(fd)
-        }
+        stopping?.close()
         for connection in connections {
             Darwin.shutdown(connection, SHUT_RDWR)
         }
@@ -131,7 +126,7 @@ final class LuskoMegaListingGuard: @unchecked Sendable {
     /// The bound port while the guard runs.
     var port: UInt16? {
         lock.lock(); defer { lock.unlock() }
-        return running ? Self.boundPort(of: listener) : nil
+        return listener.flatMap { Self.boundPort(of: $0.fd) }
     }
 
     /// When a listing last stalled past the cap, and how many have.
@@ -140,22 +135,69 @@ final class LuskoMegaListingGuard: @unchecked Sendable {
 
     // MARK: Accept
 
-    private func acceptLoop(_ fd: Int32) {
-        while true {
-            let client = Darwin.accept(fd, nil, nil)
-            if client < 0 {
-                if errno == EINTR || errno == ECONNABORTED { continue }
-                return
-            }
-            lock.lock()
-            let accepting = running && listener == fd && open.count < config.maxConnections
-            if accepting { open.insert(client) }
-            lock.unlock()
-            guard accepting else { Darwin.close(client); continue }
-            var yes: Int32 = 1
-            setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
-            Thread.detachNewThread { [weak self] in self?.serve(client) }
+    /// One listening socket and the thread that accepts on it. Only that thread closes the descriptor:
+    /// closed from another one, its number can go to the next socket anyone opens while the thread is
+    /// still on its way into `accept`, and the thread would then take that socket's connections.
+    private final class Listener: @unchecked Sendable {
+        let fd: Int32
+        private let wakeRead: Int32
+        private let wakeWrite: Int32
+        private let closed = DispatchSemaphore(value: 0)
+
+        init?(fd: Int32) {
+            var ends: [Int32] = [-1, -1]
+            guard pipe(&ends) == 0 else { return nil }   // the caller still owns `fd` and closes it
+            self.fd = fd
+            wakeRead = ends[0]
+            wakeWrite = ends[1]
+            // A connection that is gone again before `accept` must not leave the thread blocked there.
+            _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
         }
+
+        /// Accepts until `close`, then closes the socket.
+        func run(_ accepted: (Int32) -> Void) {
+            var watched = [pollfd(fd: fd, events: Int16(POLLIN), revents: 0),
+                           pollfd(fd: wakeRead, events: Int16(POLLIN), revents: 0)]
+            while true {
+                if Darwin.poll(&watched, 2, -1) < 0 {
+                    if errno == EINTR { continue }
+                    break
+                }
+                if watched[1].revents != 0 { break }
+                let client = Darwin.accept(fd, nil, nil)
+                if client < 0 {
+                    if errno == EINTR || errno == ECONNABORTED || errno == EAGAIN { continue }
+                    break
+                }
+                // An accepted socket inherits the listener's flags; the relay reads and writes blocking.
+                _ = fcntl(client, F_SETFL, fcntl(client, F_GETFL) & ~O_NONBLOCK)
+                accepted(client)
+            }
+            // After a failure the socket is still held until `close`.
+            while Darwin.poll(&watched[1], 1, -1) < 0 && errno == EINTR {}
+            Darwin.close(fd)
+            closed.signal()
+        }
+
+        /// Ends `run` and returns once the socket is closed. Called once.
+        func close() {
+            var byte: UInt8 = 0
+            _ = Darwin.write(wakeWrite, &byte, 1)
+            closed.wait()
+            Darwin.close(wakeRead)
+            Darwin.close(wakeWrite)
+        }
+    }
+
+    private func accepted(_ client: Int32, on listening: Listener) {
+        lock.lock()
+        let accepting = listener === listening && open.count < config.maxConnections
+        if accepting { open.insert(client) }
+        lock.unlock()
+        guard accepting else { Darwin.close(client); return }
+        var yes: Int32 = 1
+        setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
+        Thread.detachNewThread { [weak self] in self?.serve(client) }
     }
 
     // MARK: One connection

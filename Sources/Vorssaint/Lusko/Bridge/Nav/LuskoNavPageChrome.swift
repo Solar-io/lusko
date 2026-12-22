@@ -19,7 +19,7 @@ struct LuskoNavPageChrome<Content: View>: View {
 
     var body: some View {
         Group {
-            if router.page == .features {
+            if router.page == .features || router.destination == LuskoNavRoute.mouseOverview {
                 content
             } else if case .mixer(let pageID) = router.page, pageID == LuskoNavRoute.gearPageID {
                 content
@@ -59,9 +59,14 @@ struct LuskoNavPageHeader: View {
     @ObservedObject private var state = LuskoNavState.shared
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var l10n = L10n.shared
+    private let padPlace = LuskoPadPlaceReader()
     @State private var confirmingUninstall = false
     @State private var switchOn = false
+    /// Time Zones works on demand, except for the clock it may keep in the menu bar.
+    @State private var clockSentence: String?
 
+    /// The Scratchpad opens where its page says, so its header follows that choice.
+    private var isScratchpad: Bool { item.id == AppFeature.scratchpad.rawValue }
     private var installed: Bool { LuskoNavModel.isInstalled(item, isAvailable: LuskoNavFeatures.isAvailable) }
     private var words: LuskoSettingsStrings { .for(l10n.language) }
 
@@ -76,12 +81,10 @@ struct LuskoNavPageHeader: View {
         .padding(.bottom, 16)
         .frame(maxWidth: LuskoTheme.utilityColumnWidth + 48)
         .frame(maxWidth: .infinity)
-        .onAppear { switchOn = LuskoNavFeatures.switchState(for: item) ?? false }
-        .onChange(of: item.id) { _, _ in switchOn = LuskoNavFeatures.switchState(for: item) ?? false }
-        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
-            let current = LuskoNavFeatures.switchState(for: item) ?? false
-            if current != switchOn { switchOn = current }
-        }
+        .onAppear(perform: readState)
+        .onChange(of: item.id) { _, _ in readState() }
+        .onChange(of: l10n.language) { _, _ in readState() }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in readState() }
         .alert(words.format(words.uninstallConfirmFormat, item.title), isPresented: $confirmingUninstall) {
             Button(words.uninstall, role: .destructive) {
                 withAnimation(.easeOut(duration: 0.2)) { LuskoNavFeatures.uninstall(item) }
@@ -90,6 +93,14 @@ struct LuskoNavPageHeader: View {
         } message: {
             Text(words.uninstallMessage)
         }
+    }
+
+    private func readState() {
+        let on = LuskoNavFeatures.switchState(for: item) ?? false
+        if on != switchOn { switchOn = on }
+        let clock = item.id == LuskoTimeZonesFeature.id
+            ? LuskoTimeZonesSettings.runningSentence(language: l10n.language) : nil
+        if clock != clockSentence { clockSentence = clock }
     }
 
     private var topBar: some View {
@@ -162,7 +173,8 @@ struct LuskoNavPageHeader: View {
                     if item.isApp { LuskoNavTag(text: words.tagApp) }
                     if LuskoNavFeatures.isBeta(item.primary) { LuskoNavTag(text: words.tagBeta, tone: .warn) }
                 }
-                let summary = LuskoNavFeatures.summary(of: item)
+                let summary = isScratchpad ? padPlace.place.summary(FeatureStrings.scratchpad(l10n.language))
+                    : LuskoNavFeatures.summary(of: item)
                 if !summary.isEmpty {
                     Text(summary)
                         .font(.system(size: 12.5))
@@ -237,6 +249,7 @@ struct LuskoNavPageHeader: View {
             return ("pause.circle", LuskoTheme.muted)
         }
         if unavailableInBuild { return ("exclamationmark.triangle", LuskoTheme.warn) }
+        if isScratchpad { return (padPlace.place.symbolName, LuskoTheme.accentInk) }
         if item.isApp { return ("macwindow", LuskoTheme.accentInk) }
         return ("checkmark.circle", LuskoTheme.ok)
     }
@@ -251,6 +264,7 @@ struct LuskoNavPageHeader: View {
         case .monitor:
             return words.statusMonitor + needsSentence
         case .app:
+            if isScratchpad { return padPlace.place.openingSentence(language: l10n.language) + needsSentence }
             let opens = LuskoAppLaunch.openingSentence(
                 LuskoAppLaunch.canOpen(item.id) ? LuskoAppLaunch.opening(for: item.id) : nil, language: l10n.language)
             return opens + needsSentence
@@ -264,7 +278,7 @@ struct LuskoNavPageHeader: View {
                     ? words.statusOffBelow
                     : words.statusOffSwitch) + needsSentence
             }
-            return words.statusReady + needsSentence
+            return (clockSentence ?? words.statusReady) + needsSentence
         }
     }
 }

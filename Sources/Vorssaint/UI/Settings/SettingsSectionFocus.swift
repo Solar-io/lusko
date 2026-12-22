@@ -123,7 +123,8 @@ private struct SettingsSectionFocusModifier: ViewModifier {
         // Scrolling their newly created view twice only delays navigation.
         // LUSKO: the report card is part of the whole General page, low down,
         // so its search result scrolls there like any other page's section.
-        if (page == .general && anchor != .luskoReport) || page == .energy {
+        // LUSKO: the pages that hold several tools draw one of them too.
+        if (page == .general && anchor != .luskoReport) || page == .energy || LuskoToolPage.pages.contains(page) {
             focusedAnchor = anchor
             return
         }

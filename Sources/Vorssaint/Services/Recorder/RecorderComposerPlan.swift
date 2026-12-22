@@ -18,13 +18,17 @@ extension RecorderComposer {
     /// alternative, a composition renderScale, is rejected outright by the
     /// asset reader, and scaling afterwards would blur a background that was
     /// drawn sharp.
+    /// `sourceSize` is the picture as the file holds it. The orientation of the
+    /// document is applied here, so every later measurement is in the turned frame.
     static func makePlan(document: RecorderEditDocument,
                          track: RecorderPointerTrack,
-                         sourceSize: CGSize,
+                         sourceSize inputSize: CGSize,
                          frameRate: Int,
                          duration: Double,
                          outputScale: CGFloat = 1) -> Plan? {
-        guard sourceSize.width > 0, sourceSize.height > 0, duration > 0 else { return nil }
+        guard inputSize.width > 0, inputSize.height > 0, duration > 0 else { return nil }
+        let orientation = document.orientation
+        let sourceSize = orientation.outputSize(for: inputSize)
 
         let style = document.resolvedBackdrop
         let aspect = document.resolvedAspect
@@ -43,7 +47,8 @@ extension RecorderComposer {
             canvas: canvas,
             source: sourceSize,
             padding: padding,
-            fillsCanvas: !hasBackdrop && aspect != .original)
+            fillsCanvas: !hasBackdrop && aspect != .original,
+            focus: CGPoint(x: document.cropFocusX, y: document.cropFocusY))
 
         let showsPointer = document.showsPointer && !track.samples.isEmpty
         let segments = document.activeZoomSegments(duration: duration)
@@ -53,7 +58,7 @@ extension RecorderComposer {
         let images = RecorderImageOverlay.normalized(document.images, duration: duration)
         let blurs = RecorderBlurRegion.normalized(document.blurs, duration: duration)
         guard showsPointer || !segments.isEmpty || needsCanvas || hasCuts || !texts.isEmpty
-            || !images.isEmpty || !blurs.isEmpty
+            || !images.isEmpty || !blurs.isEmpty || !orientation.isIdentity
         else { return nil }
 
         // Everything the pointer track knows is in the RECORDING's own time,
@@ -224,7 +229,10 @@ extension RecorderComposer {
             : nil
 
         return Plan(sourceSize: RecorderSupport.evenSize(sourceSize),
+                    inputSize: RecorderSupport.evenSize(inputSize),
+                    orientation: orientation,
                     canvasSize: canvas,
+                    fullCanvasSize: fullCanvas,
                     cardRect: card,
                     frameRate: frameRate,
                     positions: positions,

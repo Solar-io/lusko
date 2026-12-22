@@ -181,20 +181,31 @@ final class LuskoMenuBarApps {
 
     // MARK: Reconcile
 
+    /// What decides the icons: the list, without the tools that are not installed. Uninstalling a tool leaves the list
+    /// as it was, so the list alone would keep its icon until the next launch.
+    private static func drawable(_ list: [String]) -> [String] {
+        list.filter { !LuskoMenuBarTools.isToolEntry($0) || isPresent($0) }
+    }
+
     private func reconcileIfChanged() {
-        guard Self.storedList() != lastApplied else { return }
+        guard Self.drawable(Self.storedList()) != lastApplied else { return }
         reconcile()
     }
 
     func reconcile() {
         let list = Self.storedList()
-        lastApplied = list
+        lastApplied = Self.drawable(list)
         // Missing apps are skipped, not erased: an unmounted volume must not
         // cost the user their list. Settings shows them as "Not found".
         let present = LuskoMenuBarAppsModel.pruned(list) { Self.isPresent($0) }
         items.apply(wanted: LuskoMenuBarAppsModel.slots(for: present,
                                                         title: { Self.displayName(for: $0) },
                                                         symbol: { Self.symbolName(for: $0) }))
+    }
+
+    /// Is the point on the Scratchpad's own icon?
+    func isOverScratchpadIcon(_ point: NSPoint) -> Bool {
+        items.handles.values.contains { $0.isScratchpadIcon(at: point) }
     }
 
     // MARK: Add panel
@@ -242,6 +253,11 @@ final class LuskoMenuBarAppItem: NSObject, NSWindowDelegate {
     func refresh() {
         guard let button = statusItem?.button else { return }
         let name = LuskoMenuBarApps.displayName(for: identity)
+        // Time Zones draws the time itself, and keeps drawing it each minute.
+        if let statusItem, LuskoMenuBarApps.tool(for: identity)?.featureID == LuskoTimeZonesFeature.id {
+            LuskoTimeZonesService.shared.adopt(statusItem)
+            return
+        }
         if LuskoMenuBarTools.isToolEntry(identity) {
             if let symbol = LuskoMenuBarApps.tool(for: identity)?.symbolName,
                let image = NSImage(systemSymbolName: symbol, accessibilityDescription: name) {
@@ -275,6 +291,12 @@ final class LuskoMenuBarAppItem: NSObject, NSWindowDelegate {
 
     private static func switchKeys(_ featureID: String) -> [String] {
         AppFeature(rawValue: featureID)?.enabledKeys ?? []
+    }
+
+    func isScratchpadIcon(at point: NSPoint) -> Bool {
+        guard case .scratchpad? = LuskoMenuBarApps.tool(for: identity)?.behavior,
+              let statusItem, statusItem.isVisible else { return false }
+        return statusItem.button?.window?.frame.contains(point) == true
     }
 
     func dispose() {
@@ -338,7 +360,11 @@ final class LuskoMenuBarAppItem: NSObject, NSWindowDelegate {
         let section: LuskoMenuBarTools.PanelRef
         switch tool.behavior {
         case .scratchpad:
-            ScratchpadService.shared.toggleStandaloneFromMenuBar()
+            ScratchpadService.shared.toggleFromMenuBar()
+            return
+        case .panelSection(LuskoTimeZonesFeature.id, _):
+            // Its panel is as tall as its cities and opens from a shortcut too.
+            LuskoTimeZonesPanelController.shared.toggle()
             return
         case .panelSection(let featureID, let panelSectionID):
             section = .init(featureID: featureID, panelSectionID: panelSectionID)

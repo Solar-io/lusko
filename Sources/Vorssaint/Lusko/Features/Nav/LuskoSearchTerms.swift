@@ -17,6 +17,8 @@ enum LuskoSearchTerms {
     static let featureSynonyms: [String: [String]] = [
         "otp": ["otp", "2fa", "totp", "mfa", "two-factor", "two factor", "2-step",
                 "authenticator", "verification code", "one-time password"],
+        "timeZones": ["world clock", "timezone", "meeting time", "meeting finder", "meeting planner", "working hours", "convert time",
+                      "utc", "daylight saving"],
         "clipboardHistory": ["paste history", "copy history", "clipboard manager"],
         "keepAwake": ["caffeine", "amphetamine", "prevent sleep", "stay awake", "no sleep"],
         "windowLayout": ["snap", "tiling", "rectangle", "magnet", "window manager"],
@@ -27,12 +29,17 @@ enum LuskoSearchTerms {
         "uninstaller": ["appcleaner", "remove app", "delete app"],
         "scrollInverter": ["natural scrolling", "invert scroll", "scroll direction"],
         "screenOCR": ["ocr", "text recognition"],
+        "screenRecorder": ["record audio", "audio recorder", "sound recorder"],
         "colorPicker": ["eyedropper", "colour picker", "hex colour", "hex color"],
         "mixer": ["per-app volume", "app volume", "audio mixer"],
         "shelf": ["drop zone", "dropover", "yoink"],
         "folderRules": ["hazel", "auto sort", "organize downloads", "organise downloads"],
         "downloader": ["youtube download", "yt-dlp", "video download"],
         "jiggler": ["mouse jiggler", "keep active"],
+        "scratchpad": ["side notes", "sidenotes", "sticky notes", "notepad", "docked notes", "screen edge"],
+        "nowPlaying": ["spotify", "apple music", "music player", "music control", "mini player", "album art", "song"],
+        "editFile": ["image editor", "photo editor", "picture editor", "video editor", "crop", "resize image", "compress image",
+                     "convert image", "rotate", "flip", "brightness", "contrast", "remove background", "annotate", "blur", "trim video"],
         "deskSetups": ["window arrangement", "save window positions", "monitors", "stay"],
         "mixerConfig": ["configuration", "settings file", "yaml", "dotfile"],
     ]
@@ -76,12 +83,50 @@ enum LuskoSearchTerms {
         ]
     }
 
-    /// The index with Lusko's words added: synonyms on the results they
-    /// describe, Lusko's cards on upstream pages, and each Lusko page's
-    /// one-line summary, which finds the page without listing the sentence.
+    /// The name the sidebar shows for a tool, or nil for a feature that only
+    /// has a name inside its item (the parts of System Monitor and the island).
+    static func sidebarName(of feature: AppFeature) -> String? {
+        guard let item = LuskoNavCatalog.item(forFeature: feature.rawValue), item.members.count == 1 else { return nil }
+        return item.title
+    }
+
+    /// The result under the name the sidebar shows. Upstream names its tools
+    /// itself ("Rename shortcut", "Displays"), so typing the name you see in
+    /// the sidebar ("Rename in Finder", "Brightness") found nothing, and a
+    /// result carried a name that is nowhere else in Lusko. Upstream's name
+    /// still finds the tool.
+    private static func namedAsInSidebar(_ item: SettingsSearchItem,
+                                         upstreamTitles: [AppFeature: String]) -> SettingsSearchItem {
+        var item = item
+        let name: String?
+        switch item.id {
+        case .page(.monitor): name = LuskoNavCatalog.item(forID: "systemMonitor")?.title
+        case .page, .feature: name = item.feature.flatMap(sidebarName)
+        case .setting: name = nil
+        }
+        if let name, name != item.title {
+            item.upstreamTitle = item.title
+            item.synonyms.append(item.title)
+            item.title = name
+        }
+        // A page lists its tools by name as well; Additional applications lists nothing else.
+        for (index, owner) in item.keywordFeatures.enumerated() where item.keywords.indices.contains(index) {
+            guard let owner, let name = sidebarName(of: owner),
+                  item.id == .page(.features) || item.keywords[index] == upstreamTitles[owner] else { continue }
+            item.keywords[index] = name
+        }
+        return item
+    }
+
+    /// The index with Lusko's words added: the sidebar's names, synonyms on
+    /// the results they describe, Lusko's cards on upstream pages, and each
+    /// Lusko page's one-line summary, which finds the page without listing
+    /// the sentence.
     static func attach(_ items: [SettingsSearchItem]) -> [SettingsSearchItem] {
+        let upstreamTitles = Dictionary(items.compactMap { item in item.feature.map { ($0, item.title) } },
+                                        uniquingKeysWith: { first, _ in first })
         let described = items.map { item in
-            var item = item
+            var item = namedAsInSidebar(item, upstreamTitles: upstreamTitles)
             if let feature = item.feature, let words = featureSynonyms[feature.rawValue] {
                 item.synonyms += words
             }

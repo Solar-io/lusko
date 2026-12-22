@@ -29,6 +29,11 @@ struct RecorderEditorView: View {
         FeatureStrings.screenshot(l10n.language)
     }
 
+    /// An opened file is a video with sound, not a recording of this Mac.
+    private var videoStrings: LuskoVideoEditStrings {
+        LuskoVideoEditStrings.for(l10n.language)
+    }
+
     private var recentCapturesTitle: String {
         FeatureStrings.recentCaptures(l10n.language).title
     }
@@ -64,8 +69,10 @@ struct RecorderEditorView: View {
     private var topBand: some View {
         HStack(spacing: 8) {
             BrandMark(width: 24, tint: Color(white: 0.92))
-            Text(strings.editorTitle)
+            Text(model.originalName ?? strings.editorTitle)
                 .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
             Button {
                 RecentCaptureService.shared.showHistoryWindow()
             } label: {
@@ -80,12 +87,14 @@ struct RecorderEditorView: View {
             }
             .buttonStyle(RecorderToolbarButtonStyle(compact: true))
             .disabled(!model.canUndo)
+            .opacity(model.isImported && !model.canUndo ? 0.4 : 1)
             .screenshotSafeHelp("⌘Z")
             Button(action: model.redo) {
                 Image(systemName: "arrow.uturn.forward")
             }
             .buttonStyle(RecorderToolbarButtonStyle(compact: true))
             .disabled(!model.canRedo)
+            .opacity(model.isImported && !model.canRedo ? 0.4 : 1)
             .screenshotSafeHelp("⇧⌘Z")
             presetsMenu
 
@@ -97,19 +106,24 @@ struct RecorderEditorView: View {
                 exportProgressChip
             }
             HStack(spacing: 5) {
-                Button(action: controller.discard) {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(RecorderToolbarButtonStyle(compact: true, destructive: true))
-                .screenshotSafeHelp(strings.discardButton)
-                .accessibilityLabel(strings.discardButton)
+                // A recording only exists here, so it can be deleted here. An
+                // opened file is somebody's own, and closing the window is all
+                // there is to do with the copy of it.
+                if !model.isImported {
+                    Button(action: controller.discard) {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(RecorderToolbarButtonStyle(compact: true, destructive: true))
+                    .screenshotSafeHelp(strings.discardButton)
+                    .accessibilityLabel(strings.discardButton)
 
-                Button(action: controller.copyAndDelete) {
-                    Label(strings.copyAndDeleteButton, systemImage: "doc.on.doc")
+                    Button(action: controller.copyAndDelete) {
+                        Label(strings.copyAndDeleteButton, systemImage: "doc.on.doc")
+                    }
+                    .buttonStyle(RecorderToolbarButtonStyle())
+                    .disabled(model.isExporting)
+                    .screenshotSafeHelp("⌥⌘C")
                 }
-                .buttonStyle(RecorderToolbarButtonStyle())
-                .disabled(model.isExporting)
-                .screenshotSafeHelp("⌥⌘C")
                 HStack(spacing: 0) {
                     Button(action: controller.copyVideo) {
                         Label(strings.copyButton, systemImage: "doc.on.doc")
@@ -136,6 +150,8 @@ struct RecorderEditorView: View {
                 }
                 .disabled(model.isExporting)
             }
+            // The two file names on this line shorten; its buttons never do.
+            .fixedSize(horizontal: model.isImported, vertical: false)
 
             if sharingEnabled, !LuskoBuild.cloudShareDisabled {  // LUSKO: no share server
                 shareMenu
@@ -156,6 +172,7 @@ struct RecorderEditorView: View {
             }
             .menuStyle(.button)
             .buttonStyle(.borderedProminent)
+            .fixedSize(horizontal: model.isImported, vertical: false)
             .disabled(model.isExporting)
             .screenshotSafeHelp("⌘S")
         }
@@ -188,11 +205,13 @@ struct RecorderEditorView: View {
 
     private var presetsMenu: some View {
         Menu {
-            Button(strings.lookRaw) { model.applyLook(.raw) }
-            Button(strings.lookClean) { model.applyLook(.clean) }
-            Button(strings.lookStudio) { model.applyLook(.studio) }
+            if !model.isImported {
+                Button(strings.lookRaw) { model.applyLook(.raw) }
+                Button(strings.lookClean) { model.applyLook(.clean) }
+                Button(strings.lookStudio) { model.applyLook(.studio) }
+            }
             if !model.editPresets.isEmpty {
-                Divider()
+                if !model.isImported { Divider() }
                 ForEach(model.editPresets) { preset in
                     Button(preset.name) { model.applyPreset(preset) }
                 }
@@ -202,7 +221,7 @@ struct RecorderEditorView: View {
                     }
                 }
             }
-            Divider()
+            if !model.isImported || !model.editPresets.isEmpty { Divider() }
             Button(strings.savePreset, action: controller.saveCurrentPreset)
         } label: {
             Label(strings.presetsButton, systemImage: "slider.horizontal.3")
@@ -227,6 +246,9 @@ struct RecorderEditorView: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color.black.opacity(0.72))
                 PlayerSurface(player: model.player)
+                if model.canPositionCrop, !model.isAimingZoom, !model.isPickingBlurArea {
+                    cropMover(in: proxy.size)
+                }
                 if model.isAimingZoom {
                     // Aiming is a single click on the picture, and the overlay
                     // is what says so: the pointer becomes a crosshair and the
@@ -273,6 +295,22 @@ struct RecorderEditorView: View {
                 model.togglePlay()
             }
         }
+    }
+
+    /// Dragging the picture moves the part a crop keeps. A movement of a few
+    /// points is still a click, so a click keeps toggling playback.
+    private func cropMover(in size: CGSize) -> some View {
+        Color.black.opacity(0.001)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 4)
+                    .onChanged { value in
+                        model.moveCrop(by: value.translation,
+                                       displayedSize: RecorderSupport.fittedSize(model.cropCanvasSize,
+                                                                                 in: size))
+                    }
+                    .onEnded { _ in model.endCropMove() }
+            )
     }
 
     /// Drawing the area is one drag on the picture, and the rectangle that
@@ -359,18 +397,18 @@ struct RecorderEditorView: View {
                 }
             }
             if model.hasAudio(.system) {
-                timelineRow(strings.systemAudioTrackLabel) {
+                timelineRow(model.isImported ? videoStrings.soundLabel : strings.systemAudioTrackLabel) {
                     RecorderAudioLane(model: model, source: .system)
                         .frame(height: 32)
                 }
             }
             if model.hasAudio(.microphone) {
-                timelineRow(strings.microphoneTrackLabel) {
+                timelineRow(model.isImported ? videoStrings.soundLabel + " 2" : strings.microphoneTrackLabel) {
                     RecorderAudioLane(model: model, source: .microphone)
                         .frame(height: 32)
                 }
             }
-            timelineRow(strings.editorTitle) {
+            timelineRow(model.isImported ? videoStrings.sectionTitle : strings.editorTitle) {
                 Filmstrip(model: model).frame(height: 54)
             }
         }
@@ -410,51 +448,15 @@ struct RecorderEditorView: View {
                 .font(.system(size: 12, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Color(white: 0.78))
+                .fixedSize(horizontal: model.isImported, vertical: false)
 
-            Button {
-                model.addText(at: model.sourceTime)
-            } label: {
-                Label(strings.addTextButton, systemImage: "textformat")
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(Color(white: 0.8))
-
-            Button {
-                model.addImage(at: model.sourceTime)
-            } label: {
-                Label(strings.addImageButton, systemImage: "photo")
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(Color(white: 0.8))
-
-            Button {
-                model.addBlur(at: model.sourceTime)
-            } label: {
-                Label(strings.addBlurButton, systemImage: "aqi.medium")
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(Color(white: 0.8))
-
-            if let selection = model.cutSelection {
-                Button {
-                    model.cutSelectedRange()
-                } label: {
-                    Label(strings.cutOutButton + "  "
-                          + RecorderSupport.elapsedLabel(
-                            seconds: Int((selection.upperBound - selection.lowerBound).rounded())),
-                          systemImage: "scissors")
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
-                .tint(.red)
-                .disabled(!model.canCutSelection)
+            if model.isImported {
+                openedFileTools
+            } else {
+                recordingTools
             }
 
-            Spacer()
+            Spacer(minLength: model.isImported ? 4 : nil)
 
             RecorderExportSpeedControl(model: model)
 
@@ -472,6 +474,117 @@ struct RecorderEditorView: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .screenshotSafeHelp(strings.qualityLabel)
+        }
+    }
+
+    /// Cutting out a part starts from a button that says so. Its part is then
+    /// set on the film below, and this row holds what finishes or drops it.
+    @ViewBuilder
+    private var openedFileTools: some View {
+        if let selection = model.cutSelection {
+            Text(videoStrings.cutAdjustHint)
+                .font(.system(size: 12))
+                .foregroundStyle(Color(white: 0.78))
+                .lineLimit(2)
+            cutButton(selection)
+                .fixedSize()
+            Button(strings.cancelButton) { model.setCutSelection(nil) }
+                .buttonStyle(RecorderToolbarButtonStyle())
+                .fixedSize()
+        } else {
+            ViewThatFits(in: .horizontal) {
+                openedFileToolRow(titled: true)
+                openedFileToolRow(titled: false)
+            }
+            .layoutPriority(1)
+        }
+    }
+
+    /// In a narrow window or a long-winded language the names give way and
+    /// the pictures stay; the scissors keep theirs.
+    private func openedFileToolRow(titled: Bool) -> some View {
+        HStack(spacing: 6) {
+            Button(action: model.beginCut) {
+                Label(videoStrings.cutStart, systemImage: "scissors")
+            }
+            .buttonStyle(RecorderToolbarButtonStyle())
+            .screenshotSafeHelp(strings.cutHint)
+            openedFileTool(strings.addTextButton, icon: "textformat", titled: titled) {
+                model.addText(at: model.sourceTime)
+            }
+            openedFileTool(strings.addImageButton, icon: "photo", titled: titled) {
+                model.addImage(at: model.sourceTime)
+            }
+            openedFileTool(strings.addBlurButton, icon: "aqi.medium", titled: titled) {
+                model.addBlur(at: model.sourceTime)
+            }
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private func openedFileTool(_ title: String, icon: String, titled: Bool,
+                                action: @escaping () -> Void) -> some View {
+        if titled {
+            Button(action: action) { Label(title, systemImage: icon) }
+                .buttonStyle(RecorderToolbarButtonStyle())
+        } else {
+            Button(action: action) { Image(systemName: icon) }
+                .buttonStyle(RecorderToolbarButtonStyle(compact: true))
+                .screenshotSafeHelp(title)
+                .accessibilityLabel(title)
+        }
+    }
+
+    private func cutButton(_ selection: ClosedRange<Double>) -> some View {
+        Button {
+            model.cutSelectedRange()
+        } label: {
+            Label(strings.cutOutButton + "  "
+                  + RecorderSupport.elapsedLabel(
+                    seconds: Int((selection.upperBound - selection.lowerBound).rounded())),
+                  systemImage: "scissors")
+                .font(.system(size: 12, weight: .medium))
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.regular)
+        // A deeper red for an opened file, where the words on it are the way to
+        // cut and have to be easy to read.
+        .tint(model.isImported ? Color(red: 0.82, green: 0.15, blue: 0.14) : .red)
+        .disabled(!model.canCutSelection)
+    }
+
+    @ViewBuilder
+    private var recordingTools: some View {
+        Button {
+            model.addText(at: model.sourceTime)
+        } label: {
+            Label(strings.addTextButton, systemImage: "textformat")
+                .font(.system(size: 12, weight: .medium))
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(Color(white: 0.8))
+
+        Button {
+            model.addImage(at: model.sourceTime)
+        } label: {
+            Label(strings.addImageButton, systemImage: "photo")
+                .font(.system(size: 12, weight: .medium))
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(Color(white: 0.8))
+
+        Button {
+            model.addBlur(at: model.sourceTime)
+        } label: {
+            Label(strings.addBlurButton, systemImage: "aqi.medium")
+                .font(.system(size: 12, weight: .medium))
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(Color(white: 0.8))
+
+        if let selection = model.cutSelection {
+            cutButton(selection)
         }
     }
 
@@ -692,7 +805,8 @@ private struct RecorderAudioLane: View {
 
             Slider(value: Binding(get: { gain },
                                   set: { model.setAudioGain($0, for: source) }),
-                   in: RecorderSupport.audioGainRange)
+                   in: RecorderSupport.audioGainRange,
+                   onEditingChanged: { $0 ? model.beginDrag() : model.endDrag() })
                 .frame(width: 92)
                 .disabled(!isKept)
                 .screenshotSafeHelp(strings.audioVolumeLabel)
@@ -836,6 +950,8 @@ private struct Filmstrip: View {
     /// scrubbing. Decided on its first movement and kept, so letting go of
     /// Shift halfway through does not turn the pick into a scrub.
     @State private var dragPicksCut: Bool?
+    /// Where inside the part to cut it was taken hold of.
+    @State private var cutGrab: Double?
 
     var body: some View {
         GeometryReader { proxy in
@@ -874,7 +990,9 @@ private struct Filmstrip: View {
                     .onTapGesture { location in
                         // A click goes to that moment and puts down any
                         // selection, the way clicking away works everywhere.
-                        model.setCutSelection(nil)
+                        // In an opened file the part has its own Cancel, so
+                        // looking around the film does not lose it.
+                        if !model.isImported { model.setCutSelection(nil) }
                         model.seek(to: seconds(at: location.x, width: width))
                     }
 
@@ -929,6 +1047,10 @@ private struct Filmstrip: View {
                     .position(x: endX - handleWidth / 2, y: height / 2)
                     .gesture(drag(.end, width: width))
 
+                if model.isImported, let selection = model.cutSelection {
+                    cutControls(selection, width: width, height: height)
+                }
+
                 playhead(at: position(model.sourceTime, width: width), height: height)
             }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -952,9 +1074,46 @@ private struct Filmstrip: View {
         }
     }
 
-    private func handle(height: CGFloat) -> some View {
+    /// The part to cut can be dragged by either end, or as a whole.
+    @ViewBuilder
+    private func cutControls(_ selection: ClosedRange<Double>, width: CGFloat, height: CGFloat) -> some View {
+        let from = position(selection.lowerBound, width: width)
+        let to = position(selection.upperBound, width: width)
+        Color.black.opacity(0.001)
+            .frame(width: max(1, to - from), height: height)
+            .contentShape(Rectangle())
+            .offset(x: from)
+            .gesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .named(coordinateSpace))
+                    .onChanged { value in
+                        let grab = cutGrab
+                            ?? seconds(at: value.startLocation.x, width: width) - selection.lowerBound
+                        cutGrab = grab
+                        model.moveCut(to: seconds(at: value.location.x, width: width) - grab)
+                    }
+                    .onEnded { _ in cutGrab = nil }
+            )
+        handle(height: height, colour: .red)
+            .position(x: from + handleWidth / 2, y: height / 2)
+            .gesture(cutDrag(.start, width: width))
+        handle(height: height, colour: .red)
+            .position(x: to - handleWidth / 2, y: height / 2)
+            .gesture(cutDrag(.end, width: width))
+    }
+
+    private func cutDrag(_ edge: RecorderTimeline.Edge, width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(coordinateSpace))
+            .onChanged { value in
+                // Both ends stay wide enough apart to be taken hold of again.
+                model.moveCutEdge(edge,
+                                  to: seconds(at: value.location.x, width: width),
+                                  shortest: Double((handleWidth * 2 + 4) / max(1, width)) * model.duration)
+            }
+    }
+
+    private func handle(height: CGFloat, colour: Color = .accentColor) -> some View {
         RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(Color.accentColor)
+            .fill(colour)
             .frame(width: handleWidth, height: height)
             .overlay {
                 RoundedRectangle(cornerRadius: 1.5, style: .continuous)
@@ -977,11 +1136,13 @@ private struct Filmstrip: View {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(coordinateSpace))
             .onChanged { value in
                 let time = seconds(at: value.location.x, width: width)
+                model.beginDrag()
                 switch handle {
                 case .start: model.setTrimStart(time)
                 case .end: model.setTrimEnd(time)
                 }
             }
+            .onEnded { _ in model.endDrag() }
     }
 
     private func position(_ seconds: Double, width: CGFloat) -> CGFloat {

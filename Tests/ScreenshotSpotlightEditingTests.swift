@@ -34,6 +34,7 @@ enum ScreenshotSpotlightEditingTests {
         var selectedID: UUID?
         var draftID: UUID?
         let scale: CGFloat = 1
+        var luskoGripScale: CGFloat { scale }  // LUSKO: Edit File
         let imageSize = CGSize(width: 200, height: 100)
         var dragStart: CGPoint = .zero
         var dragRegistered = false
@@ -78,6 +79,7 @@ enum ScreenshotSpotlightEditingTests {
         }
 
         func registerUndo() {}
+        func remember(_ value: Double, forKey key: String) { UserDefaults.standard.set(value, forKey: key) }  // LUSKO: a file remembers nothing (Edit File)
         func wordIndex(at point: CGPoint) -> Int? { nil }
         func beginSelectDrag(at point: CGPoint) { selectDrags.append(point) }
         @discardableResult

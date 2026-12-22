@@ -113,6 +113,7 @@ enum ReleaseChangeAliases {
         case .bluetoothSleep: return ["bluetooth on sleep", "bluetooth power", "bluetooth off during sleep"]
         case .quickLauncher: return ["quick panel", "quick launcher"]
         case .quickToggles: return ["quick toggles"]
+        case .quitApps: return ["quit apps", "quit all apps"]
         case .colorPicker: return ["color picker"]
         case .screenOCR: return ["copy text from screen", "screen ocr"]
         case .cleaningMode: return ["cleaning mode"]
@@ -141,6 +142,7 @@ enum ReleaseChangeAliases {
             "mute key", "volume feedback", "volume indicator", "volume notice", "new track indicator",
             "displays without a notch", "displays without a camera cutout"]
         case .notchCalendar: return [.island("calendar"), "event countdown", "event countdowns", "week numbers",
+            "join meeting", "join button", "zoom", "teams", "google meet",
             "calendar indicator", .island("appointment"), .island("appointments"), .island("next event"),
             .island("upcoming event")]
         case .notchNotifications: return [.island("notifications"), .island("notification"), "notification banners",

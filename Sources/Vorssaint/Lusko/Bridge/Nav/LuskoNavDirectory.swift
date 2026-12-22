@@ -69,11 +69,15 @@ enum LuskoNavRoute {
         return true
     }
 
+    /// The mouse page opened by its own name in the search: all ten tools, under its own title.
+    static let mouseOverview = FeatureSettingsDestination(.mouse)
+
     /// The item a destination belongs to, if any: the remembered feature first,
     /// then an exact destination match, then the page's own features (Kill
     /// Process and Port manager land on System Monitor, extensions on the
-    /// island). Nil on the gear's pages and on Available.
+    /// island). Nil on the gear's pages, on Available and on the mouse overview.
     static func item(for destination: FeatureSettingsDestination, sidebarFeature: AppFeature?) -> LuskoNavItem? {
+        if destination == mouseOverview { return nil }
         if case .mixer(let pageID) = destination.page, pageID.hasPrefix(itemPagePrefix) {
             return LuskoNavCatalog.item(forID: String(pageID.dropFirst(itemPagePrefix.count)))
         }

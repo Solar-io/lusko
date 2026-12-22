@@ -587,6 +587,9 @@ struct SettingsView: View {
         FeatureVisibilitySupport.isPageVisible(page, isAvailable: { $0.isAvailable })
     }
 
+    /// LUSKO: the tool a page that holds several was opened for (LuskoToolPage).
+    private var toolFocus: SettingsSectionAnchor? { LuskoToolPage.focus(router.destination) }
+
     @ViewBuilder
     private var detail: some View {
         switch router.page {
@@ -607,12 +610,12 @@ struct SettingsView: View {
         case .commandBar: CommandBarSettings()
         case .energy: EnergySettings(focus: router.destination.sectionAnchor)
         case .monitor: MonitorSettings()
-        case .mouse: MouseSettings()
+        case .mouse: MouseSettings(focus: toolFocus, tool: router.sidebarFeature).id(toolFocus)
         case .switcher: SwitcherSettings()
-        case .dock: DockSettings()
+        case .dock: DockSettings(focus: toolFocus).id(toolFocus)
         case .keyDebounce: KeyboardDebounceSettings()
         case .superKey: SuperKeySettings()
-        case .cutPaste: CutPasteSettings()
+        case .cutPaste: CutPasteSettings(focus: toolFocus).id(toolFocus)
         case .autoQuit: AutoQuitSettings()
         case .quitProtection: QuitProtectionSettings()
         case .uninstaller: UninstallerView()
@@ -623,10 +626,12 @@ struct SettingsView: View {
         case .homebrew: HomebrewSettings()
         case .appUpdates: AppUpdatesSettings()
         case .media: MediaSettings()
-        case .clipboard: ClipboardSettings()
-        case .quickTools: QuickToolsSettings()
+        case .clipboard: ClipboardSettings(focus: toolFocus).id(toolFocus)
+        // LUSKO: `toolFocus` here and on the pages like it: only the tool that was opened, from its top.
+        case .quickTools:
+            QuickToolsSettings(focus: toolFocus).id(toolFocus)
         case .screenshot: ScreenCaptureSettings()
-        case .windowLayout: WindowLayoutSettings()
+        case .windowLayout: WindowLayoutSettings(focus: toolFocus).id(toolFocus)
         case .shelf: ShelfSettings()
         case .shortcuts: ShortcutsSettings()
         case .advanced: AdvancedSettings()

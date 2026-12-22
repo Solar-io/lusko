@@ -31,6 +31,7 @@ enum LuskoWriterAXOptInTests {
         suite.run("\(t).testCaretIsParkedWhenTheDeadlineEndsWhileTyping") { caretParkedWhenDeadlineEndsDuringKeys(suite) }
         suite.run("\(t).testCaretKeyQueuesBehindSlowKeys") { caretKeyBehindSlowKeys(suite) }
         suite.run("\(t).testARemovalIsWrittenByOneBackspace") { removalByBackspace(suite) }
+        suite.run("\(t).testKeysThatLandAfterTheWriteBudgetAreNotATimeout") { slowPageTakesTheKeysLate(suite) }
         suite.run("\(t).testCaretKeyQueuesBehindPartialKeys") { caretKeyBehindPartialKeys(suite) }
         suite.run("\(t).testCaretKeyAfterATimedOutLook") { caretKeyAfterTimedOutLook(suite) }
         suite.run("\(t).testCaretKeyExitsOfTheKeyWrite") { caretKeyExits(suite) }
@@ -1195,10 +1196,10 @@ enum LuskoWriterAXOptInTests {
         ax.writeStage = nil
         suite.expect(ax.replaceByKeys(pid: 1, range: span, with: "the", in: before, budget: 0, preflight: { true }, type: { true }, wait: {}) == .timedOut
                      && ax.writeStage == "keysSelectionWrite", "\(name): key route, selection write: \(String(describing: ax.writeStage))")
-        // the look after the keys: the deadline is gone by then, and the code names the read that did not answer
+        // the look after the keys: they never show, the landing time runs out, and the code names the read that did not answer
         ax.writeStage = nil
         let late = ax.replaceByKeys(pid: 1, range: span, with: "the", in: before, budget: 1, preflight: { true },
-                                    type: { now += 5; f.typeKeys("the"); return true }, wait: { now += 0.3 })
+                                    type: { true }, wait: { now += 0.3 })
         suite.expect(late == .timedOut && ax.writeStage == "readbackLook.selectionRange",
                      "\(name): the read-back look ran out of time (\(late), \(String(describing: ax.writeStage)))")
         // every code passes the event file's filter and holds none of the field's words
@@ -1207,6 +1208,30 @@ enum LuskoWriterAXOptInTests {
         for code in all {
             suite.expect(LuskoWriterEventLog.isCode(code) && !code.contains("teh") && !code.contains("dog"), "\(name): \(code) is a code")
         }
+    }
+
+    /// A page that is busy with its own input handler shows the typed replacement only after the write's 0.5 s: the fix landed, so it is
+    /// verified, not a time-out counted toward Manual. Keys that never show are still a time-out, after the landing time.
+    private static func slowPageTakesTheKeysLate(_ suite: TestSuite) {
+        let name = "LuskoWriterAXOptInTests.testKeysThatLandAfterTheWriteBudgetAreNotATimeout"
+        func run(landsAfter: TimeInterval?) -> (LuskoWriterAXWriteResult, String, TimeInterval) {
+            let field = Field("We saw teh dog and ran")
+            var now = 0.0
+            var due: TimeInterval?
+            let ax = LuskoWriterAX(backend: field, clock: { now })
+            guard case .ok(let snap) = ax.snapshot(pid: 1, budget: 1, needCount: true) else { return (.rejected, "", 0) }
+            let result = ax.replaceByKeys(pid: 1, range: NSRange(location: 7, length: 3), with: "the", in: snap, budget: 0.5,
+                                          preflight: { true }, type: { due = landsAfter.map { now + $0 }; return true },
+                                          wait: {
+                                              now += 0.05
+                                              if let at = due, now >= at { due = nil; field.typeKeys("the") }
+                                          })
+            return (result, field.text as String, now)
+        }
+        let slow = run(landsAfter: 0.75)
+        suite.expect(slow.0 == .verified && slow.1 == "We saw the dog and ran", "\(name): landed at 0.75 s (\(slow.0), \"\(slow.1)\")")
+        let never = run(landsAfter: nil)
+        suite.expect(never.0 == .timedOut && never.2 >= 1.5 && never.2 < 2, "\(name): keys never show (\(never.0) at \(never.2))")
     }
 
     /// The deadline is spent while the keys are typed: the same field is still focused, so the look after the keys must not read as

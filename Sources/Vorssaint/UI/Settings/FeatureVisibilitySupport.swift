@@ -50,6 +50,7 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case pastePlain
     case quickLauncher
     case quickToggles
+    case quitApps
     case screenshot
     case screenRecorder
     case colorPicker
@@ -82,7 +83,8 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
         case .dock, .dockClick, .spacesOrder: return .dock
         case .finderCutPaste, .finderRename: return .cutPaste
         case .clipboardHistory, .pastePlain: return .clipboard
-        case .quickLauncher, .quickToggles, .micMute, .cameraPreview, .wallpaper, .scratchpad, .cleaningMode:
+        case .quickLauncher, .quickToggles, .quitApps, .micMute, .cameraPreview, .wallpaper, .scratchpad,
+             .cleaningMode:
             return .quickTools
         case .screenshot, .screenRecorder, .colorPicker, .screenOCR:
             return .screenshot
@@ -208,9 +210,13 @@ final class SettingsRouter: ObservableObject {
         // Section requests refine the current page visit, not a new history
         // entry. General and Energy show one tool per anchor, so switching
         // tools there is a visit of its own.
+        let visit = history[historyIndex]
+        // LUSKO: Reverse scroll and Horizontal scroll share an anchor and are two pages.
+        let sharesAnchor = visit.sidebarFeature != nil && self.sidebarFeature != nil
+            && visit.sidebarFeature != self.sidebarFeature
         if samePage && !isTraversingHistory && !replacingVisit
             && Self.anchorSelectsTool(on: destination.page)
-            && history[historyIndex].destination != destination {
+            && (visit.destination != destination || sharesAnchor) {
             history.removeSubrange((historyIndex + 1)..<history.count)
             history.append(entry)
             historyIndex += 1
@@ -227,6 +233,7 @@ final class SettingsRouter: ObservableObject {
 
     private static func anchorSelectsTool(on page: SettingsPage) -> Bool {
         page == .general || page == .energy
+            || LuskoToolPage.pages.contains(page)  // LUSKO: one tool per anchor there too
     }
 
     func goBack(isPageVisible: (SettingsPage) -> Bool = { _ in true }) {
@@ -361,6 +368,8 @@ extension AppFeature {
             return FeatureSettingsDestination(.quickTools, sectionAnchor: .quickLauncher)
         case .quickToggles:
             return FeatureSettingsDestination(.quickTools, sectionAnchor: .quickToggles)
+        case .quitApps:
+            return FeatureSettingsDestination(.quickTools, sectionAnchor: .quitApps)
         case .colorPicker:
             return FeatureSettingsDestination(.screenshot, sectionAnchor: .colorPicker)
         case .screenOCR:
@@ -425,7 +434,7 @@ enum FeatureVisibilitySupport {
         case .cutPaste: return [.finderCutPaste, .finderRename]
         case .shelf: return [.shelf]
         case .media: return [.mediaTools]
-        case .quickTools: return [.quickLauncher, .quickToggles, .micMute,
+        case .quickTools: return [.quickLauncher, .quickToggles, .quitApps, .micMute,
                                   .cameraPreview, .wallpaper, .scratchpad, .cleaningMode]
         case .urlCleaner: return [.urlCleaner]
         case .cleaner: return [.cleaner]

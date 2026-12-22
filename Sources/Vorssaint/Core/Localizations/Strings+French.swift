@@ -354,6 +354,10 @@ extension Strings {
         uninstallerCommandBarBrowseTitle: "Désinstaller une application",
         uninstallerCommandBarToggle: "Afficher dans la barre de commandes",
         uninstallerCommandBarCaption: "Choisissez et désinstallez des apps dans la barre de commandes.",
+        uninstallerWatchTrashToggle: "Proposer un nettoyage quand une app est placée dans la corbeille",
+        uninstallerWatchTrashCaption: "Ouvre le programme de désinstallation quand vous supprimez une app dans le Finder. Nécessite l’Accès complet au disque.",
+        uninstallerConfirmTrashCleanup: "Si vous avez placé cette app dans la corbeille pour la désinstaller, confirmez pour y placer également les données sélectionnées. Si elle se met à jour, annulez pour conserver ses données.",
+        uninstallerTrashUnavailable: "Le nettoyage nécessite de placer la dernière copie installée dans la corbeille depuis un dossier Applications. Les données sont conservées si l’app est toujours installée ou en cours de mise à jour.",
         uninstallerCommandBarFinderTitle: "Désinstaller l’app sélectionnée dans le Finder",
         uninstallerSelectionUnavailable: "Sélectionnez dans le Finder une app pouvant être supprimée, ou choisissez-en une autre dans la liste.",
         uninstallerRefusedNotApp: "Seules les apps peuvent être désinstallées.",
@@ -1108,6 +1112,8 @@ extension Strings {
         shelfShortcutFinderSelection: "Ajouter la sélection du Finder avec le raccourci",
         shelfShortcutFinderSelectionCaption: "Quand le Finder est au premier plan, le raccourci ouvre l’étagère avec les fichiers sélectionnés déjà dedans. Sans sélection, elle s’ouvre comme d’habitude.",
         spacesOrderName: "Garder les Espaces dans un ordre fixe",
-        spacesOrderCaption: "Empêche macOS de réorganiser les Espaces selon leur utilisation récente, pour qu’ils restent dans l’ordre choisi. Votre réglage précédent revient quand cette option est désactivée. Le Dock peut redémarrer une fois pour appliquer le changement."
+        spacesOrderCaption: "Empêche macOS de réorganiser les Espaces selon leur utilisation récente, pour qu’ils restent dans l’ordre choisi. Votre réglage précédent revient quand cette option est désactivée. Le Dock peut redémarrer une fois pour appliquer le changement.",
+        quitAppsName: "Quitter des apps",
+        quitAppsCaption: "Liste vos apps ouvertes pour les quitter une par une, toutes à la fois ou toutes sauf celle au premier plan. La liste s’affiche toujours avant toute fermeture."
     )
 }

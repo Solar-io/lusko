@@ -355,6 +355,10 @@ extension Strings {
         uninstallerCommandBarBrowseTitle: "解除安裝應用程式",
         uninstallerCommandBarToggle: "在指令列中顯示",
         uninstallerCommandBarCaption: "在指令列中選取並解除安裝 App。",
+        uninstallerWatchTrashToggle: "將 App 移到垃圾桶時提供清理",
+        uninstallerWatchTrashCaption: "在 Finder 刪除 App 時開啟解除安裝器。需要完整磁碟存取權限。",
+        uninstallerConfirmTrashCleanup: "如果你是為了移除此 App 而將它移到垃圾桶，請確認以將所選資料一併移到垃圾桶。如果 App 正在更新，請取消以保留資料。",
+        uninstallerTrashUnavailable: "只有從「應用程式」檔案夾將最後一個已安裝的副本移到垃圾桶後，才能清理資料。如果 App 仍已安裝或正在更新，資料會保留。",
         uninstallerCommandBarFinderTitle: "解除安裝 Finder 中所選的 App",
         uninstallerSelectionUnavailable: "請在 Finder 中選取可移除的 App，或從列表中選擇其他 App。",
         uninstallerRefusedNotApp: "只能解除安裝 App。",
@@ -1109,6 +1113,8 @@ extension Strings {
         shelfShortcutFinderSelection: "使用快速鍵加入 Finder 所選項目",
         shelfShortcutFinderSelectionCaption: "Finder 位於前景時，快速鍵會打開暫存架並放入所選檔案。未選取任何項目時照常打開。",
         spacesOrderName: "固定桌面空間順序",
-        spacesOrderCaption: "避免 macOS 依最近使用情況重新排列桌面空間，讓它們維持你設定的順序。關閉此選項後會恢復先前的設定。為套用變更，Dock 可能會重新啟動一次。"
+        spacesOrderCaption: "避免 macOS 依最近使用情況重新排列桌面空間，讓它們維持你設定的順序。關閉此選項後會恢復先前的設定。為套用變更，Dock 可能會重新啟動一次。",
+        quitAppsName: "結束 App",
+        quitAppsCaption: "列出開啟中的 App，可逐一結束、全部結束，或結束最前方 App 以外的所有 App。結束任何 App 前一律會先顯示清單。"
     )
 }

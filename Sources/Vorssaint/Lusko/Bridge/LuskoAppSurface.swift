@@ -92,7 +92,7 @@ enum LuskoAppWindows {
         switch id {
         case "folderRules": return { FilerFeature.openWindow() }
         case "writer": return { LuskoWriterFeature.openWindow() }
-        case "scratchpad": return { ScratchpadService.shared.show(allowsIsland: false) }
+        case "scratchpad": return { ScratchpadService.shared.show() }
         case "clipboardOrganizer": return { _ = LuskoClipService.shared.showWindow(trigger: "open") }
         case "clipboardHistory": return { ClipboardHistoryService.shared.showHistoryWindow(preferNotch: false) }
         default: return nil

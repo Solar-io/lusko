@@ -33,6 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     /// Vorssaint does not stay in front. Captured when a click opens the panel
     /// and kept current by the observers below while the panel is shown.
     private var panelActivationSource: NSRunningApplication?
+
+    /// Actions opened from our panel keep the app that was actually active,
+    /// even when it has no ordinary window in the current Space.
+    var panelActivationSourcePID: pid_t? {
+        guard let source = panelActivationSource, !source.isTerminated else { return nil }
+        return source.processIdentifier
+    }
     private var panelActivationObservers: [NSObjectProtocol] = []
     private var popoverCloseReason: PanelCloseReason?
     private var popoverCloseCompletions: [() -> Void] = []
@@ -208,6 +215,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             }
             .store(in: &cancellables)
 
+        // The Trash can only be watched once Full Disk Access is granted.
+        Permissions.shared.$fullDiskAccess
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { _ in FeatureRuntime.shared.sync([.uninstaller]) }
+            .store(in: &cancellables)
+
         Permissions.shared.$screenRecording
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -313,14 +327,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if inputSourceRestorationPending { return .terminateLater }
         if LuskoCloudQuitHook.shouldCancelQuit() { RunLoop.main.perform { sender.reply(toApplicationShouldTerminate: false) }; return .terminateLater }  // LUSKO: WP-H U3, uploads in progress
-        guard CommandBarService.shared.hasBorrowedInputSource else { return .terminateNow }
+        // A recording's audio must reach its file before the app goes (LUSKO: audio recorder port).
+        let audioPending = ScreenRecorderService.shared.beginTermination()
+        guard audioPending || CommandBarService.shared.hasBorrowedInputSource else { return .terminateNow }
         inputSourceRestorationPending = true
-        // Terminate-later runs a modal loop, which may be nested inside a
-        // main-queue callback. Schedule in both modes before approving quit.
-        RunLoop.main.perform(inModes: [.default, .modalPanel]) { [weak self] in
-            CommandBarService.shared.restoreBorrowedInputSource()
-            self?.inputSourceRestorationPending = false
-            sender.reply(toApplicationShouldTerminate: true)
+        ScreenRecorderService.shared.finishAudioBeforeTermination { [weak self] in
+            // Terminate-later runs a modal loop, which may be nested inside a
+            // main-queue callback. Schedule in both modes before approving quit.
+            RunLoop.main.perform(inModes: [.default, .modalPanel]) { [weak self] in
+                CommandBarService.shared.restoreBorrowedInputSource()
+                self?.inputSourceRestorationPending = false
+                sender.reply(toApplicationShouldTerminate: true)
+            }
         }
         return .terminateLater
     }
@@ -380,7 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     /// Finder's Open With and a file dropped on the Dock icon (WP-G G5)
     func application(_ application: NSApplication, open urls: [URL]) {
         LuskoURLDispatcher.handle(urls: urls)  // LUSKO: WP-I D6 + WP-L2, mixer://download intake and mixer://open/…
-        LuskoOpenFileController.open(urls: urls.filter { $0.isFileURL })  // LUSKO: WP-G G5, Open With
+        LuskoEditFileService.shared.openFromFinder(urls.filter { $0.isFileURL })  // LUSKO: Open With, WP-G G5 and Edit File
     }
 
     /// The lifeline when the menu bar icon goes missing. Opening the app again
@@ -534,6 +552,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func isOverStatusItem(_ point: NSPoint) -> Bool {
         statusController?.containsStatusItem(at: point) == true
+            // LUSKO: the Scratchpad's icon closes the island it opened.
+            || (ScratchpadService.shared.opensInIsland
+                && MainActor.assumeIsolated { LuskoMenuBarApps.shared.isOverScratchpadIcon(point) })
     }
 
     private func showMetricPanel(for metric: MenuBarMetric, anchoredTo button: NSStatusBarButton) {
@@ -1514,6 +1535,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     @objc private func menuOpenUninstaller() {
+        SettingsRouter.shared.page = .uninstaller
+        openSettingsWindow()
+    }
+
+    /// Opens the Uninstaller already reviewing `appURL`. When `select` says
+    /// no, a removal already running is still worth showing; anything else
+    /// the Uninstaller refused stays closed rather than opening on nothing.
+    func openUninstaller(for appURL: URL, trashMove: UninstallerSupport.TrashMove? = nil) {
+        let uninstaller = AppUninstaller.shared
+        guard AppFeature.uninstaller.isAvailable,
+              uninstaller.select(appURL: appURL, trashMove: trashMove) || (trashMove == nil && uninstaller.isRemoving)
+        else { return }
         SettingsRouter.shared.page = .uninstaller
         openSettingsWindow()
     }

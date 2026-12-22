@@ -25,50 +25,68 @@ struct RecorderInspector: View {
         FeatureStrings.screenshot(l10n.language)
     }
 
+    private var videoStrings: LuskoVideoEditStrings {
+        LuskoVideoEditStrings.for(l10n.language)
+    }
+
     private enum Tab: String, CaseIterable {
         case look, pointer, zoom
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                // Selecting a zoom swaps the whole panel to that zoom. The
-                // swap is what teaches the selection model, without a word.
-                if let text = model.selectedText {
-                    selectedTextSection(text)
-                } else if let image = model.selectedImage {
-                    selectedImageSection(image)
-                } else if model.selectedBlur != nil {
-                    selectedBlurSection
-                } else if let selected = model.selectedZoom {
-                    selectedZoomSection(selected)
-                } else {
-                    tabPicker
-                    switch tab {
-                    case .look:
-                        lookSection
-                        Divider().opacity(0.35)
-                        backgroundSection
-                    case .pointer:
-                        if model.hasPointerTrack {
-                            pointerSection
-                        } else {
-                            Text(strings.noPointerNote)
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    case .zoom:
-                        zoomSection
-                    }
-                }
+        Group {
+            if model.isImported {
+                InspectorScroll(moreLabel: videoStrings.moreBelow) { content }
+            } else {
+                ScrollView { content }
+                    .scrollIndicators(.never)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
         }
-        .scrollIndicators(.never)
         .frame(width: 272)
         .background(.ultraThinMaterial)
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            // Selecting a zoom swaps the whole panel to that zoom. The
+            // swap is what teaches the selection model, without a word.
+            if let text = model.selectedText {
+                selectedTextSection(text)
+            } else if let image = model.selectedImage {
+                selectedImageSection(image)
+            } else if model.selectedBlur != nil {
+                selectedBlurSection
+            } else if let selected = model.selectedZoom {
+                selectedZoomSection(selected)
+            } else if model.isImported {
+                // One list, with nothing about the pointer: a file has none.
+                cropSection
+                videoSection
+                Divider().opacity(0.35)
+                backgroundSection
+            } else {
+                tabPicker
+                switch tab {
+                case .look:
+                    lookSection
+                    Divider().opacity(0.35)
+                    backgroundSection
+                case .pointer:
+                    if model.hasPointerTrack {
+                        pointerSection
+                    } else {
+                        Text(strings.noPointerNote)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                case .zoom:
+                    zoomSection
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
     }
 
     private var tabPicker: some View {
@@ -201,13 +219,15 @@ struct RecorderInspector: View {
                 ScreenshotBackdropPopover(model: model, showsAdjustments: false)
             }
 
-            Picker(strings.shapeLabel, selection: aspectBinding) {
-                Text(strings.shapeOriginal).tag(RecorderSupport.Aspect.original.rawValue)
-                Text(strings.shapeWide).tag(RecorderSupport.Aspect.wide.rawValue)
-                Text(strings.shapeSquare).tag(RecorderSupport.Aspect.square.rawValue)
-                Text(strings.shapeVertical).tag(RecorderSupport.Aspect.vertical.rawValue)
+            if !model.isImported {
+                Picker(strings.shapeLabel, selection: aspectBinding) {
+                    Text(strings.shapeOriginal).tag(RecorderSupport.Aspect.original.rawValue)
+                    Text(strings.shapeWide).tag(RecorderSupport.Aspect.wide.rawValue)
+                    Text(strings.shapeSquare).tag(RecorderSupport.Aspect.square.rawValue)
+                    Text(strings.shapeVertical).tag(RecorderSupport.Aspect.vertical.rawValue)
+                }
+                .pickerStyle(.menu)
             }
-            .pickerStyle(.menu)
 
             if model.showsBackdrop {
                 VStack(spacing: 7) {
@@ -229,6 +249,166 @@ struct RecorderInspector: View {
                             in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
+    }
+
+    // MARK: - Video (files opened from outside)
+
+    /// Every shape one click away, drawn as it will look.
+    private var cropSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle(videoStrings.cropLabel)
+            HStack(spacing: 5) {
+                cropCard(.original, title: strings.shapeOriginal)
+                cropCard(.wide, title: "16:9", name: strings.shapeWide)
+                cropCard(.square, title: "1:1", name: strings.shapeSquare)
+                cropCard(.fourFive, title: videoStrings.cropFourFive)
+                cropCard(.vertical, title: "9:16", name: strings.shapeVertical)
+            }
+            if model.canPositionCrop {
+                cropPositionRow
+            }
+        }
+    }
+
+    private func cropCard(_ aspect: RecorderSupport.Aspect, title: String, name: String? = nil) -> some View {
+        let selected = model.document.resolvedAspect == aspect
+        let stage = model.stageSize
+        let ratio = aspect.ratio ?? (stage.height > 0 ? stage.width / stage.height : 16.0 / 9.0)
+        let longest: CGFloat = 24
+        return Button {
+            aspectBinding.wrappedValue = aspect.rawValue
+        } label: {
+            VStack(spacing: 5) {
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    .strokeBorder(selected ? Color.accentColor : Color(white: 0.72), lineWidth: 1.5)
+                    .frame(width: max(8, ratio >= 1 ? longest : longest * ratio),
+                           height: max(8, ratio >= 1 ? longest / ratio : longest))
+                    .frame(height: longest)
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 2)
+            // The one word needs more room than the numbers beside it.
+            .frame(minWidth: aspect == .original ? 54 : nil, maxWidth: aspect == .original ? 54 : .infinity,
+                   minHeight: 56)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(selected ? Color.accentColor.opacity(0.14) : Color.white.opacity(0.05))
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(selected ? Color.accentColor.opacity(0.8) : Color.white.opacity(0.08),
+                                  lineWidth: selected ? 1.5 : 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .screenshotSafeHelp(name ?? title)
+        .accessibilityLabel([videoStrings.cropLabel, name, title].compactMap { $0 }.joined(separator: " "))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Below the shapes: the picture is dragged on the stage to choose
+    /// the part kept, and this puts it back in the middle.
+    private var cropPositionRow: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text(videoStrings.cropPositionHint)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 6)
+            Button(videoStrings.cropCentre) { model.centreCrop() }
+                .buttonStyle(.bordered)
+                .disabled(model.isCropCentred)
+        }
+    }
+
+    /// Turn, mirror and add to the end. Shown only for a file that was opened
+    /// rather than recorded, because a recording's pointer track is measured in
+    /// the picture as it was captured.
+    private var videoSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle(LuskoEditFileStrings(language: l10n.language).name(.turn))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)],
+                      spacing: 6) {
+                videoToolCard(icon: "rotate.left", title: videoStrings.rotateLeft) {
+                    model.orient(.turnCounterclockwise)
+                }
+                videoToolCard(icon: "rotate.right", title: videoStrings.rotateRight) {
+                    model.orient(.turnClockwise)
+                }
+                videoToolCard(icon: "arrow.left.and.right", title: videoStrings.flipHorizontal) {
+                    model.orient(.flipHorizontal)
+                }
+                videoToolCard(icon: "arrow.up.and.down", title: videoStrings.flipVertical) {
+                    model.orient(.flipVertical)
+                }
+            }
+            Button {
+                guard let url = RecorderEditorModel.chooseClip(prompt: videoStrings.joinPrompt) else {
+                    return
+                }
+                model.joinClip(at: url)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus.rectangle.on.rectangle")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                    Text(model.isJoining ? videoStrings.joining : videoStrings.joinButton)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background(videoToolShape.fill(Color.white.opacity(0.05)))
+                .overlay { videoToolShape.strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
+                .contentShape(videoToolShape)
+            }
+            .buttonStyle(.plain)
+            .disabled(model.isJoining)
+            if model.joinFailed {
+                Text(videoStrings.joinFailed)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(videoStrings.joinNote)
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func videoToolCard(icon: String, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(height: 16)
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(videoToolShape.fill(Color.white.opacity(0.05)))
+            .overlay { videoToolShape.strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
+            .contentShape(videoToolShape)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var videoToolShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
     }
 
     private func updateBackdrop(
@@ -347,7 +527,7 @@ struct RecorderInspector: View {
             .buttonStyle(.borderless)
             .foregroundStyle(Color.accentColor)
             .keyboardShortcut(.escape, modifiers: [])
-            sectionTitle(strings.thisTextLabel)
+            selectionTitle(strings.thisTextLabel, remove: strings.removeText) { model.removeSelectedText() }
 
             TextField(strings.textPlaceholder, text: Binding(
                 get: { overlay.text },
@@ -361,6 +541,8 @@ struct RecorderInspector: View {
                     if !focused { model.commitZoomEdit() }
                 }
                 .onDisappear { model.commitZoomEdit() }
+                .onAppear { typeOverPlaceholder(of: overlay) }
+                .onChange(of: model.newTextID) { typeOverPlaceholder(of: overlay) }
 
             valueSlider(title: strings.textSizeLabel,
                         value: overlay.size,
@@ -379,6 +561,7 @@ struct RecorderInspector: View {
                     .font(.system(size: 11))
                     .foregroundStyle(Color(white: 0.72))
                 anchorGrid(selected: overlay.anchor) { anchor in
+                    landTyping()
                     model.updateSelectedText { $0.anchor = anchor }
                 }
             }
@@ -401,6 +584,7 @@ struct RecorderInspector: View {
                                     lineWidth: overlay.palette == palette ? 2.5 : 1)
                             }
                             .onTapGesture {
+                                landTyping()
                                 model.updateSelectedText { $0.palette = palette }
                                 model.commitZoomEdit()
                             }
@@ -408,11 +592,33 @@ struct RecorderInspector: View {
                 }
             }
 
-            Button(strings.removeText) { model.removeSelectedText() }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity)
+            if !model.isImported {
+                Button(strings.removeText) { model.removeSelectedText() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
+            }
         }
+    }
+
+    /// The field of a text just added takes the focus with its words selected,
+    /// so typing replaces them.
+    private func typeOverPlaceholder(of overlay: RecorderTextOverlay) {
+        guard model.newTextID == overlay.id else { return }
+        DispatchQueue.main.async {
+            model.newTextID = nil
+            textFieldFocused = true
+            // The field has an editor to select in once the focus has landed.
+            DispatchQueue.main.async {
+                (NSApp.keyWindow?.firstResponder as? NSTextView)?.selectAll(nil)
+            }
+        }
+    }
+
+    /// Words typed before another change to the same text are a step of their
+    /// own in an opened file.
+    private func landTyping() {
+        if model.isImported { model.commitZoomEdit() }
     }
 
     // MARK: - One picture
@@ -436,7 +642,7 @@ struct RecorderInspector: View {
             .buttonStyle(.borderless)
             .foregroundStyle(Color.accentColor)
             .keyboardShortcut(.escape, modifiers: [])
-            sectionTitle(strings.thisImageLabel)
+            selectionTitle(strings.thisImageLabel, remove: strings.removeText) { model.removeSelectedImage() }
 
             Text(URL(fileURLWithPath: overlay.path).lastPathComponent)
                 .font(.system(size: 11))
@@ -477,10 +683,12 @@ struct RecorderInspector: View {
                 }
             }
 
-            Button(strings.removeText) { model.removeSelectedImage() }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity)
+            if !model.isImported {
+                Button(strings.removeText) { model.removeSelectedImage() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 
@@ -505,7 +713,7 @@ struct RecorderInspector: View {
             .buttonStyle(.borderless)
             .foregroundStyle(Color.accentColor)
             .keyboardShortcut(.escape, modifiers: [])
-            sectionTitle(strings.thisBlurLabel)
+            selectionTitle(strings.thisBlurLabel, remove: strings.removeZoom) { model.removeSelectedBlur() }
 
             Button {
                 model.beginPickingBlurArea()
@@ -536,10 +744,12 @@ struct RecorderInspector: View {
                             })
             }
 
-            Button(strings.removeZoom) { model.removeSelectedBlur() }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity)
+            if !model.isImported {
+                Button(strings.removeZoom) { model.removeSelectedBlur() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 
@@ -601,11 +811,11 @@ struct RecorderInspector: View {
                     Slider(value: Binding(get: { value }, set: onChange),
                            in: range,
                            step: step,
-                           onEditingChanged: { editing in if !editing { onCommit() } })
+                           onEditingChanged: { editing in editing ? landTyping() : onCommit() })
                 } else {
                     Slider(value: Binding(get: { value }, set: onChange),
                            in: range,
-                           onEditingChanged: { editing in if !editing { onCommit() } })
+                           onEditingChanged: { editing in editing ? landTyping() : onCommit() })
                 }
             }
             .controlSize(.small)
@@ -738,6 +948,20 @@ struct RecorderInspector: View {
 
     // MARK: - Pieces
 
+    /// The panel of one text, picture or blur. An opened file has Remove beside the heading, where it is in sight whatever
+    /// else the panel holds; a recording keeps it at the end.
+    private func selectionTitle(_ text: String, remove: String, action: @escaping () -> Void) -> some View {
+        HStack {
+            sectionTitle(text)
+            if model.isImported {
+                Spacer()
+                Button(remove, action: action)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
+        }
+    }
+
     private func sectionTitle(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11, weight: .semibold))
@@ -784,4 +1008,60 @@ struct RecorderInspector: View {
                 })
     }
 
+}
+
+/// The panel of an opened file. Where there is more than fits, its lower edge
+/// says so and takes the panel there.
+private struct InspectorScroll<Content: View>: View {
+    let moreLabel: String
+    @ViewBuilder let content: Content
+
+    @State private var panelHeight: CGFloat = 0
+    @State private var contentBottom: CGFloat = 0
+
+    private let space = "recorderInspector"
+    private let end = "recorderInspectorEnd"
+
+    private var hasMore: Bool { contentBottom > panelHeight + 10 }
+
+    var body: some View {
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(spacing: 0) {
+                    content
+                    Color.clear.frame(height: 0).id(end)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(space)).maxY } action: {
+                    contentBottom = $0
+                }
+            }
+            .coordinateSpace(.named(space))
+            .scrollIndicators(.visible)
+            .scrollIndicatorsFlash(onAppear: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            .overlay(alignment: .bottom) {
+                if hasMore {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.25)) { scroller.scrollTo(end, anchor: .bottom) }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(moreLabel)
+                                .font(.system(size: 11, weight: .medium))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .foregroundStyle(Color(white: 0.86))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                        .background(Color(white: 0.17))
+                        .overlay(alignment: .top) { Color.white.opacity(0.1).frame(height: 1) }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: hasMore)
+        }
+    }
 }

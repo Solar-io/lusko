@@ -114,7 +114,7 @@ final class LuskoOpenController {
         if id == LuskoProcessesFeature.descriptor.id { LuskoProcessesFeatureWindow.open(); return }
         switch tool.behavior {
         case .scratchpad:
-            ScratchpadService.shared.show(allowsIsland: false)
+            ScratchpadService.shared.show()
         // LUSKO: an app opens its window; a plain utility has no window, so its page.
         case .openApp(let itemID):
             if !LuskoAppLaunch.open(itemID) { LuskoMenuBarApps.openSettings(for: tool) }
