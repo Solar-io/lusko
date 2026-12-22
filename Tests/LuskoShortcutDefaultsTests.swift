@@ -21,6 +21,7 @@ enum LuskoShortcutDefaultsTests {
         var seen: [GlobalShortcut: String] = [:]
         var entries: [(String, GlobalShortcut)] = GlobalShortcutRole.allCases.map { ("role \($0)", $0.defaultShortcut) }
         entries += LuskoShortcutOwners.all.map { ($0.title, $0.defaultShortcut) }
+        entries.append(("Desk setups", LuskoDeskSetupsDefaults.firstShortcut))
         suite.expect(entries.count >= 30, "the check covers every role and every Lusko owner (\(entries.count) entries)")
         for (name, shortcut) in entries {
             if let other = seen[shortcut] {

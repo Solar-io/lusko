@@ -52,7 +52,7 @@ Reorder or hide panel sections, choose a compact layout, and export settings to 
 
 These modules are specific to Lusko. Several start uninstalled; add them from Additional applications, at the foot of the sidebar.
 
-- **Strike.** Fixes the end of your sentences and obvious spelling mistakes as you type, in any app. The language model runs on this Mac; the only network use is a one-time model download that you start. Modes are set per app: Automatic, Sentence-end or Manual with a shortcut.
+- **Strike.** Fixes the end of your sentences and obvious spelling mistakes as you type, in any app. The language model runs on this Mac by default; nothing goes over the network except a model download you start, or a server you choose and agree to in Lusko settings › AI Models. Modes are set per app: Automatic, Sentence-end or Manual with a shortcut.
 - **Filer.** Tidies folders automatically: when a file in a watched folder matches a rule, Filer moves, renames, tags or archives it. New rules only preview what they would do, every run can be undone, and nothing is ever deleted (the Trash is as far as it goes). It includes Organizer, which renames and sorts files from what is inside them; its AI part stays off until you turn it on and choose a provider.
 - **Flash.** Writes a disk image to a USB stick or SD card. It asks for your administrator password each time and nothing stays running afterwards.
 - **Cloud Mount.** Connects cloud accounts and mounts them as folders in Finder, including MEGA. Mounted accounts are reached over the network, and other apps on this Mac can reach them too.
@@ -93,7 +93,7 @@ Everything below comes from Vorssaint and is part of Lusko.
 
 - **App switcher.** Switch between apps and windows with live previews, search and display filters. A simpler mode works without screen capture.
 - **Window layout.** Snap windows into layouts, move them between displays and restore earlier positions using shortcuts, screen edges or modifier-drag gestures.
-- **Dock Preview.** Hover over Dock icons to preview windows across desktops. Switch, close, move or snap them from the preview.
+- **Dock Preview.** Hover over Dock icons to preview windows across desktops. Switch, close or move them from the preview.
 - **Dock clicks.** Click an active app's Dock icon to minimize, hide or cycle through its windows.
 - **Maximize windows.** Use the green button to fill the screen without creating another Space.
 - **Fixed Space order.** Keep Spaces in the order you set instead of rearranging them by recent use.

@@ -125,7 +125,7 @@ final class FilerNoteApplier: @unchecked Sendable {
 
     /// The words for a note that belongs to another the sync server account than the one signed in now.
     static func otherAccount(_ title: String, owner: String?, now: String) -> String {
-        "The note \"\(title)\" belongs to the sync server account \(owner ?? "it was made under"), and Filer is signed in as \(now). Sign in to that account to carry on with it."
+        String(format: LuskoToolWords.text("The note \"%@\" belongs to the sync server account %@, and Filer is signed in as %@. Sign in to that account to carry on with it."), "\(title)", owner ?? LuskoToolWords.text("it was made under"), "\(now)")
     }
 
     private func madeKey(_ draftID: String) -> String { "syncnote:\(draftID)" }
@@ -145,13 +145,13 @@ final class FilerNoteApplier: @unchecked Sendable {
     }
 
     private static func request(for name: String) -> FilerMoveRequest {
-        FilerMoveRequest(fileID: 0, fromPath: "", fileKey: "", forHash: "", contentSHA: nil, placePath: "The sync server", folder: "", name: name, op: .copy)
+        FilerMoveRequest(fileID: 0, fromPath: "", fileKey: "", forHash: "", contentSHA: nil, placePath: LuskoToolWords.text("The sync server"), folder: "", name: name, op: .copy)
     }
 
     private func row(_ draft: FilerNoteDraft, runID: Int64, tx: FilerNoteTx, state: String) -> Int64 {
         var record = FilerRunFileTx(request: Self.request(for: draft.title))
         record.sync = tx
-        return (try? store.addRunFile(runID: runID, fileID: 0, name: draft.title, description: String(draft.markdown.prefix(600)), fromPath: "", toPath: "The sync server" + (draft.folder.isEmpty ? "" : ": " + draft.folder),
+        return (try? store.addRunFile(runID: runID, fileID: 0, name: draft.title, description: String(draft.markdown.prefix(600)), fromPath: "", toPath: LuskoToolWords.text("The sync server") + (draft.folder.isEmpty ? "" : ": " + draft.folder),
                                       op: "note", tx: record, state: state, now: now().timeIntervalSince1970)) ?? 0
     }
 
@@ -169,14 +169,14 @@ final class FilerNoteApplier: @unchecked Sendable {
         var outcomes: [FilerNoteOutcome] = []
         var run: Int64? = given
         for draft in drafts {
-            if isCancelled() { outcomes.append(FilerNoteOutcome(draftID: draft.id, kind: .waits, noteID: nil, fileIDs: draft.fileIDs, words: "Stopped before this note was made.")); continue }
+            if isCancelled() { outcomes.append(FilerNoteOutcome(draftID: draft.id, kind: .waits, noteID: nil, fileIDs: draft.fileIDs, words: LuskoToolWords.text("Stopped before this note was made."))); continue }
             guard draft.ready else {
-                outcomes.append(FilerNoteOutcome(draftID: draft.id, kind: .waits, noteID: nil, fileIDs: draft.fileIDs, words: draft.problem ?? "This note is not ready."))
+                outcomes.append(FilerNoteOutcome(draftID: draft.id, kind: .waits, noteID: nil, fileIDs: draft.fileIDs, words: draft.problem ?? LuskoToolWords.text("This note is not ready.")))
                 continue
             }
             if run == nil { run = runID(given, grant: grant, title: title, source: source, kind: kind) }
             guard let run else {
-                outcomes.append(FilerNoteOutcome(draftID: draft.id, kind: .failed, noteID: nil, fileIDs: draft.fileIDs, words: "The note could not be written down in History, so it was not made."))
+                outcomes.append(FilerNoteOutcome(draftID: draft.id, kind: .failed, noteID: nil, fileIDs: draft.fileIDs, words: LuskoToolWords.text("The note could not be written down in History, so it was not made.")))
                 continue
             }
             outcomes.append(await make(draft, runID: run))
@@ -244,22 +244,22 @@ final class FilerNoteApplier: @unchecked Sendable {
             }
             afterCreate?(draft)
         }
-        guard var keep = kept else { return FilerNoteOutcome(draftID: draft.id, kind: .failed, noteID: nil, fileIDs: draft.fileIDs, words: "The note's id was lost.") }
+        guard var keep = kept else { return FilerNoteOutcome(draftID: draft.id, kind: .failed, noteID: nil, fileIDs: draft.fileIDs, words: LuskoToolWords.text("The note's id was lost.")) }
 
         var notAttached: [String: String] = [:]
         let parts = Self.parts(of: draft)
         for member in parts where !keep.attached.contains(member.key) {
-            if member.plan == .report { notAttached[member.name] = "too large for the sync server (over \(settings.attachmentLimitBytes / 1_048_576) MB) and not a picture"; continue }
+            if member.plan == .report { notAttached[member.name] = String(format: LuskoToolWords.text("too large for the sync server (over %@ MB) and not a picture"), "\(settings.attachmentLimitBytes / 1_048_576)"); continue }
             var send = member.path
             var temporary: String?
             if member.plan == .shrink {
-                guard let smaller = shrink(member.path, settings.attachmentLimitBytes) else { notAttached[member.name] = "too large for the sync server and could not be resized"; continue }
+                guard let smaller = shrink(member.path, settings.attachmentLimitBytes) else { notAttached[member.name] = LuskoToolWords.text("too large for the sync server and could not be resized"); continue }
                 send = smaller; temporary = smaller
             }
             defer { if let temporary { FilerPictureShrinker.discard(temporary) } }
-            guard FileManager.default.fileExists(atPath: send) else { notAttached[member.name] = "the file is not there any more"; continue }
+            guard FileManager.default.fileExists(atPath: send) else { notAttached[member.name] = LuskoToolWords.text("the file is not there any more"); continue }
             // The bytes are read HERE, on this Mac, and those bytes (the shrunk copy's, for a shrunk picture) are what the sync server is given. A path never leaves this function.
-            guard let bytes = try? Data(contentsOf: URL(fileURLWithPath: send), options: .mappedIfSafe) else { notAttached[member.name] = "the file could not be read"; continue }
+            guard let bytes = try? Data(contentsOf: URL(fileURLWithPath: send), options: .mappedIfSafe) else { notAttached[member.name] = LuskoToolWords.text("the file could not be read"); continue }
             do {
                 try await connector.addAttachment(noteID: keep.noteID, data: bytes, name: member.name, type: FilerSyncClient.mimeType(data: bytes, name: member.name))
                 keep.attached.append(member.key)
@@ -269,13 +269,13 @@ final class FilerNoteApplier: @unchecked Sendable {
                 let failure = (error as? FilerSyncFailure) ?? .unreachable()
                 notAttached[member.name] = failure.words
                 // The sync server stopped answering: the rest would only fail the same way.
-                if failure.kind == .unreachable { for rest in parts where !keep.attached.contains(rest.key) && notAttached[rest.name] == nil { notAttached[rest.name] = "The sync server did not answer" }; break }
+                if failure.kind == .unreachable { for rest in parts where !keep.attached.contains(rest.key) && notAttached[rest.name] == nil { notAttached[rest.name] = LuskoToolWords.text("The sync server did not answer") }; break }
             }
         }
         let complete = notAttached.isEmpty
         let count = keep.attached.count
-        let words = complete ? "Made the note \"\(draft.title)\" in the sync server with \(count) attachment\(count == 1 ? "" : "s")."
-                             : "Made the note \"\(draft.title)\" in the sync server, but \(notAttached.count) file\(notAttached.count == 1 ? "" : "s") did not go in: " + notAttached.sorted { $0.key < $1.key }.map { "\($0.key) (\($0.value))" }.joined(separator: "; ") + "."
+        let words = complete ? String(format: count == 1 ? LuskoToolWords.text("Made the note \"%@\" in the sync server with %@ attachment.") : LuskoToolWords.text("Made the note \"%@\" in the sync server with %@ attachments."), draft.title, "\(count)")
+                             : String(format: LuskoToolWords.text("Made the note \"%@\" in the sync server, but %@ did not go in: "), "\(draft.title)", "\(FilerBenchLook.plural(notAttached.count, "file"))") + notAttached.sorted { $0.key < $1.key }.map { "\($0.key) (\($0.value))" }.joined(separator: "; ") + "."
         settle(rowID, draft: draft, tx: tx, state: "done", note: complete ? "" : words)
         return FilerNoteOutcome(draftID: draft.id, kind: complete ? .made : .madeIncomplete, noteID: keep.noteID, fileIDs: draft.fileIDs, words: words, attached: count, notAttached: notAttached)
     }
@@ -302,19 +302,19 @@ final class FilerNoteApplier: @unchecked Sendable {
                 let failure = (error as? FilerSyncFailure) ?? .unreachable()
                 if failure.kind == .deleted {
                     // Already gone: nothing is written to it, and there is nothing left to undo.
-                    store.settleRunFile(id: file.id, state: "undone", note: "Already deleted in the sync server.", now: now().timeIntervalSince1970)
+                    store.settleRunFile(id: file.id, state: "undone", note: LuskoToolWords.text("Already deleted in the sync server."), now: now().timeIntervalSince1970)
                     remember(nil, draftID: tx.draftID)
                     report.alreadyGone += 1
                     continue
                 }
-                report.blocked.append("The note \"\(tx.title)\" is still in the sync server. \(failure.whenArchiving)")
+                report.blocked.append(String(format: LuskoToolWords.text("The note \"%@\" is still in the sync server. %@"), "\(tx.title)", "\(failure.whenArchiving)"))
             }
         }
         return report
     }
 
     private func settleUndone(_ file: FilerRunFile, tx: FilerNoteTx) {
-        store.settleRunFile(id: file.id, state: "undone", note: "Archived in the sync server.", now: now().timeIntervalSince1970)
+        store.settleRunFile(id: file.id, state: "undone", note: LuskoToolWords.text("Archived in the sync server."), now: now().timeIntervalSince1970)
         remember(nil, draftID: tx.draftID)
     }
 }
@@ -323,15 +323,15 @@ extension FilerApplier {
     /// A note whose run was cut short: the disk cannot say, but the id kept at the moment the sync server gave it can.
     func settleInterruptedNote(_ file: FilerRunFile) {
         guard let tx = file.decoded?.sync else {
-            store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed while this note was being made, and what happened could not be told. Check the sync server.", now: Date().timeIntervalSince1970)
+            store.settleRunFile(id: file.id, state: "failed", note: LuskoToolWords.text("Lusko closed while this note was being made, and what happened could not be told. Check the sync server."), now: Date().timeIntervalSince1970)
             return
         }
         if tx.noteID != nil, tx.created == false {
-            store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed before this note was confirmed in the sync server. Making it again sends the same note, so there is never a second one.", now: Date().timeIntervalSince1970)
+            store.settleRunFile(id: file.id, state: "failed", note: LuskoToolWords.text("Lusko closed before this note was confirmed in the sync server. Making it again sends the same note, so there is never a second one."), now: Date().timeIntervalSince1970)
         } else if tx.noteID != nil {
-            store.settleRunFile(id: file.id, state: "done", note: "Lusko closed while this note's files were going in. The note is in the sync server and may be missing some; Undo archives it.", now: Date().timeIntervalSince1970)
+            store.settleRunFile(id: file.id, state: "done", note: LuskoToolWords.text("Lusko closed while this note's files were going in. The note is in the sync server and may be missing some; Undo archives it."), now: Date().timeIntervalSince1970)
         } else {
-            store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed while this note was being made. Check the sync server for \"\(tx.title)\" before making it again.", now: Date().timeIntervalSince1970)
+            store.settleRunFile(id: file.id, state: "failed", note: String(format: LuskoToolWords.text("Lusko closed while this note was being made. Check the sync server for \"%@\" before making it again."), "\(tx.title)"), now: Date().timeIntervalSince1970)
         }
     }
 }

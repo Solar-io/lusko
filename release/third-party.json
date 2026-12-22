@@ -52,6 +52,17 @@
       "source": "https://github.com/yt-dlp/yt-dlp, pinned in Vendor/ytdlp/PIN"
     },
     {
+      "id": "quickjs-ng",
+      "name": "quickjs-ng",
+      "kind": "program",
+      "licence": "MIT",
+      "licenceFiles": [
+        "LICENSES/quickjs-ng-MIT.txt",
+        "Vendor/ytdlp/licenses/quickjs-NOTICE.txt"
+      ],
+      "source": "https://github.com/quickjs-ng/quickjs, pinned in Vendor/ytdlp/PIN"
+    },
+    {
       "id": "ffmpeg",
       "name": "FFmpeg",
       "kind": "program",

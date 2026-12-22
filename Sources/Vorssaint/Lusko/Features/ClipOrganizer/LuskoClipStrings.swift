@@ -327,8 +327,8 @@ enum LuskoClipStrings {
     static let aiRevoke = "Revoke"
     static func aiStrikeNote(readsPictures: Bool) -> String {
         let pictures = readsPictures
-            ? "The model chosen in Strike can read pictures, so a picture you copy is shown to it too (cut down to a small size, one at a time)."
-            : "The model chosen in Strike reads text only, so pictures you copy are not sent to it. Choose Qwen3.5 4B or Ornith in Strike's language model settings to have it look at them."
+            ? "The on-device model can read pictures, so a picture you copy is shown to it too (cut down to a small size, one at a time)."
+            : "The on-device model reads text only, so pictures you copy are not sent to it. Choose Qwen3.5 4B or Ornith in Lusko settings, AI Models, to have it look at them."
         return "Strike's own model, on this Mac: nothing leaves it. \(pictures) Large batches of text go in small pieces (3 items, 600 characters each), so it is slower than a hosted model."
     }
     static let aiLocalNote = "This provider runs on this Mac, so nothing leaves it."
@@ -340,7 +340,6 @@ enum LuskoClipStrings {
     static let aiDailyCap = "Items sent per day, at most"
     static let aiMaxChars = "Text sent per item, at most"
     static func aiCharacters(_ count: Int) -> String { "\(count.formatted()) characters" }
-    static let aiProvidersNote = "Providers, models and keys are shared with Filer. The switch and the agreement above are this feature's own."
     static let aiConfigUnreadable = "The clipboardOrganizer section of config.json could not be read, so AI stays off here. Fix or remove it to change these."
     static let aiSaveFailed = "config.json could not be saved."
 

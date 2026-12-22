@@ -48,6 +48,7 @@ private struct FilerPageView: View {
     let page: FilerPage
     @ObservedObject var service: FilerService
     @StateObject private var add = FilerAddFlow()
+    @ObservedObject private var navigation = FilerNavigation.shared
 
     var body: some View {
         Group {
@@ -76,6 +77,12 @@ private struct FilerPageView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(page.pageID)
         .sheet(isPresented: $add.isPresented) { FilerAddFolderSheet(flow: add, service: service) }
+        // Add Folder asked for from the sidebar or the empty page: the flow is this page's, so it starts here.
+        .onChange(of: navigation.wantsAddFolder, initial: true) { _, wants in
+            guard wants else { return }
+            navigation.wantsAddFolder = false
+            DispatchQueue.main.async { add.begin(service: service) }
+        }
     }
 
     private var standardPage: some View {
@@ -140,7 +147,7 @@ struct FilerEmptyState: View {
         VStack(spacing: 4) {
             Spacer(minLength: 0)
             VStack(spacing: 4) {
-                Text(page.emptyTitle)
+                Text(page.emptyTitle(waiting: service.inboxWaiting))
                     .font(.system(size: 15, weight: .semibold))
                     .accessibilityIdentifier(page.emptyTitleID)
                 if page == .inbox, let stuck = service.inboxStuckLine {
@@ -156,6 +163,19 @@ struct FilerEmptyState: View {
                         .font(.system(size: 12))
                         .foregroundStyle(FilerTheme.t2)
                         .multilineTextAlignment(.center)
+                }
+                if page == .watched {
+                    Button {
+                        FilerNavigation.shared.requestAddFolder()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
+                            Text(FilerStrings.addFolder)
+                        }
+                    }
+                    .buttonStyle(FilerPillButtonStyle(prominent: true))
+                    .padding(.top, 12)
+                    .accessibilityIdentifier(FilerIdentifiers.emptyAddFolder)
                 }
             }
             .accessibilityElement(children: .contain)

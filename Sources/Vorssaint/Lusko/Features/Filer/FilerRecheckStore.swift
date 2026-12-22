@@ -69,17 +69,17 @@ extension FilerStore {
     /// its being read again, never silently drops it (see `correctedText`).
     func correctRecord(fileID: Int64, text: String, now: Double = Date().timeIntervalSince1970, embedder: (any LuskoEmbedding)? = LuskoLocalEmbedding()) -> FilerCorrection {
         let words = Self.cleanedCorrection(text)
-        guard !words.isEmpty else { return .refused("Write what this file is, or leave it as it is.") }
-        guard words.count <= Self.correctionCharacters else { return .refused("That is \(words.count.formatted()) characters. Keep it to \(Self.correctionCharacters.formatted()) or fewer.") }
+        guard !words.isEmpty else { return .refused(LuskoToolWords.text("Write what this file is, or leave it as it is.")) }
+        guard words.count <= Self.correctionCharacters else { return .refused(String(format: LuskoToolWords.text("That is %@ characters. Keep it to %@ or fewer."), "\(words.count.formatted())", "\(Self.correctionCharacters.formatted())")) }
         // Before the lock: the first vector after launch loads the model.
         let vector = row(id: fileID).flatMap { embedder?.vector(for: $0.name + ". " + words) }
         let blob: FilerBind = vector.map { v in .blob(v.withUnsafeBufferPointer { Data(buffer: $0) }) } ?? .null
         lock.lock(); defer { lock.unlock() }
-        guard let file = row(id: fileID) else { return .refused("Filer can't find that file any more.") }
-        if file.readState == FilerReadState.unreadable { return .refused("Filer could not read this file, so there is nothing to correct. Skip it, or move it yourself.") }
+        guard let file = row(id: fileID) else { return .refused(LuskoToolWords.text("Filer can't find that file any more.")) }
+        if file.readState == FilerReadState.unreadable { return .refused(LuskoToolWords.text("Filer could not read this file, so there is nothing to correct. Skip it, or move it yourself.")) }
         let forHash = FilerExtractor.hash(size: file.size, modified: file.modified)
         guard ((try? scalar("SELECT COUNT(*) FROM record WHERE file_key = ? AND for_hash = ?", [.text(file.fileKey), .text(forHash)])) ?? 0) > 0 else {
-            return .refused("Filer has not read this version of the file yet, so it has nothing to correct.")
+            return .refused(LuskoToolWords.text("Filer has not read this version of the file yet, so it has nothing to correct."))
         }
         do {
             try exec("BEGIN")
@@ -98,7 +98,7 @@ extension FilerStore {
             }
             scrubLegacyIndex()
         } catch {
-            return .refused("That change could not be saved.")
+            return .refused(LuskoToolWords.text("That change could not be saved."))
         }
         return .saved(text: words)
     }

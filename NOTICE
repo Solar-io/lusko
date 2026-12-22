@@ -21,6 +21,10 @@ components, run by the Downloader as separate processes. Source code, the exact 
 https://ffmpeg.martin-riedl.de and https://ffmpeg.org/download.html. See Vendor/ytdlp/licenses/ffmpeg-NOTICE.txt. The GPL-3.0
 text is LICENSE.
 
+quickjs-ng (qjs): MIT. Copyright (c) 2017-2026 Fabrice Bellard, Charlie Gordon, Ben Noordhuis and Saúl Ibarra Corretgé. The
+unmodified release executable pinned in Vendor/ytdlp/PIN, which yt-dlp runs as a separate process to answer YouTube's
+JavaScript check. Text: LICENSES/quickjs-ng-MIT.txt.
+
 e2fsprogs (e2fsck, resize2fs): GPL-2.0-only, with LGPL-2.1 libraries. Flash runs them as separate processes to shrink and grow
 disk images. Lusko builds them unmodified from the upstream release tarball named in Vendor/e2fsprogs/PIN (version, URL and SHA-256),
 so that tarball, from https://e2fsprogs.sourceforge.net, is the complete corresponding source. Text: LICENSES/GPL-2.0.txt and

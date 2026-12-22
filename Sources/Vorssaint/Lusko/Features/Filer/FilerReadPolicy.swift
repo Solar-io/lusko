@@ -106,14 +106,19 @@ enum FilerReadStatus: Equatable, Sendable {
     func line(clock: (Date) -> String = FilerReadStatus.clockTime) -> String? {
         switch self {
         case .idle: return nil
-        case .reading(let n): return "Still reading: \(n.formatted()) file\(n == 1 ? "" : "s") to go."
-        case .deciding(let n): return "Choosing places: \(n.formatted()) file\(n == 1 ? "" : "s") to go."
-        case .waitingForProvider(let reason, let at, let n): return "Waiting for the AI provider: \(reason). \(n.formatted()) file\(n == 1 ? "" : "s") wait; trying again at \(clock(at))."
-        case .needsProvider(let reason, let n): return "\(n.formatted()) file\(n == 1 ? "" : "s") not read yet: \(reason)"
-        case .paused(let n): return "Paused. \(n.formatted()) file\(n == 1 ? "" : "s") not read yet."
-        case .limited(let until, let n): return "Reading is limited to a set number of files an hour. \(n.formatted()) to go; more at \(clock(until))."
-        case .onBattery(let n): return "Reading Library waits while this Mac is on battery. \(n.formatted()) to go."
+        case .reading(let n): return String(format: n == 1 ? LuskoToolWords.text("Still reading: %@ file to go.") : LuskoToolWords.text("Still reading: %@ files to go."), "\(n.formatted())")
+        case .deciding(let n): return String(format: n == 1 ? LuskoToolWords.text("Choosing places: %@ file to go.") : LuskoToolWords.text("Choosing places: %@ files to go."), "\(n.formatted())")
+        case .waitingForProvider(let reason, let at, let n): return String(format: n == 1 ? LuskoToolWords.text("Waiting for the AI provider: %@. %@ file wait; trying again at %@.") : LuskoToolWords.text("Waiting for the AI provider: %@. %@ files wait; trying again at %@."), "\(reason)", "\(n.formatted())", "\(clock(at))")
+        case .needsProvider(let reason, let n): return String(format: n == 1 ? LuskoToolWords.text("%@ file not read yet: %@") : LuskoToolWords.text("%@ files not read yet: %@"), "\(n.formatted())", "\(reason)")
+        case .paused(let n): return String(format: n == 1 ? LuskoToolWords.text("Paused. %@ file not read yet.") : LuskoToolWords.text("Paused. %@ files not read yet."), "\(n.formatted())")
+        case .limited(let until, let n): return String(format: LuskoToolWords.text("Reading is limited to a set number of files an hour. %@ to go; more at %@."), "\(n.formatted())", "\(clock(until))")
+        case .onBattery(let n): return String(format: LuskoToolWords.text("Reading Library waits while this Mac is on battery. %@ to go."), "\(n.formatted())")
         }
+    }
+
+    /// How many files Inbox is still waiting on: the reader's count, or the organizer's when the reader has none.
+    static func inboxWaiting(read: FilerReadStatus, organizer: FilerReadStatus) -> Int {
+        read.left > 0 ? read.left : organizer.left
     }
 
     /// The line for files that are waiting on something the person can fix (no place, no provider, the provider down), or nil when nothing is stuck.
@@ -124,7 +129,7 @@ enum FilerReadStatus: Equatable, Sendable {
         }
     }
 
-    static func clockTime(_ date: Date) -> String { date.formatted(.dateTime.hour().minute()) }
+    static func clockTime(_ date: Date) -> String { date.formatted(.dateTime.hour().minute().locale(LuskoToolWords.locale())) }
 
     /// Why the provider failed, in plain words for the status line. Never a raw response body: a server's own text (JSON, HTML, an
     /// error page) is not for the person to read, and it can carry anything. Errors that are already Filer's or Lusko's own sentences
@@ -133,18 +138,18 @@ enum FilerReadStatus: Equatable, Sendable {
         switch error {
         case .http(let status, _):
             switch status {
-            case 0: return "it could not be reached"
-            case 401, 403: return "it refused the key (\(status))"
-            case 404: return "its address or model was not found (404)"
-            case 408, 429: return "it is limiting requests (\(status))"
-            case 500...599: return "it is unavailable (\(status))"
-            default: return "it answered with an error (\(status))"
+            case 0: return LuskoToolWords.text("it could not be reached")
+            case 401, 403: return String(format: LuskoToolWords.text("it refused the key (%@)"), "\(status)")
+            case 404: return LuskoToolWords.text("its address or model was not found (404)")
+            case 408, 429: return String(format: LuskoToolWords.text("it is limiting requests (%@)"), "\(status)")
+            case 500...599: return String(format: LuskoToolWords.text("it is unavailable (%@)"), "\(status)")
+            default: return String(format: LuskoToolWords.text("it answered with an error (%@)"), "\(status)")
             }
-        case .rateLimited(let after): return "it is limiting requests" + (after.map { ", try again in \(Int($0)) seconds" } ?? "")
-        case .usageLimit: return "its usage limit was reached"
-        case .timedOut: return "it did not answer in time"
-        case .badOutput: return "its answer could not be used"
-        case .cancelled: return "the request was cancelled"
+        case .rateLimited(let after): return LuskoToolWords.text("it is limiting requests") + (after.map { String(format: LuskoToolWords.text(", try again in %@ seconds"), "\(Int($0))") } ?? "")
+        case .usageLimit: return LuskoToolWords.text("its usage limit was reached")
+        case .timedOut: return LuskoToolWords.text("it did not answer in time")
+        case .badOutput: return LuskoToolWords.text("its answer could not be used")
+        case .cancelled: return LuskoToolWords.text("the request was cancelled")
         case .notEnabled, .missingKey, .notFound, .notLoggedIn, .unsupported, .policyBlocked: return LuskoAIStrings.message(for: error)
         }
     }

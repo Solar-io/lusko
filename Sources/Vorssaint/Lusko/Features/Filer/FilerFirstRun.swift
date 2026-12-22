@@ -16,21 +16,21 @@ enum FilerFirstRunStep: Int, CaseIterable, Equatable, Sendable {
     var number: Int { rawValue + 1 }
     static var count: Int { allCases.count }
 
-    var counter: String { "Step \(number) of \(Self.count)" }
+    var counter: String { String(format: LuskoToolWords.text("Step %d of %d"), number, Self.count) }
 
     var title: String {
         switch self {
-        case .provider: return "Choose who reads your files"
-        case .folder: return "Choose a folder to try"
-        case .output: return "Choose an empty place for the result"
+        case .provider: return LuskoToolWords.text("Choose who reads your files")
+        case .folder: return LuskoToolWords.text("Choose a folder to try")
+        case .output: return LuskoToolWords.text("Choose an empty place for the result")
         }
     }
 
     var detail: String {
         switch self {
-        case .provider: return "Filer reads each file on this Mac, then sends what it read to this provider. Nothing is sent until you press Run."
-        case .folder: return "Filer plans how to organize this folder when you press Run. It does not start watching it, and nothing in it moves."
-        case .output: return "Filer designs its folders here. Only the names of folders already inside are read, and nothing is written until you approve it."
+        case .provider: return LuskoToolWords.text("Filer reads each file on this Mac, then sends what it read to this provider. Nothing is sent until you press Run.")
+        case .folder: return LuskoToolWords.text("Filer plans how to organize this folder when you press Run. It does not start watching it, and nothing in it moves.")
+        case .output: return LuskoToolWords.text("Filer designs its folders here. Only the names of folders already inside are read, and nothing is written until you approve it.")
         }
     }
 
@@ -57,8 +57,9 @@ struct FilerFirstRunOutputLook: Equatable, Sendable {
 
     var words: String {
         if let problem { return problem }
-        if isEmpty { return "Empty." }
-        return "Not empty: \(FilerBenchLook.plural(folders, "folder")) and \(FilerBenchLook.plural(files, "file")). The model is told the folder names, and what Filer files goes in beside them."
+        if isEmpty { return LuskoToolWords.text("Empty.") }
+        return String(format: LuskoToolWords.text("Not empty: %@ and %@. The model is told the folder names, and what Filer files goes in beside them."),
+                      LuskoToolWords.counted(folders, one: "folder", many: "folders"), LuskoToolWords.counted(files, one: "file", many: "files"))
     }
 }
 
@@ -70,7 +71,7 @@ enum FilerFirstRun {
 
     /// The folders a person most often wants to try. They are offered and not looked at: counting one is what asks macOS for permission, so it waits until it is chosen.
     static func suggestedFolders(home: String = NSHomeDirectory()) -> [(name: String, path: String)] {
-        ["Downloads", "Desktop", "Documents"].filter { FilerDiscovery.isDirectory((home as NSString).appendingPathComponent($0)) }.map { ($0, "~/" + $0) }
+        [LuskoToolWords.text("Downloads"), LuskoToolWords.text("Desktop"), LuskoToolWords.text("Documents")].filter { FilerDiscovery.isDirectory((home as NSString).appendingPathComponent($0)) }.map { ($0, "~/" + $0) }
     }
 
     /// Whether the window opens on First Run. It carries on where a person left it. Otherwise it opens only on a Filer with nothing set up yet: no provider, no folder, no rule, no proposal, no run.
@@ -94,24 +95,35 @@ enum FilerFirstRun {
     static func startOverLoss(config: FilerConfig, proposals: Int) -> String? {
         let rules = config.rules.count + ((config.instructions?.isEmpty ?? true) ? 0 : 1)
         var parts: [String] = []
-        if rules > 0 { parts.append(FilerBenchLook.plural(rules, "rule")) }
-        if !config.folders.isEmpty { parts.append(FilerBenchLook.plural(config.folders.count, "watched folder")) }
-        if proposals > 0 { parts.append(FilerBenchLook.plural(proposals, "open proposal")) }
+        if rules > 0 { parts.append(LuskoToolWords.counted(rules, one: "rule", many: "rules")) }
+        if !config.folders.isEmpty { parts.append(LuskoToolWords.counted(config.folders.count, one: "watched folder", many: "watched folders")) }
+        if proposals > 0 { parts.append(LuskoToolWords.counted(proposals, one: "open proposal", many: "open proposals")) }
         guard !parts.isEmpty else { return nil }
-        return "This removes \(parts.formatted(.list(type: .and))). Your files stay where they are, and your prompts, templates, providers and History are kept."
+        return String(format: LuskoToolWords.text("This removes %@. Your files stay where they are, and your prompts, templates, providers and History are kept."),
+                      LuskoLocale.list(parts))
     }
 
-    /// Where the provider step stands, in words that point at the control beside them. `ready` is the service's own answer, through the gate.
+    /// Where the provider step stands, in words that point at the control beside them. `ready` is the service's own answer, through the gate. `ai` is
+    /// what the gate reads (`FilerConfig.gateAI`): the models are chosen in Lusko settings, AI Models, so the way on is that button.
     static func providerLine(ai: LuskoAIConfig, ready: Bool, name: String, problem: String?) -> String {
-        if ready { return "\(name) is set up. Nothing is sent until you press Run." }
-        if !ai.enabled { return ai.providers.isEmpty ? "Turn on Use AI, then add a provider." : "Turn on Use AI." }
-        if ai.providers.isEmpty { return "Add a provider." }
-        if ai.textProvider == nil { return "Choose a text provider." }
-        return problem ?? "This provider is not ready yet."
+        if ready { return String(format: LuskoToolWords.text("%@ is set up. Nothing is sent until you press Run."), name) }
+        if !ai.enabled { return LuskoToolWords.text("Turn on Use AI, then add a model in Lusko settings.") }
+        if ai.textProvider == nil { return LuskoToolWords.text("Add or choose a model in Lusko settings.") }
+        return problem ?? LuskoToolWords.text("This model is not ready yet.")
     }
 
-    static let noFilesWords = "No files here, or macOS has not let Lusko look. Choose another folder, or allow it in System Settings, Privacy & Security, Files & Folders."
-    static let wayOut = "Nothing moves until you approve it."
+    static var noFilesWords: String {
+        LuskoToolWords.text("No files here, or macOS has not let Lusko look. Choose another folder, or allow it in System Settings, Privacy & Security, Files & Folders.")
+    }
+    static var wayOut: String { LuskoToolWords.text("Nothing moves until you approve it.") }
+
+    /// The local path, beside Continue on the provider step (Astra j3y9e): Filer watches folders and reads files on this Mac with no
+    /// provider, so a person without one is never held at step 1. It lands where that path starts.
+    static var continueWithoutAI: String { LuskoToolWords.text("Continue without AI") }
+    static var continueWithoutAIHelp: String {
+        LuskoToolWords.text("Watch folders and read files on this Mac without a model. You can add one later in Lusko settings, AI Models.")
+    }
+    static let withoutAILanding = FilerPage.watched
 }
 
 /// One run through First Run. The screen draws this; the service gives it the two things that take time and hands its answers to Workbench.
@@ -138,6 +150,11 @@ final class FilerFirstRunModel: ObservableObject {
     var counting: Bool { !folder.isEmpty && folderCount == nil }
     var looking: Bool { !output.isEmpty && outputLook == nil }
     var hasChoices: Bool { !folder.isEmpty || !output.isEmpty }
+
+    /// Whether "Continue without AI" stands beside Continue: on the provider step, while Continue is held back for want of a provider.
+    func offersContinueWithoutAI(providerReady: Bool) -> Bool {
+        step == .provider && !canContinue(providerReady: providerReady)
+    }
 
     func canContinue(providerReady: Bool) -> Bool {
         switch step {

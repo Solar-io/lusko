@@ -486,7 +486,7 @@ enum LuskoWriterPanelTests {
         suite.expect(LuskoWriterPanelModel.make(fixed).lastFix?.canUndo == false, "\(name): Undo goes away when the rules say so")
 
         var engine = panelInput()
-        suite.expect(LuskoWriterPanelModel.make(engine).engineLine == "Rules only. Download the language model in Strike's settings to make fixes smarter.", "\(name): no helper, rules only")
+        suite.expect(LuskoWriterPanelModel.make(engine).engineLine == "Rules only. Download the language model in Lusko settings, AI Models, to make fixes smarter.", "\(name): no helper, rules only")
         engine.helperPresent = true
         suite.expect(LuskoWriterPanelModel.make(engine).engineLine == "Rules only until the language model is downloaded.", "\(name): helper but no model")
         engine.modelReady = true

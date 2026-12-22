@@ -118,8 +118,9 @@ extension LuskoDLOutputProfile {
     static func videoSelection(profile: LuskoDLOutputProfile, cap: Int?) -> [String] {
         var args = ["-f", cap.map { "bv*[height<=\($0)]+ba/b[height<=\($0)]" } ?? "bv*+ba/b"]
         if profile == .mp4Compatible {
-            // H.264 before resolution, AAC before other audio, MP4/M4A containers before the rest.
-            args += ["-S", "vcodec:h264,acodec:aac,res,ext:mp4:m4a"]
+            // H.264 before resolution; resolution before audio, so a combined 360p H.264+AAC format cannot beat
+            // 1080p video-only; then AAC, then MP4/M4A containers.
+            args += ["-S", "vcodec:h264,res,acodec:aac,ext:mp4:m4a"]
         }
         args += ["--merge-output-format", "mp4"]
         return args

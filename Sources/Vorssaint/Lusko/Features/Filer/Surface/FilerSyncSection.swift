@@ -29,12 +29,12 @@ struct FilerSyncSection: View {
     }
 
     var body: some View {
-        Section("Note sync") {
-            Toggle("Send notes to a sync server", isOn: Binding(get: { settings.enabled }, set: { on in update { $0.enabled = on }; checked = nil }))
+        Section(LuskoToolWords.text("Note sync")) {
+            Toggle(LuskoToolWords.text("Send notes to a sync server"), isOn: Binding(get: { settings.enabled }, set: { on in update { $0.enabled = on }; checked = nil }))
                 .accessibilityIdentifier("filer.settings.sync.enabled")
                 .id(FilerNavigation.syncAnchor)
             if !settings.enabled {
-                Text("Off. Filer makes no notes and contacts no server. Turn it on and add your sync server's addresses to let Filer write notes to it.")
+                Text(LuskoToolWords.text("Off. Filer makes no notes and contacts no server. Turn it on and add your sync server's addresses to let Filer write notes to it."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -43,7 +43,7 @@ struct FilerSyncSection: View {
     }
 
     private var enabledSection: some View {
-        Section("Sync server") {
+        Section(LuskoToolWords.text("Sync server")) {
             FilerSettingTextRow(label: "Sync address", value: settings.syncURL, placeholder: "https://sync.example.com", identifier: "filer.settings.sync.url") { value in
                 update { $0.syncURL = value }
                 checked = nil
@@ -59,12 +59,12 @@ struct FilerSyncSection: View {
             }
             HStack(spacing: 10) {
                 if let account {
-                    Text("Signed in as \(account.name)").accessibilityIdentifier("filer.settings.sync.account")
-                    Button("Sign Out") { signOut() }
+                    Text(String(format: LuskoToolWords.text("Signed in as %@"), account.name)).accessibilityIdentifier("filer.settings.sync.account")
+                    Button(LuskoToolWords.text("Sign Out")) { signOut() }
                         .accessibilityIdentifier("filer.settings.sync.signOut")
                 } else {
-                    Text("Not signed in").foregroundStyle(.secondary).accessibilityIdentifier("filer.settings.sync.account")
-                    Button(signingIn ? "Signing in\u{2026}" : "Sign in with GitHub") { signIn() }
+                    Text(LuskoToolWords.text("Not signed in")).foregroundStyle(.secondary).accessibilityIdentifier("filer.settings.sync.account")
+                    Button(signingIn ? LuskoToolWords.text("Signing in\u{2026}") : LuskoToolWords.text("Sign in with GitHub")) { signIn() }
                         .disabled(signingIn)
                         .accessibilityIdentifier("filer.settings.sync.signIn")
                 }
@@ -73,7 +73,7 @@ struct FilerSyncSection: View {
                 update { $0.defaultFolder = value }
             }
             HStack(spacing: 8) {
-                Button(checking ? "Checking\u{2026}" : "Check Connection") { check() }
+                Button(checking ? LuskoToolWords.text("Checking\u{2026}") : LuskoToolWords.text("Check Connection")) { check() }
                     .disabled(checking || account == nil)
                     .accessibilityIdentifier("filer.settings.sync.check")
                 if let checked {
@@ -81,32 +81,32 @@ struct FilerSyncSection: View {
                 }
             }
             if let signInNote { Text(signInNote).font(.caption).foregroundStyle(FilerTheme.warn) }
-            Text("Filer has its own sign-in to the sync server, separate from your phone and Mac, and only writes notes it makes itself. A note waits for your approval unless a template says otherwise, and Undo archives it.")
+            Text(LuskoToolWords.text("Filer has its own sign-in to the sync server, separate from your phone and Mac, and only writes notes it makes itself. A note waits for your approval unless a template says otherwise, and Undo archives it."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Write prompt")
-                FilerNoteEditor(text: $prompt, label: "Write prompt", identifier: "filer.settings.sync.prompt", height: 96)
+                Text(LuskoToolWords.text("Write prompt"))
+                FilerNoteEditor(text: $prompt, label: LuskoToolWords.text("Write prompt"), identifier: "filer.settings.sync.prompt", height: 96)
                 HStack(spacing: 10) {
-                    Button("Save Prompt") { update { $0.writePrompt = prompt } }
+                    Button(LuskoToolWords.text("Save Prompt")) { update { $0.writePrompt = prompt } }
                         .disabled(prompt == settings.writePrompt)
                         .accessibilityIdentifier("filer.settings.sync.savePrompt")
-                    Button("Use the Original") { prompt = FilerSyncSettings.defaultWritePrompt; update { $0.writePrompt = FilerSyncSettings.defaultWritePrompt } }
+                    Button(LuskoToolWords.text("Use the Original")) { prompt = FilerSyncSettings.defaultWritePrompt; update { $0.writePrompt = FilerSyncSettings.defaultWritePrompt } }
                         .disabled(settings.writePrompt == FilerSyncSettings.defaultWritePrompt)
                         .accessibilityIdentifier("filer.settings.sync.resetPrompt")
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Words that keep a file out of a note")
-                FilerNoteEditor(text: $words, label: "Words that keep a file out of a note", identifier: "filer.settings.sync.words", height: 64)
+                Text(LuskoToolWords.text("Words that keep a file out of a note"))
+                FilerNoteEditor(text: $words, label: LuskoToolWords.text("Words that keep a file out of a note"), identifier: "filer.settings.sync.words", height: 64)
                 HStack(spacing: 10) {
-                    Button("Save Words") { update { $0.heldBackWords = FilerSyncSettings.words(from: words) } }
+                    Button(LuskoToolWords.text("Save Words")) { update { $0.heldBackWords = FilerSyncSettings.words(from: words) } }
                         .disabled(FilerSyncSettings.words(from: words) == (settings.heldBackWords ?? FilerNoteHeldBack.defaultWords))
                         .accessibilityIdentifier("filer.settings.sync.saveWords")
-                    Text("One a line. Empty holds nothing back. Anything that looks like a password or key is always kept out.").font(.caption).foregroundStyle(.secondary)
+                    Text(LuskoToolWords.text("One a line. Empty holds nothing back. Anything that looks like a password or key is always kept out.")).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            DisclosureGroup("More", isExpanded: $more) {
+            DisclosureGroup(LuskoToolWords.text("More"), isExpanded: $more) {
                 ForEach(FilerSyncSettings.numbers) { number in
                     FilerSettingNumberRow(label: number.label, help: number.help, value: number.get(settings), identifier: "filer.settings.sync.\(number.id)") { typed in
                         update { number.apply(typed, to: &$0) }
@@ -153,7 +153,7 @@ struct FilerSyncSection: View {
         Task {
             do {
                 let folders = try await connector.listFolders()
-                checked = "The sync server answered, with \(FilerBenchLook.plural(folders.count, "folder"))."
+                checked = String(format: LuskoToolWords.text("The sync server answered, with %@."), LuskoToolWords.counted(folders.count, one: "folder", many: "folders"))
             } catch {
                 checked = (error as? FilerSyncFailure)?.words ?? FilerSyncFailure.unreachable().words
             }
@@ -199,15 +199,15 @@ struct FilerSettingTextRow: View {
 
     // The title is the row's label (LabeledContent): a Lusko card form draws a bare TextField's title only as a placeholder.
     var body: some View {
-        LabeledContent(label) {
-            TextField(label, text: $draft, prompt: Text(placeholder))
+        LabeledContent(LuskoToolWords.text(label)) {
+            TextField(LuskoToolWords.text(label), text: $draft, prompt: Text(LuskoToolWords.text(placeholder)))
                 .labelsHidden()
                 .focused($focused)
                 .onSubmit(save)
                 .onChange(of: focused) { _, now in if !now { save() } }
                 .onAppear { draft = value }
                 .onChange(of: value) { _, saved in if !focused { draft = saved } }
-                .accessibilityLabel(label)
+                .accessibilityLabel(LuskoToolWords.text(label))
                 .accessibilityIdentifier(identifier)
         }
     }
@@ -224,8 +224,8 @@ struct FilerSettingNumberRow: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        LabeledContent(label) {
-            TextField(label, text: $draft)
+        LabeledContent(LuskoToolWords.text(label)) {
+            TextField(LuskoToolWords.text(label), text: $draft)
                 .labelsHidden()
                 .monospacedDigit()
                 .focused($focused)
@@ -233,10 +233,10 @@ struct FilerSettingNumberRow: View {
                 .onChange(of: focused) { _, now in if !now { save() } }
                 .onAppear(perform: load)
                 .onChange(of: value) { _, _ in if !focused { load() } }
-                .accessibilityLabel(label)
+                .accessibilityLabel(LuskoToolWords.text(label))
                 .accessibilityIdentifier(identifier)
         }
-        .help(help)
+        .help(LuskoToolWords.text(help))
     }
 
     private func load() { draft = value.formatted() }

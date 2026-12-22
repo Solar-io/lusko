@@ -33,7 +33,7 @@ struct LuskoWriterProfilePicker: View {
                 LuskoWriterService.shared.sync()
                 onChange?()
             })) {
-            ForEach(profiles, id: \.id) { Text($0.name).tag($0.id) }
+            ForEach(profiles, id: \.id) { Text($0.shownName).tag($0.id) }
         }
         .labelsHidden()
         .modifier(LuskoWriterQuietPopup(active: borderless))

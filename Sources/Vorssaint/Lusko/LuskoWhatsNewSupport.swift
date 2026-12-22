@@ -196,33 +196,41 @@ enum LuskoWhatsNewSupport {
 
     // MARK: - Words
 
+    private static func words(_ english: String, _ language: AppLanguage) -> String {
+        LuskoToolWords.text(english, language: language)
+    }
+
     static func title(of release: LuskoRelease) -> String {
         release.build.map { "Build \($0)" } ?? release.version
     }
 
     /// "Lusko 3.4.1, build 3740".
-    static func runningLine(appName: String, marketingVersion: String, build: Int?) -> String {
+    static func runningLine(appName: String, marketingVersion: String, build: Int?,
+                            language: AppLanguage = LuskoLocale.language) -> String {
         guard let build else { return "\(appName) \(marketingVersion)" }
-        return "\(appName) \(marketingVersion), build \(build)"
+        return String(format: words("%@ %@, build %@", language), appName, marketingVersion, "\(build)")
     }
 
     /// "5 new features and 2 bug fixes", "1 new feature", "3 bug fixes".
-    static func summary(features: Int, fixes: Int) -> String {
+    static func summary(features: Int, fixes: Int, language: AppLanguage = LuskoLocale.language) -> String {
+        func counted(_ count: Int, _ one: String, _ many: String) -> String {
+            count == 1 ? words(one, language) : String(format: words(many, language), "\(count)")
+        }
         var parts: [String] = []
-        if features > 0 { parts.append(features == 1 ? "1 new feature" : "\(features) new features") }
-        if fixes > 0 { parts.append(fixes == 1 ? "1 bug fix" : "\(fixes) bug fixes") }
-        return parts.joined(separator: " and ")
+        if features > 0 { parts.append(counted(features, "1 new feature", "%@ new features")) }
+        if fixes > 0 { parts.append(counted(fixes, "1 bug fix", "%@ bug fixes")) }
+        return parts.joined(separator: words(" and ", language))
     }
 
-    static func summary(of releases: [LuskoRelease]) -> String {
+    static func summary(of releases: [LuskoRelease], language: AppLanguage = LuskoLocale.language) -> String {
         summary(features: releases.reduce(0) { $0 + $1.features.count },
-                fixes: releases.reduce(0) { $0 + $1.fixes.count })
+                fixes: releases.reduce(0) { $0 + $1.fixes.count }, language: language)
     }
 
     /// The popup's second line: which builds it covers, then what is in them.
     /// "Build 3740 · 5 new features and 2 bug fixes",
     /// "3 builds, 3712 to 3740 · 7 new features and 4 bug fixes".
-    static func coverage(of releases: [LuskoRelease]) -> String {
+    static func coverage(of releases: [LuskoRelease], language: AppLanguage = LuskoLocale.language) -> String {
         guard let newest = releases.first else { return "" }
         let which: String
         if releases.count == 1 {
@@ -230,18 +238,18 @@ enum LuskoWhatsNewSupport {
         } else {
             let builds = releases.compactMap(\.build)
             if let low = builds.min(), let high = builds.max(), low != high {
-                which = "\(releases.count) builds, \(low) to \(high)"
+                which = String(format: words("%@ builds, %@ to %@", language), "\(releases.count)", "\(low)", "\(high)")
             } else {
-                which = "\(releases.count) builds"
+                which = String(format: words("%@ builds", language), "\(releases.count)")
             }
         }
-        let what = summary(of: releases)
+        let what = summary(of: releases, language: language)
         return what.isEmpty ? which : "\(which) · \(what)"
     }
 
-    /// "2 Nov 2026" in the reader's locale. The date is a calendar day, so
+    /// "2 Nov 2026" in the app's language (German), else the Mac's locale. The date is a calendar day, so
     /// it is read and written in UTC and never shifts with the time zone.
-    static func displayDate(_ iso: String, locale: Locale = .current) -> String? {
+    static func displayDate(_ iso: String, locale: Locale = LuskoToolWords.locale()) -> String? {
         guard let date = parseDate(iso) else { return nil }
         let formatter = DateFormatter()
         formatter.locale = locale
@@ -252,27 +260,27 @@ enum LuskoWhatsNewSupport {
     }
 }
 
-/// What's New's user-visible words. English only, like the rest of Lusko's
-/// strings (LuskoStrings.swift explains why they stay out of upstream's
-/// thirteen localisation files).
+/// What's New's user-visible words, in the app's language (`LuskoToolWords`). The release notes themselves are
+/// changelog.json's and stay English.
 enum LuskoWhatsNewStrings {
-    static let popupTitle = "What’s new in Lusko"
-    static let pageTitle = "What’s New"
-    static let newFeatures = "New features"
-    static let bugFixes = "Bug fixes"
+    static var popupTitle: String { LuskoToolWords.text("What’s new in Lusko") }
+    static var pageTitle: String { LuskoToolWords.text("What’s New") }
+    static var newFeatures: String { LuskoToolWords.text("New features") }
+    static var bugFixes: String { LuskoToolWords.text("Bug fixes") }
     /// Outline tag on the release the running app was built as.
-    static let installedTag = "INSTALLED"
-    static let done = "Done"
-    static let seeAll = "See all releases"
-    static let showAfterUpdate = "Show what’s new after updating"
-    static let showAfterUpdateCaption =
-        "Opens once, the first time a new build starts, and covers every build since the last one you saw."
-    static let empty = "No Lusko releases are listed yet."
-    static let upstreamButton = "Vorssaint’s notes"
+    static var installedTag: String { LuskoToolWords.text("INSTALLED") }
+    static var done: String { LuskoToolWords.text("Done") }
+    static var seeAll: String { LuskoToolWords.text("See all releases") }
+    static var showAfterUpdate: String { LuskoToolWords.text("Show what’s new after updating") }
+    static var showAfterUpdateCaption: String {
+        LuskoToolWords.text("Opens once, the first time a new build starts, and covers every build since the last one you saw.")
+    }
+    static var empty: String { LuskoToolWords.text("No Lusko releases are listed yet.") }
+    static var upstreamButton: String { LuskoToolWords.text("Vorssaint’s notes") }
     static func upstreamLine(version: String) -> String {
-        "Lusko is built on Vorssaint \(version), which keeps its own release notes."
+        String(format: LuskoToolWords.text("Lusko is built on Vorssaint %@, which keeps its own release notes."), version)
     }
     static func runningSentence(_ runningLine: String) -> String {
-        "You are running \(runningLine)."
+        String(format: LuskoToolWords.text("You are running %@."), runningLine)
     }
 }

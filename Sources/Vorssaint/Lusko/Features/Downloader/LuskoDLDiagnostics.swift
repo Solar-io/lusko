@@ -128,11 +128,11 @@ enum LuskoDLDiagnostics {
 enum LuskoDLCookieFallback {
     /// Failures that mean "the site wants a login" or "the cookies themselves are the problem" are
     /// reported as they are. So are failures no cookie change can fix. What is left (`.other`,
-    /// `.network`) is a run that died for an unclassified reason, where dropping the cookies is
-    /// worth one more try.
+    /// `.network`, `.siteRefused`, `.jsRuntimeMissing`) is a run where dropping the cookies is
+    /// worth one more try: the anonymous path uses other web clients.
     static func shouldRetryWithoutCookies(failure: LuskoDLFailure, browser: LuskoDLBrowser?) -> Bool {
         guard browser != nil else { return false }
-        return failure == .other || failure == .network
+        return failure == .other || failure == .network || failure == .siteRefused || failure == .jsRuntimeMissing
     }
 
     /// The text kept on the job. With no fallback it is the run's own detail. After one, it says

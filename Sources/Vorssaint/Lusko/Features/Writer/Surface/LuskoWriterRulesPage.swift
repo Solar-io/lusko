@@ -60,7 +60,7 @@ struct LuskoWriterRulesPage: View {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(LuskoWriterInk.warning).accessibilityHidden(true)
                 Text(LuskoWriterStrings.rulesEngineOff).font(.strikeCaption).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button(LuskoWriterStrings.rulesOpenModel) { LuskoWriterNavigation.shared.page = .model }.controlSize(.small)
+                Button(LuskoWriterStrings.rulesOpenModel) { LuskoAIModelsRoute.open() }.controlSize(.small)
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
             .background(LuskoWriterInk.warning.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

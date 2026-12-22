@@ -40,7 +40,7 @@ final class FilerPreviewModel: ObservableObject {
     @Published private(set) var sampleSize = 0
     /// The places of the run on screen, for a hand edit, and its output's name.
     @Published private(set) var placeChoices: [FilerPlace] = []
-    @Published private(set) var outputName = "Output"
+    @Published private(set) var outputName = LuskoToolWords.text("Output")
     /// Why this folder cannot run now, in plain words.
     @Published private(set) var problem: String?
     /// The plan on screen is not what a run now would make.
@@ -109,13 +109,13 @@ final class FilerPreviewModel: ObservableObject {
     /// What the header says the page is showing.
     var sourceWords: String {
         switch source {
-        case .nothing: return "Nothing moves until you press Apply."
-        case .workbench(let id): return "From Workbench, run \(id)"
+        case .nothing: return LuskoToolWords.text("Nothing moves until you press Apply.")
+        case .workbench(let id): return String(format: LuskoToolWords.text("From Workbench, run %@"), "\(id)")
         case .folder:
             guard let folder else { return FilerPreviewLook.noFolder }
             let template = FilerTemplatePolicy.template(for: folder, in: config())
-            let place = template?.places.first.map { " into \(FilerFolderPolicy.displayName(for: $0.path))" } ?? ""
-            return "\(FilerFolderPolicy.displayName(for: folder.path)), with \(template?.name ?? "no template")\(place)"
+            let place = template?.places.first.map { String(format: LuskoToolWords.text(" into %@"), "\(FilerFolderPolicy.displayName(for: $0.path))") } ?? ""
+            return String(format: LuskoToolWords.text("%@, with %@%@"), "\(FilerFolderPolicy.displayName(for: folder.path))", template.map { LuskoToolWords.shownName($0.name) } ?? LuskoToolWords.text("no template"), "\(place)")
         }
     }
 
@@ -236,15 +236,15 @@ final class FilerPreviewModel: ObservableObject {
 
     var confirmProvider: String {
         guard let setup = pending?.setup, let provider = config().ai.provider(id: setup.providerID) else { return "" }
-        return "\(provider.title) (\(provider.isLocal ? "on this Mac" : "a cloud service"))"
+        return "\(LuskoToolWords.text(provider.title)) (\(LuskoToolWords.text(provider.isLocal ? "on this Mac" : "a cloud service")))"
     }
 
     var confirmPictures: String {
         guard let pending else { return "" }
-        return pending.providers.picturesAllowed ? "Pictures, page images and video frames go to the provider." : "Pictures are not sent. Their text, read on this Mac, is."
+        return pending.providers.picturesAllowed ? LuskoToolWords.text("Pictures, page images and video frames go to the provider.") : LuskoToolWords.text("Pictures are not sent. Their text, read on this Mac, is.")
     }
 
-    var confirmWeb: String { (pending?.setup.read.webTools ?? false) || (pending?.setup.organize.webTools ?? false) ? "Web search and fetch are on." : "Web search and fetch are off." }
+    var confirmWeb: String { (pending?.setup.read.webTools ?? false) || (pending?.setup.organize.webTools ?? false) ? LuskoToolWords.text("Web search and fetch are on.") : LuskoToolWords.text("Web search and fetch are off.") }
 
     func confirmRun() {
         confirming = false
@@ -377,7 +377,7 @@ final class FilerPreviewModel: ObservableObject {
         let shown = FilerWorkbenchSetup.from(snapshot: store.planSnapshot(id: id) ?? "")
         runSetup = shown
         placeChoices = shown?.allPlaces() ?? []
-        outputName = shown?.outputName ?? "Output"
+        outputName = shown?.outputName ?? LuskoToolWords.text("Output")
         if !planned.isEmpty || !keepingLive {
             let root = shown.flatMap { $0.folder.isEmpty ? nil : FilerDiscovery.realPath(LuskoRulePaths.expand($0.folder)) }
             let done = store.movedPlanRowIDs(runID: id)
@@ -446,7 +446,7 @@ final class FilerPreviewModel: ObservableObject {
                 editProblems[id] = nil
                 show(run.id)
                 expandedID = id
-            } catch { editProblems[id] = "That change could not be stored." }
+            } catch { editProblems[id] = LuskoToolWords.text("That change could not be stored.") }
         case .failure(let why):
             editProblems[id] = why.words
         }

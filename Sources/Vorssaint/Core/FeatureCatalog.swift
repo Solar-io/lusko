@@ -38,10 +38,11 @@ enum AppFeature: String, CaseIterable {
     // LUSKO: our features, appended at the end of the case list. Everything
     // else about them is answered by LuskoRegistry through the `default:` arms
     // below, so this line is the ONLY per-feature cost in upstream's tree.
-    case luskoConfig = "mixerConfig", webPortal, cameraMic, float, capturePlus, cloudMount, flash, downloader, measure, folderRules, writer, player, clipboardOrganizer, processes, dictation, jiggler  // LUSKO: WP-F, WP-G, WP-H, WP-I, WP-J, WP-M, WP-W, WP-P, WP-Q, processes, dictation, jiggler
+    case luskoConfig = "mixerConfig", webPortal, cameraMic, float, capturePlus, cloudMount, flash, downloader, measure, folderRules, writer, player, clipboardOrganizer, processes, dictation, jiggler, deskSetups  // LUSKO: WP-F, WP-G, WP-H, WP-I, WP-J, WP-M, WP-W, WP-P, WP-Q, processes, dictation, jiggler, deskSetups
     case renamer  // LUSKO: Renamer (its own line, so a parallel feature does not collide with the one above)
     case diskUsage  // LUSKO: Disk Usage (its own line, for the same reason)
     case otp  // LUSKO: One-time codes (its own line, for the same reason)
+    case askAI  // LUSKO: Ask AI about selected text (its own line, for the same reason)
 }
 
 /// Hub sections, in display order.

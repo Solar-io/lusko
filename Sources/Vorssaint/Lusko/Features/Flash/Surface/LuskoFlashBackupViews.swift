@@ -71,15 +71,15 @@ struct LuskoFlashBackupSections: View {
     private var driveCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Choose the drive to back up").font(.system(size: 13, weight: .semibold))
+                Text(LuskoToolWords.text("Choose the drive to back up")).font(.system(size: 13, weight: .semibold))
                 Spacer()
                 if state.scanning { ProgressView().controlSize(.mini) }
                 Button(LuskoFlashStrings.refresh, action: actions.refresh).controlSize(.small)
             }
-            Text("Every byte of the drive is read into an image file on this Mac. The drive itself is never changed, so a locked SD card works too.")
+            Text(LuskoToolWords.text("Every byte of the drive is read into an image file on this Mac. The drive itself is never changed, so a locked SD card works too."))
                 .font(.system(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let message = state.rowsMessage {
-                FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "No drives offered", detail: message))
+                FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("No drives offered"), detail: message))
             } else if state.rows.isEmpty {
                 Text(LuskoFlashStrings.noDrives).font(.system(size: 12)).foregroundStyle(.secondary).padding(.vertical, 8)
             } else {
@@ -93,7 +93,7 @@ struct LuskoFlashBackupSections: View {
             Divider()
             HStack {
                 Spacer()
-                Button("Continue", action: actions.next)
+                Button(LuskoToolWords.text("Continue"), action: actions.next)
                     .buttonStyle(.luskoProminent).controlSize(.large)
                     .disabled(!state.canContinueFromDrive)
             }
@@ -114,24 +114,24 @@ struct LuskoFlashBackupSections: View {
                         Text("\(source.sizeText) · \(source.facts.bsdName)").font(.system(size: 11.5)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Change drive", action: actions.backToDrive).controlSize(.small)
+                    Button(LuskoToolWords.text("Change drive"), action: actions.backToDrive).controlSize(.small)
                 }
             }
             Divider()
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow(alignment: .firstTextBaseline) {
-                    label("Save in")
+                    label(LuskoToolWords.text("Save in"))
                     HStack(spacing: 8) {
                         Image(systemName: "folder").foregroundStyle(.secondary)
                         Text(folderText).font(.system(size: 12.5)).lineLimit(1).truncationMode(.head)
                         Spacer(minLength: 6)
-                        Button("Choose…", action: actions.chooseFolder).controlSize(.small)
+                        Button(LuskoToolWords.text("Choose…"), action: actions.chooseFolder).controlSize(.small)
                     }
                 }
                 GridRow(alignment: .firstTextBaseline) {
-                    label("Name")
+                    label(LuskoToolWords.text("Name"))
                     VStack(alignment: .leading, spacing: 3) {
-                        TextField("Name", text: Binding(get: { state.name }, set: actions.setName), prompt: Text("Name of the backup"))
+                        TextField(LuskoToolWords.text("Name"), text: Binding(get: { state.name }, set: actions.setName), prompt: Text(LuskoToolWords.text("Name of the backup")))
                             .labelsHidden().textFieldStyle(.roundedBorder).autocorrectionDisabled().multilineTextAlignment(.leading)
                         if let problem = state.nameProblem {
                             Text(problem).font(.system(size: 11)).foregroundStyle(LuskoFlashPalette.critical)
@@ -139,8 +139,8 @@ struct LuskoFlashBackupSections: View {
                     }
                 }
                 GridRow(alignment: .firstTextBaseline) {
-                    label("Format")
-                    Picker("Format", selection: Binding(get: { state.format }, set: actions.setFormat)) {
+                    label(LuskoToolWords.text("Format"))
+                    Picker(LuskoToolWords.text("Format"), selection: Binding(get: { state.format }, set: actions.setFormat)) {
                         ForEach(Array(BackupFormatMenu.groups.enumerated()), id: \.offset) { index, group in
                             if index > 0 { Divider() }
                             ForEach(group, id: \.self) { Text(BackupFormatMenu.title($0)).tag($0) }
@@ -149,38 +149,38 @@ struct LuskoFlashBackupSections: View {
                     .labelsHidden().pickerStyle(.menu).fixedSize()
                 }
                 GridRow(alignment: .firstTextBaseline) {
-                    label("Saved as")
+                    label(LuskoToolWords.text("Saved as"))
                     Text(state.nameProblem == nil ? state.fileName : "–").font(.system(size: 12.5)).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle)
                 }
             }
             Divider()
             VStack(alignment: .leading, spacing: 3) {
-                Toggle("Shrink Linux partitions", isOn: Binding(get: { state.shrinkEffective }, set: actions.setShrink))
+                Toggle(LuskoToolWords.text("Shrink Linux partitions"), isOn: Binding(get: { state.shrinkEffective }, set: actions.setShrink))
                     .toggleStyle(.switch).disabled(!state.shrinkAvailable)
                 Text(state.shrinkAvailable
-                     ? "Leaves out the free space inside the last ext2, ext3 or ext4 partition, so a 64 GB card with 6 GB used gives an image of about 6 GB. Any other layout (btrfs, NOOBS, encrypted) is saved whole, and the result says why."
+                     ? LuskoToolWords.text("Leaves out the free space inside the last ext2, ext3 or ext4 partition, so a 64 GB card with 6 GB used gives an image of about 6 GB. Any other layout (btrfs, NOOBS, encrypted) is saved whole, and the result says why.")
                      : FlashImageToolMath.unavailable)
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text("Afterwards").font(.system(size: 13))
+                Text(LuskoToolWords.text("Afterwards")).font(.system(size: 13))
                 Spacer()
-                Picker("Afterwards", selection: Binding(get: { state.afterwards }, set: actions.setAfterwards)) {
-                    Text("Mount the drive again").tag(BackupAfterwards.mount)
-                    Text("Eject the drive").tag(BackupAfterwards.eject)
-                    Text("Leave it unmounted").tag(BackupAfterwards.nothing)
+                Picker(LuskoToolWords.text("Afterwards"), selection: Binding(get: { state.afterwards }, set: actions.setAfterwards)) {
+                    Text(LuskoToolWords.text("Mount the drive again")).tag(BackupAfterwards.mount)
+                    Text(LuskoToolWords.text("Eject the drive")).tag(BackupAfterwards.eject)
+                    Text(LuskoToolWords.text("Leave it unmounted")).tag(BackupAfterwards.nothing)
                 }
                 .labelsHidden().pickerStyle(.menu).fixedSize()
             }
             if state.checkingPreflight && state.preflight == nil {
-                HStack(spacing: 8) { ProgressView().controlSize(.mini); Text("Checking the space…").font(.system(size: 11.5)).foregroundStyle(.secondary) }
+                HStack(spacing: 8) { ProgressView().controlSize(.mini); Text(LuskoToolWords.text("Checking the space…")).font(.system(size: 11.5)).foregroundStyle(.secondary) }
             } else if let line {
                 FlashStatusLine(tone: line.tone == .ok ? .ok : (line.tone == .caution ? .caution : .blocking), text: line.text)
             }
             HStack {
                 Spacer()
-                Button("Back Up…", action: actions.confirm)
+                Button(LuskoToolWords.text("Back Up…"), action: actions.confirm)
                     .buttonStyle(.luskoProminent).controlSize(.large)
                     .disabled(!state.canStart)
             }
@@ -189,7 +189,7 @@ struct LuskoFlashBackupSections: View {
     }
 
     private var folderText: String {
-        guard let folder = state.folder else { return "No folder chosen" }
+        guard let folder = state.folder else { return LuskoToolWords.text("No folder chosen") }
         let home = NSHomeDirectory()
         return folder.hasPrefix(home) ? "~" + folder.dropFirst(home.count) : folder
     }
@@ -209,7 +209,7 @@ struct LuskoFlashBackupSections: View {
                 FlashTile(symbol: "square.and.arrow.down.on.square")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(BackupStageRows.status(progress, cancelling: state.cancelling)).font(.system(size: 14, weight: .semibold))
-                    Text("\(state.source?.label ?? "The drive") → \(state.fileName)").font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    Text("\(state.source?.label ?? LuskoToolWords.text("The drive")) → \(state.fileName)").font(.system(size: 11.5)).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle)
                 }
                 Spacer()
@@ -273,11 +273,11 @@ struct LuskoFlashBackupSections: View {
     @ViewBuilder private func button(_ action: BackupResultAction, primary: Bool) -> some View {
         let title: String = {
             switch action {
-            case .showInFinder: return "Show in Finder"
-            case .restoreThis: return "Restore this backup…"
-            case .forceUnmountRetry: return "Force unmount and retry"
-            case .withoutShrinkRetry: return "Back up without shrinking"
-            case .backUpAnother: return "Back up another"
+            case .showInFinder: return LuskoToolWords.text("Show in Finder")
+            case .restoreThis: return LuskoToolWords.text("Restore this backup…")
+            case .forceUnmountRetry: return LuskoToolWords.text("Force unmount and retry")
+            case .withoutShrinkRetry: return LuskoToolWords.text("Back up without shrinking")
+            case .backUpAnother: return LuskoToolWords.text("Back up another")
             case .startOver: return LuskoFlashStrings.startOver
             }
         }()
@@ -300,8 +300,8 @@ struct LuskoFlashBackupConfirmSheet: View {
             HStack(spacing: 12) {
                 FlashTile(symbol: "square.and.arrow.down.on.square", size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Back up \(state.source?.name ?? "this drive")?").font(.system(size: 16, weight: .semibold))
-                    Text("Lusko reads the whole drive into \(state.fileName). Nothing on the drive is changed.")
+                    Text(String(format: LuskoToolWords.text("Back up %@?"), state.source?.name ?? LuskoToolWords.text("this drive"))).font(.system(size: 16, weight: .semibold))
+                    Text(String(format: LuskoToolWords.text("Lusko reads the whole drive into %@. Nothing on the drive is changed."), state.fileName))
                         .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -316,7 +316,7 @@ struct LuskoFlashBackupConfirmSheet: View {
                             }
                         }
                         if !row.volumes.isEmpty {
-                            Text("Unmounted while it is read").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                            Text(LuskoToolWords.text("Unmounted while it is read")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                             ForEach(Array(row.volumes.enumerated()), id: \.offset) { _, volume in
                                 HStack(spacing: 6) {
                                     Image(systemName: "internaldrive").font(.system(size: 11)).foregroundStyle(.secondary)
@@ -329,15 +329,15 @@ struct LuskoFlashBackupConfirmSheet: View {
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
-                fact("Format", BackupFormatMenu.title(state.format))
-                fact("Shrink", state.shrinkEffective ? "On" : "Off")
-                fact("Afterwards", state.afterwards == .mount ? "Mount the drive again" : (state.afterwards == .eject ? "Eject the drive" : "Leave it unmounted"))
+                fact(LuskoToolWords.text("Format"), BackupFormatMenu.title(state.format))
+                fact(LuskoToolWords.text("Shrink"), state.shrinkEffective ? LuskoToolWords.text("On") : LuskoToolWords.text("Off"))
+                fact(LuskoToolWords.text("Afterwards"), state.afterwards == .mount ? LuskoToolWords.text("Mount the drive again") : (state.afterwards == .eject ? LuskoToolWords.text("Eject the drive") : LuskoToolWords.text("Leave it unmounted")))
             }
             Text(LuskoFlashStrings.adminNote).font(.system(size: 11)).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button(LuskoFlashStrings.back, action: actions.backFromConfirm).keyboardShortcut(.cancelAction)
-                Button("Back Up", action: actions.start).buttonStyle(.luskoProminent).keyboardShortcut(.defaultAction)
+                Button(LuskoToolWords.text("Back Up"), action: actions.start).buttonStyle(.luskoProminent).keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)

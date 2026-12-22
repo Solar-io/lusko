@@ -9,7 +9,7 @@
 import Foundation
 
 enum FilerAutoPass {
-    static let trashWaits = "Trash always waits for you, in an automatic folder too."
+    static var trashWaits: String { LuskoToolWords.text("Trash always waits for you, in an automatic folder too.") }
 
     struct Plan {
         /// The files the gate let through, each with the grant that lets the mover act on it.

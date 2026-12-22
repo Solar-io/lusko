@@ -28,10 +28,10 @@ struct FilerRecheckReport: Equatable, Sendable {
     var stopped: String?
 
     var words: String {
-        if let stopped { return "Re-check stopped: \(stopped). Nothing was changed by the part that did not finish. Press Re-check to try again." }
-        if asked == 0 && left == 0 { return "Nothing needed a re-check." }
-        var parts = ["Re-checked \(asked.formatted()) \(asked == 1 ? "file" : "files"): \(changed.formatted()) changed, \(same.formatted()) the same."]
-        if left > 0 { parts.append("\(left.formatted()) left as they were.") }
+        if let stopped { return String(format: LuskoToolWords.text("Re-check stopped: %@. Nothing was changed by the part that did not finish. Press Re-check to try again."), "\(stopped)") }
+        if asked == 0 && left == 0 { return LuskoToolWords.text("Nothing needed a re-check.") }
+        var parts = [String(format: LuskoToolWords.text("Re-checked %@: %@ changed, %@ the same."), "\(FilerBenchLook.plural(asked, "file"))", "\(changed.formatted())", "\(same.formatted())")]
+        if left > 0 { parts.append(String(format: LuskoToolWords.text("%@ left as they were."), "\(left.formatted())")) }
         return parts.joined(separator: " ")
     }
 }
@@ -142,7 +142,7 @@ final class FilerRechecker: @unchecked Sendable {
         do {
             runID = try store.createPlanRun(purpose: Self.purpose, templateID: setup.templateID, promptID: setup.promptID, promptN: setup.promptVersion, planHash: hash, snapshot: setup.snapshot,
                                             fileCount: rows.count, provider: setup.providerID, model: setup.organizeModel, now: now().timeIntervalSince1970)
-        } catch { report.left += members.count; report.stopped = "the re-check could not be stored"; return false }
+        } catch { report.left += members.count; report.stopped = LuskoToolWords.text("the re-check could not be stored"); return false }
         let folders = folderPaths()
         let sourceName = folderRoot.map { FilerFolderPolicy.displayName(for: $0) } ?? FilerWorkbenchCopy.droppedOnFiler
         let label: @Sendable (FilerFileRow) -> String = { row in
@@ -181,7 +181,7 @@ final class FilerRechecker: @unchecked Sendable {
         case .tooLarge(let estimate, let limit):
             store.finishPlanRun(id: runID, state: "failed", notes: FilerPlanNotes(), tree: [], tokensIn: 0, tokensOut: 0, tokensCached: 0, elapsed: Date().timeIntervalSince(started), now: now().timeIntervalSince1970)
             report.left += members.count
-            report.stopped = "the prompt alone is about \(estimate) tokens and the input setting is \(limit)"
+            report.stopped = String(format: LuskoToolWords.text("the prompt alone is about %@ tokens and the input setting is %@"), "\(estimate)", "\(limit)")
             return false
         case .failed(let why):
             store.finishPlanRun(id: runID, state: isCancelled() ? "stopped" : "failed", notes: FilerPlanNotes(), tree: [], tokensIn: 0, tokensOut: 0, tokensCached: 0, elapsed: Date().timeIntervalSince(started), now: now().timeIntervalSince1970)

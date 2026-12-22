@@ -10,7 +10,6 @@ import Foundation
 enum LuskoWebFrameTests {
     static func run(_ suite: TestSuite) {
         unread(suite)
-        windowSwitch(suite)
         letters(suite)
         address(suite)
     }
@@ -39,18 +38,6 @@ enum LuskoWebFrameTests {
         suite.expect(LuskoWebUnread.badge(100) == "99+", "anything over 99 shows as 99+")
         suite.expect(LuskoWebStrings.frameTile("thunk", unread: 3) == "thunk, 3 unread", "a tile with unread says so")
         suite.expect(LuskoWebStrings.frameTile("Solve", unread: nil) == "Solve", "a tile without is just the name")
-    }
-
-    private static func windowSwitch(_ suite: TestSuite) {
-        let open: Set<String> = ["web.thunk", "web.solve"]
-        suite.expect(LuskoWebWindowSwitch.plan(showing: "web.thunk", target: "web.thunk", openRecordIDs: open) == .stay,
-                     "the tile of the app showing does nothing")
-        suite.expect(LuskoWebWindowSwitch.plan(showing: "web.thunk", target: "web.solve", openRecordIDs: open) == .focusItsWindow,
-                     "an app with its own window is brought forward there, not shown twice")
-        suite.expect(LuskoWebWindowSwitch.plan(showing: "web.thunk", target: "web.tallyx", openRecordIDs: open) == .showHere,
-                     "an app with no window is shown in this one")
-        suite.expect(LuskoWebWindowSwitch.plan(showing: "web.thunk", target: "web.tallyx", openRecordIDs: []) == .showHere,
-                     "the plan does not need this window in the table to show another app here")
     }
 
     private static func letters(_ suite: TestSuite) {

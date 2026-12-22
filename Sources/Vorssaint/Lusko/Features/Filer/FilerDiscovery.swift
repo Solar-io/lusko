@@ -116,7 +116,7 @@ enum FilerDiscovery {
 
     /// What a person reads when a folder stopped answering. It names the folder and says where the likely cause is.
     static func stallWords(path: String, seconds: TimeInterval) -> String {
-        "Filer waited \(Int(seconds.rounded())) seconds for \(FilerFolderPolicy.displayName(for: path)) and macOS did not answer. It may be waiting for permission to read this folder: check Files and Folders in System Settings."
+        String(format: LuskoToolWords.text("Filer waited %@ seconds for %@ and macOS did not answer. It may be waiting for permission to read this folder: check Files and Folders in System Settings."), "\(Int(seconds.rounded()))", "\(FilerFolderPolicy.displayName(for: path))")
     }
 
     private final class Batches: @unchecked Sendable {
@@ -148,22 +148,22 @@ enum FilerDiscovery {
             return walk(root: root, cap: cap, cancelled: { sign.beat(); return sign.abandoned }, sink: { batches.add($0) })
         }
         if let failure { return FilerScanResult(files: handed, complete: false, reason: "\(failure)") }
-        if stopped { return FilerScanResult(files: handed, complete: false, reason: "stopped before it finished") }
+        if stopped { return FilerScanResult(files: handed, complete: false, reason: LuskoToolWords.text("stopped before it finished")) }
         if outcome.stalled { return FilerScanResult(files: handed, complete: false, reason: stallWords(path: root, seconds: stallAfter), stalled: true) }
-        return outcome.value ?? FilerScanResult(files: handed, complete: false, reason: "stopped before it finished")
+        return outcome.value ?? FilerScanResult(files: handed, complete: false, reason: LuskoToolWords.text("stopped before it finished"))
     }
 
     private static func walk(root: String, cap: Int, cancelled: () -> Bool, sink: ([FilerFileFacts]) throws -> Void) -> FilerScanResult {
         var result = FilerScanResult()
         guard isDirectory(root) else {
             result.complete = false
-            result.reason = exists(root) ? "this is not a folder" : "the folder is not there (is its disk connected?)"
+            result.reason = exists(root) ? LuskoToolWords.text("this is not a folder") : LuskoToolWords.text("the folder is not there (is its disk connected?)")
             return result
         }
         // A folder that cannot be read lists nothing and says so: the scan is then incomplete, so nothing is forgotten.
         guard FileManager.default.isReadableFile(atPath: root) else {
             result.complete = false
-            result.reason = "Lusko cannot read this folder (check Files and Folders in System Settings)"
+            result.reason = LuskoToolWords.text("Lusko cannot read this folder (check Files and Folders in System Settings)")
             return result
         }
         var unreadable = false
@@ -172,7 +172,7 @@ enum FilerDiscovery {
             options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { _, _ in unreadable = true; return true })
         else {
             result.complete = false
-            result.reason = "the folder could not be listed"
+            result.reason = LuskoToolWords.text("the folder could not be listed")
             return result
         }
         // The walker spells `/private/tmp/x` as `/tmp/x`. Rows must be spelled as `root` is (and as FSEvents spells it), or the same file
@@ -185,9 +185,9 @@ enum FilerDiscovery {
         batch.reserveCapacity(batchSize)
         do {
             for case let url as URL in walker {
-                if cancelled() { result.complete = false; result.reason = "stopped before it finished"; break }
+                if cancelled() { result.complete = false; result.reason = LuskoToolWords.text("stopped before it finished"); break }
                 guard let facts = facts(forPath: spelled(url.path)) else { continue }
-                if result.files >= cap { result.complete = false; result.reason = "Library is full (\(cap) files)"; break }
+                if result.files >= cap { result.complete = false; result.reason = String(format: LuskoToolWords.text("Library is full (%@ files)"), "\(cap)"); break }
                 batch.append(facts)
                 result.files += 1
                 if batch.count >= batchSize { try sink(batch); batch.removeAll(keepingCapacity: true) }
@@ -199,7 +199,7 @@ enum FilerDiscovery {
         }
         if unreadable && result.complete {
             result.complete = false
-            result.reason = "some folders inside could not be read"
+            result.reason = LuskoToolWords.text("some folders inside could not be read")
         }
         return result
     }
@@ -209,7 +209,7 @@ enum FilerDiscovery {
         var total = 0
         var capped = false
         let result = scan(root: root, cap: limit, stallAfter: stallAfter, cancelled: cancelled) { total += $0.count }
-        if !result.complete, result.reason?.hasPrefix("Library is full") == true { capped = true }
+        if !result.complete, result.reason?.hasPrefix(LuskoToolWords.text("Library is full")) == true { capped = true }
         return (total, capped, result.complete, result.stalled ? result.reason : nil)
     }
 }

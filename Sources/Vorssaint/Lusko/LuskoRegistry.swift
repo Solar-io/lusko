@@ -50,6 +50,8 @@ enum LuskoRegistry {
         LuskoDictationFeature.self,
         LuskoJigglerFeature.self,
         LuskoOTPFeature.self,
+        LuskoDeskSetupsFeature.self,
+        LuskoAskAIFeature.self,
     ]
 
     /// The raw values this table claims. Anything else that reaches our
@@ -179,7 +181,9 @@ enum LuskoRegistry {
             .merging(LuskoProcessesDefaults.registered) { _, processes in processes }
             .merging(LuskoDictationDefaults.registered) { _, dictation in dictation }
             .merging(LuskoJigglerDefaults.registered) { _, jiggler in jiggler }
+            .merging(LuskoDeskSetupsDefaults.registered) { _, desk in desk }
             .merging(LuskoOTPDefaults.registered) { _, otp in otp }
+            .merging(LuskoAskAIDefaults.registered) { _, askAI in askAI }  // LUSKO: Ask AI shortcut and translate language
             .merging(LuskoNavDefaults.registered) { _, nav in nav }  // LUSKO: IA restructure (favorites, monitor tabs)
             .merging(LuskoNightlyBackupDefaults.registered) { _, backup in backup }  // LUSKO: nightly local backup switch and retention
             .merging(LuskoThemeSelection.registered) { _, theme in theme }  // LUSKO: light and dark themes, command bar appearance

@@ -29,7 +29,7 @@ struct FilerInspector: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Selected file")
+        .accessibilityLabel(LuskoToolWords.text("Selected file"))
         .accessibilityIdentifier(FilerIdentifiers.inspector)
     }
 }
@@ -110,7 +110,7 @@ private struct FilerInspectorContent: View {
                 .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
                 .onChange(of: FilerInboxLook.shownName(row)) { _, shown in if !nameFocused { draft = shown } }
                 .onExitCommand { draft = FilerInboxLook.shownName(row); nameFocused = false; model.clearNotice() }
-                .accessibilityLabel("New name")
+                .accessibilityLabel(LuskoToolWords.text("New name"))
                 .accessibilityIdentifier(FilerIdentifiers.inspectorName)
             VStack(alignment: .leading, spacing: 0) {
                 Text(FilerInboxLook.wasLine(row))
@@ -154,12 +154,12 @@ private struct FilerInspectorContent: View {
     private var descriptionBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                FilerInspectorLabel("What’s in it")
+                FilerInspectorLabel(LuskoToolWords.text("What’s in it"))
                 Spacer(minLength: 0)
                 if !correcting, !row.onlyName || !row.description.isEmpty {
-                    Button("Correct") { correction = row.description; noticeField = .description; model.clearNotice(); correcting = true }
+                    Button(LuskoToolWords.text("Correct")) { correction = row.description; noticeField = .description; model.clearNotice(); correcting = true }
                         .buttonStyle(FilerLinkButtonStyle())
-                        .help("Say what this file is in your own words. Filer decides this file again from them.")
+                        .help(LuskoToolWords.text("Say what this file is in your own words. Filer decides this file again from them."))
                         .accessibilityIdentifier(FilerIdentifiers.inspectorCorrect)
                 }
             }
@@ -180,15 +180,15 @@ private struct FilerInspectorContent: View {
                 .frame(minHeight: 96)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(FilerTheme.card))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(FilerTheme.acc, lineWidth: 1))
-                .accessibilityLabel("What this file is")
+                .accessibilityLabel(LuskoToolWords.text("What this file is"))
                 .accessibilityIdentifier(FilerIdentifiers.inspectorCorrectText)
             HStack(spacing: 8) {
-                Text("Decides this file again. Nothing moves.").font(.system(size: 11)).foregroundStyle(FilerTheme.t3)
+                Text(LuskoToolWords.text("Decides this file again. Nothing moves.")).font(.system(size: 11)).foregroundStyle(FilerTheme.t3)
                 Spacer(minLength: 0)
-                Button("Cancel") { correcting = false; model.clearNotice() }
+                Button(LuskoToolWords.text("Cancel")) { correcting = false; model.clearNotice() }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .accessibilityIdentifier(FilerIdentifiers.inspectorCorrectCancel)
-                Button("Save") { if model.correctDescription(row.id, to: correction) { correcting = false } }
+                Button(LuskoToolWords.text("Save")) { if model.correctDescription(row.id, to: correction) { correcting = false } }
                     .buttonStyle(FilerPillButtonStyle(prominent: true, small: true))
                     .disabled(correction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier(FilerIdentifiers.inspectorCorrectSave)
@@ -209,7 +209,7 @@ private struct FilerInspectorContent: View {
             if row.descriptionIsCorrected {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: "pencil").font(.system(size: 9, weight: .semibold)).foregroundStyle(FilerTheme.acct)
-                    Text("Your words").font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
+                    Text(LuskoToolWords.text("Your words")).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -220,7 +220,7 @@ private struct FilerInspectorContent: View {
 
     private var destinationBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
-            FilerInspectorLabel("Move to")
+            FilerInspectorLabel(LuskoToolWords.text("Move to"))
             HStack(spacing: 6) {
                 HStack(spacing: 5) {
                     Image(systemName: row.bucket == .trash ? "trash" : "folder").font(.system(size: 11)).frame(width: 13)
@@ -230,7 +230,7 @@ private struct FilerInspectorContent: View {
                         .lineLimit(1)
                         .truncationMode(.head)
                     Spacer(minLength: 0)
-                    if row.destinationIsNew { FilerTag(text: "New folder") }
+                    if row.destinationIsNew { FilerTag(text: LuskoToolWords.text("New folder")) }
                     if row.destEdited {
                         Image(systemName: "pencil").font(.system(size: 9, weight: .semibold)).foregroundStyle(FilerTheme.acct).accessibilityHidden(true)
                     }
@@ -240,9 +240,9 @@ private struct FilerInspectorContent: View {
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(FilerTheme.ctl))
                 .help(row.destination)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Move to \(row.destination.isEmpty ? FilerStrings.nothingProposed : row.destination)\(row.destinationIsNew ? ", New folder" : "")")
+                .accessibilityLabel(String(format: LuskoToolWords.text("Move to %@%@"), "\(row.destination.isEmpty ? FilerStrings.nothingProposed : row.destination)", row.destinationIsNew ? LuskoToolWords.text(", New folder") : ""))
                 .accessibilityIdentifier(FilerIdentifiers.inspectorDestination)
-                Button("Change") { choosing = true }
+                Button(LuskoToolWords.text("Change")) { choosing = true }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .disabled(row.bucket == .trash)
                     .accessibilityIdentifier(FilerIdentifiers.inspectorChange)
@@ -265,7 +265,7 @@ private struct FilerInspectorContent: View {
     private var whyBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                FilerInspectorLabel("Why here")
+                FilerInspectorLabel(LuskoToolWords.text("Why here"))
                 Spacer(minLength: 0)
                 if row.certainty != .none { FilerOutlineTag(text: row.word, color: row.certainty.tagColor) }
             }
@@ -289,10 +289,10 @@ private struct FilerInspectorContent: View {
                 .padding(.top, 2)
             }
             let draft = model.ruleDraft(for: row.id)
-            Button("Make this a rule\u{2026}") { if let draft { ruleTarget = .draft(draft) } }
+            Button(LuskoToolWords.text("Make this a rule\u{2026}")) { if let draft { ruleTarget = .draft(draft) } }
                 .buttonStyle(FilerLinkButtonStyle())
                 .disabled(draft == nil || service.rules == nil)
-                .help(draft == nil ? FilerRuleDraft.noFolderWords : "Opens a new rule about files like this one, filed here. Nothing is saved until you add it.")
+                .help(draft == nil ? FilerRuleDraft.noFolderWords : LuskoToolWords.text("Opens a new rule about files like this one, filed here. Nothing is saved until you add it."))
                 .padding(.top, 2)
                 .accessibilityIdentifier(FilerIdentifiers.inspectorMakeRule)
         }
@@ -304,7 +304,7 @@ private struct FilerInspectorContent: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 if row.bucket == .trash {
-                    Button("Move to Trash") { model.trash([row.id]) }
+                    Button(LuskoToolWords.text("Move to Trash")) { model.trash([row.id]) }
                         .buttonStyle(FilerPillButtonStyle(prominent: true))
                         .disabled(!model.canTrash(row))
                         .accessibilityIdentifier(FilerIdentifiers.inspectorTrash)
@@ -315,7 +315,7 @@ private struct FilerInspectorContent: View {
                         .keyboardShortcut(.return, modifiers: .command)
                         .accessibilityIdentifier(FilerIdentifiers.inspectorApprove)
                 }
-                Button("Skip") { model.skip([row.id]) }
+                Button(LuskoToolWords.text("Skip")) { model.skip([row.id]) }
                     .buttonStyle(FilerPillButtonStyle())
                     .disabled(!model.skipEnabled)
                     .keyboardShortcut(.delete, modifiers: .command)
@@ -419,7 +419,7 @@ private struct FilerDestinationPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Move to")
+            Text(LuskoToolWords.text("Move to"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(FilerTheme.t3)
                 .padding(.horizontal, 12)
@@ -461,7 +461,7 @@ private struct FilerDestinationChoice: View {
                 Image(systemName: "folder").font(.system(size: 11)).foregroundStyle(FilerTheme.t2).frame(width: 13)
                 Text(choice.label).font(.system(size: 12.5)).foregroundStyle(FilerTheme.t1).lineLimit(1).truncationMode(.head)
                 Spacer(minLength: 0)
-                if !choice.exists { FilerTag(text: "New folder") }
+                if !choice.exists { FilerTag(text: LuskoToolWords.text("New folder")) }
             }
             .padding(.leading, 8 + CGFloat(choice.depth) * 12)
             .padding(.trailing, 8)

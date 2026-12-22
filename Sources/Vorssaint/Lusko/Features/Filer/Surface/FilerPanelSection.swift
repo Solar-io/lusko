@@ -24,13 +24,13 @@ struct FilerPanelSection: View {
             FilerPanelDrop(service: service)
             if let inbox = service.inbox { FilerPanelReview(inbox: inbox) }
             ForEach(service.autoStoppedFolders) { folder in
-                FilerPanelAttention(words: FilerPanelLook.stopped(FilerFolderPolicy.displayName(for: folder.path)), warns: true, button: "Resume", identifier: "filer.panel.resume.\(folder.id)") {
+                FilerPanelAttention(words: FilerPanelLook.stopped(FilerFolderPolicy.displayName(for: folder.path)), warns: true, button: LuskoToolWords.text("Resume"), identifier: "filer.panel.resume.\(folder.id)") {
                     service.resumeAuto(folderID: folder.id)
                 }
             }
             ForEach(service.stoppedRuns.keys.sorted(), id: \.self) { id in
                 if let stopped = service.stoppedRuns[id] {
-                    FilerPanelAttention(words: stopped.headline, warns: stopped.state != "stopped", button: "Continue", identifier: "filer.panel.continue.\(id)") {
+                    FilerPanelAttention(words: stopped.headline, warns: stopped.state != "stopped", button: LuskoToolWords.text("Continue"), identifier: "filer.panel.continue.\(id)") {
                         service.openStoppedRun(folderID: id)
                         FilerFeature.openWindow()
                     }
@@ -38,7 +38,7 @@ struct FilerPanelSection: View {
             }
             if let history = service.history { FilerPanelLastRun(history: history, service: service) }
             VStack(spacing: 2) {
-                FilerPanelLink(symbol: "magnifyingglass", words: "Search Files", identifier: "filer.panel.search") { FilerPanelLink.openSearch() }
+                FilerPanelLink(symbol: "magnifyingglass", words: LuskoToolWords.text("Search Files"), identifier: "filer.panel.search") { FilerPanelLink.openSearch() }
                 ForEach(service.pinnedSmartFolders) { folder in
                     FilerPanelLink(symbol: "pin", words: folder.title, identifier: "filer.panel.smartFolder.\(folder.id)") { FilerPanelLink.open(smartFolder: folder.id, service: service) }
                 }
@@ -65,13 +65,13 @@ struct FilerPanelSection: View {
                 Button { service.setAllPaused(!service.snapshot.paused) } label: {
                     HStack(spacing: 5) {
                         Image(systemName: service.snapshot.paused ? "play.fill" : "pause.fill").font(.system(size: 9)).accessibilityHidden(true)
-                        Text(service.snapshot.paused ? "Resume" : "Pause")
+                        Text(service.snapshot.paused ? LuskoToolWords.text("Resume") : LuskoToolWords.text("Pause"))
                     }
                 }
                 .buttonStyle(FilerPillButtonStyle(small: true))
                 .accessibilityIdentifier("filer.panel.pause")
             } else {
-                Button("Add Folder") { FilerFeature.openWindow(page: .watched) }
+                Button(LuskoToolWords.text("Add Folder")) { FilerFeature.openWindow(page: .watched) }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .accessibilityIdentifier("filer.panel.addFolder")
             }
@@ -93,8 +93,8 @@ private struct FilerPanelDrop: View {
                     Capsule().fill(FilerTheme.acc.opacity(0.45)).frame(width: 120, height: 3).padding(.top, 4).accessibilityHidden(true)
                 } else {
                     Image(systemName: "square.and.arrow.down").font(.system(size: 16)).foregroundStyle(FilerTheme.t2).accessibilityHidden(true)
-                    Text("Drop files here").font(.system(size: 13, weight: .medium)).foregroundStyle(FilerTheme.t1)
-                    Text("Filer reads them, then they wait in Inbox.").font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
+                    Text(LuskoToolWords.text("Drop files here")).font(.system(size: 13, weight: .medium)).foregroundStyle(FilerTheme.t1)
+                    Text(LuskoToolWords.text("Filer reads them, then they wait in Inbox.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -113,7 +113,7 @@ private struct FilerPanelDrop: View {
             return true
         }
         .help(FilerStrings.dropWellHelp)
-        .accessibilityLabel("Drop files here")
+        .accessibilityLabel(LuskoToolWords.text("Drop files here"))
         .accessibilityHint(FilerStrings.dropWellHelp)
         .accessibilityIdentifier("filer.panel.drop")
     }
@@ -123,8 +123,8 @@ private struct FilerPanelDrop: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Read"
-        panel.message = "Choose files or a folder for Filer to read now."
+        panel.prompt = LuskoToolWords.text("Read")
+        panel.message = LuskoToolWords.text("Choose files or a folder for Filer to read now.")
         panel.begin { response in
             if response == .OK { let paths = panel.urls.map(\.path); Task { @MainActor in service.drop(paths: paths) } }
         }
@@ -241,16 +241,16 @@ private struct FilerPanelLastRun: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("filer.panel.lastRun")
                 if run.canUndo {
-                    Button("Undo") { history.undo(run.id) }
+                    Button(LuskoToolWords.text("Undo")) { history.undo(run.id) }
                         .buttonStyle(FilerPillButtonStyle(small: true))
                         .disabled(history.busy)
-                        .accessibilityLabel("Undo \(run.title)")
+                        .accessibilityLabel(String(format: LuskoToolWords.text("Undo %@"), "\(run.title)"))
                         .accessibilityIdentifier("filer.panel.undo")
                 } else if run.canRedo {
-                    Button("Redo") { history.redo(run.id) }
+                    Button(LuskoToolWords.text("Redo")) { history.redo(run.id) }
                         .buttonStyle(FilerPillButtonStyle(small: true))
                         .disabled(history.busy)
-                        .accessibilityLabel("Redo \(run.title)")
+                        .accessibilityLabel(String(format: LuskoToolWords.text("Redo %@"), "\(run.title)"))
                         .accessibilityIdentifier("filer.panel.redo")
                 }
             }

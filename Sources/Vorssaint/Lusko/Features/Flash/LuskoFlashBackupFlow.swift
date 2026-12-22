@@ -78,9 +78,9 @@ enum BackupNaming {
     /// Why a name cannot be used, or nil. The pipeline's own rule (`BackupArchive.validEntryName`) plus a leading
     /// dot (a hidden file nobody would find again).
     static func problem(_ name: String) -> String? {
-        if name.isEmpty { return "Enter a name for the backup." }
-        if name.hasPrefix(".") { return "The name cannot start with a dot." }
-        if !BackupArchive.validEntryName(name) { return "The name cannot contain a slash." }
+        if name.isEmpty { return LuskoToolWords.text("Enter a name for the backup.") }
+        if name.hasPrefix(".") { return LuskoToolWords.text("The name cannot start with a dot.") }
+        if !BackupArchive.validEntryName(name) { return LuskoToolWords.text("The name cannot contain a slash.") }
         return nil
     }
 }
@@ -93,17 +93,17 @@ enum BackupFormatMenu {
 
     static func title(_ format: BackupArchiveFormat) -> String {
         switch format {
-        case .img: return "Disk image, uncompressed (.img)"
-        case .imgXz: return "Compressed image, xz (.img.xz)"
-        case .imgGz: return "Compressed image, gzip (.img.gz)"
-        case .imgBz2: return "Compressed image, bzip2 (.img.bz2)"
-        case .imgLz: return "Compressed image, lzip (.img.lz)"
-        case .zip: return "Zip archive (.zip)"
-        case .sevenZ: return "7-Zip archive (.7z)"
-        case .tarXz: return "Tar archive, xz (.tar.xz)"
-        case .tarGz: return "Tar archive, gzip (.tar.gz)"
-        case .tarBz2: return "Tar archive, bzip2 (.tar.bz2)"
-        case .tarLz: return "Tar archive, lzip (.tar.lz)"
+        case .img: return LuskoToolWords.text("Disk image, uncompressed (.img)")
+        case .imgXz: return LuskoToolWords.text("Compressed image, xz (.img.xz)")
+        case .imgGz: return LuskoToolWords.text("Compressed image, gzip (.img.gz)")
+        case .imgBz2: return LuskoToolWords.text("Compressed image, bzip2 (.img.bz2)")
+        case .imgLz: return LuskoToolWords.text("Compressed image, lzip (.img.lz)")
+        case .zip: return LuskoToolWords.text("Zip archive (.zip)")
+        case .sevenZ: return LuskoToolWords.text("7-Zip archive (.7z)")
+        case .tarXz: return LuskoToolWords.text("Tar archive, xz (.tar.xz)")
+        case .tarGz: return LuskoToolWords.text("Tar archive, gzip (.tar.gz)")
+        case .tarBz2: return LuskoToolWords.text("Tar archive, bzip2 (.tar.bz2)")
+        case .tarLz: return LuskoToolWords.text("Tar archive, lzip (.tar.lz)")
         }
     }
 }
@@ -146,12 +146,12 @@ struct BackupStageRow: Equatable, Identifiable {
 enum BackupStageRows {
     static func title(_ stage: BackupStage) -> String {
         switch stage {
-        case .preflight: return "Checking the destination"
-        case .reading: return "Reading the drive"
-        case .shrinking: return "Shrinking the Linux partition"
-        case .compressing: return "Compressing"
-        case .verifying: return "Checking the backup"
-        case .finishing: return "Writing the checksum files"
+        case .preflight: return LuskoToolWords.text("Checking the destination")
+        case .reading: return LuskoToolWords.text("Reading the drive")
+        case .shrinking: return LuskoToolWords.text("Shrinking the Linux partition")
+        case .compressing: return LuskoToolWords.text("Compressing")
+        case .verifying: return LuskoToolWords.text("Checking the backup")
+        case .finishing: return LuskoToolWords.text("Writing the checksum files")
         }
     }
 
@@ -175,7 +175,7 @@ enum BackupStageRows {
 
     /// The line above the bar. Before the first byte arrives the root tool is waiting for the password.
     static func status(_ progress: BackupProgress?, cancelling: Bool) -> String {
-        if cancelling { return "Cancelling…" }
+        if cancelling { return LuskoToolWords.text("Cancelling…") }
         guard let progress else { return LuskoFlashStrings.authorising }
         if progress.stage == .preflight || (progress.stage == .reading && progress.bytesDone == 0) {
             return LuskoFlashStrings.authorising
@@ -189,9 +189,9 @@ enum BackupStageRows {
         if progress.stage == .shrinking { return progress.detail ?? "" }
         var parts: [String] = []
         if progress.bytesTotal > 0, movesBytes(progress.stage) {
-            parts.append("\(FlashFormat.bytes(progress.bytesDone)) of \(FlashFormat.bytes(progress.bytesTotal))")
+            parts.append(String(format: LuskoToolWords.text("%@ of %@"), FlashFormat.bytes(progress.bytesDone), FlashFormat.bytes(progress.bytesTotal)))
             if let speed = FlashFormat.speed(bytesPerSecond: rate.bytesPerSecond) { parts.append(speed) }
-            if let eta = FlashFormat.duration(seconds: rate.etaSeconds(progress)) { parts.append("\(eta) remaining") }
+            if let eta = FlashFormat.duration(seconds: rate.etaSeconds(progress)) { parts.append(String(format: LuskoToolWords.text("%@ remaining"), eta)) }
         }
         return parts.joined(separator: " · ")
     }
@@ -201,9 +201,9 @@ enum BackupStageRows {
     static func cancelNote(_ stage: BackupStage?) -> String {
         switch stage {
         case nil, .preflight?, .reading?:
-            return "Cancel stops the read and deletes the partial image. The drive is not changed."
+            return LuskoToolWords.text("Cancel stops the read and deletes the partial image. The drive is not changed.")
         case .shrinking?, .compressing?, .verifying?, .finishing?:
-            return "The full image is already saved. Cancel stops this step and keeps that image."
+            return LuskoToolWords.text("The full image is already saved. Cancel stops this step and keeps that image.")
         }
     }
 }
@@ -237,13 +237,17 @@ struct BackupResultSummary: Equatable {
     var facts: [BackupFact] = []
     var actions: [BackupResultAction] = []
 
-    static let repairedNotice = FlashNotice(
-        kind: .backupRepaired, severity: .warning, title: "The filesystem was repaired before shrinking",
-        detail: "e2fsck fixed problems in the copy of the Linux partition. Data that was already damaged may be gone. The drive itself was not changed.")
+    static var repairedNotice: FlashNotice {
+        FlashNotice(
+            kind: .backupRepaired, severity: .warning, title: LuskoToolWords.text("The filesystem was repaired before shrinking"),
+            detail: LuskoToolWords.text("e2fsck fixed problems in the copy of the Linux partition. Data that was already damaged may be gone. The drive itself was not changed."))
+    }
 
-    static let forceUnmountWarning = FlashNotice(
-        kind: .sourceUnmounted, severity: .warning, title: "Force unmounting is a last resort",
-        detail: "Apps that are using the drive can lose changes they have not saved. Close them first if you can.")
+    static var forceUnmountWarning: FlashNotice {
+        FlashNotice(
+            kind: .sourceUnmounted, severity: .warning, title: LuskoToolWords.text("Force unmounting is a last resort"),
+            detail: LuskoToolWords.text("Apps that are using the drive can lose changes they have not saved. Close them first if you can."))
+    }
 
     static func make(_ result: BackupResult) -> BackupResultSummary {
         switch result {
@@ -253,25 +257,27 @@ struct BackupResultSummary: Equatable {
             let detail: String
             if done.format == .img {
                 detail = done.shrunk
-                    ? "Saved as \(name) (\(size)), shrunk from the \(FlashFormat.bytes(done.sourceMediaBytes)) drive."
-                    : "Saved as \(name) (\(size)), a copy of the whole drive."
+                    ? String(format: LuskoToolWords.text("Saved as %@ (%@), shrunk from the %@ drive."), name, size, FlashFormat.bytes(done.sourceMediaBytes))
+                    : String(format: LuskoToolWords.text("Saved as %@ (%@), a copy of the whole drive."), name, size)
             } else {
                 detail = done.shrunk
-                    ? "Saved as \(name) (\(size)). The image inside is \(FlashFormat.bytes(done.imageBytes)), shrunk from the \(FlashFormat.bytes(done.sourceMediaBytes)) drive."
-                    : "Saved as \(name) (\(size)). The image inside is a copy of the whole \(FlashFormat.bytes(done.sourceMediaBytes)) drive."
+                    ? String(format: LuskoToolWords.text("Saved as %@ (%@). The image inside is %@, shrunk from the %@ drive."), name, size,
+                             FlashFormat.bytes(done.imageBytes), FlashFormat.bytes(done.sourceMediaBytes))
+                    : String(format: LuskoToolWords.text("Saved as %@ (%@). The image inside is a copy of the whole %@ drive."), name, size,
+                             FlashFormat.bytes(done.sourceMediaBytes))
             }
-            var summary = BackupResultSummary(tone: .success, title: "Backup complete", detail: detail)
+            var summary = BackupResultSummary(tone: .success, title: LuskoToolWords.text("Backup complete"), detail: detail)
             if done.repaired { summary.notices.append(repairedNotice) }
             if let note = done.shrinkNote, !done.shrunk {
-                summary.notices.append(FlashNotice(kind: .shrunkWithoutExpand, severity: .warning, title: "Not shrunk", detail: note))
+                summary.notices.append(FlashNotice(kind: .shrunkWithoutExpand, severity: .warning, title: LuskoToolWords.text("Not shrunk"), detail: note))
             }
             summary.facts = [
-                BackupFact(label: "Folder", value: (done.artifactPath as NSString).deletingLastPathComponent),
+                BackupFact(label: LuskoToolWords.text("Folder"), value: (done.artifactPath as NSString).deletingLastPathComponent),
                 BackupFact(label: "SHA-256", value: done.artifactSHA256, technical: true),
-                BackupFact(label: "Checksum files", value: ".sha256 and .lusko.json, beside the backup"),
+                BackupFact(label: LuskoToolWords.text("Checksum files"), value: LuskoToolWords.text(".sha256 and .lusko.json, beside the backup")),
             ]
             if !done.keptImages.isEmpty {
-                summary.facts.append(BackupFact(label: "Also kept", value: done.keptImages.map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")))
+                summary.facts.append(BackupFact(label: LuskoToolWords.text("Also kept"), value: done.keptImages.map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")))
             }
             summary.actions = [.showInFinder(done.artifactPath), .restoreThis(done.artifactPath), .backUpAnother]
             return summary
@@ -279,25 +285,25 @@ struct BackupResultSummary: Equatable {
         case .cancelled(let cancelled):
             let kept = cancelled.keptImages.map { ($0 as NSString).lastPathComponent }
             if kept.isEmpty {
-                return BackupResultSummary(tone: .caution, title: "Backup cancelled",
-                                           detail: "The partial image was deleted. The drive was not changed.",
+                return BackupResultSummary(tone: .caution, title: LuskoToolWords.text("Backup cancelled"),
+                                           detail: LuskoToolWords.text("The partial image was deleted. The drive was not changed."),
                                            actions: [.startOver])
             }
-            return BackupResultSummary(tone: .caution, title: "Backup cancelled",
-                                       detail: "The full image was kept: \(kept.joined(separator: ", ")). The drive was not changed.",
+            return BackupResultSummary(tone: .caution, title: LuskoToolWords.text("Backup cancelled"),
+                                       detail: String(format: LuskoToolWords.text("The full image was kept: %@. The drive was not changed."), kept.joined(separator: ", ")),
                                        actions: [.showInFinder(cancelled.keptImages[0]), .startOver])
 
         case .failed(let failure):
-            var summary = BackupResultSummary(tone: .failure, title: "Backup failed", detail: failure.message)
+            var summary = BackupResultSummary(tone: .failure, title: LuskoToolWords.text("Backup failed"), detail: failure.message)
             switch failure.reason {
             case .read(.tool(let code, _, _)) where code == "busy":
-                summary.title = "The drive is in use"
+                summary.title = LuskoToolWords.text("The drive is in use")
                 summary.tone = .caution
-                summary.detail = "It could not be unmounted, so nothing was read and nothing was changed. Close any app or Finder window that is using it, or force the unmount."
+                summary.detail = LuskoToolWords.text("It could not be unmounted, so nothing was read and nothing was changed. Close any app or Finder window that is using it, or force the unmount.")
                 summary.notices = [forceUnmountWarning]
                 summary.actions = [.forceUnmountRetry, .startOver]
             case .shrinkDoesNotFit:
-                summary.title = "Not enough room to shrink"
+                summary.title = LuskoToolWords.text("Not enough room to shrink")
                 summary.tone = .caution
                 summary.actions = [.withoutShrinkRetry, .startOver]
             case .read(.notAuthorised):
@@ -321,10 +327,10 @@ enum BackupPreflightCopy {
         guard let decision else { return nil }
         switch decision {
         case .proceed(let shrink):
-            let free = freeBytes.map { " The destination has \(FlashFormat.bytes($0)) free." } ?? ""
-            return (.ok, (shrink ? "There is room to back up and shrink." : "There is room for this backup.") + free)
+            let free = freeBytes.map { String(format: LuskoToolWords.text(" The destination has %@ free."), FlashFormat.bytes($0)) } ?? ""
+            return (.ok, LuskoToolWords.text(shrink ? "There is room to back up and shrink." : "There is room for this backup.") + free)
         case .withoutShrinkOnly(let needed):
-            return (.caution, "There is room for the backup, but not to shrink it (that needs about \(FlashFormat.bytes(needed))). Turn Shrink off, or choose a folder on a drive with more space.")
+            return (.caution, String(format: LuskoToolWords.text("There is room for the backup, but not to shrink it (that needs about %@). Turn Shrink off, or choose a folder on a drive with more space."), FlashFormat.bytes(needed)))
         case .refuse(let refusal):
             return (.blocking, refusal.message)
         }
@@ -469,7 +475,7 @@ final class BackupCoordinator {
         work.async { [self] in
             func finish(_ result: BackupResult) {
                 lock.lock(); runner = nil; lock.unlock()
-                deps.log("Backup: \(Self.logLine(result))")
+                deps.log(String(format: LuskoToolWords.text("Backup: %@"), Self.logLine(result)))
                 mutate { $0.step = .result; $0.result = result; $0.cancelling = false }
                 if options.notifications {
                     let summary = BackupResultSummary.make(result)
@@ -485,7 +491,7 @@ final class BackupCoordinator {
                   fresh.facts.registryID == source.facts.registryID, fresh.facts.sizeBytes == source.facts.sizeBytes,
                   fresh.isSelectable else {
                 return finish(.failed(BackupFailure(stage: .preflight,
-                                                    reason: .io("The drive changed or disappeared after you chose it. Nothing was read."),
+                                                    reason: .io(LuskoToolWords.text("The drive changed or disappeared after you chose it. Nothing was read.")),
                                                     keptImages: [])))
             }
             let request = BackupRequest(
@@ -494,14 +500,16 @@ final class BackupCoordinator {
                 format: snap.format, shrink: snap.shrinkEffective, extraFreeMiB: options.shrinkExtraFreeMiB,
                 keepRaw: options.keepUnshrunkImage, forceUnmount: snap.forceUnmount, rootPartitionBytes: nil,
                 luskoVersion: deps.luskoVersion, afterwards: snap.afterwards)
-            deps.log("Backup: \(fresh.label) (\(fresh.facts.bsdName)) to \(snap.fileName), shrink \(snap.shrinkEffective ? "on" : "off")\(snap.forceUnmount ? ", force unmount" : "")")
+            deps.log(String(format: LuskoToolWords.text("Backup: %@ (%@) to %@, shrink %@%@"), fresh.label, fresh.facts.bsdName, snap.fileName,
+                            LuskoToolWords.text(snap.shrinkEffective ? "on" : "off"),
+                            snap.forceUnmount ? LuskoToolWords.text(", force unmount") : ""))
             let run = deps.makeRunner()
             lock.lock(); runner = run; let early = state.cancelling; lock.unlock()
             if early { run.cancel() }
             var lastStage: BackupStage?
             let result = run.run(request) { [self] progress in
                 let now = deps.now()
-                if progress.stage != lastStage { lastStage = progress.stage; deps.log("Backup: \(BackupStageRows.title(progress.stage))") }
+                if progress.stage != lastStage { lastStage = progress.stage; deps.log(String(format: LuskoToolWords.text("Backup: %@"), BackupStageRows.title(progress.stage))) }
                 mutate { $0.progress = progress; $0.rate.add(progress, now: now) }
             }
             finish(result)
@@ -547,9 +555,13 @@ final class BackupCoordinator {
 
     static func logLine(_ result: BackupResult) -> String {
         switch result {
-        case .completed(let done): return "complete, \((done.artifactPath as NSString).lastPathComponent), shrunk \(done.shrunk), repaired \(done.repaired)"
-        case .cancelled(let c): return "cancelled during \(c.stage.rawValue), kept \(c.keptImages.count) image(s)"
-        case .failed(let f): return "failed during \(f.stage.rawValue): \(f.message)"
+        case .completed(let done):
+            return String(format: LuskoToolWords.text("complete, %@, shrunk %@, repaired %@"), (done.artifactPath as NSString).lastPathComponent,
+                          LuskoToolWords.text(done.shrunk ? "true" : "false"), LuskoToolWords.text(done.repaired ? "true" : "false"))
+        case .cancelled(let c):
+            return String(format: LuskoToolWords.text("cancelled during %@, kept %d image(s)"), LuskoToolWords.text(c.stage.rawValue), c.keptImages.count)
+        case .failed(let f):
+            return String(format: LuskoToolWords.text("failed during %@: %@"), LuskoToolWords.text(f.stage.rawValue), f.message)
         }
     }
 }

@@ -374,8 +374,9 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
             guard Self.run("/usr/sbin/spctl", ["--assess", "--type", "execute", app.path]).status == 0 else {
                 return discard("macOS Gatekeeper does not accept the app. It was discarded.")
             }
-            guard Self.run("/usr/bin/xcrun", ["stapler", "validate", app.path]).status == 0 else {
-                return discard("The app has no notarization ticket. It was discarded.")
+            guard Self.run(LuskoUpdateSupport.notarizationTool,
+                           LuskoUpdateSupport.notarizationArguments(appPath: app.path)).status == 0 else {
+                return discard("The app is not notarized by Apple. It was discarded.")
             }
             return .success(app)
         }.value

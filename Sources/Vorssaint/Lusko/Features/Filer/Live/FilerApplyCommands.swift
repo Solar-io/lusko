@@ -48,7 +48,7 @@ extension FilerService {
                       sourceName: folder.map { FilerFolderPolicy.displayName(for: $0.path) } ?? FilerWorkbenchCopy.droppedOnFiler)
     }
 
-    private static func plural(_ count: Int, _ word: String) -> String { "\(count.formatted()) \(word)\(count == 1 ? "" : "s")" }
+    private static func plural(_ count: Int, _ word: String) -> String { FilerBenchLook.plural(count, word) }
 
     // MARK: running a batch
 
@@ -92,7 +92,7 @@ extension FilerService {
     private func words(_ notes: [FilerNoteOutcome]) -> String {
         var parts: [String] = []
         let made = notes.filter(\.exists)
-        if !made.isEmpty { parts.append("Made \(Self.plural(made.count, "note")) in the sync server.") }
+        if !made.isEmpty { parts.append(String(format: LuskoToolWords.text("Made %@ in the sync server."), "\(Self.plural(made.count, "note"))")) }
         for note in notes where note.kind == .madeIncomplete || !note.exists { parts.append(note.words) }
         return parts.joined(separator: " ")
     }
@@ -107,13 +107,13 @@ extension FilerService {
     /// "Moved 3 files. 1 did not move: …" for the status line.
     private func words(_ result: FilerApplyResult, verb: String) -> String {
         var parts: [String] = []
-        if !result.moved.isEmpty { parts.append("\(verb) \(Self.plural(result.moved.count, "file")).") }
+        if !result.moved.isEmpty { parts.append(String(format: LuskoToolWords.text("%@ %@."), "\(verb)", "\(Self.plural(result.moved.count, "file"))")) }
         let others = result.refused.merging(result.failed) { first, _ in first }
         if let reason = others.values.first {
-            parts.append("\(Self.plural(others.count, "file")) did not move: \(reason)" + (others.count > 1 ? " (and the rest, in History)" : ""))
+            parts.append(String(format: LuskoToolWords.text("%@ did not move: %@"), "\(Self.plural(others.count, "file"))", "\(reason)") + (others.count > 1 ? LuskoToolWords.text(" (and the rest, in History)") : ""))
         }
-        if result.stoppedEarly, result.notAttempted > 0 { parts.append("The run stopped; \(Self.plural(result.notAttempted, "file")) not tried.") }
-        return parts.isEmpty ? "Nothing moved." : parts.joined(separator: " ")
+        if result.stoppedEarly, result.notAttempted > 0 { parts.append(String(format: LuskoToolWords.text("The run stopped; %@ not tried."), "\(Self.plural(result.notAttempted, "file"))")) }
+        return parts.isEmpty ? LuskoToolWords.text("Nothing moved.") : parts.joined(separator: " ")
     }
 
     // MARK: Inbox
@@ -122,7 +122,7 @@ extension FilerService {
     func approve(proposalIDs ids: [Int64]) {
         guard let store, !applyBusy else { return }
         actionNotice = nil
-        let approval = FilerGrant.person(FilerPersonCommands.approval(what: "Approved \(Self.plural(ids.count, "file"))"))
+        let approval = FilerGrant.person(FilerPersonCommands.approval(what: String(format: LuskoToolWords.text("Approved %@"), "\(Self.plural(ids.count, "file"))")))
         var pairs: [(FilerApplyItem, FilerGrant)] = []
         var byFile: [Int64: Int64] = [:]
         var firstTarget: Target?
@@ -145,23 +145,23 @@ extension FilerService {
             case .failure(let why): store.setProposalProblem(id: id, words: why.text)
             }
         }
-        guard !pairs.isEmpty || !noteOnly.isEmpty else { proposalsChanged(); actionNotice = "Nothing to approve."; return }
+        guard !pairs.isEmpty || !noteOnly.isEmpty else { proposalsChanged(); actionNotice = LuskoToolWords.text("Nothing to approve."); return }
         // A list of what was done goes with a batch, never with a single file.
         var mapping: FilerMappingJob?
         if pairs.count > 1, firstTarget?.mapping == true, let place = pairs.first?.0.request.placePath {
             mapping = FilerMappingJob(placeKey: "", placePath: place, notes: FilerPlanNotes(), reasons: [:])
         }
-        let source = firstTarget?.sourceName ?? "Filer"
+        let source = firstTarget?.sourceName ?? LuskoToolWords.text("Filer")
         let job = noted.isEmpty ? nil : FilerNoteJob(drafts: drafts, approved: noted, grant: approval)
-        runApply(pairs, notes: job, title: "Approved \(Self.plural(max(pairs.count, noted.count), "file")) from \(source)", source: "inbox", kind: "approved", mapping: mapping) { [weak self] result, notes in
+        runApply(pairs, notes: job, title: String(format: LuskoToolWords.text("Approved %@ from %@"), "\(Self.plural(max(pairs.count, noted.count), "file"))", "\(source)"), source: "inbox", kind: "approved", mapping: mapping) { [weak self] result, notes in
             guard let self, let store = self.store else { return }
-            if result.runID != 0, noted.isEmpty, result.moved.count != pairs.count { store.setRunTitle(id: result.runID, title: "Approved \(Self.plural(result.moved.count, "file")) from \(source)") }
+            if result.runID != 0, noted.isEmpty, result.moved.count != pairs.count { store.setRunTitle(id: result.runID, title: String(format: LuskoToolWords.text("Approved %@ from %@"), "\(Self.plural(result.moved.count, "file"))", "\(source)")) }
             for fileID in result.moved { try? store.closeProposal(fileID: fileID, state: "moved") }
             // A note alone is done when its note exists: the file stays where it was.
             for note in notes where note.exists { for fileID in note.fileIDs where noteOnly.contains(fileID) { try? store.closeProposal(fileID: fileID, state: "moved") } }
             for (fileID, why) in result.refused.merging(result.failed, uniquingKeysWith: { first, _ in first }) { if let proposal = byFile[fileID] { store.setProposalProblem(id: proposal, words: why) } }
             for note in notes where !note.exists { for fileID in note.fileIDs where noteOnly.contains(fileID) { if let proposal = byFile[fileID] { store.setProposalProblem(id: proposal, words: note.words) } } }
-            self.actionNotice = ([result.moved.isEmpty && result.refused.isEmpty && result.failed.isEmpty ? "" : self.words(result, verb: firstTarget?.op == .move ? "Moved" : "Copied"), self.words(notes)]).filter { !$0.isEmpty }.joined(separator: " ")
+            self.actionNotice = ([result.moved.isEmpty && result.refused.isEmpty && result.failed.isEmpty ? "" : self.words(result, verb: firstTarget?.op == .move ? LuskoToolWords.text("Moved") : LuskoToolWords.text("Copied")), self.words(notes)]).filter { !$0.isEmpty }.joined(separator: " ")
         }
     }
 
@@ -170,7 +170,7 @@ extension FilerService {
         guard let store else { return }
         var count = 0
         for id in ids { if let proposal = store.proposal(id: id), proposal.state == "open" { store.skipFile(id: proposal.fileID); count += 1 } }
-        actionNotice = count == 0 ? nil : "Skipped \(Self.plural(count, "file")). \(count == 1 ? "It stays where it is." : "They stay where they are.")"
+        actionNotice = count == 0 ? nil : String(format: count == 1 ? LuskoToolWords.text("Skipped %@. It stays where it is.") : LuskoToolWords.text("Skipped %@. They stay where they are."), Self.plural(count, "file"))
         proposalsChanged()
     }
 
@@ -181,21 +181,21 @@ extension FilerService {
         guard let store, !applyBusy else { preview?.applying = false; return }
         guard store.planRun(id: runID) != nil, let setup = FilerWorkbenchSetup.from(snapshot: store.planSnapshot(id: runID) ?? "") else {
             preview?.applying = false
-            preview?.applyNote = "This plan can't be read any more, so nothing was applied."
+            preview?.applyNote = LuskoToolWords.text("This plan can't be read any more, so nothing was applied.")
             return
         }
         let places = setup.allPlaces()
         let rows = store.planRows(runID: runID)
         let built = FilerApplyBuilder.items(rows: rows, fileIDs: Set(fileIDs), places: places, op: setup.apply == "move" ? .move : .copy, store: store, shaLimit: setup.read.hashLimitBytes)
         for (fileID, why) in built.refused { store.setPlanRowProblem(runID: runID, fileID: fileID, problem: why) }
-        let approval = FilerGrant.person(FilerPersonCommands.approval(what: "Applied a Preview"))
+        let approval = FilerGrant.person(FilerPersonCommands.approval(what: LuskoToolWords.text("Applied a Preview")))
         let pairs = built.items.map { ($0, approval) }
         // synced notes (Slice 5A): the ticked rows that ask for one, with the drafts the plan was shown with.
         let noted = Set(rows.filter { fileIDs.contains($0.fileID) && $0.noteAction != nil && $0.problem == nil }.map(\.fileID))
         let noteJob = noted.isEmpty ? nil : FilerNoteJob(drafts: store.noteDrafts(runID: runID), approved: noted, grant: approval)
         guard !pairs.isEmpty || noteJob != nil, let place = places.first else {
             preview?.applying = false
-            preview?.applyNote = "Nothing could be applied."
+            preview?.applyNote = LuskoToolWords.text("Nothing could be applied.")
             preview?.show(runID)
             return
         }
@@ -205,11 +205,11 @@ extension FilerService {
                                       reasons: Dictionary(rows.map { ($0.fileID, $0.why) }, uniquingKeysWith: { first, _ in first }))
         }
         let name = setup.sourceName
-        let verb = setup.apply == "move" ? "Moved" : "Copied"
-        runApply(pairs, notes: noteJob, title: "Applied \(Self.plural(max(pairs.count, noted.count), "file")) from \(name)", source: "preview:\(runID)", kind: "approved", mapping: pairs.isEmpty ? nil : mapping) { [weak self] result, notes in
+        let verb = setup.apply == "move" ? LuskoToolWords.text("Moved") : LuskoToolWords.text("Copied")
+        runApply(pairs, notes: noteJob, title: String(format: LuskoToolWords.text("Applied %@ from %@"), "\(Self.plural(max(pairs.count, noted.count), "file"))", "\(name)"), source: "preview:\(runID)", kind: "approved", mapping: pairs.isEmpty ? nil : mapping) { [weak self] result, notes in
             guard let self, let store = self.store else { return }
             // The run was named before anything moved; its name must say what really did, so Watched and History agree.
-            if result.runID != 0, noted.isEmpty, result.moved.count != pairs.count { store.setRunTitle(id: result.runID, title: "Applied \(Self.plural(result.moved.count, "file")) from \(name)") }
+            if result.runID != 0, noted.isEmpty, result.moved.count != pairs.count { store.setRunTitle(id: result.runID, title: String(format: LuskoToolWords.text("Applied %@ from %@"), "\(Self.plural(result.moved.count, "file"))", "\(name)")) }
             for fileID in result.moved {
                 store.markPlanRowMoved(runID: runID, fileID: fileID)
                 store.setPlanTicks(runID: runID, fileIDs: [fileID], on: false)
@@ -222,7 +222,7 @@ extension FilerService {
             } }
             for (fileID, why) in result.refused.merging(result.failed, uniquingKeysWith: { first, _ in first }) { store.setPlanRowProblem(runID: runID, fileID: fileID, problem: why) }
             self.preview?.applying = false
-            self.preview?.applyNote = ([result.moved.isEmpty && result.refused.isEmpty && result.failed.isEmpty ? "" : self.words(result, verb: verb) + (result.mappingPath.map { " List: \(($0 as NSString).lastPathComponent)." } ?? ""), self.words(notes)]).filter { !$0.isEmpty }.joined(separator: " ")
+            self.preview?.applyNote = ([result.moved.isEmpty && result.refused.isEmpty && result.failed.isEmpty ? "" : self.words(result, verb: verb) + (result.mappingPath.map { String(format: LuskoToolWords.text(" List: %@."), ($0 as NSString).lastPathComponent) } ?? ""), self.words(notes)]).filter { !$0.isEmpty }.joined(separator: " ")
             self.actionNotice = self.preview?.applyNote
         }
     }
@@ -230,7 +230,7 @@ extension FilerService {
     // MARK: History
 
     func undoRun(_ id: Int64) {
-        guard let store, !applyBusy else { history?.finished(problem: "Another run is still going."); return }
+        guard let store, !applyBusy else { history?.finished(problem: LuskoToolWords.text("Another run is still going.")); return }
         applyBusy = true
         let settings = config.sync ?? FilerSyncSettings()
         let connector = Self.syncConnector(config: config)
@@ -246,11 +246,11 @@ extension FilerService {
                     for file in store.runFiles(runID: id) where file.state == "undone" && file.fileID != 0 { store.markPlanRowMoved(runID: planID, fileID: file.fileID, moved: false) }
                 }
                 // Each blocked file says why on its own row, so the line under the page only counts. A note stays in the sync server with no row to say so, so its words stand here.
-                var text = report.restored == 0 ? (notes.archived == 0 ? "Nothing was put back." : "") : "Put back \(Self.plural(report.restored, "file"))."
-                if notes.archived > 0 { text += (text.isEmpty ? "" : " ") + "Archived \(Self.plural(notes.archived, "note")) in the sync server." }
+                var text = report.restored == 0 ? (notes.archived == 0 ? LuskoToolWords.text("Nothing was put back.") : "") : String(format: LuskoToolWords.text("Put back %@."), "\(Self.plural(report.restored, "file"))")
+                if notes.archived > 0 { text += (text.isEmpty ? "" : " ") + String(format: LuskoToolWords.text("Archived %@ in the sync server."), "\(Self.plural(notes.archived, "note"))") }
                 if let first = notes.blocked.first { text += " " + first }
-                if !report.blocked.isEmpty { text += " \(Self.plural(report.blocked.count, "file")) could not go back." }
-                if !report.emptyFolders.isEmpty { text += " \(Self.plural(report.emptyFolders.count, "empty folder")) left in place." }
+                if !report.blocked.isEmpty { text += String(format: LuskoToolWords.text(" %@ could not go back."), "\(Self.plural(report.blocked.count, "file"))") }
+                if !report.emptyFolders.isEmpty { text += String(format: LuskoToolWords.text(" %@ left in place."), "\(Self.plural(report.emptyFolders.count, "empty folder"))") }
                 self.actionNotice = text
                 self.history?.finished(problem: notes.blocked.first, blocked: Dictionary(report.blocked.map { ($0.runFileID, $0.words) }, uniquingKeysWith: { first, _ in first }))
                 self.afterApply()
@@ -259,14 +259,14 @@ extension FilerService {
     }
 
     func redoRun(_ id: Int64) {
-        guard let store, !applyBusy else { history?.finished(problem: "Another run is still going."); return }
+        guard let store, !applyBusy else { history?.finished(problem: LuskoToolWords.text("Another run is still going.")); return }
         let items = FilerApplier(store: store).redoItems(runID: id)
-        guard !items.isEmpty else { history?.finished(problem: "There is nothing to redo: the files are not where they were."); return }
-        let approval = FilerGrant.person(FilerPersonCommands.approval(what: "Redid a run"))
+        guard !items.isEmpty else { history?.finished(problem: LuskoToolWords.text("There is nothing to redo: the files are not where they were.")); return }
+        let approval = FilerGrant.person(FilerPersonCommands.approval(what: LuskoToolWords.text("Redid a run")))
         let source = store.runInfo(id: id)?.source ?? "history"
-        runApply(items.map { ($0, approval) }, title: "Redid \(Self.plural(items.count, "file"))", source: source, kind: "redo", mapping: nil) { [weak self] result, _ in
+        runApply(items.map { ($0, approval) }, title: String(format: LuskoToolWords.text("Redid %@"), "\(Self.plural(items.count, "file"))"), source: source, kind: "redo", mapping: nil) { [weak self] result, _ in
             guard let self else { return }
-            let text = self.words(result, verb: "Moved")
+            let text = self.words(result, verb: LuskoToolWords.text("Moved"))
             self.actionNotice = text
             // The redo is a run of its own, so History goes to it.
             self.history?.finished(show: result.runID == 0 ? nil : result.runID)
@@ -282,8 +282,8 @@ extension FilerService {
         let version = template.flatMap { t in t.prompt.version ?? ((try? prompts.latest(id: t.prompt.id)) ?? nil)?.n }
         var refusal: String?
         if let template {
-            if template.places.isEmpty { refusal = "\(template.name) has no place to put files. Add one on Templates first." } else { refusal = FilerTemplatePolicy.autoRefusal(folder: folder, template: template) }
-        } else { refusal = "There is no template yet." }
+            if template.places.isEmpty { refusal = String(format: LuskoToolWords.text("%@ has no place to put files. Add one on Templates first."), "\(template.name)") } else { refusal = FilerTemplatePolicy.autoRefusal(folder: folder, template: template) }
+        } else { refusal = LuskoToolWords.text("There is no template yet.") }
         return FilerAutoSummary(folderName: FilerFolderPolicy.displayName(for: folder.path), templateName: template?.name ?? "", promptVersion: version,
                                 placeNames: (template?.places ?? []).map { FilerFolderPolicy.displayName(for: $0.path) }, perHour: template?.organize.autoPerHour ?? 100,
                                 mode: template?.apply == "move" ? "moves" : "copies", makesNotes: template?.actions.contains(FilerSyncNoteAction.id) ?? false,
@@ -372,13 +372,13 @@ extension FilerService {
         let noteJob = plan.notes.first.map { FilerNoteJob(drafts: store.noteDrafts(runID: fit.runID), approved: noted, grant: $0.grant) }
         guard !pairs.isEmpty || noteJob != nil else { return }
         let name = FilerFolderPolicy.displayName(for: folder.path)
-        runApply(pairs, notes: noteJob, title: "Filed \(Self.plural(max(pairs.count, noted.count), "file")) from \(name) on its own", source: folder.id, kind: "automatic", mapping: nil) { [weak self] result, notes in
+        runApply(pairs, notes: noteJob, title: String(format: LuskoToolWords.text("Filed %@ from %@ on its own"), "\(Self.plural(max(pairs.count, noted.count), "file"))", "\(name)"), source: folder.id, kind: "automatic", mapping: nil) { [weak self] result, notes in
             guard let self, let store = self.store else { return }
             for fileID in result.moved { try? store.closeProposal(fileID: fileID, state: "moved") }
             for note in notes where note.exists { for fileID in note.fileIDs where noteOnly.contains(fileID) { try? store.closeProposal(fileID: fileID, state: "moved") } }
             for (fileID, why) in result.refused.merging(result.failed, uniquingKeysWith: { first, _ in first }) { if let proposal = byFile[fileID] { store.noteProposalWait(id: proposal, words: why) } }
             var told: [String] = []
-            if !result.moved.isEmpty { told.append("\(name): filed \(Self.plural(result.moved.count, "file")) on its own.") }
+            if !result.moved.isEmpty { told.append(String(format: LuskoToolWords.text("%@: filed %@ on its own."), "\(name)", "\(Self.plural(result.moved.count, "file"))")) }
             let noteWords = self.words(notes)
             if !noteWords.isEmpty { told.append(noteWords) }
             if !told.isEmpty { self.actionNotice = told.joined(separator: " ") }

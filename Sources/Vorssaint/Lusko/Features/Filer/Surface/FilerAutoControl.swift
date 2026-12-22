@@ -18,10 +18,10 @@ struct FilerAutoStrip: View {
         let standing = service.autoStanding(folderID: folderID, summary: summary)
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 8) {
-                FilerSwitch(on: standing.isOn, label: "Auto for \(folderName)", identifier: "filer.folder.\(folderID).auto") {
+                FilerSwitch(on: standing.isOn, label: String(format: LuskoToolWords.text("Auto for %@"), "\(folderName)"), identifier: "filer.folder.\(folderID).auto") {
                     if standing.isOn { service.setAuto(folderID: folderID, on: false) } else { asking = true }
                 }
-                Text("Auto")
+                Text(LuskoToolWords.text("Auto"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(standing.isOn ? FilerTheme.acct : FilerTheme.t1)
                     .accessibilityHidden(true)
@@ -67,12 +67,12 @@ struct FilerAutoStrip: View {
                 .accessibilityIdentifier("filer.folder.\(folderID).autoBand")
             Spacer(minLength: 8)
             if stopped {
-                Button("Resume Auto") { service.resumeAuto(folderID: folderID) }
+                Button(LuskoToolWords.text("Resume Auto")) { service.resumeAuto(folderID: folderID) }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .help(FilerAutoLook.resumeHelp)
                     .accessibilityIdentifier("filer.folder.\(folderID).autoResume")
             } else {
-                Button("Update to the Newest Prompt") { service.updateAutoVersion(folderID: folderID) }
+                Button(LuskoToolWords.text("Update to the Newest Prompt")) { service.updateAutoVersion(folderID: folderID) }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .help(FilerAutoLook.updateHelp)
                     .accessibilityIdentifier("filer.folder.\(folderID).autoUpdate")
@@ -93,7 +93,7 @@ private struct FilerAutoSheet: View {
     var body: some View {
         let summary = service.autoSummary(folderID: folderID)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Turn on Auto for \(summary?.folderName ?? "this folder")?")
+            Text(String(format: LuskoToolWords.text("Turn on Auto for %@?"), summary?.folderName ?? LuskoToolWords.text("this folder")))
                 .font(.system(size: 15, weight: .semibold))
                 .accessibilityIdentifier("filer.auto.title")
             if let summary {
@@ -102,25 +102,25 @@ private struct FilerAutoSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("filer.auto.sentence")
                 VStack(alignment: .leading, spacing: 7) {
-                    fact("Template", summary.templateName)
-                    fact("Prompt", FilerAutoLook.promptWords(summary.promptVersion), note: "Editing the prompt later changes nothing here until you update this folder.")
-                    fact("Files go to", summary.placeNames.isEmpty ? "No place yet" : summary.placeNames.joined(separator: ", "))
-                    fact("Limit", "\(summary.perHour.formatted()) files an hour", note: "After that this folder stops until you resume it.")
-                    if let notes = FilerAutoLook.notes(makesNotes: summary.makesNotes, autoNotes: summary.autoNotes) { fact("synced notes", notes.text, note: notes.note) }
+                    fact(LuskoToolWords.text("Template"), LuskoToolWords.shownName(summary.templateName))
+                    fact(LuskoToolWords.text("Prompt"), FilerAutoLook.promptWords(summary.promptVersion), note: LuskoToolWords.text("Editing the prompt later changes nothing here until you update this folder."))
+                    fact(LuskoToolWords.text("Files go to"), summary.placeNames.isEmpty ? LuskoToolWords.text("No place yet") : summary.placeNames.joined(separator: ", "))
+                    fact(LuskoToolWords.text("Limit"), String(format: LuskoToolWords.text("%@ files an hour"), "\(summary.perHour.formatted())"), note: LuskoToolWords.text("After that this folder stops until you resume it."))
+                    if let notes = FilerAutoLook.notes(makesNotes: summary.makesNotes, autoNotes: summary.autoNotes) { fact(LuskoToolWords.text("synced notes"), notes.text, note: notes.note) }
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(FilerTheme.card))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(FilerTheme.line, lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Still waits for you in Inbox").font(.system(size: 12, weight: .semibold)).foregroundStyle(FilerTheme.t2).padding(.bottom, 1)
+                    Text(LuskoToolWords.text("Still waits for you in Inbox")).font(.system(size: 12, weight: .semibold)).foregroundStyle(FilerTheme.t2).padding(.bottom, 1)
                     ForEach(FilerAutoLook.waits(makesNotes: summary.makesNotes, autoNotes: summary.autoNotes), id: \.self) { Text($0).font(.system(size: 12.5)).foregroundStyle(FilerTheme.t2).fixedSize(horizontal: false, vertical: true) }
-                    Text("Nothing is replaced, and History can undo every run.").font(.system(size: 12.5)).foregroundStyle(FilerTheme.t2).padding(.top, 6)
+                    Text(LuskoToolWords.text("Nothing is replaced, and History can undo every run.")).font(.system(size: 12.5)).foregroundStyle(FilerTheme.t2).padding(.top, 6)
                 }
                 Toggle(isOn: $existing) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Also file the files already in this folder").font(.system(size: 12.5))
-                        Text("Off, Auto handles only files that arrive from now on.").font(.system(size: 11)).foregroundStyle(FilerTheme.t3)
+                        Text(LuskoToolWords.text("Also file the files already in this folder")).font(.system(size: 12.5))
+                        Text(LuskoToolWords.text("Off, Auto handles only files that arrive from now on.")).font(.system(size: 11)).foregroundStyle(FilerTheme.t3)
                     }
                 }
                 .toggleStyle(.checkbox)
@@ -131,7 +131,7 @@ private struct FilerAutoSheet: View {
             }
             HStack(spacing: 8) {
                 if summary?.refusal != nil {
-                    Button("Open Templates") {
+                    Button(LuskoToolWords.text("Open Templates")) {
                         isPresented = false
                         FilerNavigation.shared.page = .templates
                     }
@@ -139,11 +139,11 @@ private struct FilerAutoSheet: View {
                     .accessibilityIdentifier("filer.auto.templates")
                 }
                 Spacer()
-                Button("Cancel") { isPresented = false }
+                Button(LuskoToolWords.text("Cancel")) { isPresented = false }
                     .buttonStyle(FilerPillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("filer.auto.cancel")
-                Button("Turn On Auto") {
+                Button(LuskoToolWords.text("Turn On Auto")) {
                     service.setAuto(folderID: folderID, on: true, existing: existing)
                     isPresented = false
                 }

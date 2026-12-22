@@ -16,7 +16,7 @@ regexTarget = "secret"
 regexes = [
   '''^\p{L}[\p{L}'-]*(?: [\p{L}'-]+[,.]?){3,}$''',
   '''^[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\x{30FC}]{6,}$''',
-  '''^Password$''',
+  '''^Passwor[dt]$''',
 ]
 
 # Placeholder userinfo in test URLs that check credentials are stripped or rejected (https://user:pw@host).

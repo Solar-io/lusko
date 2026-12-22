@@ -104,6 +104,8 @@ enum LuskoDLStrings {
     static let loginRequired = "This video needs you to be signed in, or it is private."
     static let geoBlocked = "This video is not available in your region."
     static let network = "The download could not reach the site. Check your connection and try again."
+    static let siteRefused = "The site refused to send the video (HTTP 403). This is not your connection. Try again later."
+    static let jsRuntimeMissing = "Lusko could not run the check this site requires before it sends the video."
     static let ffmpegMissing = "Lusko's ffmpeg helper could not be found, so the video could not be merged."
     static let unavailable = "This video has been removed or is no longer available."
     static let engineMissing = "The download engine is not installed in this build."

@@ -6,7 +6,7 @@ You can review or change every grant in System Settings, under Privacy and Secur
 
 | Permission | Optional | Powers |
 |---|---|---|
-| Accessibility | Yes | Scroll direction, Window Layout, the app and window switcher, Dock Preview, Dock click to minimize, middle click, paste as plain text, Finder cut and paste, quit on close, radial menu key actions, optional notch notification mirroring and keyboard feedback |
+| Accessibility | Yes | Scroll direction, Window Layout, the app and window switcher, Dock Preview, Dock click to minimize, middle click, paste as plain text, Finder cut and paste, quit on close, radial menu key actions, optional notch notification mirroring and keyboard feedback, Desk setups |
 | Screen Recording | Yes | Window previews, screenshots, copy text from screen, magnified color picking, screen recordings and scanning a one-time code setup QR code |
 | System Audio Recording | Yes | Volume mixer, optional live equalizer and system audio capture for recordings |
 | Microphone | Yes | Your voice in a screen recording, only when you turn it on |
@@ -36,6 +36,7 @@ You can review or change every grant in System Settings, under Privacy and Secur
 - **Paste as plain text**, which presses ⌘V for you after stripping the formatting.
 - **Finder cut and paste**, which steps in on ⌘X and ⌘V while Finder is in front.
 - **Quit on close**, which spots when an app's last window goes away.
+- **Desk setups**, an optional module, which reads the titles and positions of your apps' windows when you save a setup and moves those windows when you bring it back.
 - **Strike**, Lusko's optional text fixer, which sees the keys you type in apps where it is switched on and fixes the end of a sentence and obvious spelling mistakes by editing the text through Accessibility or by typing the fix. It never reads password fields or password managers, keeps what it sees in memory only, and stops when you pause it or lock the screen. It needs no Input Monitoring.
 - **Radial menu**, for wheel actions that press a key combo or a media key
   for you and for the optional side button trigger; opening apps, files and

@@ -233,10 +233,18 @@ final class LuskoWebSession {
     /// Applies an edited record without rebuilding the session — used by the
     /// settings editor so a zoom or user-agent change takes effect immediately.
     func apply(_ updated: LuskoWebAppRecord) {
-        // LUSKO: app windows. Showing a web app in the menu bar (the window's pin button, or the settings switch) changes where it is
-        // reachable, not the page; and saving one web app re-applies every other one unchanged. Neither reloads a page under the user.
+        // Where a site sits in the menu bar, its name, its icon, its panel's size and whether the panel is kept on top change
+        // how it is reached, labelled and framed, not the page; and saving one site re-applies every other one unchanged.
+        // None of them reloads a page under the user.
         var asBefore = updated
-        asBefore.showInMenuBar = record.showInMenuBar
+        asBefore.menuBar = record.menuBar
+        asBefore.displayName = record.displayName
+        asBefore.iconStyle = record.iconStyle
+        asBefore.symbolName = record.symbolName
+        asBefore.panelSize = record.panelSize
+        asBefore.keepOnTop = record.keepOnTop
+        asBefore.panelTopLeft = record.panelTopLeft
+        asBefore.panelOpen = record.panelOpen
         guard asBefore != record else {
             record = updated
             return

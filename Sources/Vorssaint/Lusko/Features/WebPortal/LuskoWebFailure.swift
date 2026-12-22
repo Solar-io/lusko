@@ -41,7 +41,7 @@ enum LuskoWebFailure: Equatable, Sendable {
                          host: String?,
                          message: String,
                          elapsed: Double? = nil) -> LuskoWebFailure {
-        let hostName = host ?? "this site"
+        let hostName = host ?? LuskoToolWords.text("this site")
 
         guard domain == NSURLErrorDomain else {
             return .other(domain: domain, code: code, message: message)
@@ -78,55 +78,51 @@ enum LuskoWebFailure: Equatable, Sendable {
     /// An HTTP status on the MAIN FRAME. Anything under 400 is not a failure.
     static func classify(httpStatus: Int, host: String?) -> LuskoWebFailure? {
         guard httpStatus >= 400 else { return nil }
-        return .httpError(code: httpStatus, host: host ?? "this site")
+        return .httpError(code: httpStatus, host: host ?? LuskoToolWords.text("this site"))
     }
 
     // MARK: - Presentation
 
     var title: String {
         switch self {
-        case .tailnetUnreachable(let host): return "\(host) is not reachable right now"
-        case .hostUnreachable(let host):    return "Could not reach \(host)"
+        case .tailnetUnreachable(let host): return String(format: LuskoToolWords.text("%@ is not reachable right now"), "\(host)")
+        case .hostUnreachable(let host):    return String(format: LuskoToolWords.text("Could not reach %@"), "\(host)")
         case .tlsUntrusted(let host):
-            return "\(host) has a certificate this Mac does not trust"
-        case .httpError(let code, _):       return "The site returned HTTP \(code)"
-        case .timedOut(let host, _):        return "\(host) took too long to answer"
-        case .other:                        return "The page could not be loaded"
+            return String(format: LuskoToolWords.text("%@ has a certificate this Mac does not trust"), "\(host)")
+        case .httpError(let code, _):       return String(format: LuskoToolWords.text("The site returned HTTP %@"), "\(code)")
+        case .timedOut(let host, _):        return String(format: LuskoToolWords.text("%@ took too long to answer"), "\(host)")
+        case .other:                        return LuskoToolWords.text("The page could not be loaded")
         }
     }
 
     func detail(tailscaleState: String? = nil) -> String {
         switch self {
         case .tailnetUnreachable(let host):
-            var text = "\(host) is only reachable on the Tailscale network. "
-                + "You are not on the tailnet right now."
+            var text = String(format: LuskoToolWords.text("%@ is only reachable on the Tailscale network. "), "\(host)")
+                + LuskoToolWords.text("You are not on the tailnet right now.")
             if let tailscaleState {
-                text += "\n\nTailscale reports: \(tailscaleState)."
+                text += String(format: LuskoToolWords.text("\n\nTailscale reports: %@."), "\(tailscaleState)")
             }
             return text
 
         case .hostUnreachable(let host):
-            return "\(host) did not answer. It may be down, or this Mac may be offline."
+            return String(format: LuskoToolWords.text("%@ did not answer. It may be down, or this Mac may be offline."), "\(host)")
 
         case .tlsUntrusted(let host):
-            return "\(host) presented a certificate this Mac cannot verify. "
-                + "The right fix is to trust its certificate authority in Keychain "
-                + "Access. As a last resort you can turn off TLS verification for "
-                + "this one environment in its settings, which will mark the panel "
-                + "with a warning that cannot be dismissed."
+            return String(format: LuskoToolWords.text("%@ presented a certificate this Mac cannot verify. The right fix is to trust its certificate authority in Keychain Access. As a last resort you can turn off TLS verification for this one environment in its settings, which will mark the panel with a warning that cannot be dismissed."), "\(host)")
 
         case .httpError(let code, let host):
-            return "\(host) answered with status \(code). \(LuskoWebFailure.meaning(of: code))"
+            return String(format: LuskoToolWords.text("%@ answered with status %@. %@"), "\(host)", "\(code)", "\(LuskoWebFailure.meaning(of: code))")
 
         case .timedOut(_, let seconds):
             if let seconds {
                 // `MetricFormat.locale` is upstream's one place for "numbers
                 // follow the reader's region", and their repository test
                 // requires every on-screen decimal to name it.
-                return String(format: "No response after %.0f seconds.",
+                return String(format: LuskoToolWords.text("No response after %.0f seconds."),
                               locale: MetricFormat.locale, seconds)
             }
-            return "No response before the request timed out."
+            return LuskoToolWords.text("No response before the request timed out.")
 
         case .other(let domain, let code, let message):
             return "\(message)\n\n\(domain) \(code)"
@@ -135,10 +131,10 @@ enum LuskoWebFailure: Equatable, Sendable {
 
     static func meaning(of code: Int) -> String {
         switch code {
-        case 401: return "That usually means you need to sign in."
-        case 403: return "That usually means your account is not allowed here."
-        case 404: return "That usually means the address is wrong or the page has moved."
-        case 500...599: return "That is a fault on the server, not on this Mac."
+        case 401: return LuskoToolWords.text("That usually means you need to sign in.")
+        case 403: return LuskoToolWords.text("That usually means your account is not allowed here.")
+        case 404: return LuskoToolWords.text("That usually means the address is wrong or the page has moved.")
+        case 500...599: return LuskoToolWords.text("That is a fault on the server, not on this Mac.")
         default: return ""
         }
     }

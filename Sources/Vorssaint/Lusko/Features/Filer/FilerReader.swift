@@ -215,7 +215,7 @@ final class FilerReader: @unchecked Sendable {
             if left == 0 { publish(.idle); return }
             if isPaused { publish(.paused(left: left)); return }
             guard p.text != nil else {
-                publish(.needsProvider(reason: p.problem ?? "Choose an AI provider and Filer will read these files.", left: left))
+                publish(.needsProvider(reason: p.problem ?? LuskoToolWords.text("Choose an AI provider and Filer will read these files."), left: left))
                 return
             }
             if let at = retryAt, at > now() {

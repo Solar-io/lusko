@@ -360,8 +360,8 @@ extension AppFeature {
         case .fanControl: return FeatureStrings.fanControl(L10n.shared.language).title
         // LUSKO: delegate to our own descriptor table. Our strings live in
         // LuskoStrings.swift; none of upstream's 13 localisation files is
-        // touched, which is the point (plan §2.4).
-        default: return LuskoRegistry.descriptor(for: self).title
+        // touched, which is the point (plan §2.4). LuskoLocale has their German.
+        default: return LuskoLocale.featureTitle(LuskoRegistry.descriptor(for: self), language: L10n.shared.language)
         }
     }
 
@@ -452,8 +452,8 @@ extension AppFeature {
         case .monitorPower: return hub.descMonitorPower
         case .connectedDevices: return FeatureStrings.connectedDevices(L10n.shared.language).hubDescription
         case .fanControl: return FeatureStrings.fanControl(L10n.shared.language).hubDescription
-        // LUSKO: delegate to our own descriptor table.
-        default: return LuskoRegistry.descriptor(for: self).summary
+        // LUSKO: delegate to our own descriptor table, in LuskoLocale's language.
+        default: return LuskoLocale.featureSummary(LuskoRegistry.descriptor(for: self), language: L10n.shared.language)
         }
     }
 }

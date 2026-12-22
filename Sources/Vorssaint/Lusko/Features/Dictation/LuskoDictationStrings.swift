@@ -29,8 +29,8 @@ enum LuskoDictationStrings {
     static let speechAsked = "Allow Speech Recognition, then hold the shortcut again"
     static let speechDenied = "Speech Recognition is off for Lusko. Turn it on in System Settings."
     static func failed(_ reason: String) -> String { "Dictation could not start: \(reason)" }
-    static let cleanupNotReady = "Strike's model is not ready for this, so the words are as spoken."
-    static func cleanupSkipped(_ reason: String) -> String { "Not tidied by Strike's model (\(reason)). The words are as spoken." }
+    static let cleanupNotReady = "The chosen model is not ready for this, so the words are as spoken."
+    static func cleanupSkipped(_ reason: String) -> String { "Not tidied by the model (\(reason)). The words are as spoken." }
 
     // MARK: Settings page
 
@@ -56,9 +56,9 @@ enum LuskoDictationStrings {
     static let accessibilityMissing = "Accessibility is not allowed yet, so the words are copied instead of pasted."
     static let allowAccessibility = "Allow Accessibility"
 
-    static let cleanupHeader = "Tidy with Strike's model"
-    static let cleanupToggle = "Clean up with Strike's model"
-    static let cleanupDetail = "Off by default. When on, Strike's on-device model fixes punctuation, capitals and filler words. It runs on this Mac, so the words never leave it. If Strike is off or its model is not downloaded, you get the words as spoken."
+    static let cleanupHeader = "Tidy with my AI model"
+    static let cleanupToggle = "Clean up with my AI model"
+    static let cleanupDetail = "Off by default. When on, the model named below fixes punctuation, capitals and filler words. It starts as the on-device model, so the words stay on this Mac. A model on the internet is used only after you agree to it for Dictation in AI Models. If the model is not ready, you get the words as spoken."
 
     static let privacyNote = "Speech is turned into text by Apple's engine on this Mac. The recording is deleted as soon as it is read, and the words are not kept: they go only where you chose above."
     static let permissionsHeader = "Microphone"

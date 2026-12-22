@@ -67,7 +67,7 @@ struct FilerInboxView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(FilerInboxLook.headline(total: inbox.total))
+                    Text(FilerInboxLook.headline(total: inbox.total, waiting: service.inboxWaiting))
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(FilerTheme.t1)
                         .accessibilityAddTraits(.isHeader)
@@ -98,8 +98,8 @@ struct FilerInboxView: View {
             }
             if inbox.total > 0 {
                 HStack(spacing: 10) {
-                    FilerCheckbox(on: inbox.allChecked, label: "Select all", identifier: FilerIdentifiers.inboxSelectAll) { inbox.toggleEverything() }
-                    Text("Select all")
+                    FilerCheckbox(on: inbox.allChecked, label: LuskoToolWords.text("Select all"), identifier: FilerIdentifiers.inboxSelectAll) { inbox.toggleEverything() }
+                    Text(LuskoToolWords.text("Select all"))
                         .font(.system(size: 12))
                         .foregroundStyle(FilerTheme.t2)
                         .contentShape(Rectangle())
@@ -107,14 +107,14 @@ struct FilerInboxView: View {
                         .accessibilityHidden(true)
                     Spacer(minLength: 0)
                     FilerSegmented(items: FilerInboxMode.allCases.map { .init(value: $0, label: $0.label, identifier: FilerIdentifiers.inboxMode($0)) }, selected: inbox.mode,
-                                   label: "Group files") { mode in
+                                   label: LuskoToolWords.text("Group files")) { mode in
                         FilerDevTiming.mark("mode:\(mode.rawValue)")
                         inbox.setMode(mode)
                     }
-                    Button { service.recheckNow() } label: { Text(service.recheckBusy ? "Re-checking\u{2026}" : "Re-check") }
+                    Button { service.recheckNow() } label: { Text(service.recheckBusy ? LuskoToolWords.text("Re-checking\u{2026}") : LuskoToolWords.text("Re-check")) }
                         .buttonStyle(FilerPillButtonStyle(small: true))
                         .disabled(service.recheckBusy || inbox.total == 0)
-                        .help("Ask about the files here again under today\u{2019}s rules and prompt, from what Filer already read. Names and folders you changed are left alone, and nothing moves.")
+                        .help(LuskoToolWords.text("Ask about the files here again under today\u{2019}s rules and prompt, from what Filer already read. Names and folders you changed are left alone, and nothing moves."))
                         .accessibilityIdentifier(FilerIdentifiers.inboxRecheck)
                     if overlay {
                         Button { inspectorOpen.toggle() } label: {
@@ -128,7 +128,7 @@ struct FilerInboxView: View {
                         .buttonStyle(.plain)
                         .help(FilerStrings.showHideDetails)
                         .accessibilityLabel(FilerStrings.showHideDetails)
-                        .accessibilityValue(inspectorOpen ? "Open" : "Closed")
+                        .accessibilityValue(inspectorOpen ? LuskoToolWords.sense("Open", "state") : LuskoToolWords.text("Closed"))
                         .accessibilityIdentifier(FilerIdentifiers.inboxInspectorToggle)
                     }
                 }
@@ -225,7 +225,7 @@ private struct FilerInboxSectionHeader: View {
     var body: some View {
         HStack(spacing: 10) {
             if section.canApprove {
-                FilerCheckbox(on: allChecked, label: "Select all in \(section.leaf)", identifier: FilerIdentifiers.inboxSectionBox(section.id)) { model.toggleAll(in: section.id) }
+                FilerCheckbox(on: allChecked, label: String(format: LuskoToolWords.text("Select all in %@"), "\(section.leaf)"), identifier: FilerIdentifiers.inboxSectionBox(section.id)) { model.toggleAll(in: section.id) }
             } else {
                 Color.clear.frame(width: 14, height: 14)
             }
@@ -244,7 +244,7 @@ private struct FilerInboxSectionHeader: View {
                         .font(.system(size: 13))
                         .lineLimit(1)
                         .layoutPriority(1)
-                        if section.destinationIsNew { FilerTag(text: "New folder").layoutPriority(1) }
+                        if section.destinationIsNew { FilerTag(text: LuskoToolWords.text("New folder")).layoutPriority(1) }
                     }
                     Text("\(section.countLabel) · \(section.summary)")
                         .font(.system(size: 12))
@@ -262,7 +262,7 @@ private struct FilerInboxSectionHeader: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(section.prefix)\(section.leaf), \(section.countLabel), \(section.summary)")
-            .accessibilityValue(section.isOpen ? "Open" : "Closed")
+            .accessibilityValue(section.isOpen ? LuskoToolWords.sense("Open", "state") : LuskoToolWords.text("Closed"))
             .accessibilityIdentifier(FilerIdentifiers.inboxSection(section.id))
             if section.canApprove {
                 Button(section.approveLabel) { model.approve(section.eligibleIDs) }
@@ -271,15 +271,15 @@ private struct FilerInboxSectionHeader: View {
                     .help(model.disabledNote)
                     .accessibilityIdentifier(FilerIdentifiers.inboxSectionApprove(section.id))
             } else if section.id == "trash" {
-                Button("Move \(section.count.formatted()) to Trash\u{2026}") { confirmingTrash = true }
+                Button(String(format: LuskoToolWords.text("Move %@ to Trash\u{2026}"), "\(section.count.formatted())")) { confirmingTrash = true }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .disabled(model.trashableIDs.isEmpty)
                     .accessibilityIdentifier(FilerIdentifiers.inboxTrashSection)
-                    .confirmationDialog("Move \(section.count.formatted()) file\(section.count == 1 ? "" : "s") to the Trash?", isPresented: $confirmingTrash, titleVisibility: .visible) {
-                        Button("Move to Trash", role: .destructive) { model.trash(section.rowIDs) }
-                        Button("Cancel", role: .cancel) {}
+                    .confirmationDialog(String(format: LuskoToolWords.text("Move %@ to the Trash?"), "\(FilerBenchLook.plural(section.count, "file"))"), isPresented: $confirmingTrash, titleVisibility: .visible) {
+                        Button(LuskoToolWords.text("Move to Trash"), role: .destructive) { model.trash(section.rowIDs) }
+                        Button(LuskoToolWords.text("Cancel"), role: .cancel) {}
                     } message: {
-                        Text("Exactly the files listed here. They go to the Trash, not erased, and History can put them back.")
+                        Text(LuskoToolWords.text("Exactly the files listed here. They go to the Trash, not erased, and History can put them back."))
                     }
             }
         }
@@ -311,7 +311,7 @@ struct FilerInboxRowView: View, Equatable {
         HStack(alignment: .center, spacing: 10) {
             Group {
                 if row.canCheck {
-                    FilerCheckbox(on: checked, label: "Select \(row.file)", identifier: FilerIdentifiers.inboxRowBox(row.id)) { model.toggleChecked(row.id) }
+                    FilerCheckbox(on: checked, label: String(format: LuskoToolWords.text("Select %@"), "\(row.file)"), identifier: FilerIdentifiers.inboxRowBox(row.id)) { model.toggleChecked(row.id) }
                 } else {
                     // Needs a look and Trash are never ticked: the layer refuses, so there is no box to refuse with.
                     Color.clear.frame(width: 14, height: 14)
@@ -323,11 +323,11 @@ struct FilerInboxRowView: View, Equatable {
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier(FilerIdentifiers.inboxRow(row.id))
             if hovering || selected, row.bucket != .trash {
-                Button("Skip") { model.skip([row.id]) }
+                Button(LuskoToolWords.text("Skip")) { model.skip([row.id]) }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .disabled(!model.skipEnabled)
                     .help(model.disabledNote)
-                    .accessibilityLabel("Skip \(row.file)")
+                    .accessibilityLabel(String(format: LuskoToolWords.text("Skip %@"), "\(row.file)"))
             }
             approve
         }
@@ -348,10 +348,10 @@ struct FilerInboxRowView: View, Equatable {
     }
 
     private var accessibilityText: String {
-        var words = [row.file, "will become \(row.nameLabel)"]
-        if !row.destination.isEmpty { words.append("in \(row.destination)") }
+        var words = [row.file, String(format: LuskoToolWords.text("will become %@"), "\(row.nameLabel)")]
+        if !row.destination.isEmpty { words.append(String(format: LuskoToolWords.text("in %@"), "\(row.destination)")) }
         words.append(row.word)
-        if row.destinationIsNew { words.append("New folder") }
+        if row.destinationIsNew { words.append(LuskoToolWords.text("New folder")) }
         if let problem = row.problem { words.append(problem) }
         if let edit = FilerInboxLook.handEdit(row) { words.append(edit) }
         return words.joined(separator: ", ")
@@ -409,7 +409,7 @@ struct FilerInboxRowView: View, Equatable {
                 .foregroundStyle(FilerTheme.t2)
                 .lineLimit(1)
                 .truncationMode(.head)
-            if row.destinationIsNew { FilerTag(text: "New folder") }
+            if row.destinationIsNew { FilerTag(text: LuskoToolWords.text("New folder")) }
             if row.destEdited { handMark }
         }
         .padding(.leading, 6)
@@ -434,15 +434,15 @@ struct FilerInboxRowView: View, Equatable {
             Button { model.trash([row.id]) } label: { circle(symbol: "trash", enabled: model.canTrash(row)) }
                 .buttonStyle(.plain)
                 .disabled(!model.canTrash(row))
-                .help("Move this file to the Trash")
-                .accessibilityLabel("Move \(row.file) to the Trash")
+                .help(LuskoToolWords.text("Move this file to the Trash"))
+                .accessibilityLabel(String(format: LuskoToolWords.text("Move %@ to the Trash"), "\(row.file)"))
                 .accessibilityIdentifier(FilerIdentifiers.inboxRowTrash(row.id))
         } else {
             Button { model.approve([row.id]) } label: { circle(symbol: "checkmark", enabled: model.canApprove(row)) }
                 .buttonStyle(.plain)
                 .disabled(!model.canApprove(row))
                 .help(model.canApprove(row) ? model.approveLabel(for: row) : model.disabledNote)
-                .accessibilityLabel("Approve \(row.file)")
+                .accessibilityLabel(String(format: LuskoToolWords.text("Approve %@"), "\(row.file)"))
         }
     }
 
@@ -473,7 +473,7 @@ private struct FilerInboxFooter: View {
                     .foregroundStyle(FilerTheme.t1)
                     .lineLimit(1)
                     .accessibilityIdentifier(FilerIdentifiers.inboxSelection)
-                Button("Clear") { inbox.clearChecked() }
+                Button(LuskoToolWords.text("Clear")) { inbox.clearChecked() }
                     .buttonStyle(FilerLinkButtonStyle())
                     .accessibilityIdentifier(FilerIdentifiers.inboxClear)
                 Spacer(minLength: 0)

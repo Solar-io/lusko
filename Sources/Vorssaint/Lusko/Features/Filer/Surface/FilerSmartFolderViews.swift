@@ -19,12 +19,12 @@ struct FilerSmartFolderMenu: View {
             }
             if !service.smartFolders.isEmpty { Divider() }
             if library.searching {
-                Button("Save this search as a Smart Folder") { editing = FilerSmartFolderDraft(text: library.query, title: library.query) }
+                Button(LuskoToolWords.text("Save this search as a Smart Folder")) { editing = FilerSmartFolderDraft(text: library.query, title: library.query) }
             }
-            Button("New Smart Folder\u{2026}") { editing = FilerSmartFolderDraft() }
-            if library.smartFolder != nil { Button("Back to all files") { library.openSmartFolder(nil) } }
+            Button(LuskoToolWords.text("New Smart Folder\u{2026}")) { editing = FilerSmartFolderDraft() }
+            if library.smartFolder != nil { Button(LuskoToolWords.text("Back to all files")) { library.openSmartFolder(nil) } }
         } label: {
-            Label("Smart Folders", systemImage: "folder.badge.gearshape").font(.system(size: 12, weight: .medium))
+            Label(LuskoToolWords.text("Smart Folders"), systemImage: "folder.badge.gearshape").font(.system(size: 12, weight: .medium))
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
@@ -43,9 +43,9 @@ struct FilerSmartFolderBand: View {
             HStack(spacing: 12) {
                 Image(systemName: "folder.badge.gearshape").foregroundStyle(FilerTheme.t2).accessibilityHidden(true)
                 Text(folder.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                Text("Saved search. Nothing moves.").font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
+                Text(LuskoToolWords.text("Saved search. Nothing moves.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
                 Spacer(minLength: 8)
-                Toggle("Show in the panel", isOn: Binding(
+                Toggle(LuskoToolWords.text("Show in the panel"), isOn: Binding(
                     get: { folder.pinned },
                     set: { on in
                         var next = folder
@@ -54,9 +54,9 @@ struct FilerSmartFolderBand: View {
                     }))
                     .toggleStyle(.switch).controlSize(.small).font(.system(size: 12))
                     .accessibilityIdentifier("filer.smartFolder.pin")
-                Button("Edit\u{2026}") { editing = FilerSmartFolderDraft(folder) }
+                Button(LuskoToolWords.text("Edit\u{2026}")) { editing = FilerSmartFolderDraft(folder) }
                     .buttonStyle(FilerPillButtonStyle(small: true)).accessibilityIdentifier("filer.smartFolder.edit")
-                Button("Delete") {
+                Button(LuskoToolWords.text("Delete")) {
                     service.removeSmartFolder(id: folder.id)
                     library.openSmartFolder(nil)
                 }
@@ -107,15 +107,15 @@ struct FilerSmartFolderDraft: Identifiable {
             guard let v = Double(t), v.isFinite, abs(v) <= FilerSmartQuery.amountLimit else { return nil }
             return .some(v)
         }
-        for (label, day) in [("From", dateFrom), ("To", dateTo)] where !day.trimmingCharacters(in: .whitespaces).isEmpty && !FilerSmartFolders.isDay(day.trimmingCharacters(in: .whitespaces)) {
-            return (nil, "\(label) must be a day like 2026-03-31.")
+        for (label, day) in [(LuskoToolWords.text("From"), dateFrom), (LuskoToolWords.text("To"), dateTo)] where !day.trimmingCharacters(in: .whitespaces).isEmpty && !FilerSmartFolders.isDay(day.trimmingCharacters(in: .whitespaces)) {
+            return (nil, String(format: LuskoToolWords.text("%@ must be a day like 2026-03-31."), "\(label)"))
         }
-        guard let lo = number(minAmount), let hi = number(maxAmount) else { return (nil, "An amount must be a number.") }
+        guard let lo = number(minAmount), let hi = number(maxAmount) else { return (nil, LuskoToolWords.text("An amount must be a number.")) }
         let query = FilerSmartQuery(text: clean(text, FilerSmartQuery.maxTextLength), docType: clean(docType, FilerSmartQuery.maxFieldLength), vendor: clean(vendor, FilerSmartQuery.maxFieldLength),
                                     person: clean(person, FilerSmartQuery.maxFieldLength), ext: clean(ext, 16), dateFrom: clean(dateFrom, 10), dateTo: clean(dateTo, 10),
                                     minAmount: lo, maxAmount: hi, folder: clean(folder, 1_000))
-        if query.isEmpty { return (nil, "Say what to look for in at least one box.") }
-        let name = clean(title, 120) ?? clean(text, 120) ?? "Smart Folder"
+        if query.isEmpty { return (nil, LuskoToolWords.text("Say what to look for in at least one box.")) }
+        let name = clean(title, 120) ?? clean(text, 120) ?? LuskoToolWords.text("Smart Folder")
         if let existing { return (FilerSmartFolder(id: existing.id, title: name, pinned: existing.pinned, query: query), nil) }
         return (FilerSmartFolder(id: FilerSmartFolders.uniqueID(existing: existingIDs), title: name, query: query), nil)
     }
@@ -130,20 +130,20 @@ struct FilerSmartFolderEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(draft.existing == nil ? "New Smart Folder" : "Edit Smart Folder").font(.system(size: 15, weight: .semibold))
-            Text("A saved search. It only shows where your files are; nothing moves.").font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
-            field("Name", $draft.title, "filer.smartFolder.name")
-            field("Words", $draft.text, "filer.smartFolder.text")
-            HStack { field("Type", $draft.docType, "filer.smartFolder.type"); field("Extension", $draft.ext, "filer.smartFolder.ext") }
-            HStack { field("Company", $draft.vendor, "filer.smartFolder.vendor"); field("Person", $draft.person, "filer.smartFolder.person") }
-            HStack { field("From (2026-01-31)", $draft.dateFrom, "filer.smartFolder.from"); field("To", $draft.dateTo, "filer.smartFolder.to") }
-            HStack { field("At least", $draft.minAmount, "filer.smartFolder.min"); field("At most", $draft.maxAmount, "filer.smartFolder.max") }
-            field("Only in folder", $draft.folder, "filer.smartFolder.folder")
+            Text(draft.existing == nil ? LuskoToolWords.text("New Smart Folder") : LuskoToolWords.text("Edit Smart Folder")).font(.system(size: 15, weight: .semibold))
+            Text(LuskoToolWords.text("A saved search. It only shows where your files are; nothing moves.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
+            field(LuskoToolWords.text("Name"), $draft.title, "filer.smartFolder.name")
+            field(LuskoToolWords.text("Words"), $draft.text, "filer.smartFolder.text")
+            HStack { field(LuskoToolWords.text("Type"), $draft.docType, "filer.smartFolder.type"); field(LuskoToolWords.text("Extension"), $draft.ext, "filer.smartFolder.ext") }
+            HStack { field(LuskoToolWords.text("Company"), $draft.vendor, "filer.smartFolder.vendor"); field(LuskoToolWords.text("Person"), $draft.person, "filer.smartFolder.person") }
+            HStack { field(LuskoToolWords.text("From (2026-01-31)"), $draft.dateFrom, "filer.smartFolder.from"); field(LuskoToolWords.text("To"), $draft.dateTo, "filer.smartFolder.to") }
+            HStack { field(LuskoToolWords.text("At least"), $draft.minAmount, "filer.smartFolder.min"); field(LuskoToolWords.text("At most"), $draft.maxAmount, "filer.smartFolder.max") }
+            field(LuskoToolWords.text("Only in folder"), $draft.folder, "filer.smartFolder.folder")
             if let problem { Text(problem).font(.system(size: 12)).foregroundStyle(FilerTheme.warn).accessibilityIdentifier("filer.smartFolder.problem") }
             HStack {
                 Spacer()
-                Button("Cancel") { editing = nil }.buttonStyle(FilerPillButtonStyle()).keyboardShortcut(.cancelAction)
-                Button("Save") { save() }.buttonStyle(FilerPillButtonStyle(prominent: true)).keyboardShortcut(.defaultAction).accessibilityIdentifier("filer.smartFolder.save")
+                Button(LuskoToolWords.text("Cancel")) { editing = nil }.buttonStyle(FilerPillButtonStyle()).keyboardShortcut(.cancelAction)
+                Button(LuskoToolWords.text("Save")) { save() }.buttonStyle(FilerPillButtonStyle(prominent: true)).keyboardShortcut(.defaultAction).accessibilityIdentifier("filer.smartFolder.save")
             }
         }
         .padding(18)
@@ -157,7 +157,7 @@ struct FilerSmartFolderEditor: View {
     private func save() {
         let built = draft.build(existingIDs: service.smartFolders.map(\.id))
         guard let folder = built.folder else { problem = built.problem; return }
-        guard service.saveSmartFolder(folder) else { problem = "At most \(FilerSmartFolders.maxCount) Smart Folders can be saved."; return }
+        guard service.saveSmartFolder(folder) else { problem = String(format: LuskoToolWords.text("At most %@ Smart Folders can be saved."), "\(FilerSmartFolders.maxCount)"); return }
         editing = nil
         library.openSmartFolder(folder)
     }

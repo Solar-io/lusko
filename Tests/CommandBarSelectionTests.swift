@@ -33,7 +33,7 @@ enum CommandBarSelectionTests {
         let actionCleanURL = "clean"
     }
     enum AppFeature {
-        case urlCleaner, shelf
+        case urlCleaner, shelf, askAI
         var isAvailable: Bool { false }
     }
     struct URLCleanerService {

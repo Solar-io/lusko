@@ -1,6 +1,104 @@
 {
   "releases": [
     {
+      "version": "4514",
+      "date": "2026-12-22",
+      "features": [],
+      "fixes": [
+        "Ask AI checks for a password field a second time when an app does not yet say where the cursor is, for example right after switching windows.",
+        "Ask AI: Replace keeps the answer on the card when the cursor has moved to another field in the same app.",
+        "Ask AI: Shorten keeps the paragraphs and lists of the text instead of running them together.",
+        "Longer names are no longer cut off needlessly in the menu bar panel, Additional applications and the Filer sidebar.",
+        "Filer: the Library status line and the file counts read correctly in German, and the Inbox no longer says nothing is waiting while files are still unread.",
+        "Folder icons in Filer and Flash show again when Lusko is set to German.",
+        "What’s New is in German when Lusko is set to German, including its dates. The release notes themselves stay in English.",
+        "Web Portal no longer calls a site loaded when it could not be reached, and shows the number of sites once."
+      ]
+    },
+    {
+      "version": "4506",
+      "date": "2026-12-21",
+      "features": [],
+      "fixes": [
+        "Ask AI never offers a partial answer for Replace: with every kind of model, an answer that ran out of room or was stopped early is reported instead. It also works with local thinking models, which are asked to answer without reasoning first.",
+        "Ask AI: in apps that can hold a terminal (code editors and remote or virtual machine windows), Replace is offered only when Lusko can tell the cursor is in an ordinary text field. VS Code does not say where its cursor is, so there you get Copy only.",
+        "AI error messages, such as a rate limit or a missing key, are in German when the app language is German.",
+        "German now also covers dates, status tags, section headings, stored default names and read notes in the Filer and Flash, and long German words no longer break mid-word.",
+        "The Filer, Flash and Web Portal windows and settings are in German when the app language is German.",
+        "Strike in Brave and Chrome keeps the lines of a multi-line note apart, so the first word of a line is no longer joined to the line above and can be fixed.",
+        "Strike starts reviewing again by itself after a browser was too slow to answer, instead of staying switched off for that app until Lusko is relaunched."
+      ]
+    },
+    {
+      "version": "4488",
+      "date": "2026-12-21",
+      "features": [
+        "Desk setups, a new optional module: save which windows go where across your monitors, and bring it all back with one shortcut, the menu bar or the Command Bar. It can also open apps you have quit.",
+        "Ask AI about selected text: select text in any app, then translate, shorten or explain it with the AI model you chose. Use the shortcut Control-Option-Command-A, the Translate, Shorten and Explain rows of the Command Bar, or the Ask AI row in the Lusko menu. Nothing is replaced until you press Replace. Replace is not offered in terminal apps, nor for an answer of several lines in code editors such as VS Code. Add Ask AI from Additional applications; it uses the model you chose on AI Models, and it sends text to a model on another computer only after you agree for Ask AI itself."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4467",
+      "date": "2026-12-21",
+      "features": [],
+      "fixes": [
+        "Some YouTube videos failed after the first few megabytes and Lusko blamed your connection. They now download. If a site does refuse to send a video, Lusko says so."
+      ]
+    },
+    {
+      "version": "4460",
+      "date": "2026-12-21",
+      "features": [
+        "A pinned Web Portal panel can now be dragged by its top bar to wherever you want it. If a site was pinned and open when you quit Lusko, it opens again in the same place the next time Lusko starts. Panels that were not pinned still drop from the menu bar icon and stay closed."
+      ],
+      "fixes": [
+        "If Lusko cannot check which address a saved AI key belongs to, it now holds the key back instead of sending it, and saving a new key for a changed address can no longer leave the old key attached to the new one.",
+        "A saved AI key is now only ever sent to the address it was saved for. If a model's address is changed in config.json, Lusko holds the key back and asks you to enter it again. Keys you already saved keep working and are tied to their current address.",
+        "With Lusko in German, the Flash backup screen and the image tools (shrink and expand) are German too: what a finished, cancelled or failed backup says, why a backup or an image was refused, the steps shown while it runs, the name checks and the format names. The Renamer window is German as well, and its How it works text names its buttons by their German labels.",
+        "With Lusko in German, Flash's log and its messages are German too: what a finished write says, why a drive or image was refused, the backup steps, and the log window's buttons and notes. A Filer sign-in address error is German as well.",
+        "Updating from inside Lusko now works on Macs without Apple's developer tools. Before, the download finished and was then refused with a message about a missing notarization ticket."
+      ]
+    },
+    {
+      "version": "4441",
+      "date": "2026-12-21",
+      "features": [
+        "Strike's pages, the Renamer and Disk Usage How it works text, Filer's sync server failures and the Flash log's step lines now read in German when the app speaks German.",
+        "The Filer, Flash and Web Portal windows and settings pages, Flash's Disks page and the on-device model cards in AI Models now read in German when the app speaks German.",
+        "Each Web Portal site can now open at one of four sizes (Compact, Medium, Large or Wide), chosen on the site's settings row or from the panel's menu. A new pin on the panel, also a Keep on top switch in settings, keeps the site above other windows and stops it closing when you click away."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4426",
+      "date": "2026-12-21",
+      "features": [
+        "An OpenAI-compatible AI server on your Tailscale network, such as Ollama on another machine at a 100.x address or a name ending in .ts.net, can now be used over plain http://. Anthropic and Gemini, and anything else off this Mac, still need https://.",
+        "Dictation now cleans up with the model chosen in Lusko settings, AI Models: the on-device model to start with, and a model on the internet only after you agree to it for Dictation. Strike and Dictation each show one Model line that opens that page, and Strike no longer has a Language Model tab. The on-device model also works for Dictation, Clipboard and Filer while Strike's typing switch is off.",
+        "Filer and the Clipboard Organizer now use the AI model chosen in one place, Lusko settings, AI Models. Their own pages keep their switches and limits and show a single Model line with a button that opens it. Add provider in Filer's first step now goes there too.",
+        "Lusko settings has a new AI Models page, one place for the models every tool uses. Add a model that speaks the OpenAI format, on this Mac (Ollama, LM Studio) or in the cloud, by its address, model name and an optional key, or add Anthropic, Gemini or Claude Code, and edit or remove each one in place. Pick the default models for text and pictures, choose a model for Filer, Clipboard Organizer and Dictation, and agree or take back each tool's permission to send to it. The on-device model is downloaded, removed and chosen here too. Keys stay in your Keychain, and a key is removed when its model moves to a new address.",
+        "Strike can now check your typing with any model chosen in AI Models, including an OpenAI-compatible server such as Ollama or LM Studio, or a cloud API. The on-device model stays the default. A model is used only after you agree to send what you type to it, and Strike falls back to the on-device model, or its spelling rules, while a server does not answer."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "4396",
+      "date": "2026-12-21",
+      "features": [
+        "Web Portal: one settings page for every site. Type an address and press Return; Lusko finds the site's name and logo and gives it its own menu bar icon. Click the icon and the site drops down in its own panel, still signed in after you quit. Each site has its own name, address, icon, menu bar placement, what happens when you close it, and where links to other sites go. Remove has Undo. The Web Portal window, the side rail and the extra globe icon are gone."
+      ],
+      "fixes": [
+        "Adding a tool on Additional applications no longer makes its row vanish and slide the next tool's + under your pointer. The row stays where it was, says where the tool went, and offers Open and Undo, and the tool's category opens in the sidebar.",
+        "Filer's first step now has Continue without AI beside Continue, so you can start watching folders on this Mac without choosing a provider. An empty Watching list in the sidebar, and the empty Watched folders page, now have an Add Folder button that starts adding a folder right away.",
+        "Filer's description now says what it does: the AI sorts and renames files by the rules and prompt you write, and you approve each proposal unless Auto is on for that folder.",
+        "Flash's Disks page no longer counts disk images as drives. It leads with how many removable drives are plugged in, lists disk images and internal disks under their own headings, and shows images macOS attached for itself (such as Cryptexes) read-only, without an Eject button.",
+        "Choosing Deutsch now shows the first-run notice, the tool names and descriptions in setup, the menu bar menu, and the Settings window's search, sidebar, Lusko settings page, page headers, themes and Additional applications in German. Pages inside each tool, What's New and the Report window are still in English.",
+        "Web Portal: page loads, redirects and sign-in popups (Google, Disney and similar) now stay in the site's own window instead of opening Safari. Only a click on a link to an unrelated site goes to your default browser.",
+        "Settings search now finds things by the words people use: otp or 2fa finds One-time codes, feedback finds Report a problem or idea, and menu bar apps finds Apps in the Menu Bar, with the words in any order. Each thing is listed once, and a search that finds nothing says so and offers Clear search and Browse all."
+      ]
+    },
+    {
       "version": "4370",
       "date": "2026-12-19",
       "features": [],

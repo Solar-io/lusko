@@ -14,31 +14,31 @@ import Security
 // MARK: strings
 
 enum FlashURLStrings {
-    static let enterValidURL = "Enter a valid URL."
+    static var enterValidURL: String { LuskoToolWords.text("Enter a valid URL.") }
     static func unsupportedProtocol(_ scheme: String) -> String {
-        "Unsupported protocol \(scheme):// \u{2014} use an https:// address."
+        String(format: LuskoToolWords.text("Unsupported protocol %@:// \u{2014} use an https:// address."), scheme)
     }
-    static let httpNotAllowed =
-        "Unencrypted http:// downloads are off. Use an https:// address, or turn on \"Allow unencrypted downloads\"."
-    static let credentialsOverHTTP = "A username and password are never sent over unencrypted http://. Use an https:// address."
-    static let fragmentNote = "Everything after # in an address is never sent to the server, so it was removed."
-    static let credentialsMovedNote = "The username and password in the address were moved to the sign-in fields."
-    static let authRequired = "This address needs a username and password."
-    static let authRejected = "The server rejected the username or password."
-    static let tooManyRedirects = "The server redirected too many times."
-    static func redirectRefused(_ why: String) -> String { "The server redirect was refused: \(why)." }
+    static var httpNotAllowed: String {
+        LuskoToolWords.text("Unencrypted http:// downloads are off. Use an https:// address, or turn on \"Allow unencrypted downloads\".")
+    }
+    static var credentialsOverHTTP: String { LuskoToolWords.text("A username and password are never sent over unencrypted http://. Use an https:// address.") }
+    static var fragmentNote: String { LuskoToolWords.text("Everything after # in an address is never sent to the server, so it was removed.") }
+    static var credentialsMovedNote: String { LuskoToolWords.text("The username and password in the address were moved to the sign-in fields.") }
+    static var authRequired: String { LuskoToolWords.text("This address needs a username and password.") }
+    static var authRejected: String { LuskoToolWords.text("The server rejected the username or password.") }
+    static var tooManyRedirects: String { LuskoToolWords.text("The server redirected too many times.") }
+    static func redirectRefused(_ why: String) -> String { String(format: LuskoToolWords.text("The server redirect was refused: %@."), "\(why)") }
     static func httpStatus(_ code: Int) -> String {
-        "The server answered HTTP \(code) \(HTTPURLResponse.localizedString(forStatusCode: code))."
+        String(format: LuskoToolWords.text("The server answered HTTP %@ %@."), "\(code)", "\(HTTPURLResponse.localizedString(forStatusCode: code))")
     }
     static func truncated(received: UInt64, expected: UInt64) -> String {
-        "The download ended early: \(received) of \(expected) bytes arrived."
+        String(format: LuskoToolWords.text("The download ended early: %@ of %@ bytes arrived."), "\(received)", "\(expected)")
     }
     static func notEnoughSpace(needed: UInt64, available: UInt64) -> String {
         let f = ByteCountFormatter()
-        return "Not enough free space for the download: \(f.string(fromByteCount: Int64(needed))) needed, "
-            + "\(f.string(fromByteCount: Int64(available))) free."
+        return String(format: LuskoToolWords.text("Not enough free space for the download: %@ needed, %@ free."), f.string(fromByteCount: Int64(needed)), f.string(fromByteCount: Int64(available)))
     }
-    static let cancelled = "The download was cancelled."
+    static var cancelled: String { LuskoToolWords.text("The download was cancelled.") }
 }
 
 // MARK: errors
@@ -256,7 +256,7 @@ final class FlashURLJob {
                     try? FileManager.default.removeItem(at: partial)
                     continue
                 case .restart:
-                    throw FlashURLError.network("The server could not resume the download.")
+                    throw FlashURLError.network(LuskoToolWords.text("The server could not resume the download."))
                 case .failed(let error):
                     throw error
                 case .finished(let bytes, let sha, let finalURL, let disposition, let decoded):
@@ -275,7 +275,7 @@ final class FlashURLJob {
                                           displayURL: FlashLog.redact(url: target.url))
                 }
             }
-            throw FlashURLError.network("The download could not start.")
+            throw FlashURLError.network(LuskoToolWords.text("The download could not start."))
         } catch let error as FlashURLError {
             log("URL source: \(sanitize(error.message))")
             if !error.isResumable { cleanup() }
@@ -338,7 +338,7 @@ final class FlashURLTransfer: NSObject, URLSessionDataDelegate {
 
     func execute() -> FlashURLOutcome {
         fd = open(partialPath, O_WRONLY | O_CREAT, 0o600)
-        guard fd >= 0 else { return .failed(.network(job.sanitize("Could not create the download file: \(String(cString: strerror(errno)))."))) }
+        guard fd >= 0 else { return .failed(.network(job.sanitize(String(format: LuskoToolWords.text("Could not create the download file: %@."), "\(String(cString: strerror(errno)))")))) }
         defer { if fd >= 0 { close(fd); fd = -1 } }
 
         let config = URLSessionConfiguration.ephemeral
@@ -403,15 +403,15 @@ final class FlashURLTransfer: NSObject, URLSessionDataDelegate {
         redirects += 1
         guard redirects <= job.options.maxRedirects else { fail(.tooManyRedirects); completionHandler(nil); return }
         guard let url = request.url, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let scheme = parts.scheme?.lowercased() else { fail(.redirectRefused("the address is not valid")); completionHandler(nil); return }
+              let scheme = parts.scheme?.lowercased() else { fail(.redirectRefused(LuskoToolWords.text("the address is not valid"))); completionHandler(nil); return }
         guard scheme == "https" || scheme == "http" else { fail(.unsupportedProtocol(scheme)); completionHandler(nil); return }
         if scheme == "http" && (!job.options.allowHTTP || job.target.hasCredentials) {
-            fail(.redirectRefused("it leaves https for unencrypted http")); completionHandler(nil); return
+            fail(.redirectRefused(LuskoToolWords.text("it leaves https for unencrypted http"))); completionHandler(nil); return
         }
         parts.user = nil           // a redirect must not smuggle credentials in
         parts.password = nil
         parts.fragment = nil
-        guard let clean = parts.url else { fail(.redirectRefused("the address is not valid")); completionHandler(nil); return }
+        guard let clean = parts.url else { fail(.redirectRefused(LuskoToolWords.text("the address is not valid"))); completionHandler(nil); return }
         job.options.log?.append("URL source: redirect \(response.statusCode) to \(FlashLog.redact(url: clean))")
         var next = request
         next.url = clean
@@ -450,7 +450,7 @@ final class FlashURLTransfer: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        guard let http = response as? HTTPURLResponse else { fail(.network("The server did not answer with HTTP.")); completionHandler(.cancel); return }
+        guard let http = response as? HTTPURLResponse else { fail(.network(LuskoToolWords.text("The server did not answer with HTTP."))); completionHandler(.cancel); return }
         status = http.statusCode
         finalURL = http.url
         disposition = http.value(forHTTPHeaderField: "Content-Disposition")
@@ -470,10 +470,10 @@ final class FlashURLTransfer: NSObject, URLSessionDataDelegate {
         case 206:
             guard resumeFrom > 0, let range = http.value(forHTTPHeaderField: "Content-Range"),
                   let parsed = Self.parseContentRange(range), parsed.start == resumeFrom else {
-                fail(.network("The server answered a resume request incorrectly.")); completionHandler(.cancel); return
+                fail(.network(LuskoToolWords.text("The server answered a resume request incorrectly."))); completionHandler(.cancel); return
             }
             // Re-hash what is already on disk, then continue from its end.
-            guard let reader = FileHandle(forReadingAtPath: partialPath) else { fail(.network("Could not read the partial download.")); completionHandler(.cancel); return }
+            guard let reader = FileHandle(forReadingAtPath: partialPath) else { fail(.network(LuskoToolWords.text("Could not read the partial download."))); completionHandler(.cancel); return }
             var remaining = resumeFrom
             hasher = SHA256()
             while remaining > 0, let chunk = try? reader.read(upToCount: Int(min(remaining, 1 << 20))), !chunk.isEmpty {
@@ -506,7 +506,7 @@ final class FlashURLTransfer: NSObject, URLSessionDataDelegate {
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         if cancelRequested() { fail(.cancelled); return }
         guard writeAll(data) else {
-            fail(.network(job.sanitize("Writing the download failed: \(String(cString: strerror(errno)))."))); return
+            fail(.network(job.sanitize(String(format: LuskoToolWords.text("Writing the download failed: %@."), "\(String(cString: strerror(errno)))")))); return
         }
         hasher.update(data: data)
         received += UInt64(data.count)

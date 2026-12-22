@@ -169,6 +169,60 @@ struct LuskoWebEnvironment: Codable, Sendable, Identifiable, Equatable, Hashable
 
 // MARK: - Record
 
+/// Where a site lives in the menu bar: its own icon, a row in Lusko's menu, or
+/// neither (WEB-PORTAL-REDESIGN §6.4). Stored as `menuBar` in `config.json`.
+enum LuskoWebMenuBarPlacement: String, Codable, Sendable, CaseIterable {
+    case own
+    case menu
+    case off
+}
+
+/// What a site's icon shows when the config file names no symbol of its own:
+/// the site's logo, or a letter tile.
+enum LuskoWebIconStyle: String, Codable, Sendable, CaseIterable {
+    case logo
+    case letter
+}
+
+/// How big a site's panel is: four fixed sizes, picked per site (solar.io, 2026-12-21). Stored as `panelSize` in
+/// `config.json`. The panel never outgrows the screen: `LuskoWebPanelPlacement` shrinks it to the visible frame.
+enum LuskoWebPanelSize: String, Codable, Sendable, CaseIterable {
+    /// Phone-like. The default: the nearest preset to the 440 x 600 panel every site had before sizes existed.
+    case compact
+    case medium
+    case large
+    case wide
+
+    static let `default`: LuskoWebPanelSize = .compact
+
+    /// Points, before the screen clamps it.
+    var size: CGSize {
+        switch self {
+        case .compact: return CGSize(width: 420, height: 640)
+        case .medium:  return CGSize(width: 800, height: 600)
+        case .large:   return CGSize(width: 1024, height: 768)
+        case .wide:    return CGSize(width: 1280, height: 800)
+        }
+    }
+}
+
+/// A point on screen (the top-left corner of a pinned panel), in screen coordinates. Stored as `panelTopLeft`.
+struct LuskoWebPanelPoint: Codable, Sendable, Equatable {
+    var x: Double
+    var y: Double
+
+    init(x: Double, y: Double) {
+        self.x = x
+        self.y = y
+    }
+
+    init(_ point: CGPoint) {
+        self.init(x: Double(point.x), y: Double(point.y))
+    }
+
+    var cgPoint: CGPoint { CGPoint(x: x, y: y) }
+}
+
 /// A pinned web app.
 ///
 /// Adding one is a config edit, not a code change. If adding one ever needs a
@@ -182,22 +236,50 @@ struct LuskoWebAppRecord: Codable, Sendable, Identifiable, Equatable {
     var userAgent: LuskoUserAgentChoice
     /// `WKWebView.pageZoom`, clamped to 0.5 … 3.0 by `problems`.
     var zoom: Double
+    /// What happens when the site's panel closes. Per site (solar.io, 2026-12-20).
     var keepWarm: LuskoKeepWarmPolicy
+    /// Where a clicked link to another site goes. Per site (solar.io, 2026-12-20).
     var externalLinkPolicy: LuskoExternalLinkPolicy
-    /// Whether this record wants its own menu bar item. Becomes
-    /// `LuskoFeatureInstance.wantsStatusItem`.
-    var showInMenuBar: Bool
+    var menuBar: LuskoWebMenuBarPlacement
+    var iconStyle: LuskoWebIconStyle
+    /// The panel's size. Per site (solar.io, 2026-12-21).
+    var panelSize: LuskoWebPanelSize
+    /// Pinned: the panel floats above other windows, also while Lusko isn't the frontmost app, and stays open when you
+    /// click away. Per site (solar.io, 2026-12-21).
+    var keepOnTop: Bool
+    /// Where the user last dragged this site's panel while it was pinned (its top-left corner). Only a pinned panel
+    /// uses it. Written by the panel itself, never by the settings page.
+    var panelTopLeft: LuskoWebPanelPoint?
+    /// Whether the site's panel was open when last seen. With `keepOnTop`, it decides if the panel reopens at launch.
+    /// Written by the panel itself, never by the settings page.
+    var panelOpen: Bool
+
+    /// The pre-redesign switch. Reads true only for an own icon; writing it
+    /// picks own icon or off, which is what the old switch meant.
+    var showInMenuBar: Bool {
+        get { menuBar == .own }
+        set { menuBar = newValue ? .own : .off }
+    }
+
+    /// The symbol a record gets when nobody chose one.
+    static let defaultSymbolName = "globe"
 
     init(id: String,
          displayName: String,
-         symbolName: String = "globe",
+         symbolName: String = LuskoWebAppRecord.defaultSymbolName,
          environments: [LuskoWebEnvironment],
          defaultEnvironmentID: String? = nil,
          userAgent: LuskoUserAgentChoice = .default,
          zoom: Double = 1.0,
          keepWarm: LuskoKeepWarmPolicy = .grace,
          externalLinkPolicy: LuskoExternalLinkPolicy = .openInDefaultBrowser,
-         showInMenuBar: Bool = false) {
+         showInMenuBar: Bool = false,
+         menuBar: LuskoWebMenuBarPlacement? = nil,
+         iconStyle: LuskoWebIconStyle = .logo,
+         panelSize: LuskoWebPanelSize = .default,
+         keepOnTop: Bool = false,
+         panelTopLeft: LuskoWebPanelPoint? = nil,
+         panelOpen: Bool = false) {
         self.id = id
         self.displayName = displayName
         self.symbolName = symbolName
@@ -207,12 +289,20 @@ struct LuskoWebAppRecord: Codable, Sendable, Identifiable, Equatable {
         self.zoom = zoom
         self.keepWarm = keepWarm
         self.externalLinkPolicy = externalLinkPolicy
-        self.showInMenuBar = showInMenuBar
+        self.menuBar = menuBar ?? (showInMenuBar ? .own : .off)
+        self.iconStyle = iconStyle
+        self.panelSize = panelSize
+        self.keepOnTop = keepOnTop
+        self.panelTopLeft = panelTopLeft
+        self.panelOpen = panelOpen
     }
 
     enum CodingKeys: String, CodingKey {
         case id, displayName, symbolName, environments, defaultEnvironmentID
-        case userAgent, zoom, keepWarm, externalLinkPolicy, showInMenuBar
+        case userAgent, zoom, keepWarm, externalLinkPolicy, menuBar, iconStyle, panelSize, keepOnTop
+        case panelTopLeft, panelOpen
+        /// Read, never written: files from before the redesign (§7.3).
+        case showInMenuBar
     }
 
     init(from decoder: any Decoder) throws {
@@ -221,7 +311,8 @@ struct LuskoWebAppRecord: Codable, Sendable, Identifiable, Equatable {
             id: try c.decode(String.self, forKey: .id),
             displayName: try c.decodeIfPresent(String.self, forKey: .displayName)
                 ?? c.decode(String.self, forKey: .id),
-            symbolName: try c.decodeIfPresent(String.self, forKey: .symbolName) ?? "globe",
+            symbolName: try c.decodeIfPresent(String.self, forKey: .symbolName)
+                ?? LuskoWebAppRecord.defaultSymbolName,
             environments: try c.decodeIfPresent([LuskoWebEnvironment].self,
                                                 forKey: .environments) ?? [],
             defaultEnvironmentID: try c.decodeIfPresent(String.self,
@@ -234,8 +325,37 @@ struct LuskoWebAppRecord: Codable, Sendable, Identifiable, Equatable {
             externalLinkPolicy: try c.decodeIfPresent(LuskoExternalLinkPolicy.self,
                                                       forKey: .externalLinkPolicy)
                 ?? .openInDefaultBrowser,
-            showInMenuBar: try c.decodeIfPresent(Bool.self, forKey: .showInMenuBar) ?? false
+            // The new key wins; without it the old switch decides (true = own icon, false or absent = off).
+            showInMenuBar: try c.decodeIfPresent(Bool.self, forKey: .showInMenuBar) ?? false,
+            menuBar: try c.decodeIfPresent(LuskoWebMenuBarPlacement.self, forKey: .menuBar),
+            iconStyle: try c.decodeIfPresent(LuskoWebIconStyle.self, forKey: .iconStyle) ?? .logo,
+            // Files from before sizes and pinning: the default size, not pinned.
+            panelSize: try c.decodeIfPresent(LuskoWebPanelSize.self, forKey: .panelSize) ?? .default,
+            keepOnTop: try c.decodeIfPresent(Bool.self, forKey: .keepOnTop) ?? false,
+            // Files from before a pinned panel could be moved or reopened: no saved position, closed.
+            panelTopLeft: try c.decodeIfPresent(LuskoWebPanelPoint.self, forKey: .panelTopLeft),
+            panelOpen: try c.decodeIfPresent(Bool.self, forKey: .panelOpen) ?? false
         )
+    }
+
+    /// Writes `menuBar` and drops the old `showInMenuBar`, so a file migrates on its next save.
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(displayName, forKey: .displayName)
+        try c.encode(symbolName, forKey: .symbolName)
+        try c.encode(environments, forKey: .environments)
+        try c.encode(defaultEnvironmentID, forKey: .defaultEnvironmentID)
+        try c.encode(userAgent, forKey: .userAgent)
+        try c.encode(zoom, forKey: .zoom)
+        try c.encode(keepWarm, forKey: .keepWarm)
+        try c.encode(externalLinkPolicy, forKey: .externalLinkPolicy)
+        try c.encode(menuBar, forKey: .menuBar)
+        try c.encode(iconStyle, forKey: .iconStyle)
+        try c.encode(panelSize, forKey: .panelSize)
+        try c.encode(keepOnTop, forKey: .keepOnTop)
+        try c.encodeIfPresent(panelTopLeft, forKey: .panelTopLeft)
+        try c.encode(panelOpen, forKey: .panelOpen)
     }
 
     // MARK: Environment resolution
@@ -266,7 +386,7 @@ struct LuskoWebAppRecord: Codable, Sendable, Identifiable, Equatable {
         LuskoFeatureInstance(id: id,
                              title: displayName,
                              symbolName: symbolName,
-                             wantsStatusItem: showInMenuBar)
+                             wantsStatusItem: menuBar == .own)
     }
 
     // MARK: Validation

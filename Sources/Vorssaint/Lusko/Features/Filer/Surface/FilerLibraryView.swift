@@ -81,7 +81,7 @@ struct FilerLibraryPage: View {
                 .buttonStyle(.plain)
                 .help(FilerStrings.showHideDetails)
                 .accessibilityLabel(FilerStrings.showHideDetails)
-                .accessibilityValue(inspectorOpen ? "Open" : "Closed")
+                .accessibilityValue(inspectorOpen ? LuskoToolWords.sense("Open", "state") : LuskoToolWords.text("Closed"))
                 .accessibilityIdentifier(FilerIdentifiers.libraryInspectorToggle)
             }
         }
@@ -97,7 +97,7 @@ struct FilerLibrarySearchField: View {
     @ObservedObject private var navigation = FilerNavigation.shared
     @FocusState private var focused: Bool
 
-    private static let prompt = "Describe what you\u{2019}re looking for"
+    private static var prompt: String { LuskoToolWords.text("Describe what you\u{2019}re looking for") }
 
     private func takeFocus() {
         guard navigation.wantsSearch else { return }
@@ -127,7 +127,7 @@ struct FilerLibrarySearchField: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
+                .accessibilityLabel(LuskoToolWords.text("Clear search"))
                 .accessibilityIdentifier("filer.library.clear")
             }
         }
@@ -151,8 +151,8 @@ private struct FilerLibraryList: View {
         if library.loaded, library.rows.isEmpty, library.searching {
             VStack(spacing: 4) {
                 Spacer()
-                Text("Nothing close").font(.system(size: 15, weight: .semibold))
-                Text("Try saying what\u{2019}s in the file instead of what it\u{2019}s called.").font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
+                Text(LuskoToolWords.text("Nothing close")).font(.system(size: 15, weight: .semibold))
+                Text(LuskoToolWords.text("Try saying what\u{2019}s in the file instead of what it\u{2019}s called.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -290,7 +290,7 @@ private struct FilerLibraryInspector: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Selected file")
+        .accessibilityLabel(LuskoToolWords.text("Selected file"))
         .accessibilityIdentifier(FilerIdentifiers.libraryInspector)
     }
 }
@@ -316,7 +316,7 @@ private struct FilerLibraryInspectorContent: View {
                     let why = library.whyWords(row)
                     if !why.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            FilerInspectorLabel("Why it came up")
+                            FilerInspectorLabel(LuskoToolWords.text("Why it came up"))
                             Text(why)
                                 .font(.system(size: 12.5))
                                 .filerLines(17, size: 12.5)
@@ -325,7 +325,7 @@ private struct FilerLibraryInspectorContent: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        FilerInspectorLabel("Where it is")
+                        FilerInspectorLabel(LuskoToolWords.text("Where it is"))
                         FilerChip(symbol: "folder", text: place, wide: true).help(place).accessibilityIdentifier(FilerIdentifiers.libraryWhere)
                     }
                 }
@@ -335,17 +335,17 @@ private struct FilerLibraryInspectorContent: View {
             GeometryReader { proxy in
                 let share = (proxy.size.width - 8) / 2.4
                 HStack(spacing: 8) {
-                    Button { library.showInFinder(row) } label: { Text("Show in Finder").frame(maxWidth: .infinity) }
+                    Button { library.showInFinder(row) } label: { Text(LuskoToolWords.text("Show in Finder")).frame(maxWidth: .infinity) }
                         .buttonStyle(FilerPillButtonStyle())
                         .frame(width: share * 1.4)
                         .keyboardShortcut("r", modifiers: [.command, .shift])
                         .accessibilityIdentifier(FilerIdentifiers.libraryShow)
-                    Button { library.open(row) } label: { Text("Open").frame(maxWidth: .infinity) }
+                    Button { library.open(row) } label: { Text(LuskoToolWords.text("Open")).frame(maxWidth: .infinity) }
                         .buttonStyle(FilerPillButtonStyle(prominent: true))
                         .frame(maxWidth: .infinity)
                         .disabled(!LuskoOpenPolicy.mayOpen(path: row.path))
                         .keyboardShortcut("o", modifiers: .command)
-                        .help(LuskoOpenPolicy.mayOpen(path: row.path) ? "" : "This kind of file starts a program, so Filer does not open it. Show it in Finder instead.")
+                        .help(LuskoOpenPolicy.mayOpen(path: row.path) ? "" : LuskoToolWords.text("This kind of file starts a program, so Filer does not open it. Show it in Finder instead."))
                         .accessibilityIdentifier(FilerIdentifiers.libraryOpen)
                 }
             }
@@ -360,12 +360,12 @@ private struct FilerLibraryInspectorContent: View {
     private var contents: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                FilerInspectorLabel("What\u{2019}s in it")
+                FilerInspectorLabel(LuskoToolWords.text("What\u{2019}s in it"))
                 Spacer(minLength: 0)
                 if !correcting, FilerLibraryLook.canCorrect(row) {
-                    Button("Correct") { correction = row.description; library.notice = nil; correcting = true }
+                    Button(LuskoToolWords.text("Correct")) { correction = row.description; library.notice = nil; correcting = true }
                         .buttonStyle(FilerLinkButtonStyle())
-                        .help("Say what this file is in your own words. Search uses them from now on.")
+                        .help(LuskoToolWords.text("Say what this file is in your own words. Search uses them from now on."))
                         .accessibilityIdentifier(FilerIdentifiers.libraryCorrect)
                 }
             }
@@ -399,14 +399,14 @@ private struct FilerLibraryInspectorContent: View {
                 .frame(minHeight: 96)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(FilerTheme.card))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(FilerTheme.acc, lineWidth: 1))
-                .accessibilityLabel("What this file is")
+                .accessibilityLabel(LuskoToolWords.text("What this file is"))
                 .accessibilityIdentifier(FilerIdentifiers.libraryCorrectText)
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                Button("Cancel") { correcting = false; library.notice = nil }
+                Button(LuskoToolWords.text("Cancel")) { correcting = false; library.notice = nil }
                     .buttonStyle(FilerPillButtonStyle(small: true))
                     .accessibilityIdentifier("filer.library.correctCancel")
-                Button("Save") { if library.correct(row, to: correction) { correcting = false } }
+                Button(LuskoToolWords.text("Save")) { if library.correct(row, to: correction) { correcting = false } }
                     .buttonStyle(FilerPillButtonStyle(prominent: true, small: true))
                     .disabled(correction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("filer.library.correctSave")

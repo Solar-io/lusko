@@ -31,11 +31,11 @@ struct FilerFirstRunView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) { wayOut }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("First Run")
+        .accessibilityLabel(LuskoToolWords.text("First Run"))
         .accessibilityIdentifier(FilerIdentifiers.firstRun)
         .onChange(of: model.step) { _, _ in headingFocused = true }
-        .confirmationDialog("Start over?", isPresented: $confirmingStartOver) {
-            Button("Start Over", role: .destructive) { service.startOver() }
+        .confirmationDialog(LuskoToolWords.text("Start over?"), isPresented: $confirmingStartOver) {
+            Button(LuskoToolWords.text("Start Over"), role: .destructive) { service.startOver() }
         } message: {
             Text(service.startOverLoss ?? "")
         }
@@ -80,12 +80,20 @@ struct FilerFirstRunView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 12)
             if model.step != .provider {
-                Button("Back") { model.back() }
+                Button(LuskoToolWords.text("Back")) { model.back() }
                     .buttonStyle(FilerPillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier(FilerIdentifiers.firstRunBack)
             }
-            Button(model.step == .output ? "Open Workbench" : "Continue") {
+            // The local path sits beside setup, not behind it: no provider never holds a person at step 1.
+            if model.offersContinueWithoutAI(providerReady: providerReady) {
+                Button(FilerFirstRun.continueWithoutAI) { service.finishFirstRun(landing: FilerFirstRun.withoutAILanding) }
+                    .buttonStyle(FilerPillButtonStyle())
+                    .help(FilerFirstRun.continueWithoutAIHelp)
+                    .accessibilityHint(FilerFirstRun.continueWithoutAIHelp)
+                    .accessibilityIdentifier(FilerIdentifiers.firstRunWithoutAI)
+            }
+            Button(model.step == .output ? LuskoToolWords.text("Open Workbench") : LuskoToolWords.text("Continue")) {
                 if model.step == .output { service.finishFirstRun() } else { model.next() }
             }
             .buttonStyle(FilerPillButtonStyle(prominent: true))
@@ -99,16 +107,16 @@ struct FilerFirstRunView: View {
     private var wayOut: some View {
         HStack(spacing: 14) {
             if model.hasChoices || service.startOverLoss != nil {
-                Button("Start Over") {
+                Button(LuskoToolWords.text("Start Over")) {
                     if service.startOverLoss == nil { service.startOver() } else { confirmingStartOver = true }
                 }
                 .buttonStyle(FilerLinkButtonStyle())
-                .help("Clears what is chosen here, every rule, every watched folder and every open proposal. Your files stay where they are.")
+                .help(LuskoToolWords.text("Clears what is chosen here, every rule, every watched folder and every open proposal. Your files stay where they are."))
                 .accessibilityIdentifier(FilerIdentifiers.firstRunStartOver)
             }
-            Button("Skip Setup") { service.finishFirstRun() }
+            Button(LuskoToolWords.text("Skip Setup")) { service.finishFirstRun() }
                 .buttonStyle(FilerLinkButtonStyle())
-                .help("Goes to Workbench with what is chosen so far. It asks for anything still missing.")
+                .help(LuskoToolWords.text("Goes to Workbench with what is chosen so far. It asks for anything still missing."))
                 .accessibilityIdentifier(FilerIdentifiers.firstRunSkip)
         }
         .padding(.top, 16)
@@ -137,7 +145,7 @@ struct FilerBrandTile: View {
 
 // MARK: - provider
 
-/// The provider section Filer's settings use, as it is, with one line saying where the step stands.
+/// The AI section Filer's settings use, as it is, with one line saying where the step stands.
 private struct FilerFirstRunProviderStep: View {
     @ObservedObject var service: FilerService
     let ready: Bool
@@ -145,7 +153,7 @@ private struct FilerFirstRunProviderStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             // The form's own group is the card, so it sits on the column's edges and not inside a second box.
-            Form { FilerProviderSetup() }
+            Form { FilerModelSetup(service: service) }
                 .formStyle(.mixer)
                 .scrollContentBackground(.hidden)
                 .padding(.horizontal, -20)
@@ -156,7 +164,7 @@ private struct FilerFirstRunProviderStep: View {
                     .font(.system(size: 12))
                     .foregroundStyle(ready ? FilerTheme.acct : FilerTheme.t3)
                     .accessibilityHidden(true)
-                Text(FilerFirstRun.providerLine(ai: service.config.ai, ready: ready, name: service.providerSummary.name, problem: service.providerSummary.problem))
+                Text(FilerFirstRun.providerLine(ai: service.effectiveConfig.ai, ready: ready, name: service.providerSummary.name, problem: service.providerSummary.problem))
                     .font(.system(size: 13, weight: .medium))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -191,16 +199,16 @@ private struct FilerFirstRunFolderStep: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(FilerTheme.line, lineWidth: 0.5))
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Folder to read")
+                .accessibilityLabel(LuskoToolWords.text("Folder to read"))
             }
-            FilerFirstRunWell(title: "Drop a folder here, or choose another", identifier: FilerIdentifiers.firstRunChoose, choose: choose) { model.choose(folder: $0) }
+            FilerFirstRunWell(title: LuskoToolWords.text("Drop a folder here, or choose another"), identifier: FilerIdentifiers.firstRunChoose, choose: choose) { model.choose(folder: $0) }
             if let notice { FilerInlineNotice(text: notice, identifier: FilerIdentifiers.firstRunCount) }
             Spacer(minLength: 0)
         }
     }
 
     private var countWords: String? {
-        guard let counted = model.folderCount else { return "Counting…" }
+        guard let counted = model.folderCount else { return LuskoToolWords.text("Counting…") }
         return counted.problem == nil && counted.count > 0 ? counted.words : nil
     }
 
@@ -210,7 +218,7 @@ private struct FilerFirstRunFolderStep: View {
     }
 
     private func choose() {
-        FilerFolderPanel.choose(message: "Choose a folder to try. Nothing in it moves.", service: service) { model.choose(folder: $0) }
+        FilerFolderPanel.choose(message: LuskoToolWords.text("Choose a folder to try. Nothing in it moves."), service: service) { model.choose(folder: $0) }
     }
 }
 
@@ -315,9 +323,9 @@ private struct FilerFirstRunOutputStep: View {
                     }
                     Spacer(minLength: 8)
                     if model.looking {
-                        Text("Looking\u{2026}").font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
+                        Text(LuskoToolWords.text("Looking\u{2026}")).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
                     } else if model.outputLook?.isEmpty == true, model.outputLook?.problem == nil {
-                        Text("Empty").font(.system(size: 12)).foregroundStyle(FilerTheme.t2).accessibilityIdentifier(FilerIdentifiers.firstRunOutputLook)
+                        Text(LuskoToolWords.text("Empty")).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).accessibilityIdentifier(FilerIdentifiers.firstRunOutputLook)
                     }
                 }
                 .padding(.horizontal, 13)
@@ -327,7 +335,7 @@ private struct FilerFirstRunOutputStep: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(FilerIdentifiers.firstRunOutput)
             }
-            FilerFirstRunWell(title: model.output.isEmpty ? "Drop a folder here, or choose one" : "Drop a folder here, or choose another", identifier: FilerIdentifiers.firstRunChoose, choose: choose) { model.choose(output: $0) }
+            FilerFirstRunWell(title: model.output.isEmpty ? LuskoToolWords.text("Drop a folder here, or choose one") : LuskoToolWords.text("Drop a folder here, or choose another"),identifier: FilerIdentifiers.firstRunChoose, choose: choose) { model.choose(output: $0) }
             lookLine
             Spacer(minLength: 0)
         }
@@ -345,11 +353,11 @@ private struct FilerFirstRunOutputStep: View {
                     .accessibilityIdentifier(FilerIdentifiers.firstRunOutputLook)
             }
         } else if model.output.isEmpty {
-            Text("The panel can make a new folder.").font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
+            Text(LuskoToolWords.text("The panel can make a new folder.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
         }
     }
 
     private func choose() {
-        FilerFolderPanel.choose(message: "Choose an empty folder for the result, or make a new one.", service: service) { model.choose(output: $0) }
+        FilerFolderPanel.choose(message: LuskoToolWords.text("Choose an empty folder for the result, or make a new one."),service: service) { model.choose(output: $0) }
     }
 }

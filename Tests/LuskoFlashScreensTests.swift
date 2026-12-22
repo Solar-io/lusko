@@ -478,6 +478,52 @@ enum LuskoFlashScreensTests {
             suite.expect(FlashDisksCatalog(runner: blind, identity: { _ in nil }).scan(busy: []).cards.isEmpty, "no boot facts: nothing shown")
         }
 
+        // Astra y3mwq (build 4353): a clean Mac with no drive showed "2 external drives", both Cryptex images with Eject.
+        // Real capture: the boot disk, a Cryptex image macOS mounted under cryptexd, and a .dmg a person mounted.
+        named("FlashDisks.testDiskImagesAreNotCountedAsDrivesAndMacOSImagesAreReadOnly") {
+            let runner = FlashFakeRunner()
+            let d = FlashDriveCatalog.diskutil
+            runner.responses["\(d) info -plist /"] = LuskoFlashPolicyTests.fixture("root.plist")
+            runner.responses["\(d) apfs list -plist"] = LuskoFlashPolicyTests.fixture("apfs-list.plist")
+            runner.responses["\(d) list -plist"] = LuskoFlashPolicyTests.fixture("list-cryptex.plist")
+            runner.responses["\(d) info -plist disk0"] = LuskoFlashPolicyTests.fixture("disk0.plist")
+            runner.responses["\(d) info -plist disk6"] = LuskoFlashPolicyTests.fixture("cryptex-image.plist")
+            runner.responses["\(d) info -plist disk14"] = LuskoFlashPolicyTests.fixture("user-image.plist")
+            let cards = FlashDisksCatalog(runner: runner, identity: { _ in FlashIdentity(registryID: 9, mediaBytes: nil) }).scan(busy: []).cards
+            suite.expect(cards.map(\.id) == ["disk6", "disk14", "disk0"], "images, then the internal disk, got \(cards.map(\.id))")
+            suite.expect(FlashDisksPanel.headline(cards) == "No removable drive", "two images are not drives, got \(FlashDisksPanel.headline(cards))")
+            let groups = FlashDisksPanel.groups(cards)
+            suite.expect(groups.map(\.group) == [.drives, .images, .internal], "drives heading kept even when empty, got \(groups.map(\.group))")
+            suite.expect(groups.first?.cards.isEmpty == true && FlashDiskGroup.drives.emptyLine != nil, "the empty drives group says so")
+            suite.expect(groups.first { $0.group == .images }?.cards.map(\.id) == ["disk6", "disk14"], "both images under Disk images")
+            guard let cryptex = cards.first(where: { $0.id == "disk6" }), let dmg = cards.first(where: { $0.id == "disk14" }) else {
+                return suite.expect(false, "both images listed")
+            }
+            suite.expect(cryptex.actions.isEmpty && cryptex.tags == [.macOSImage], "macOS's own image: no Eject, got \(cryptex.actions) \(cryptex.tags)")
+            suite.expect(cryptex.lockedReason?.contains("macOS attached this image") == true, "says why, got \(String(describing: cryptex.lockedReason))")
+            suite.expect(DiskCommandCheck.allNil(cryptex), "and no command can be built for it")
+            suite.expect(dmg.actions.contains(.eject) && dmg.tags.contains(.diskImage) && !dmg.tags.contains(.macOSImage),
+                         "a person's .dmg still ejects, got \(dmg.actions) \(dmg.tags)")
+        }
+
+        named("FlashDisks.testHeadlineCountsOnlyDrives") {
+            func card(_ id: String, bus: String = "USB", location: String = "External", volumes: [FlashMountedVolume] = []) -> FlashDiskCard {
+                FlashDisksPanel.card(facts: facts(id, bus: bus, location: location), table: "MBR", partitions: [], volumes: volumes,
+                                     bootStores: boot, busy: [])
+            }
+            let stick = card("disk9"), ssd = card("disk10", bus: "Thunderbolt")
+            let image = card("disk12", bus: "Virtual Interface", location: "File")
+            let named = card("disk14", bus: "Virtual Interface", location: "File",
+                             volumes: [FlashMountedVolume(name: "Xcode_macOS_Cryptex_DDI", mountPoint: "/Volumes/DDI")])
+            let mac = card("disk0", bus: "Apple Fabric", location: "Internal")
+            suite.expect(FlashDisksPanel.headline([image, mac]) == "No removable drive", "images and internal disks are not drives")
+            suite.expect(FlashDisksPanel.headline([stick, image, mac]) == "1 removable drive", "one stick")
+            suite.expect(FlashDisksPanel.headline([stick, ssd, image]) == "2 removable drives", "a stick and an external SSD")
+            suite.expect(FlashDisksPanel.groups([mac]).map(\.group) == [.drives, .internal], "no images: no images heading")
+            suite.expect(named.tags == [.macOSImage] && named.actions.isEmpty, "a Cryptex volume name marks macOS's own image, got \(named.tags)")
+            suite.expect(FlashDisksPanel.sorted([mac, image, stick]).map(\.id) == ["disk9", "disk12", "disk0"], "drives, images, internal")
+        }
+
         // MARK: image tools
 
         named("ImageTools.testInputOutputAndTheTypedSize") {

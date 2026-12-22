@@ -98,6 +98,29 @@ private final class RecordingProvider: LuskoAIProvider, @unchecked Sendable {
     func listModels() async throws -> [String] { [] }
 }
 
+/// A Strike engine that answers every chat with one fixed text and counts the calls.
+private final class StrikeStub: LuskoAIStrikeEngine, @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+    var count: Int { lock.lock(); defer { lock.unlock() }; return calls }
+    func availability() async -> LuskoAIStrikeAvailability { .ready }
+    func chat(body: Data, timeout: TimeInterval) async -> LuskoAIStrikeResult { lock.lock(); calls += 1; lock.unlock(); return .text("Hello there.") }
+    func acceptsImages() async -> Bool { false }
+    var chosenModelReadsPictures: Bool { false }
+}
+
+/// An OpenAI-compatible server that answers every request with one reply and remembers where requests went.
+private final class ServerStub: LuskoAIHTTPSending, @unchecked Sendable {
+    private let lock = NSLock()
+    private var hosts: [String] = []
+    var requestedHosts: [String] { lock.lock(); defer { lock.unlock() }; return hosts }
+    func send(_ request: URLRequest, timeout: TimeInterval) async throws -> (Data, HTTPURLResponse) {
+        lock.lock(); hosts.append(request.url?.host ?? "?"); lock.unlock()
+        let body = Data(#"{"choices":[{"message":{"role":"assistant","content":"Hello there."}}]}"#.utf8)
+        return (body, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
 /// A clock the test moves by hand, so "held for a second" takes no second.
 private final class Clock: @unchecked Sendable {
     var date = Date(timeIntervalSince1970: 1_000_000)
@@ -159,6 +182,7 @@ enum LuskoDictationTests {
         "testCleanupIsOffByDefaultAndFallsBackToTheWords", "testTheAIGateDecidesWhetherCleanupRuns", "testTheRealSpeechEngineHearsARecording",
         "testShuttingDownDropsARecordingAndKeepsNothing", "testOnlyADictationThatMissedSaysAnything", "testAChordCancelsAHeldRecordingWithNothingPasted",
         "testCustomWordsFixMishearingsWholeWordsOnly", "testTheMicrophoneChoiceIsStoredByUIDAndFallsBack", "testCustomWordsReachTheRecognizerAndTheCleaner",
+        "testTheCentralModelChoosesWhatDictationCleansWith",
     ]
 
     @discardableResult
@@ -180,6 +204,7 @@ enum LuskoDictationTests {
         suite.run("\(t).testCustomWordsFixMishearingsWholeWordsOnly") { customWordReplacement(suite) }
         suite.run("\(t).testTheMicrophoneChoiceIsStoredByUIDAndFallsBack") { microphoneChoice(suite) }
         suite.run("\(t).testCustomWordsReachTheRecognizerAndTheCleaner") { MainActor.assumeIsolated { customWordsReach(suite) } }
+        suite.run("\(t).testTheCentralModelChoosesWhatDictationCleansWith") { central(suite) }
         return caseNames.count + LuskoModifierKeyTests.run(suite)  // LUSKO: lone-modifier hotkeys
     }
 
@@ -523,7 +548,7 @@ enum LuskoDictationTests {
         let skipped = Rig(.text("um so hello"), settings: LuskoDictationSettings(output: .copy, cleanup: true), cleaner: FakeCleaner(outcome: .skipped("it took too long")))
         skipped.dictate()
         suite.expect(skipped.output.events == ["copy:um so hello"], "\(n): a pass that could not run leaves the words as spoken")
-        suite.expect(skipped.results.all.first?.message == "\(LuskoDictationStrings.copied) Not tidied by Strike's model (it took too long). The words are as spoken.",
+        suite.expect(skipped.results.all.first?.message == "\(LuskoDictationStrings.copied) Not tidied by the model (it took too long). The words are as spoken.",
                      "\(n): and the settings page says why: \(skipped.results.all.first?.message ?? "-")")
         suite.expect(skipped.indicator.shown == [.listening(canClickToStop: false)],
                      "\(n): but nothing pops up about it, because the words still arrived: \(skipped.indicator.shown)")
@@ -546,7 +571,7 @@ enum LuskoDictationTests {
         config.textProvider = "remote"
         let unconsented = LuskoAIGate(keys: LuskoInMemoryAIKeyStore()).provider(config: config, capability: .text)
         let unconsentedOutcome = blocking { await LuskoDictationAICleanup(provider: { unconsented }).clean("hello there") }
-        suite.expect(unconsentedOutcome == .skipped("you have not agreed to use it yet"), "\(n): a hosted model nobody agreed to is never asked: \(unconsentedOutcome)")
+        suite.expect(unconsentedOutcome == .skipped("Dictation has not been allowed to use it yet. Check Lusko settings, AI Models"), "\(n): a hosted model nobody agreed to is never asked: \(unconsentedOutcome)")
         // A provider that answers: the words go as the user message under the tidy-up instruction, nothing structured, nothing logged.
         let provider = RecordingProvider(reply: "  Hello there.\n")
         let answered = blocking { await LuskoDictationAICleanup(provider: { .success(provider) }).clean("um hello there") }
@@ -559,7 +584,7 @@ enum LuskoDictationTests {
         let failing = RecordingProvider(reply: "", failure: .timedOut(30))
         suite.expect(blocking { await LuskoDictationAICleanup(provider: { .success(failing) }).clean("hello") } == .skipped("it took too long"), "\(n): a model that times out is skipped")
         suite.expect(LuskoDictationAICleanup.reason(.unsupported(LuskoAIStrikeAvailability.notDownloaded.message))
-                     == "Strike's model is not downloaded yet. Download it in Strike's settings, then choose this again",
+                     == "Strike's model is not downloaded yet. Download it in Lusko settings, AI Models, then choose this again",
                      "\(n): Strike's own reason is passed through")
         suite.expect(LuskoDictationAICleanup.reason(.unsupported("x")) == "no model is chosen for text", "\(n): other unsupported keeps its wording")
         let unreachable = RecordingProvider(reply: "", failure: .notFound("no server"))
@@ -569,6 +594,76 @@ enum LuskoDictationTests {
                         && LuskoDictationAICleanup.accepted("\"Hello there.\"", original: "hello there") == "Hello there."
                         && LuskoDictationAICleanup.accepted("Hello there.", original: "hello there") == "Hello there.",
                      "\(n): an empty or runaway answer is refused; a quoted one is unquoted")
+    }
+
+    // MARK: the central model
+
+    /// Dictation's clean-up goes through the model that Lusko settings, AI Models names for Dictation, and the consent that decides it is Dictation's own.
+    private static func central(_ suite: TestSuite) {
+        let n = "LuskoDictationTests.testTheCentralModelChoosesWhatDictationCleansWith"
+        let ollama = LuskoAIProviderConfig(id: "ollama", kind: .openAICompatible, displayName: "Ollama", baseURL: "http://localhost:11434/v1", models: ["text": "llama3.1:8b"])
+        let cloud = LuskoAIProviderConfig(id: "cloud", kind: .openAICompatible, displayName: "Cloud", baseURL: "https://api.example.com/v1", models: ["text": "m"])
+        let keys = LuskoInMemoryAIKeyStore()
+        try? keys.write("sk-test", providerID: "cloud")
+        func clean(_ central: LuskoAICentralConfig, strike: StrikeStub = StrikeStub(), server: ServerStub = ServerStub()) -> LuskoDictationCleanOutcome {
+            var gate = LuskoAIGate(keys: keys, strikeEngine: strike)
+            gate.makeTransport = { server }
+            let answer = gate.provider(config: LuskoAICentral.gateConfig(tool: .dictation, toolEnabled: true, central: central), capability: .text)
+            return blocking { await LuskoDictationAICleanup(provider: { answer }).clean("um hello there") }
+        }
+
+        // C3a: what existing users have (the migration's pin) is the on-device model. Nothing is sent over the network.
+        var pinned = LuskoAICentralConfig()
+        pinned.setProvider(ollama)
+        pinned.setDefaults(text: "ollama", pictures: nil)
+        pinned.setSelection(tool: .dictation, text: "strike")
+        let strike = StrikeStub(), server = ServerStub()
+        suite.expect(clean(pinned, strike: strike, server: server) == .cleaned("Hello there.") && strike.count == 1 && server.requestedHosts.isEmpty,
+                     "\(n): pinned to the on-device model, the tidy-up uses it even though the default is another model, and nothing goes to a server")
+
+        // D1: the on-device model's availability does not depend on Strike's typing switch (it is not an input at all), only on install, helper and files.
+        typealias A = LuskoAIStrikeAvailability
+        suite.expect(A.resolve(installed: true, helperPresent: true, modelReady: true) == .ready
+                        && A.resolve(installed: true, helperPresent: true, modelReady: false) == .notDownloaded
+                        && A.resolve(installed: true, helperPresent: false, modelReady: true) == .noHelper
+                        && A.resolve(installed: false, helperPresent: true, modelReady: true) == .off,
+                     "\(n): the model is ready whenever Strike is installed, the helper is present and the model is on disk")
+
+        // C3b: a local OpenAI-compatible server is used with no agreement (it never leaves this Mac).
+        var local = pinned
+        local.setSelection(tool: .dictation, text: "ollama")
+        let strike2 = StrikeStub(), server2 = ServerStub()
+        suite.expect(clean(local, strike: strike2, server: server2) == .cleaned("Hello there.") && server2.requestedHosts == ["localhost"] && strike2.count == 0,
+                     "\(n): set to a local server, the tidy-up asks that server (\(server2.requestedHosts))")
+
+        // C3b: a model on the internet with no agreement from Dictation: the words stay as spoken, the reason says so, and nothing is sent.
+        var remote = pinned
+        remote.setProvider(cloud)
+        remote.setSelection(tool: .dictation, text: "cloud")
+        let server3 = ServerStub()
+        let refused = clean(remote, server: server3)
+        suite.expect(refused == .skipped("Dictation has not been allowed to use it yet. Check Lusko settings, AI Models") && server3.requestedHosts.isEmpty,
+                     "\(n): a cloud model without Dictation's agreement is refused with the reason, and nothing is sent: \(refused)")
+
+        // Another tool's agreement does not open it for Dictation.
+        remote.recordConsent(tool: .filer, providerID: "cloud")
+        remote.recordConsent(tool: .clipboardOrganizer, providerID: "cloud")
+        let server4 = ServerStub()
+        suite.expect(clean(remote, server: server4) == refused && server4.requestedHosts.isEmpty,
+                     "\(n): Filer's and Clipboard's agreements do not widen to Dictation")
+
+        // With Dictation's own agreement it is used.
+        remote.recordConsent(tool: .dictation, providerID: "cloud")
+        let server5 = ServerStub()
+        suite.expect(clean(remote, server: server5) == .cleaned("Hello there.") && server5.requestedHosts == ["api.example.com"],
+                     "\(n): with Dictation's own agreement the cloud model answers (\(server5.requestedHosts))")
+
+        // Moving the model's address voids the agreement.
+        var moved = cloud
+        moved.setBaseURL("https://other.example.net/v1")
+        remote.setProvider(moved)
+        let server6 = ServerStub()
+        suite.expect(clean(remote, server: server6) == refused && server6.requestedHosts.isEmpty, "\(n): a changed address needs the agreement again")
     }
 
     // MARK: the real engine
@@ -678,7 +773,7 @@ enum LuskoDictationTests {
     /// Which results pop up a line. Hardcoded: the line is what the person reads.
     @MainActor private static func indicatorLines(_ suite: TestSuite) {
         let n = "LuskoDictationTests.testOnlyADictationThatMissedSaysAnything"
-        let skippedNote = "Not tidied by Strike's model (it took too long). The words are as spoken."
+        let skippedNote = "Not tidied by the model (it took too long). The words are as spoken."
         let notReady = "Strike's model is not ready for this, so the words are as spoken."
         let quiet: [LuskoDictationResult] = [
             .delivered(.pasted, characters: 11, cleanupNote: nil),

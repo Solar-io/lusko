@@ -351,7 +351,7 @@ final class FilerOrganizer: @unchecked Sendable {
         let readable = setup.read.namesOnly ? current2 : current2.filter { [FilerReadState.content, FilerReadState.listing, FilerReadState.nameOnly].contains($0.readState) }
         // A file the provider did not read stays waiting: it is not fitted, and the retry is scheduled.
         let unfinished = setup.read.namesOnly ? [] : current2.filter { $0.readState == FilerReadState.waiting || $0.readState == FilerReadState.new }
-        let readFailure = read.outcomes.compactMap { outcome -> String? in if case .failed(let note) = outcome.kind { return note }; return nil }.first ?? "the provider did not answer"
+        let readFailure = read.outcomes.compactMap { outcome -> String? in if case .failed(let note) = outcome.kind { return note }; return nil }.first ?? LuskoToolWords.text("the provider did not answer")
         if readable.isEmpty {
             store.finishPlanRun(id: runID, state: unfinished.isEmpty ? "done" : "failed", notes: FilerPlanNotes(), tree: [], tokensIn: read.tokensIn, tokensOut: read.tokensOut, tokensCached: 0,
                                 elapsed: Date().timeIntervalSince(started), now: now().timeIntervalSince1970)
@@ -392,7 +392,7 @@ final class FilerOrganizer: @unchecked Sendable {
             return unfinished.isEmpty ? false : providerFailed(readFailure)
         case .tooLarge(let estimate, let limit):
             // Nothing fits in the setting, not even the prompt: the files wait, and the status says so.
-            let words = "the prompt alone is about \(estimate) tokens and the input setting is \(limit)"
+            let words = String(format: LuskoToolWords.text("the prompt alone is about %@ tokens and the input setting is %@"), "\(estimate)", "\(limit)")
             lock.lock(); lastReason = words; lock.unlock()
             publish(.needsProvider(reason: words, left: store.arrivalPendingCount()))
             return true
@@ -440,12 +440,12 @@ enum FilerArrivalProposal {
             input.runID = runID
             return input
         }
-        if let problem = row.problem { return make(bucket: .look, why: "Filer's answer for this file could not be used, so it waits for you.", problem: problem) }
+        if let problem = row.problem { return make(bucket: .look, why: LuskoToolWords.text("Filer's answer for this file could not be used, so it waits for you."), problem: problem) }
         switch row.doing {
-        case .place: return make(bucket: .file, why: row.why.isEmpty ? "Filer proposed this place." : row.why, problem: nil)
-        case .hold: return make(bucket: .look, why: row.why.isEmpty ? "Filer left this one for you." : row.why, problem: nil)
+        case .place: return make(bucket: .file, why: row.why.isEmpty ? LuskoToolWords.text("Filer proposed this place.") : row.why, problem: nil)
+        case .hold: return make(bucket: .look, why: row.why.isEmpty ? LuskoToolWords.text("Filer left this one for you.") : row.why, problem: nil)
         case .noHome:
-            let words = row.why.isEmpty ? "Filer found no place that fits." : row.why
+            let words = row.why.isEmpty ? LuskoToolWords.text("Filer found no place that fits.") : row.why
             if let trash {
                 switch FilerTrashPolicy.verdict(doing: row.doing, said: row.sure, problem: row.problem, readState: file.readState, path: file.path, settings: trash.settings,
                                                 signals: trash.signals(file.path), now: trash.now) {

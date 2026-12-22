@@ -20,7 +20,7 @@ struct LuskoAIAnthropicProvider: LuskoAIProvider {
     private var base: String { (config.baseURL?.isEmpty == false ? config.baseURL : nil) ?? LuskoAIEndpoints.anthropic }
 
     private func key() throws -> String {
-        guard let stored = (try? keys.read(providerID: config.id)) ?? nil, !stored.isEmpty else { throw LuskoAIError.missingKey(provider: config.title) }
+        guard let stored = try LuskoAIKeyBinding.sendableKey(for: config, keys: keys) else { throw LuskoAIError.missingKey(provider: config.title) }
         return stored
     }
 
@@ -66,9 +66,15 @@ struct LuskoAIAnthropicProvider: LuskoAIProvider {
         let data = try await LuskoAIHTTP.perform(transport, urlRequest, timeout: request.timeout, secrets: [apiKey], isLocal: false, providerName: config.title)
         let reply = try LuskoAIHTTP.parse(data)
         let text = (reply["content"]?.arrayValue ?? []).compactMap { $0["type"]?.stringValue == "text" ? $0["text"]?.stringValue : nil }.joined()
-        guard !text.isEmpty else { throw LuskoAIError.badOutput("the reply had no text") }
+        let stop = reply["stop_reason"]?.stringValue
+        let cutOff = stop == "max_tokens" || stop == "model_context_window_exceeded"
+        // A refusal can leave half an answer behind.
+        if stop == "refusal" { throw LuskoAIError.badOutput("the model refused") }
+        // A thinking model can reach the limit before it writes any text.
+        guard !text.isEmpty || cutOff else { throw LuskoAIError.badOutput("the reply had no text") }
         let usage = reply["usage"].map { LuskoAIUsage.anthropic($0) }
-        return LuskoAIResponse(text: text, json: nil, modelUsed: reply["model"]?.stringValue ?? model, usage: usage, elapsed: Date().timeIntervalSince(started))
+        return LuskoAIResponse(text: text, json: nil, modelUsed: reply["model"]?.stringValue ?? model, usage: usage, elapsed: Date().timeIntervalSince(started),
+                               cutOff: cutOff)
     }
 
     func test() async -> Result<String, LuskoAIError> {

@@ -10,9 +10,10 @@ enum LuskoReportStrings {
     /// Where the menu item goes in a build with no in-app intake configured.
     static let webReportURL = URL(string: "https://lusko.io/report")!
     static let windowTitle = "Report a Problem or Idea"
-    static let settingsTitle = "Report a problem or idea"
-    static let settingsCaption = "Send a bug report or a feature idea, with a screenshot of the Lusko window, straight to the Lusko maintainer."
-    static let settingsButton = "Report…"
+    /// The card on General speaks the app's language (`LuskoSettingsStrings`); the window itself is English.
+    static var settingsTitle: String { LuskoSettingsStrings.current.reportTitle }
+    static var settingsCaption: String { LuskoSettingsStrings.current.reportCaption }
+    static var settingsButton: String { LuskoSettingsStrings.current.reportButton }
 
     static let kindLabel = "Type"
     static let kindBug = "Bug"

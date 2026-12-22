@@ -12,8 +12,8 @@ import Foundation
 /// What a stopped run has done and has left. Counted when it is opened.
 struct FilerStoppedRun: Equatable, Sendable {
     /// Stored in place of a reason when Lusko closed under a run.
-    static let closedWords = "Lusko closed before this run finished."
-    static let cannotContinue = "This run can't be continued. Run again to start it over."
+    static var closedWords: String { LuskoToolWords.text("Lusko closed before this run finished.") }
+    static var cannotContinue: String { LuskoToolWords.text("This run can't be continued. Run again to start it over.") }
 
     var runID: Int64
     /// `stopped` or `failed`.
@@ -30,21 +30,21 @@ struct FilerStoppedRun: Equatable, Sendable {
 
     /// The one line that says what happened.
     var headline: String {
-        let prefix = "Run \(runID)"
-        if closed { return "\(prefix) stopped when Lusko closed." }
-        if state != "stopped" { return "\(prefix) did not finish." }
-        if placed > 0 { return "\(prefix) stopped with \(placed.formatted()) of \(FilerBenchLook.plural(total, "file")) placed." }
-        if toRead > 0 { return "\(prefix) stopped after reading \(read.formatted()) of \(FilerBenchLook.plural(total, "file"))." }
-        return "\(prefix) stopped while organizing."
+        let prefix = String(format: LuskoToolWords.text("Run %@"), "\(runID)")
+        if closed { return String(format: LuskoToolWords.text("%@ stopped when Lusko closed."), "\(prefix)") }
+        if state != "stopped" { return String(format: LuskoToolWords.text("%@ did not finish."), "\(prefix)") }
+        if placed > 0 { return String(format: LuskoToolWords.text("%@ stopped with %@ of %@ placed."), "\(prefix)", "\(placed.formatted())", "\(FilerBenchLook.plural(total, "file"))") }
+        if toRead > 0 { return String(format: LuskoToolWords.text("%@ stopped after reading %@ of %@."), "\(prefix)", "\(read.formatted())", "\(FilerBenchLook.plural(total, "file"))") }
+        return String(format: LuskoToolWords.text("%@ stopped while organizing."), "\(prefix)")
     }
 
     /// What Continue would do, in a sentence.
     var left: String {
-        let kept = read > 0 ? " What was read is kept." : ""
-        if placed >= total, total > 0 { return "Every file has a place. Continue finishes the plan." }
-        if placed > 0 { return "\(FilerBenchLook.plural(total - placed, "file")) left to place. Finished chunks are not asked for again." }
-        if toRead > 0 { return "\(FilerBenchLook.plural(toRead, "file")) left to read, then the organize pass.\(kept)" }
-        return "Every file is read, so only the organize pass is left."
+        let kept = read > 0 ? LuskoToolWords.text(" What was read is kept.") : ""
+        if placed >= total, total > 0 { return LuskoToolWords.text("Every file has a place. Continue finishes the plan.") }
+        if placed > 0 { return String(format: LuskoToolWords.text("%@ left to place. Finished chunks are not asked for again."), "\(FilerBenchLook.plural(total - placed, "file"))") }
+        if toRead > 0 { return String(format: LuskoToolWords.text("%@ left to read, then the organize pass.%@"), "\(FilerBenchLook.plural(toRead, "file"))", "\(kept)") }
+        return LuskoToolWords.text("Every file is read, so only the organize pass is left.")
     }
 }
 
@@ -103,7 +103,7 @@ extension FilerWorkbench {
                 rows.append(FilerBenchRow(id: file.id, fileKey: file.fileKey, name: file.name, fromFolder: FilerBenchRow.folder(of: file.path, root: root), read: hasRecord ? .read : .queued))
             }
         }
-        return (FilerStoppedRun(runID: id, state: info.state, total: files.count, read: read, placed: placed.count, closed: info.notes.stopped == FilerStoppedRun.closedWords), rows)
+        return (FilerStoppedRun(runID: id, state: info.state, total: files.count, read: read, placed: placed.count, closed: LuskoToolWords.isWritten(info.notes.stopped, "Lusko closed before this run finished.")), rows)
     }
 
     /// What Continue would send. Rows a finished chunk saved are not asked for again, so they do not count.

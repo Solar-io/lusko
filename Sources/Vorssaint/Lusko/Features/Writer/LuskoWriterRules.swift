@@ -24,23 +24,23 @@ enum LuskoWriterRules {
 
         var title: String {
             switch self {
-            case .punctuationOnly: return "Commas and apostrophes"
-            case .unsafeDeletion: return "Deleted words"
-            case .unsafeInsertion: return "Added words"
-            case .protectedSpans: return "Links, code and quotes"
-            case .digitRuns: return "Numbers"
-            case .lengthAndOverlap: return "Rewritten sentences"
+            case .punctuationOnly: return LuskoToolWords.text("Commas and apostrophes")
+            case .unsafeDeletion: return LuskoToolWords.text("Deleted words")
+            case .unsafeInsertion: return LuskoToolWords.text("Added words")
+            case .protectedSpans: return LuskoToolWords.text("Links, code and quotes")
+            case .digitRuns: return LuskoToolWords.text("Numbers")
+            case .lengthAndOverlap: return LuskoToolWords.text("Rewritten sentences")
             }
         }
 
         var detail: String {
             switch self {
-            case .punctuationOnly: return "Drops a fix that only moves a comma, semicolon or colon, or only removes an apostrophe."
-            case .unsafeDeletion: return "Drops a fix that deletes a word, unless the word was doubled or two words were joined."
-            case .unsafeInsertion: return "Drops a fix that adds words that are not a plain spelling or grammar fix."
-            case .protectedSpans: return "Drops a fix that changes a link, @mention, #tag, code, quoted text or file path."
-            case .digitRuns: return "Drops a fix that adds, removes or changes a number."
-            case .lengthAndOverlap: return "Ignores the whole answer when it is far longer or shorter than the sentence, or keeps too few of its words."
+            case .punctuationOnly: return LuskoToolWords.text("Drops a fix that only moves a comma, semicolon or colon, or only removes an apostrophe.")
+            case .unsafeDeletion: return LuskoToolWords.text("Drops a fix that deletes a word, unless the word was doubled or two words were joined.")
+            case .unsafeInsertion: return LuskoToolWords.text("Drops a fix that adds words that are not a plain spelling or grammar fix.")
+            case .protectedSpans: return LuskoToolWords.text("Drops a fix that changes a link, @mention, #tag, code, quoted text or file path.")
+            case .digitRuns: return LuskoToolWords.text("Drops a fix that adds, removes or changes a number.")
+            case .lengthAndOverlap: return LuskoToolWords.text("Ignores the whole answer when it is far longer or shorter than the sentence, or keeps too few of its words.")
             }
         }
     }
@@ -51,10 +51,12 @@ enum LuskoWriterRules {
     /// The page's first line: what Strike is using right now, in one sentence.
     static var summary: String {
         let on = rulesOn.count, all = Rule.allCases.count
-        let checks = on == all ? "all \(all) checks" : on == 0 ? "no checks" : "\(on) of \(all) checks"
-        let prompt = promptDiffersFromDefault ? "your own prompt" : "the shipped prompt"
-        let limit = autoSharePercent == defaultAutoSharePercent ? "" : " Fixes up to \(autoSharePercent) % of a sentence apply by themselves."
-        return "Strike is using \(prompt) and \(checks).\(limit)"
+        let checks = on == all ? String(format: LuskoToolWords.text("all %d checks"), all)
+            : on == 0 ? LuskoToolWords.text("no checks") : String(format: LuskoToolWords.text("%d of %d checks"), on, all)
+        let prompt = LuskoToolWords.text(promptDiffersFromDefault ? "your own prompt" : "the shipped prompt")
+        let limit = autoSharePercent == defaultAutoSharePercent ? ""
+            : String(format: LuskoToolWords.text(" Fixes up to %d %% of a sentence apply by themselves."), autoSharePercent)
+        return String(format: LuskoToolWords.text("Strike is using %@ and %@."), prompt, checks) + limit
     }
 
     // MARK: toggles

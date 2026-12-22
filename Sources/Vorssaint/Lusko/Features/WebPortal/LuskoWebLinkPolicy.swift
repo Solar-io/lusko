@@ -31,7 +31,31 @@ enum LuskoWebLinkPolicy {
         /// `targetFrame == nil` — a `target="_blank"`. Treated exactly as a
         /// link activation, and never as a reason to create a second web view.
         case newWindow
+        /// A new window the PAGE asked for with script (`window.open`), with no
+        /// user click behind it: an OAuth / sign-in popup. Loaded in this
+        /// window, in this environment's data store.
+        case popup
         case other
+    }
+
+    /// A script popup gets a real child web view (shared data store, kept
+    /// `window.opener`) so OAuth can postMessage back; every other trigger is
+    /// decided in the window it came from.
+    static func opensChildWindow(_ trigger: Trigger) -> Bool { trigger == .popup }
+
+    /// The host shown in a sign-in sheet's chrome ("" until something loads).
+    static func originLabel(for url: URL?) -> String {
+        guard let url else { return "" }
+        if let host = url.host(), !host.isEmpty { return host }
+        return url.scheme ?? ""
+    }
+
+    /// Maps what WebKit reports onto a `Trigger`. `linkActivated` is the only
+    /// signal that a person clicked; a script popup or a redirect is the
+    /// page's own business.
+    static func trigger(hasTargetFrame: Bool, linkActivated: Bool) -> Trigger {
+        if linkActivated { return hasTargetFrame ? .linkActivated : .newWindow }
+        return hasTargetFrame ? .other : .popup
     }
 
     /// Host matching is **exact equality or a leading-dot suffix match**, never
@@ -83,25 +107,15 @@ enum LuskoWebLinkPolicy {
 
         if isHostAllowed(url.host(), in: allowedHosts) { return .allow }
 
-        // The three triggers are written out rather than collapsed, because
-        // the reason each one lands here is different and the next person to
-        // edit this needs to see that they are deliberately the same:
-        //
-        //   `.newWindow` goes through the SAME rules as a link activation. It
-        //   is never a reason to create a second web view, which would escape
-        //   the environment's data store and its policy along with it.
-        //
-        //   `.other` — a redirect or a form post to another host — is NOT
-        //   waved through either: allowing it silently would let a redirect
-        //   chain walk the panel off its own app.
+        // Only a deliberate click on a link to an unrelated site may leave the
+        // window, and then only as the policy says. Redirects, form posts,
+        // sub-frame loads and script popups (sign-in flows such as
+        // accounts.google.com or a Disney login) stay in the window and its
+        // own data store: sending them to Safari breaks the login.
         switch trigger {
+        case .other, .popup:
+            return .allow
         case .linkActivated, .newWindow:
-            switch policy {
-            case .openInDefaultBrowser: return .openExternally(url)
-            case .allowInPanel:         return .allow
-            case .ask:                  return .block(url)
-            }
-        case .other:
             switch policy {
             case .openInDefaultBrowser: return .openExternally(url)
             case .allowInPanel:         return .allow

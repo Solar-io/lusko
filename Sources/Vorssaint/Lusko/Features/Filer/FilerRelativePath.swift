@@ -46,34 +46,34 @@ enum FilerPathProblem: Error, Equatable, Sendable, CaseIterable {
     /// Plain words for the person, never the offending text.
     var words: String {
         switch self {
-        case .absolute: return "Filer suggested a folder that starts at the top of the disk, not inside a place."
-        case .climbs: return "Filer suggested a folder that climbs out of its place."
-        case .hidden: return "Filer suggested a hidden name."
-        case .badName: return "Filer suggested a name that cannot be used."
-        case .empty: return "Filer suggested a folder with an empty part in its name."
-        case .tooLong: return "Filer suggested a name or path that is too long."
-        case .leavesPlace: return "Filer suggested a location outside its place."
-        case .extensionChanged: return "Filer suggested a name that changes the file's type."
-        case .trailingDot: return "Filer suggested a new name for a file whose name ends with a dot. That dot is its ending, so the file stays put."
-        case .unknownPlace: return "Filer picked a place that is not in your list."
-        case .noPlace: return "Filer did not say which place."
+        case .absolute: return LuskoToolWords.text("Filer suggested a folder that starts at the top of the disk, not inside a place.")
+        case .climbs: return LuskoToolWords.text("Filer suggested a folder that climbs out of its place.")
+        case .hidden: return LuskoToolWords.text("Filer suggested a hidden name.")
+        case .badName: return LuskoToolWords.text("Filer suggested a name that cannot be used.")
+        case .empty: return LuskoToolWords.text("Filer suggested a folder with an empty part in its name.")
+        case .tooLong: return LuskoToolWords.text("Filer suggested a name or path that is too long.")
+        case .leavesPlace: return LuskoToolWords.text("Filer suggested a location outside its place.")
+        case .extensionChanged: return LuskoToolWords.text("Filer suggested a name that changes the file's type.")
+        case .trailingDot: return LuskoToolWords.text("Filer suggested a new name for a file whose name ends with a dot. That dot is its ending, so the file stays put.")
+        case .unknownPlace: return LuskoToolWords.text("Filer picked a place that is not in your list.")
+        case .noPlace: return LuskoToolWords.text("Filer did not say which place.")
         }
     }
 
     /// The same refusals for words a person typed: Filer suggested nothing there.
     var handWords: String {
         switch self {
-        case .absolute: return "That folder starts at the top of the disk. Type a folder inside the place, such as Taxes/2026."
-        case .climbs: return "That folder climbs out of its place. Type a folder inside the place."
-        case .hidden: return "That name is hidden (it starts with a dot). Choose a name that does not."
-        case .badName: return "That name cannot be used. Leave out slashes, colons and other symbols a file name can't hold."
-        case .empty: return "That folder has an empty part in its name. Check for a doubled slash."
-        case .tooLong: return "That name or path is too long."
-        case .leavesPlace: return "That location is outside the place."
-        case .extensionChanged: return "That name changes the file's type. Keep the same ending."
-        case .trailingDot: return "That file's name ends with a dot, and a new name would change that ending. Keep the name, or rename the file in Finder first."
-        case .unknownPlace: return "That place is not in your list."
-        case .noPlace: return "Choose which place the file goes in."
+        case .absolute: return LuskoToolWords.text("That folder starts at the top of the disk. Type a folder inside the place, such as Taxes/2026.")
+        case .climbs: return LuskoToolWords.text("That folder climbs out of its place. Type a folder inside the place.")
+        case .hidden: return LuskoToolWords.text("That name is hidden (it starts with a dot). Choose a name that does not.")
+        case .badName: return LuskoToolWords.text("That name cannot be used. Leave out slashes, colons and other symbols a file name can't hold.")
+        case .empty: return LuskoToolWords.text("That folder has an empty part in its name. Check for a doubled slash.")
+        case .tooLong: return LuskoToolWords.text("That name or path is too long.")
+        case .leavesPlace: return LuskoToolWords.text("That location is outside the place.")
+        case .extensionChanged: return LuskoToolWords.text("That name changes the file's type. Keep the same ending.")
+        case .trailingDot: return LuskoToolWords.text("That file's name ends with a dot, and a new name would change that ending. Keep the name, or rename the file in Finder first.")
+        case .unknownPlace: return LuskoToolWords.text("That place is not in your list.")
+        case .noPlace: return LuskoToolWords.text("Choose which place the file goes in.")
         }
     }
 

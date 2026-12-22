@@ -233,21 +233,21 @@ struct FilerWorkbenchResult: Sendable {
 }
 
 enum FilerWorkbenchCopy {
-    static let chosenFiles = "Chosen files"
-    static let droppedOnFiler = "Dropped on Filer"
-    static let noSource = "Choose a folder or some files first."
-    static let noOutput = "Choose an output folder first. Only its folder names are read."
-    static let noFiles = "There are no files here that Filer can read."
-    static func notAFolder(_ name: String) -> String { "\(name) is not a folder this Mac can see." }
-    static func refused(_ name: String, _ why: String) -> String { "Filer will not use \(name): \(why)." }
-    static let tooManyFiles = "This set is too large for one request."
-    static func stoppedReading(done: Int, total: Int) -> String { "Stopped after reading \(done) of \(total) files. Nothing was organized. Run again and the files already read cost nothing." }
-    static let stoppedOrganizing = "Stopped while organizing. Every file is read, so running again costs only the organize pass."
+    static var chosenFiles: String { LuskoToolWords.text("Chosen files") }
+    static var droppedOnFiler: String { LuskoToolWords.text("Dropped on Filer") }
+    static var noSource: String { LuskoToolWords.text("Choose a folder or some files first.") }
+    static var noOutput: String { LuskoToolWords.text("Choose an output folder first. Only its folder names are read.") }
+    static var noFiles: String { LuskoToolWords.text("There are no files here that Filer can read.") }
+    static func notAFolder(_ name: String) -> String { String(format: LuskoToolWords.text("%@ is not a folder this Mac can see."), "\(name)") }
+    static func refused(_ name: String, _ why: String) -> String { String(format: LuskoToolWords.text("Filer will not use %@: %@."), "\(name)", "\(why)") }
+    static var tooManyFiles: String { LuskoToolWords.text("This set is too large for one request.") }
+    static func stoppedReading(done: Int, total: Int) -> String { String(format: LuskoToolWords.text("Stopped after reading %@ of %@ files. Nothing was organized. Run again and the files already read cost nothing."), "\(done)", "\(total)") }
+    static var stoppedOrganizing: String { LuskoToolWords.text("Stopped while organizing. Every file is read, so running again costs only the organize pass.") }
     static func tooLarge(estimate: Int, limit: Int) -> String {
-        "The prompt, rules and places alone are about \(estimate.formatted()) tokens and the input setting is \(limit.formatted()), so not even one file fits. Nothing was sent. Raise Input tokens under Organizing, or shorten the prompt."
+        String(format: LuskoToolWords.text("The prompt, rules and places alone are about %@ tokens and the input setting is %@, so not even one file fits. Nothing was sent. Raise Input tokens under Organizing, or shorten the prompt."), "\(estimate.formatted())", "\(limit.formatted())")
     }
-    static func providerStopped(_ why: String) -> String { "The provider stopped the run: \(why)." }
-    static func planFailed(_ why: String) -> String { "The organize pass did not finish: \(why)." }
+    static func providerStopped(_ why: String) -> String { String(format: LuskoToolWords.text("The provider stopped the run: %@."), "\(why)") }
+    static func planFailed(_ why: String) -> String { String(format: LuskoToolWords.text("The organize pass did not finish: %@."), "\(why)") }
 }
 
 /// What a source lists as, and why it could not be listed.
@@ -354,7 +354,7 @@ final class FilerWorkbench: @unchecked Sendable {
         // A folder's files are Library's already. Files Workbench was pointed at stay out of it.
         let origin = purpose == Self.purpose ? Self.origin : "watched"
         do { _ = try store.upsert(files, folderID: setup.folderID.isEmpty ? nil : setup.folderID, origin: origin, arrival: false, generation: store.currentGeneration, now: now().timeIntervalSince1970) } catch {
-            return FilerWorkbenchResult(runID: 0, state: .failed, reason: "Filer could not list these files.")
+            return FilerWorkbenchResult(runID: 0, state: .failed, reason: LuskoToolWords.text("Filer could not list these files."))
         }
         let rows = files.compactMap { store.row(path: $0.path) }
         let rules = setup.rules(from: allRules)
@@ -364,7 +364,7 @@ final class FilerWorkbench: @unchecked Sendable {
         do {
             runID = try store.createPlanRun(purpose: purpose, scope: scope, templateID: setup.templateID, promptID: setup.promptID, promptN: setup.promptVersion, planHash: hash, snapshot: setup.snapshot,
                                             fileCount: rows.count, provider: setup.providerID, model: setup.organizeModel, now: now().timeIntervalSince1970)
-        } catch { return FilerWorkbenchResult(runID: 0, state: .failed, reason: "The run could not be stored.") }
+        } catch { return FilerWorkbenchResult(runID: 0, state: .failed, reason: LuskoToolWords.text("The run could not be stored.")) }
         // Written down until it finishes, so a run that stops knows its files, a sample included.
         store.setMeta(FilerRunContinue.filesKey(runID), FilerRunContinue.encode(rows.map(\.id)))
         event(.started(runID: runID, rows: rows))
@@ -474,13 +474,13 @@ struct FilerPassTotals: Equatable, Identifiable, Sendable {
 
     var title: String {
         switch stage {
-        case "read": return "Reading"
-        case "organize": return "Organizing"
-        case "design": return "Designing folders"
-        case "assign": return "Placing files"
-        case "tidy": return "Tidying folders"
-        case "fit": return "Fitting arrivals"
-        case "repair": return "Repairs"
+        case "read": return LuskoToolWords.text("Reading")
+        case "organize": return LuskoToolWords.text("Organizing")
+        case "design": return LuskoToolWords.text("Designing folders")
+        case "assign": return LuskoToolWords.text("Placing files")
+        case "tidy": return LuskoToolWords.text("Tidying folders")
+        case "fit": return LuskoToolWords.text("Fitting arrivals")
+        case "repair": return LuskoToolWords.text("Repairs")
         default: return stage.prefix(1).uppercased() + stage.dropFirst()
         }
     }

@@ -51,7 +51,7 @@ struct LuskoWriterRewritingPage: View {
                 let on = profile.id == selected?.id
                 Button { selectedID = profile.id } label: {
                     HStack(spacing: 8) {
-                        Text(profile.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(profile.shownName).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                         if profile.id == defaultID {
                             LuskoWriterTag(title: LuskoWriterStrings.modelDefaultTag, color: on ? .white : .secondary)
                         }
@@ -72,7 +72,7 @@ struct LuskoWriterRewritingPage: View {
 
     private func detail(_ profile: LuskoWriterProfile) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(profile.name).font(.system(size: 15, weight: .semibold))
+            Text(profile.shownName).font(.system(size: 15, weight: .semibold))
             if profile.id == LuskoWriterProfile.customID {
                 customEditor(profile)
             } else {

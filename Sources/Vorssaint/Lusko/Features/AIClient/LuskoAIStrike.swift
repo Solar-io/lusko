@@ -27,10 +27,18 @@ enum LuskoAIStrikeAvailability: Equatable, Sendable {
 
     var isReady: Bool { self == .ready }
 
+    /// Whether the on-device model can answer. Strike's typing switch is NOT an input: the model belongs to Lusko (Dictation, Clipboard and Filer use it),
+    /// so it answers whenever Strike is installed, the helper is in this build and the chosen model is on disk, with typing on or off.
+    static func resolve(installed: Bool, helperPresent: Bool, modelReady: Bool) -> LuskoAIStrikeAvailability {
+        guard installed else { return .off }
+        guard helperPresent else { return .noHelper }
+        return modelReady ? .ready : .notDownloaded
+    }
+
     var message: String {
         switch self {
         case .ready: return "Strike's model is ready."
-        case .notDownloaded: return "Strike's model is not downloaded yet. Download it in Strike's settings, then choose this again."
+        case .notDownloaded: return "Strike's model is not downloaded yet. Download it in Lusko settings, AI Models, then choose this again."
         case .off: return "Strike is off. Turn Strike on to use its model here."
         case .noHelper: return "This build of Lusko has no on-device language model."
         }
@@ -45,6 +53,8 @@ enum LuskoAIStrikeResult: Equatable, Sendable {
     case failed
     case timedOut
     case badResponse
+    /// The reply stopped at the output limit: the text is only its beginning.
+    case cutOff(String)
 }
 
 protocol LuskoAIStrikeEngine: Sendable {
@@ -124,12 +134,15 @@ struct LuskoAIStrikeProvider: LuskoAIProvider {
     func complete(_ request: LuskoAIRequest) async throws -> LuskoAIResponse {
         guard let engine else { throw LuskoAIError.unsupported(LuskoAIStrikeAvailability.off.message) }
         if request.hasImages, !(await engine.acceptsImages()) {
-            throw LuskoAIError.unsupported("Strike's model reads text only. Choose a model with vision in Strike's language model settings.")
+            throw LuskoAIError.unsupported("Strike's model reads text only. Choose a model with vision in Lusko settings, AI Models.")
         }
         let started = Date()
         switch await engine.chat(body: Self.requestBody(request), timeout: request.timeout) {
         case .text(let text):
             return LuskoAIResponse(text: text, json: nil, modelUsed: config.models["text"] ?? "strike", usage: nil, elapsed: Date().timeIntervalSince(started))
+        case .cutOff(let text):
+            return LuskoAIResponse(text: text, json: nil, modelUsed: config.models["text"] ?? "strike", usage: nil,
+                                   elapsed: Date().timeIntervalSince(started), cutOff: true)
         case .unavailable(let why): throw LuskoAIError.unsupported(why.message)
         case .failed: throw LuskoAIError.http(status: 0, body: "Strike's model did not start or stopped answering. Try again in a moment.")
         case .timedOut: throw LuskoAIError.timedOut(request.timeout)

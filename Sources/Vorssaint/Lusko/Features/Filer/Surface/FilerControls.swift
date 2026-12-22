@@ -115,7 +115,7 @@ struct FilerCheckbox: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityValue(on ? LuskoToolWords.text("On") : LuskoToolWords.text("Off"))
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier(identifier ?? "")
     }
@@ -151,7 +151,7 @@ struct FilerSwitch: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
-        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityValue(on ? LuskoToolWords.text("On") : LuskoToolWords.text("Off"))
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier(identifier ?? "")
     }
@@ -323,7 +323,7 @@ struct FilerCertaintyLabel: View {
 struct FilerFileTile: View {
     let ext: String
 
-    private var label: String { ext.isEmpty ? "FILE" : String(ext.prefix(4)) }
+    private var label: String { ext.isEmpty ? LuskoToolWords.text("FILE") : ext == "NOTE" ? LuskoToolWords.text("NOTE") : String(ext.prefix(4)) }
 
     var body: some View {
         let picture = FilerInboxLook.isPicture(ext: ext)
@@ -393,7 +393,7 @@ enum FilerFolderPanel {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
+        panel.prompt = LuskoToolWords.text("Choose")
         panel.message = message
         let handle: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let url = panel.url else { return }

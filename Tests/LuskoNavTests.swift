@@ -20,6 +20,7 @@ enum LuskoNavTests {
         favoritesPersist(suite)
         opening(suite)
         footAndLegalLine(suite)
+        search(suite)
     }
 
     private static func on(_ ids: [String]) -> LuskoNavModel.IsAvailable {
@@ -32,7 +33,7 @@ enum LuskoNavTests {
     // MARK: Installed, by category
 
     private static func sections(_ suite: TestSuite) {
-        suite.expect(navigableIDs.count == 73, "nav: 73 items outside the gear (got \(navigableIDs.count))")
+        suite.expect(navigableIDs.count == 75, "nav: 75 items outside the gear (got \(navigableIDs.count))")
 
         let some = on(["downloader", "player", "shelf", "scrollInverter", "monitorGPU"])
         let listed = LuskoNavModel.installedSections(isAvailable: some).map { ($0.category, $0.items.map(\.id)) }
@@ -46,7 +47,7 @@ enum LuskoNavTests {
         let all = LuskoNavModel.installedSections(isAvailable: { _ in true })
         let ids = all.flatMap { $0.items.map(\.id) }
         suite.expect(all.count == 10, "nav: all ten categories show when everything is installed")
-        suite.expect(ids.count == 73 && Set(ids).count == 73 && Set(ids) == Set(navigableIDs),
+        suite.expect(ids.count == 75 && Set(ids).count == 75 && Set(ids) == Set(navigableIDs),
                      "nav: every installed item appears exactly once (got \(ids.count), \(Set(ids).count) distinct)")
         suite.expect(all.allSatisfy { section in section.items.allSatisfy { $0.category == section.category } },
                      "nav: each item sits under its own category")
@@ -70,13 +71,13 @@ enum LuskoNavTests {
         let expected = navigableIDs.filter { !["downloader", "player", "shelf", "scrollInverter", "systemMonitor"]
             .contains($0) }
         suite.expect(offered == expected, "nav: Available lists exactly the uninstalled items, catalog order")
-        suite.expect(offered.count == 68 && LuskoNavModel.availableCount(isAvailable: some) == 68,
-                     "nav: 73 items, 5 installed, 68 available (got \(offered.count))")
+        suite.expect(offered.count == 70 && LuskoNavModel.availableCount(isAvailable: some) == 70,
+                     "nav: 75 items, 5 installed, 70 available (got \(offered.count))")
         suite.expect(Set(offered).isDisjoint(with: shown) && Set(offered).union(shown) == Set(navigableIDs),
                      "nav: installed and Available split the catalog with no overlap and no gap")
 
-        suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in false }) == 73,
-                     "nav: nothing installed, all 73 available")
+        suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in false }) == 75,
+                     "nav: nothing installed, all 75 available")
         suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in true }) == 0,
                      "nav: everything installed, Available is empty")
 
@@ -90,6 +91,28 @@ enum LuskoNavTests {
         suite.expect(LuskoNavModel.availableSections(isAvailable: before).flatMap { $0.items.map(\.id) }.contains("wallpaper")
                      && !LuskoNavModel.availableSections(isAvailable: after).flatMap { $0.items.map(\.id) }.contains("wallpaper"),
                      "nav: installed Wallpaper leaves Available")
+
+        // Astra tzqz7: + on One-time codes made its row vanish and slid Cleaner's + under the pointer. An item added on
+        // this visit keeps its place (the page draws it as an Added row with Open and Undo) and the rows around it stay put.
+        let system = { (installed: LuskoNavModel.IsAvailable, keeping: Set<String>) in
+            LuskoNavModel.availableSections(isAvailable: installed, keeping: keeping).first { $0.category == .system }?.items.map(\.id)
+        }
+        let withOTP = on(["otp"])
+        suite.expect(system(on([]), []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "otp"],
+                     "nav: before +, System offers six (got \(String(describing: system(on([]), []))))")
+        suite.expect(system(withOTP, []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner"],
+                     "nav: on the next visit an installed item is gone")
+        suite.expect(system(withOTP, ["otp"]) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "otp"],
+                     "nav: just added, it stays in its place on this visit (got \(String(describing: system(withOTP, ["otp"]))))")
+        suite.expect(LuskoNavModel.availableCount(isAvailable: withOTP) == 74,
+                     "nav: the count says what is left to add, not the kept row")
+        suite.expect(LuskoNavModel.sidebarSectionID(for: .system) == 209 && LuskoNavModel.sidebarSectionID(for: .clipboardText) == 200
+                     && LuskoNavModel.sidebarSectionID(for: .gear) == nil,
+                     "nav: adding opens the item's own sidebar section")
+        let kept = LuskoNavModel.addOns(isAvailable: on(["notch", "notchCalendar", "notchTimer"]), keeping: ["notchTimer"])
+        suite.expect(kept.first?.members.contains("notchTimer") == true, "nav: an add-on just added keeps its row too")
+        suite.expect(LuskoNavModel.addOns(isAvailable: on(["notch"]), keeping: ["notch"]).isEmpty,
+                     "nav: a parent just added shows no add-ons beside its own Added row")
     }
 
     // MARK: Add-ons, install and uninstall
@@ -243,5 +266,122 @@ enum LuskoNavTests {
         }
         suite.expect(AppInfo.licenseURL.absoluteString == "https://www.gnu.org/licenses/gpl-3.0.html",
                      "about: the licence links to the GPL-3.0 text")
+    }
+
+    // MARK: Settings search (Astra g8zj3)
+
+    /// The index the sidebar search reads, built the way
+    /// `SettingsDirectory.searchItems` builds it for the pages these checks
+    /// need: Lusko's pages as `LuskoNavDirectory.searchSections` lists them,
+    /// General, Monitor, Lusko's menu bar page, Additional applications with
+    /// every feature's name, and one row per feature; then `LuskoSearchTerms`.
+    private static func searchIndex() -> [SettingsSearchItem] {
+        // A Lusko feature's hub name is its descriptor's title, as `hubTitle`'s Lusko arm answers.
+        let title: (AppFeature) -> String = { feature in
+            LuskoRegistry.descriptor(forID: feature.rawValue)?.title
+                ?? LuskoNavCatalog.item(forFeature: feature.rawValue)?.title ?? feature.rawValue
+        }
+        let lusko = LuskoRegistry.settingsPages.map { page -> SettingsSearchItem in
+            let navTitle = LuskoNavCatalog.item(forID: page.descriptor.id)?.title ?? page.descriptor.title
+            return SettingsSearchItem(id: .page(.mixer(page.pageID)),
+                                      destination: FeatureSettingsDestination(.mixer(page.pageID)),
+                                      title: navTitle, icon: page.descriptor.symbolName,
+                                      keywords: page.descriptor.title == navTitle ? [] : [page.descriptor.title])
+        }
+        let pages = [
+            SettingsSearchItem(id: .page(.general), destination: FeatureSettingsDestination(.general),
+                               title: "General", icon: "gearshape", keywords: ["Launch at login"]),
+            SettingsSearchItem(id: .page(.monitor), destination: FeatureSettingsDestination(.monitor),
+                               title: "Monitor", icon: "chart.xyaxis.line"),
+            SettingsSearchItem(id: .page(.features), destination: FeatureSettingsDestination(.features),
+                               title: "Additional applications", icon: "square.grid.2x2",
+                               keywords: AppFeature.allCases.map(title), keywordFeatures: AppFeature.allCases),
+        ] + lusko
+        var items = SettingsSearchSupport.combinedItems(
+            pageItems: pages, featureItems: SettingsSearchSupport.featureItems(language: .enUS, title: title))
+        items.append(SettingsSearchItem(id: .setting(.panelConfiguration),
+                                        destination: FeatureSettingsDestination(.general, sectionAnchor: .panelConfiguration),
+                                        title: "Menu bar", icon: "menubar.rectangle"))
+        return LuskoSearchTerms.attach(items)
+    }
+
+    private static func search(_ suite: TestSuite) {
+        let index = searchIndex()
+        // Lusko's defaults: everything that ships on is on, One-time codes is not.
+        let shipped: (AppFeature) -> Bool = { $0 != .otp }
+        func groups(_ query: String, onlyUninstalled: Bool = true) -> [SettingsSearchGroup] {
+            SettingsSearchSupport.groupedMatchingItems(query: query, items: index, isAvailable: shipped,
+                                                       hubListsOnlyUninstalled: onlyUninstalled)
+        }
+        func rows(_ query: String) -> [String] {
+            groups(query).flatMap { group in
+                (group.parentMatches ? [group.pageItem.title] : []) + group.suggestions.map { "\(group.pageItem.title) > \($0.title)" }
+            }
+        }
+
+        // The words Astra typed. Each finds the thing it means, under its real name.
+        for query in ["otp", "OTP", "2fa", "authenticator", "verification code"] {
+            suite.expect(rows(query) == ["Additional applications > One-time codes"],
+                         "search: \(query) finds One-time codes to add (got \(rows(query)))")
+        }
+        suite.expect(rows("one-time codes") == ["Additional applications > One-time codes"],
+                     "search: the tool's own name still finds it (got \(rows("one-time codes")))")
+        for query in ["feedback", "bug report", "report"] {
+            suite.expect(rows(query) == ["General > Report a problem or idea"],
+                         "search: \(query) finds the report card on General (got \(rows(query)))")
+        }
+        func destination(_ query: String) -> FeatureSettingsDestination? {
+            groups(query).first?.suggestions.first.map { SettingsSearchSupport.route(for: $0, isAvailable: shipped).destination }
+        }
+        suite.expect(destination("feedback") == FeatureSettingsDestination(.general, sectionAnchor: .luskoReport),
+                     "search: the report row opens General at the report card")
+        suite.expect(destination("menu bar apps") == FeatureSettingsDestination(.monitor, sectionAnchor: .luskoMenuBarApps)
+                        && destination("launchers") == FeatureSettingsDestination(.monitor, sectionAnchor: .luskoLaunchers),
+                     "search: the menu bar groups open Monitor at their cards")
+        suite.expect(LuskoSearchTerms.cardItems().allSatisfy { $0.destination.hasValidSectionAnchor },
+                     "search: each card's anchor belongs to the page it opens")
+        suite.expect(rows("menu bar apps") == ["Monitor > Apps in the Menu Bar"],
+                     "search: menu bar apps finds Apps in the Menu Bar, words in any order (got \(rows("menu bar apps")))")
+        suite.expect(rows("menubar apps") == ["Monitor > Apps in the Menu Bar"],
+                     "search: menubar apps, one word, finds it too (got \(rows("menubar apps")))")
+        suite.expect(rows("launchers menu bar") == ["Monitor > Launchers in the Menu Bar"],
+                     "search: launchers menu bar finds the launchers group (got \(rows("launchers menu bar")))")
+        suite.expect(rows("status bar").contains("General > Menu bar"),
+                     "search: status bar finds Lusko's menu bar page (got \(rows("status bar")))")
+
+        // Duplicates: one hit per thing.
+        suite.expect(rows("config") == ["Lusko Config"],
+                     "search: config shows Lusko Config once, no summary row, no Additional applications row (got \(rows("config")))")
+        suite.expect(rows("processes") == ["Processes"],
+                     "search: processes shows Processes once (got \(rows("processes")))")
+        suite.expect(groups("processes", onlyUninstalled: false).map(\.pageItem.title) == ["Processes", "Additional applications"],
+                     "search: upstream's hub, which lists installed tools, keeps its row (got \(groups("processes", onlyUninstalled: false).map { "\($0.pageItem.title) \($0.suggestions.map(\.title))" }))")
+        suite.expect(rows("memory").contains("Processes") && !rows("memory").contains { $0.contains("See how much memory") },
+                     "search: a page's summary finds it without listing the sentence (got \(rows("memory")))")
+        let pageNamedTwice = SettingsSearchItem(id: .page(.mixer("config")), destination: FeatureSettingsDestination(.mixer("config")),
+                                                title: "Lusko Config", icon: "doc", keywords: ["Lusko Config", "Problems"])
+        let named = SettingsSearchSupport.groupedMatchingItems(query: "lusko config", items: [pageNamedTwice], isAvailable: { _ in true })
+        suite.expect(named.count == 1 && named[0].parentMatches && named[0].suggestions.isEmpty,
+                     "search: a keyword that repeats its page's name is the page row, not a second row")
+        // An installed tool whose only hit is on Additional applications keeps it.
+        let hubOnly = SettingsSearchSupport.groupedMatchingItems(
+            query: "keep awake", items: [index.first { $0.id == .page(.features) }!], isAvailable: { _ in true },
+            hubListsOnlyUninstalled: true)
+        suite.expect(hubOnly.first?.suggestions.map(\.title) == ["Keep awake"],
+                     "search: an installed tool with no other hit is not dropped")
+
+        // Nothing found.
+        suite.expect(groups("zzqx").isEmpty, "search: a nonsense query finds nothing")
+        suite.expect(LuskoSearchTerms.noResults(for: "  zzqx ", language: .enUS) == "Nothing matches \u{201C}zzqx\u{201D}."
+                        && LuskoSearchTerms.noResults(for: "zzqx", language: .de) == "Nichts passt zu \u{201E}zzqx\u{201C}.",
+                     "search: the empty line names the trimmed query, in English or German")
+
+        // Words in any order, and the synonym table names real tools.
+        suite.expect(SettingsSearchSupport.containsAllWords("menu bar apps", in: "Apps in the Menu Bar")
+                        && !SettingsSearchSupport.containsAllWords("menu bar apps", in: "Menu bar")
+                        && SettingsSearchSupport.containsAllWords("bar", in: "Menu bar"),
+                     "search: every word must be in one label, in any order")
+        let unknown = LuskoSearchTerms.featureSynonyms.keys.filter { AppFeature(rawValue: $0) == nil }
+        suite.expect(unknown.isEmpty, "search: every synonym key is a feature id (unknown \(unknown.sorted()))")
     }
 }

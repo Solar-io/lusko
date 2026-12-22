@@ -414,22 +414,24 @@ final class FlashCoordinator {
         refreshDrives()
     }
 
-    private static func describe(_ error: Error) -> String {
+    static func describe(_ error: Error) -> String {
         switch error {
-        case FlashSourceError.unsupported(let what): return "This file type is not supported (\(what))."
-        case FlashSourceError.encryptedDMG: return "Encrypted disk images are not supported."
-        case FlashSourceError.sparseBundle: return "Sparse bundles and folders are not supported."
-        case FlashSourceError.zipHasNoImage: return "The zip archive contains no .img, .iso, .raw or .bin file."
-        case FlashSourceError.zipHasSeveralImages(let names): return "The zip archive contains several images (\(names.joined(separator: ", "))). Unzip it and choose one."
-        case FlashSourceError.archiveHasNoImage: return "The archive contains no .img, .iso, .raw, .bin, .dd or .dump file."
-        case FlashSourceError.archiveHasSeveralImages(let names): return "The archive contains several images (\(names.joined(separator: ", "))). Extract it and choose one."
-        case FlashSourceError.encryptedArchive: return "Encrypted archives are not supported."
-        case FlashSourceError.archiveUnsupported: return "This archive type is not supported on this macOS."
-        case FlashSourceError.damagedBackup(let what): return "The backup file is damaged (\(what))."
-        case FlashSourceError.unreadable(let what): return "The file could not be read (\(what))."
-        case FlashSourceError.decoderFailed(let what): return "The image is damaged or truncated (\(what))."
-        case FlashSourceError.emptyImage: return "The image is empty."
-        case FlashSourceError.cancelled: return "Cancelled."
+        case FlashSourceError.unsupported(let what): return String(format: LuskoToolWords.text("This file type is not supported (%@)."), what)
+        case FlashSourceError.encryptedDMG: return LuskoToolWords.text("Encrypted disk images are not supported.")
+        case FlashSourceError.sparseBundle: return LuskoToolWords.text("Sparse bundles and folders are not supported.")
+        case FlashSourceError.zipHasNoImage: return LuskoToolWords.text("The zip archive contains no .img, .iso, .raw or .bin file.")
+        case FlashSourceError.zipHasSeveralImages(let names):
+            return String(format: LuskoToolWords.text("The zip archive contains several images (%@). Unzip it and choose one."), names.joined(separator: ", "))
+        case FlashSourceError.archiveHasNoImage: return LuskoToolWords.text("The archive contains no .img, .iso, .raw, .bin, .dd or .dump file.")
+        case FlashSourceError.archiveHasSeveralImages(let names):
+            return String(format: LuskoToolWords.text("The archive contains several images (%@). Extract it and choose one."), names.joined(separator: ", "))
+        case FlashSourceError.encryptedArchive: return LuskoToolWords.text("Encrypted archives are not supported.")
+        case FlashSourceError.archiveUnsupported: return LuskoToolWords.text("This archive type is not supported on this macOS.")
+        case FlashSourceError.damagedBackup(let what): return String(format: LuskoToolWords.text("The backup file is damaged (%@)."), what)
+        case FlashSourceError.unreadable(let what): return String(format: LuskoToolWords.text("The file could not be read (%@)."), what)
+        case FlashSourceError.decoderFailed(let what): return String(format: LuskoToolWords.text("The image is damaged or truncated (%@)."), what)
+        case FlashSourceError.emptyImage: return LuskoToolWords.text("The image is empty.")
+        case FlashSourceError.cancelled: return LuskoToolWords.text("Cancelled.")
         default: return "\(error)"
         }
     }
@@ -641,7 +643,7 @@ final class FlashCoordinator {
         guard let fresh = freshRows(chosen, payload: image.bytes, sourceDisks: disks,
                                     sourcePaths: [image.path, image.stagedPath].compactMap { $0 }, cloneSource: nil) else {
             return finishEarly(LuskoFlashStrings.failureTitle,
-                               "A drive changed or disappeared after you confirmed it. " + LuskoFlashStrings.nothingWritten)
+                               LuskoToolWords.text("A drive changed or disappeared after you confirmed it. ") + LuskoFlashStrings.nothingWritten)
         }
 
         let args = FlashWriteArgs(
@@ -666,12 +668,12 @@ final class FlashCoordinator {
               freshSource.facts.registryID == source.facts.registryID, freshSource.facts.sizeBytes == source.facts.sizeBytes,
               freshSource.isSelectable else {
             return finishEarly(LuskoFlashStrings.failureTitle,
-                               "The drive being copied changed or disappeared after you confirmed. " + LuskoFlashStrings.nothingWritten)
+                               LuskoToolWords.text("The drive being copied changed or disappeared after you confirmed. ") + LuskoFlashStrings.nothingWritten)
         }
         guard let fresh = freshRows(chosen, payload: freshSource.facts.sizeBytes, sourceDisks: [], sourcePaths: [], cloneSource: freshSource),
               FlashCloneRules.isValid(source: freshSource, targets: fresh) else {
             return finishEarly(LuskoFlashStrings.failureTitle,
-                               "A drive changed or disappeared after you confirmed it. " + LuskoFlashStrings.nothingWritten)
+                               LuskoToolWords.text("A drive changed or disappeared after you confirmed it. ") + LuskoFlashStrings.nothingWritten)
         }
         let args = FlashCloneArgs(
             source: FlashTarget(device: freshSource.facts.bsdName, registryID: freshSource.facts.registryID, mediaBytes: freshSource.facts.sizeBytes),
@@ -712,7 +714,7 @@ final class FlashCoordinator {
             let failed = rows.filter { !deps.eject($0.facts.bsdName) }
             if failed.isEmpty { outcome.needsEject = false } else {
                 outcome.kind = .ejectFailed; outcome.title = LuskoFlashStrings.ejectFailedTitle
-                outcome.detail = "The image was written. Validation was skipped and the drive did not eject: eject it in Finder before you unplug it."
+                outcome.detail = LuskoToolWords.text("The image was written. Validation was skipped and the drive did not eject: eject it in Finder before you unplug it.")
             }
         }
         if outcome.kind == .success, rows.count > 1, outcome.verified { outcome.detail = LuskoFlashStrings.successMultiDetail }

@@ -111,13 +111,12 @@ final class LuskoClipAIBatch: @unchecked Sendable {
             outcome.paused = true
             return outcome
         }
-        let live: any LuskoAIProvider
         switch provider() {
         case .failure(let error):
             outcome.blocked = LuskoAIStrings.message(for: error)
             return outcome
-        case .success(let chosen):
-            live = chosen
+        case .success:
+            break
         }
 
         let picturesOn = await pictures?.accepted() ?? false
@@ -175,6 +174,16 @@ final class LuskoClipAIBatch: @unchecked Sendable {
             let items = chunk.enumerated().map { LuskoClipAIPromptItem(key: "i\($0.offset + 1)", column: $0.element.row.column, text: $0.element.text, isPicture: $0.element.row.isPicture) }
             let itemIDs = Dictionary(uniqueKeysWithValues: zip(items.map(\.key), chunk.map(\.row.id)))
             let request = LuskoClipAIPrompt.request(items: items, collections: offered, pictures: attached)
+            // The person can revoke an agreement or change the model on AI Models while a run is going: the gate is asked again before EVERY request,
+            // and a refusal stops the run before anything more is counted or sent.
+            let live: any LuskoAIProvider
+            switch provider() {
+            case .failure(let error):
+                outcome.blocked = LuskoAIStrings.message(for: error)
+                return outcome
+            case .success(let chosen):
+                live = chosen
+            }
             try? store.addAIItemsSent(chunk.count, day: day)
             outcome.requests += 1
             let response: LuskoAIResponse

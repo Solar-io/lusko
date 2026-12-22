@@ -121,7 +121,9 @@ private struct SettingsSectionFocusModifier: ViewModifier {
     private func focus(_ anchor: SettingsSectionAnchor, using proxy: ScrollViewProxy) {
         // These destinations render just the selected tool at the top.
         // Scrolling their newly created view twice only delays navigation.
-        if page == .general || page == .energy {
+        // LUSKO: the report card is part of the whole General page, low down,
+        // so its search result scrolls there like any other page's section.
+        if (page == .general && anchor != .luskoReport) || page == .energy {
             focusedAnchor = anchor
             return
         }

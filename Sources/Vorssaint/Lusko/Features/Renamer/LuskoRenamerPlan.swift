@@ -45,13 +45,13 @@ enum LuskoRenamerProblem: Equatable {
 
     var text: String {
         switch self {
-        case .emptyName: return "The name would be empty"
-        case .dotName: return "The name would be \".\" or \"..\""
-        case .badCharacter(let c): return "A name cannot contain \(c == "\0" ? "a null character" : "\"\(c)\"")"
-        case .tooLong(let n): return "The name is \(n) bytes; the limit is \(Self.maxNameBytes)"
-        case .duplicateInBatch: return "Another item gets the same name"
-        case .alreadyExists: return "A different item with this name already exists"
-        case .missing: return "The item is no longer there"
+        case .emptyName: return LuskoToolWords.text("The name would be empty")
+        case .dotName: return LuskoToolWords.text("The name would be \".\" or \"..\"")
+        case .badCharacter(let c): return c == "\0" ? LuskoToolWords.text("A name cannot contain a null character") : String(format: LuskoToolWords.text("A name cannot contain \"%@\""), String(c))
+        case .tooLong(let n): return String(format: LuskoToolWords.text("The name is %@ bytes; the limit is %@"), "\(n)", "\(Self.maxNameBytes)")
+        case .duplicateInBatch: return LuskoToolWords.text("Another item gets the same name")
+        case .alreadyExists: return LuskoToolWords.text("A different item with this name already exists")
+        case .missing: return LuskoToolWords.text("The item is no longer there")
         }
     }
 }

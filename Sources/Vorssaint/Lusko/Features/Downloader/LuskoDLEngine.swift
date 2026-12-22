@@ -7,6 +7,7 @@
 // Layout produced by Tools/lusko-downloader-helper.sh inside the app bundle:
 //   Contents/Resources/Downloader/yt-dlp/yt-dlp_macos   (onedir release; its `_internal/` sits beside it)
 //   Contents/Helpers/ffmpeg, ffprobe       (`--ffmpeg-location` points at Contents/Helpers)
+//   Contents/Helpers/lusko-js, qjs         (`--js-runtimes quickjs:…/lusko-js`, which sandboxes qjs)
 // A build without them reports the feature unavailable (the absence IS the signal, as for rclone).
 //
 // The queue talks to the `LuskoDLDownloading` protocol, so its state machine is tested with a
@@ -34,6 +35,26 @@ struct LuskoDLHelpers: Equatable, Sendable {
                                 exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [String] {
         let dir = bundlePath + "/" + pluginsRelative
         return exists(dir) ? ["--plugin-dirs", dir] : []
+    }
+
+    static let jsRuntimeRelative = "Contents/Helpers/lusko-js"
+    static let qjsRelative = "Contents/Helpers/qjs"
+
+    /// The JavaScript runtime yt-dlp solves YouTube's challenge with: the bundled quickjs-ng, only ever through the
+    /// `lusko-js` sandbox (Tools/lusko-js). Without a runtime the media URL answers HTTP 403 part way through. Always
+    /// from the APP BUNDLE, so an auto-updated engine uses it too. `--no-js-runtimes` comes first because a deno found
+    /// on the machine would otherwise take priority, and stays alone when the sandbox or qjs is missing: nothing
+    /// unsandboxed runs instead.
+    static func jsRuntimeArguments(bundlePath: String = Bundle.main.bundlePath,
+                                   isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> [String] {
+        let wrapper = bundlePath + "/" + jsRuntimeRelative
+        guard isExecutable(wrapper), isExecutable(bundlePath + "/" + qjsRelative) else { return ["--no-js-runtimes"] }
+        return ["--no-js-runtimes", "--js-runtimes", "quickjs:" + wrapper]
+    }
+
+    /// What every probe and download gets from the app bundle, ahead of the job's own arguments.
+    static func bundleArguments(bundlePath: String) -> [String] {
+        jsRuntimeArguments(bundlePath: bundlePath) + pluginArguments(bundlePath: bundlePath)
     }
 }
 
@@ -113,6 +134,7 @@ struct LuskoDLUnavailableEngine: LuskoDLDownloading {
 
 struct LuskoDLEngine: LuskoDLDownloading {
     let helpers: LuskoDLHelpers
+    var bundlePath: String = Bundle.main.bundlePath
     var environment: [String: String] = LuskoDLProcessRunner.minimalEnvironment()
     var probeTimeout: TimeInterval = 90
     /// How long the child gets between SIGTERM and SIGKILL.
@@ -133,7 +155,7 @@ struct LuskoDLEngine: LuskoDLDownloading {
         catch { return .failed(.other) }
         let handle = LuskoDLProcessHandle(grace: killGrace)
         let result = await LuskoDLProcessRunner.run(executable: helpers.ytdlp,
-                                                    arguments: LuskoDLHelpers.pluginArguments() + arguments,
+                                                    arguments: LuskoDLHelpers.bundleArguments(bundlePath: bundlePath) + arguments,
                                                     environment: environment, handle: handle,
                                                     captureStdout: true, timeout: probeTimeout)
         if result.cancelled { return .cancelled }
@@ -161,7 +183,7 @@ struct LuskoDLEngine: LuskoDLDownloading {
         let tracker = FinalPathTracker()
         let handle = LuskoDLProcessHandle(grace: killGrace)
         let result = await LuskoDLProcessRunner.run(executable: helpers.ytdlp,
-                                                    arguments: LuskoDLHelpers.pluginArguments() + arguments,
+                                                    arguments: LuskoDLHelpers.bundleArguments(bundlePath: bundlePath) + arguments,
                                                     environment: environment, handle: handle,
                                                     onSpawn: onSpawn) { line in
             let parsed = LuskoDLProgressParser.parse(line: line)

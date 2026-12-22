@@ -21,13 +21,13 @@ final class FilerWorkbenchModel: ObservableObject {
     enum Middle: String, CaseIterable {
         case files, tree, notes, compare
 
-        var label: String { self == .files ? "Files" : self == .tree ? "Tree" : self == .notes ? "Notes" : "Compare" }
+        var label: String { self == .files ? LuskoToolWords.text("Files") : self == .tree ? LuskoToolWords.text("Tree") : self == .notes ? LuskoToolWords.text("Notes") : LuskoToolWords.text("Compare") }
     }
 
     enum Detail: String, CaseIterable {
         case record, request, reply, cost
 
-        var label: String { self == .record ? "Record" : self == .request ? "Request" : self == .reply ? "Reply" : "Cost" }
+        var label: String { self == .record ? LuskoToolWords.sense("Record", "entry") : self == .request ? LuskoToolWords.text("Request") : self == .reply ? LuskoToolWords.text("Reply") : LuskoToolWords.text("Cost") }
     }
 
     @Published var setup = FilerWorkbenchSetup() { didSet { if setup != oldValue { setupChanged(from: oldValue) } } }
@@ -273,7 +273,7 @@ final class FilerWorkbenchModel: ObservableObject {
                 var note = ""
                 if !current.output.isEmpty {
                     if let folders = FilerPlaceTree.folders(in: current.place(), limit: 2_000, stallAfter: timeout)?.count {
-                        note = folders == 0 ? "Empty." : "\(FilerBenchLook.plural(folders, "folder")) inside. The model is told their names."
+                        note = folders == 0 ? LuskoToolWords.text("Empty.") : String(format: LuskoToolWords.text("%@ inside. The model is told their names."), FilerBenchLook.plural(folders, "folder"))
                     } else {
                         note = FilerDiscovery.stallWords(path: current.place().path, seconds: timeout)
                     }
@@ -637,7 +637,7 @@ final class FilerWorkbenchModel: ObservableObject {
     /// The mapping text of the run on screen, in the format the apply step will write.
     var mappingText: String? {
         guard let run, run.state == "done" else { return nil }
-        let name = FilerWorkbenchSetup.from(snapshot: store.planSnapshot(id: run.id) ?? "")?.outputName ?? "Output"
+        let name = FilerWorkbenchSetup.from(snapshot: store.planSnapshot(id: run.id) ?? "")?.outputName ?? LuskoToolWords.text("Output")
         return FilerMappingText.render(rows: store.planRows(runID: run.id), notes: run.notes, placeNames: ["o1": name])
     }
 }

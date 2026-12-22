@@ -55,10 +55,10 @@ struct FilerProviderSummary: Equatable, Sendable {
 
     /// "Provider: Claude Code (a cloud service). About 500 files an hour. ..." or the honest "none yet".
     var line: String {
-        guard ready else { return "Provider: none chosen yet. \(problem ?? "Choose one in Filer settings.") Until then Filer lists these files and does not read them." }
-        let where_ = isLocal ? "on this Mac" : "a cloud service"
-        let pictures = isLocal ? "Nothing leaves this Mac." : (sendsPictures ? "Each file's text and its picture are sent." : "Each file's text is sent. Pictures are not.")
-        return "Provider: \(name) (\(where_)). About \(perHour.formatted()) files an hour. \(pictures)"
+        guard ready else { return String(format: LuskoToolWords.text("Provider: none chosen yet. %@ Until then Filer lists these files and does not read them."), problem ?? LuskoToolWords.text("Choose one in Filer settings.")) }
+        let where_ = isLocal ? LuskoToolWords.text("on this Mac") : LuskoToolWords.text("a cloud service")
+        let pictures = isLocal ? LuskoToolWords.text("Nothing leaves this Mac.") : (sendsPictures ? LuskoToolWords.text("Each file's text and its picture are sent.") : LuskoToolWords.text("Each file's text is sent. Pictures are not."))
+        return String(format: LuskoToolWords.text("Provider: %@ (%@). About %@ files an hour. %@"), "\(name)", "\(where_)", "\(perHour.formatted())", "\(pictures)")
     }
 }
 
@@ -91,6 +91,9 @@ final class FilerService: ObservableObject {
     /// Set while config.json's `filer` section cannot be read; nothing runs then.
     @Published private(set) var unreadableConfig: String?
     @Published private(set) var config = FilerConfig()
+    /// `config` with the models and Filer's agreements as the central AI section holds them (Lusko settings, AI Models). What every gate call and every
+    /// provider list reads. Never saved: `config` stays what `filer` holds.
+    var effectiveConfig: FilerConfig { config.readingModels(from: LuskoConfigStore.shared) }
     /// What the reader is doing, as one line for the page.
     @Published private(set) var readStatus = FilerReadStatus.idle
     @Published private(set) var providerSummary = FilerProviderSummary(ready: false, name: "", isLocal: false, sendsPictures: false, perHour: 500, problem: nil)
@@ -153,6 +156,7 @@ final class FilerService: ObservableObject {
 
     /// Why files are waiting (dropped or arrived) when something the person can fix holds them, for the empty Inbox to say instead of "new files land here".
     var inboxStuckLine: String? { readStatus.stuckLine ?? organizerStatus.stuckLine }
+    var inboxWaiting: Int { FilerReadStatus.inboxWaiting(read: readStatus, organizer: organizerStatus) }
 
     /// What Filer is busy with, for the panel: reading first, then what the organizer is doing.
     var activity: FilerReadStatus { readStatus == .idle ? organizerStatus : readStatus }
@@ -239,7 +243,7 @@ final class FilerService: ObservableObject {
         reader?.kick(resetBackoff: true)
         // A new or changed rule re-checks open Inbox proposals (nothing is read, nothing moves); a changed provider may unblock a wait.
         rules?.refresh(config: config)
-        templates?.refresh(config: config)
+        templates?.refresh(config: effectiveConfig)
         workbench?.configChanged()
         preview?.configChanged()
         if let store { store.saveRuleset(hash: config.rulesetHash, json: config.rulesetJSON) }
@@ -248,9 +252,11 @@ final class FilerService: ObservableObject {
 
     /// Resolves the provider the reader will use, through the AI gate (consent, address, key), and tells the Add Folder confirm about it.
     private func updateProviders() {
-        let resolved = Self.resolveProviders(config: config)
+        let effective = effectiveConfig
+        var resolved = Self.resolveProviders(config: effective)
+        if LuskoConfigStore.shared.effectiveCentralAI == nil { resolved.problem = LuskoToolWords.text("The ai section of config.json cannot be read, so Filer's AI is held until it is fixed.") }
         let folderPaths = Dictionary(config.folders.map { ($0.id, FilerDiscovery.realPath(LuskoRulePaths.expand($0.path))) }, uniquingKeysWith: { first, _ in first })
-        providerBox.set(resolved, pausedFolders: config.folders.filter(\.paused).map(\.id), config: config, folderPaths: folderPaths)
+        providerBox.set(resolved, pausedFolders: config.folders.filter(\.paused).map(\.id), config: effective, folderPaths: folderPaths)
         // Strike's model needs the model on disk and Strike on: say so here rather than at the first request.
         let strike = resolved.onDevice ? LuskoWriterService.shared.strikeAvailability : .ready
         providerSummary = FilerProviderSummary(ready: resolved.text != nil && strike.isReady, name: resolved.name, isLocal: resolved.isLocal,
@@ -285,7 +291,7 @@ final class FilerService: ObservableObject {
         store.stopInterruptedPlanRuns()
         FilerDeepReader.forgetOldPDFRecords(store: store)
         FilerDeepReader.forgetOldMediaRecords(store: store)
-        templates = FilerTemplatesModel(config: config, appSupport: LuskoConfigPaths.containerURL.path, save: { [weak self] next in
+        templates = FilerTemplatesModel(config: effectiveConfig, appSupport: LuskoConfigPaths.containerURL.path, save: { [weak self] next in
             MainActor.assumeIsolated { self?.mutateConfig { $0.templates = next.templates } }
         })
         let recorder = FilerCallRecorder(store: store, picturesDirectory: Self.callsDirectory)
@@ -293,23 +299,23 @@ final class FilerService: ObservableObject {
         let engine = FilerWorkbench(store: store, recorder: recorder, appSupport: LuskoConfigPaths.containerURL.path, folderTimeout: { box.config.read.folderTimeout })
         // The Write step for a synced note runs inside a plan, before approval (Slice 5A).
         engine.sync = { (box.config.sync ?? FilerSyncSettings(), FilerService.syncConnector(config: box.config)) }
-        workbench = FilerWorkbenchModel(engine: engine, prompts: promptStore, config: { [weak self] in self?.config ?? FilerConfig() },
+        workbench = FilerWorkbenchModel(engine: engine, prompts: promptStore, config: { [weak self] in self?.effectiveConfig ?? FilerConfig() },
                                         providers: { [weak self] setup in
-                                            guard let self else { return .failure(FilerWorkbenchProviderProblem(words: "Filer is not open.")) }
-                                            return Self.workbenchProviders(config: self.config, setup: setup, recorder: recorder)
+                                            guard let self else { return .failure(FilerWorkbenchProviderProblem(words: LuskoToolWords.text("Filer is not open."))) }
+                                            return Self.workbenchProviders(config: self.effectiveConfig, setup: setup, recorder: recorder)
                                         },
-                                        providerProblem: { [weak self] setup in self.flatMap { Self.workbenchProviderProblem(config: $0.config, setup: setup) } },
-                                        picturesPossible: { [weak self] setup in Self.mayUsePictures(self?.config.ai.provider(id: setup.providerID)) },
+                                        providerProblem: { [weak self] setup in self.flatMap { Self.workbenchProviderProblem(config: $0.effectiveConfig, setup: setup) } },
+                                        picturesPossible: { [weak self] setup in Self.mayUsePictures(self?.effectiveConfig.ai.provider(id: setup.providerID)) },
                                         saveConfig: { [weak self] change in self?.mutateConfig(change) },
                                         fetchModels: { [weak self] id in await self?.modelNames(providerID: id) ?? [] })
         // Decision 33: a folder run keeps totals only, unless its template says to keep exact requests as Workbench does.
         let totals = FilerCallRecorder(store: store, picturesDirectory: Self.callsDirectory, keepTexts: false)
-        preview = FilerPreviewModel(engine: engine, prompts: promptStore, config: { [weak self] in self?.config ?? FilerConfig() }, appSupport: LuskoConfigPaths.containerURL.path,
+        preview = FilerPreviewModel(engine: engine, prompts: promptStore, config: { [weak self] in self?.effectiveConfig ?? FilerConfig() }, appSupport: LuskoConfigPaths.containerURL.path,
                                     providers: { [weak self] setup in
-                                        guard let self else { return .failure(FilerWorkbenchProviderProblem(words: "Filer is not open.")) }
-                                        return Self.workbenchProviders(config: self.config, setup: setup, recorder: setup.organize.keepCalls ? recorder : totals)
+                                        guard let self else { return .failure(FilerWorkbenchProviderProblem(words: LuskoToolWords.text("Filer is not open."))) }
+                                        return Self.workbenchProviders(config: self.effectiveConfig, setup: setup, recorder: setup.organize.keepCalls ? recorder : totals)
                                     },
-                                    picturesPossible: { [weak self] setup in Self.mayUsePictures(self?.config.ai.provider(id: setup.providerID)) })
+                                    picturesPossible: { [weak self] setup in Self.mayUsePictures(self?.effectiveConfig.ai.provider(id: setup.providerID)) })
         preview?.onApply = { [weak self] runID, fileIDs in MainActor.assumeIsolated { self?.applyPreview(runID: runID, fileIDs: fileIDs) } }
         preview?.onRunEnded = { [weak self] in MainActor.assumeIsolated { self?.refreshStoppedRuns() } }
         refreshStoppedRuns()
@@ -318,8 +324,8 @@ final class FilerService: ObservableObject {
 
     /// Why a run has no provider, without touching the Keychain, so the page can ask as it draws. The gate still decides when Run is pressed.
     nonisolated static func workbenchProviderProblem(config: FilerConfig, setup: FilerWorkbenchSetup) -> String? {
-        guard config.ai.enabled else { return "AI is off. Turn it on in Filer settings." }
-        guard let provider = config.ai.provider(id: setup.providerID) else { return "Choose a provider in Filer settings first." }
+        guard config.ai.enabled else { return LuskoToolWords.text("AI is off. Turn it on in Filer settings.") }
+        guard let provider = config.ai.provider(id: setup.providerID) else { return LuskoToolWords.text("Choose a model in Lusko settings, AI Models, first.") }
         return provider.hasValidConsent ? nil : LuskoAIGate.consentMessage(for: provider)
     }
 
@@ -327,8 +333,8 @@ final class FilerService: ObservableObject {
     /// recorder attached. A model is not part of consent, so choosing one here cannot void it, and pictures still need the provider's own opt-in.
     nonisolated static func workbenchProviders(config: FilerConfig, setup: FilerWorkbenchSetup, recorder: FilerCallRecorder?) -> Result<FilerWorkbenchProviders, FilerWorkbenchProviderProblem> {
         var ai = config.ai
-        guard ai.enabled else { return .failure(FilerWorkbenchProviderProblem(words: "AI is off. Turn it on in Filer settings.")) }
-        guard let index = ai.providers.firstIndex(where: { $0.id == setup.providerID }) else { return .failure(FilerWorkbenchProviderProblem(words: "Choose a provider in Filer settings first.")) }
+        guard ai.enabled else { return .failure(FilerWorkbenchProviderProblem(words: LuskoToolWords.text("AI is off. Turn it on in Filer settings."))) }
+        guard let index = ai.providers.firstIndex(where: { $0.id == setup.providerID }) else { return .failure(FilerWorkbenchProviderProblem(words: LuskoToolWords.text("Choose a model in Lusko settings, AI Models, first."))) }
         let keys = LuskoKeychainAIKeyStore(service: LuskoAIKeychainSpec.service(developerBuild: AppInfo.isDeveloperBuild))
         var gate = LuskoAIGate(keys: keys, log: LuskoAIActivityLog(directory: directory.appendingPathComponent("activity", isDirectory: true)), strikeEngine: LuskoWriterStrikeBridge.shared)
         gate.recorder = recorder
@@ -357,6 +363,13 @@ final class FilerService: ObservableObject {
         return (try? await diagnostics.listModels()) ?? []
     }
 
+    /// `config` with the models and agreements as the central section holds them AT THIS MOMENT. The background reader asks for its provider before every
+    /// request, so a revoked agreement or a new model on AI Models takes effect on the next one, not at the next refresh.
+    nonisolated static func currentModels(_ config: FilerConfig) -> FilerConfig {
+        let read = { config.readingModels(from: LuskoConfigStore.shared) }
+        return Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read)
+    }
+
     nonisolated static func resolveProviders(config: FilerConfig) -> FilerProviders {
         let ai = config.ai
         var p = FilerProviders()
@@ -364,7 +377,7 @@ final class FilerService: ObservableObject {
         p.perHour = config.read.filesPerHour
         p.pauseOnBattery = config.read.pauseOnBattery
         p.privacy = ai.privacy
-        guard ai.enabled else { p.problem = "AI is off. Turn it on in Filer settings."; return p }
+        guard ai.enabled else { p.problem = LuskoToolWords.text("AI is off. Turn it on in Filer settings."); return p }
         let keys = LuskoKeychainAIKeyStore(service: LuskoAIKeychainSpec.service(developerBuild: AppInfo.isDeveloperBuild))
         let gate = LuskoAIGate(keys: keys, log: LuskoAIActivityLog(directory: directory.appendingPathComponent("activity", isDirectory: true)), strikeEngine: LuskoWriterStrikeBridge.shared)
         // Asked each time this is resolved (once per read round), never kept: the person can change Strike's model while Lusko runs.
@@ -372,7 +385,7 @@ final class FilerService: ObservableObject {
         switch gate.provider(config: ai, capability: .text) {
         case .success(let provider):
             p.text = provider
-            p.name = provider.info.displayName
+            p.name = LuskoToolWords.text(provider.info.displayName)
             p.isLocal = provider.info.isLocal
             if ai.provider(id: ai.textProvider ?? "")?.kind == .strike {
                 p.onDevice = true
@@ -421,7 +434,7 @@ final class FilerService: ObservableObject {
             }
             let organizer = FilerOrganizer(store: store, config: { box.config }, folderPaths: { box.folderPaths },
                                            setup: arrivalSetup,
-                                           providers: { setup in Self.workbenchProviders(config: box.config, setup: setup, recorder: totals) },
+                                           providers: { setup in Self.workbenchProviders(config: Self.currentModels(box.config), setup: setup, recorder: totals) },
                                            pacing: { (box.config.read.filesPerHour, box.value.isLocal, box.config.read.pauseOnBattery) },
                                            onBattery: { FilerPower.onBattery() }, pausedFolders: { box.pausedFolders })
             organizer.onStatus = { [weak self] status in
@@ -438,7 +451,7 @@ final class FilerService: ObservableObject {
             }
             // Slice 8: re-check asks about open proposals again, from the records already made. It shares the arrivals' setup and provider and holds no mover.
             self.rechecker = FilerRechecker(store: store, config: { box.config }, folderPaths: { box.folderPaths }, setup: arrivalSetup,
-                                            providers: { setup in Self.workbenchProviders(config: box.config, setup: setup, recorder: totals) }, pausedFolders: { box.pausedFolders })
+                                            providers: { setup in Self.workbenchProviders(config: Self.currentModels(box.config), setup: setup, recorder: totals) }, pausedFolders: { box.pausedFolders })
             engine.onChange = { [weak self, weak reader, weak organizer] in
                 reader?.kick()
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.applyProposeExisting() } }
@@ -529,13 +542,13 @@ final class FilerService: ObservableObject {
     /// The Inbox's Re-check button: now, for every open proposal that was made under other rules than today's.
     func recheckNow() {
         recheckTimer?.cancel()
-        if store?.meta("paused") == "1" { actionNotice = "Filer is paused. Resume it, then press Re-check."; return }
+        if store?.meta("paused") == "1" { actionNotice = LuskoToolWords.text("Filer is paused. Resume it, then press Re-check."); return }
         startRecheck(.stale)
     }
 
     /// A corrected description: that file is decided again, from the person's words, and no other.
     func redecide(fileID: Int64) {
-        if store?.meta("paused") == "1" { actionNotice = "Saved. Filer is paused, so it will not decide this file again until you resume it and press Re-check."; return }
+        if store?.meta("paused") == "1" { actionNotice = LuskoToolWords.text("Saved. Filer is paused, so it will not decide this file again until you resume it and press Re-check."); return }
         startRecheck(.file(fileID))
     }
 
@@ -614,6 +627,10 @@ final class FilerService: ObservableObject {
         NotificationCenter.default.publisher(for: LuskoConfigService.didChangeExternally)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
             .store(in: &cancellables)
+        // A model, a key or an agreement changed in Lusko settings, AI Models: the gate answers differently, so resolve again.
+        NotificationCenter.default.publisher(for: LuskoAICentralStore.didCommit)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in MainActor.assumeIsolated {
@@ -638,7 +655,7 @@ final class FilerService: ObservableObject {
         let path = (rawPath as NSString).abbreviatingWithTildeInPath
         let name = FilerFolderPolicy.displayName(for: rawPath)
         if unreadableConfig != nil {
-            return FilerAddPreview(path: path, name: name, count: 0, capped: false, refusal: "config.json's filer section cannot be read, so nothing can be added until it is fixed")
+            return FilerAddPreview(path: path, name: name, count: 0, capped: false, refusal: LuskoToolWords.text("config.json's filer section cannot be read, so nothing can be added until it is fixed"))
         }
         let existing = config.folders
         let appSupport = LuskoConfigPaths.containerURL.path
@@ -656,7 +673,7 @@ final class FilerService: ObservableObject {
     /// Adds the folder to config.json (ask-me mode, never into Inbox: decision 3) and starts watching it. Returns why it could not.
     @discardableResult
     func addFolder(path rawPath: String, proposeExisting: Bool = false) -> String? {
-        if let reason = unreadableConfig { return "config.json's filer section cannot be read (\(reason))" }
+        if let reason = unreadableConfig { return String(format: LuskoToolWords.text("config.json's filer section cannot be read (%@)"), "\(reason)") }
         let path = (rawPath as NSString).abbreviatingWithTildeInPath
         if let why = FilerFolderPolicy.addRefusal(path: rawPath, existing: config.folders, appSupport: LuskoConfigPaths.containerURL.path) { return why }
         mutateConfig { config in

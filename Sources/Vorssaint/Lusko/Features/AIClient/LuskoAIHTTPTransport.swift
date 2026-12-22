@@ -68,8 +68,8 @@ enum LuskoAIHTTP {
 
     /// The request URL, or a thrown error BEFORE anything is built or sent when the base address is not
     /// acceptable: https is required unless the host is this Mac, and a login in the address is refused.
-    static func endpoint(_ base: String, _ path: String) throws -> URL {
-        if let problem = LuskoAIEndpoints.baseURLProblem(base) { throw LuskoAIError.policyBlocked(problem) }
+    static func endpoint(_ base: String, _ path: String, allowTailnetHTTP: Bool = false) throws -> URL {
+        if let problem = LuskoAIEndpoints.baseURLProblem(base, allowTailnetHTTP: allowTailnetHTTP) { throw LuskoAIError.policyBlocked(problem) }
         guard let url = url(base, path) else { throw LuskoAIError.notFound("The address \"\(base)\" is not valid.") }
         return url
     }

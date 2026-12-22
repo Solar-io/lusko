@@ -17,7 +17,7 @@ __DEST__
 -f
 bv*+ba/b
 -S
-vcodec:h264,acodec:aac,res,ext:mp4:m4a
+vcodec:h264,res,acodec:aac,ext:mp4:m4a
 --merge-output-format
 mp4
 --

@@ -25,25 +25,25 @@ enum FilerAutoStanding: Equatable, Sendable {
 
 enum FilerAutoLook {
     /// `moves` or `copies`, as the template says: "copied" in a sentence.
-    static func past(_ mode: String) -> String { mode == "moves" ? "moved" : "copied" }
+    static func past(_ mode: String) -> String { mode == "moves" ? LuskoToolWords.text("moved") : LuskoToolWords.text("copied") }
 
     private static func places(_ names: [String]) -> String {
         switch names.count {
-        case 0: return "its place"
+        case 0: return LuskoToolWords.text("its place")
         case 1: return names[0]
-        default: return "\(names[0]) and \(FilerBenchLook.plural(names.count - 1, "other place"))"
+        default: return String(format: LuskoToolWords.text("%@ and %@"), "\(names[0])", "\(FilerBenchLook.plural(names.count - 1, "other place"))")
         }
     }
 
     /// The line beside the switch.
     static func line(_ standing: FilerAutoStanding, mode: String, places names: [String]) -> String {
         switch standing {
-        case .off: return "Off. New files wait in Inbox."
+        case .off: return LuskoToolWords.text("Off. New files wait in Inbox.")
         case .on(let version):
-            let prompt = version.map { ", with prompt version \($0)" } ?? ""
-            return "New files are \(past(mode)) into \(places(names)) on their own\(prompt)."
-        case .behind(let pinned, _): return "New files are \(past(mode)) into \(places(names)) on their own, with prompt version \(pinned)."
-        case .stopped: return "New files wait in Inbox."
+            let prompt = version.map { String(format: LuskoToolWords.text(", with prompt version %@"), "\($0)") } ?? ""
+            return String(format: LuskoToolWords.text("New files are %@ into %@ on their own%@."), "\(past(mode))", "\(places(names))", "\(prompt)")
+        case .behind(let pinned, _): return String(format: LuskoToolWords.text("New files are %@ into %@ on their own, with prompt version %@."), "\(past(mode))", "\(places(names))", "\(pinned)")
+        case .stopped: return LuskoToolWords.text("New files wait in Inbox.")
         }
     }
 
@@ -51,35 +51,35 @@ enum FilerAutoLook {
     static func band(_ standing: FilerAutoStanding) -> String? {
         switch standing {
         case .off, .on: return nil
-        case .behind(let pinned, let latest): return "The prompt is at version \(latest). This folder keeps running version \(pinned) until you update it."
-        case .stopped(let limit): return "Auto stopped at this folder’s limit of \(limit.formatted()) files an hour."
+        case .behind(let pinned, let latest): return String(format: LuskoToolWords.text("The prompt is at version %@. This folder keeps running version %@ until you update it."), "\(latest)", "\(pinned)")
+        case .stopped(let limit): return String(format: LuskoToolWords.text("Auto stopped at this folder’s limit of %@ files an hour."), "\(limit.formatted())")
         }
     }
 
     /// The limit counts the last hour, and Resume does not empty it: a new file stops the folder again until the hour has room.
-    static let resumeHelp = "Auto carries on with files that arrive from now on, once the last hour has room. Files already in Inbox stay there for you."
-    static let updateHelp = "Auto uses the newest prompt from now on. Files already filed stay where they are."
+    static var resumeHelp: String { LuskoToolWords.text("Auto carries on with files that arrive from now on, once the last hour has room. Files already in Inbox stay there for you.") }
+    static var updateHelp: String { LuskoToolWords.text("Auto uses the newest prompt from now on. Files already filed stay where they are.") }
 
     /// "12 of 100 this hour", once it has moved something.
-    static func hourly(moved: Int, limit: Int) -> String? { moved > 0 ? "\(moved.formatted()) of \(limit.formatted()) this hour" : nil }
+    static func hourly(moved: Int, limit: Int) -> String? { moved > 0 ? String(format: LuskoToolWords.text("%@ of %@ this hour"), "\(moved.formatted())", "\(limit.formatted())") : nil }
 
     /// The sheet's first sentence, in the words of what will happen.
     static func sentence(folder: String, mode: String, places names: [String], perHour: Int) -> String {
-        "New files in \(folder) will be \(past(mode)) into \(places(names)) without asking, up to \(perHour.formatted()) an hour."
+        String(format: LuskoToolWords.text("New files in %@ will be %@ into %@ without asking, up to %@ an hour."), "\(folder)", "\(past(mode))", "\(places(names))", "\(perHour.formatted())")
     }
 
-    static func promptWords(_ version: Int?) -> String { version.map { "Version \($0)" } ?? "The latest version" }
+    static func promptWords(_ version: Int?) -> String { version.map { String(format: LuskoToolWords.text("Version %@"), "\($0)") } ?? LuskoToolWords.text("The latest version") }
 
     /// What still waits for a person, as the gate has it. A synced note waits unless the template's `autoNotes` is on. Trash always does.
     static func waits(makesNotes: Bool, autoNotes: Bool) -> [String] {
-        var lines = ["Files Filer could only read by name.", "Files it left for you, or had trouble with."]
-        if makesNotes, !autoNotes { lines.append("Files that would make a synced note.") }
-        lines.append("Anything that needs a person. Trash always does.")
+        var lines = [LuskoToolWords.text("Files Filer could only read by name."), LuskoToolWords.text("Files it left for you, or had trouble with.")]
+        if makesNotes, !autoNotes { lines.append(LuskoToolWords.text("Files that would make a synced note.")) }
+        lines.append(LuskoToolWords.text("Anything that needs a person. Trash always does."))
         return lines
     }
 
     /// The fact in the sheet when notes go without asking, or nil.
     static func notes(makesNotes: Bool, autoNotes: Bool) -> (text: String, note: String)? {
-        makesNotes && autoNotes ? ("Made without asking", "Undo Run archives them in the sync server.") : nil
+        makesNotes && autoNotes ? (LuskoToolWords.text("Made without asking"), LuskoToolWords.text("Undo Run archives them in the sync server.")) : nil
     }
 }

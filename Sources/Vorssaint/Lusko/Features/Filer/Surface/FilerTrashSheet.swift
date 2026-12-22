@@ -24,7 +24,7 @@ struct FilerTrashSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Set up Trash").font(.system(size: 15, weight: .semibold))
+            Text(LuskoToolWords.text("Set up Trash")).font(.system(size: 15, weight: .semibold))
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(FilerTrashModel.safety.enumerated()), id: \.offset) { _, sentence in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -34,15 +34,15 @@ struct FilerTrashSheet: View {
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
-                FilerInspectorLabel("List a file after it has gone untouched for")
+                FilerInspectorLabel(LuskoToolWords.text("List a file after it has gone untouched for"))
                 Picker("", selection: $model.days) {
-                    ForEach(FilerTrashSettings.waitChoices, id: \.self) { Text("\($0) days").tag($0) }
+                    ForEach(FilerTrashSettings.waitChoices, id: \.self) { Text(String(format: LuskoToolWords.text("%@ days"), "\($0)")).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .accessibilityLabel("Days untouched before a file is listed")
+                .accessibilityLabel(LuskoToolWords.text("Days untouched before a file is listed"))
                 Text(model.countLabel(model.days)).font(.system(size: 12)).foregroundStyle(FilerTheme.t2)
-                Text("Not opened or changed, as far as macOS can tell. Filer lists only the ones it also finds no place for.").font(.system(size: 11)).foregroundStyle(FilerTheme.t3)
+                Text(LuskoToolWords.text("Not opened or changed, as far as macOS can tell. Filer lists only the ones it also finds no place for.")).font(.system(size: 11)).foregroundStyle(FilerTheme.t3)
             }
             Text(model.finderNote).font(.system(size: 11)).foregroundStyle(FilerTheme.t3).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(FilerIdentifiers.trashFooter)
@@ -51,10 +51,10 @@ struct FilerTrashSheet: View {
                 .accessibilityIdentifier(FilerIdentifiers.trashAgree)
             HStack {
                 Spacer()
-                Button("Cancel") { isPresented = false }
+                Button(LuskoToolWords.text("Cancel")) { isPresented = false }
                     .buttonStyle(FilerPillButtonStyle())
                     .accessibilityIdentifier(FilerIdentifiers.trashCancel)
-                Button("Set Up Trash") {
+                Button(LuskoToolWords.text("Set Up Trash")) {
                     if model.setUp() { isPresented = false }
                 }
                 .buttonStyle(FilerPillButtonStyle(prominent: true))

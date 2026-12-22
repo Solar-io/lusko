@@ -16,7 +16,6 @@ enum LuskoWebChromeTests {
         resolution(suite)
         iconPicking(suite)
         cache(suite)
-        windowChrome(suite)
     }
 
     private static func colours(_ suite: TestSuite) {
@@ -137,35 +136,5 @@ enum LuskoWebChromeTests {
 
         let other = LuskoWebChromeCache(defaults: scratch, recordID: "web.thunk")
         suite.expect(other.themeColor(dark: false) == nil && other.icon == nil, "records do not share a cache")
-    }
-
-    /// The window really gets the installed-app chrome, and clicks in the
-    /// title bar band reach the content view (where the bar's buttons are)
-    /// rather than AppKit's title bar.
-    private static func windowChrome(_ suite: TestSuite) {
-        MainActor.assumeIsolated {
-            _ = NSApplication.shared
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                                  backing: .buffered, defer: false)
-            let plain = window.frame.height - window.contentLayoutRect.height
-            LuskoWebWindowController.applyInstalledAppChrome(to: window)
-            let content = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
-            window.contentView = content
-            window.layoutIfNeeded()
-
-            suite.expect(window.titlebarAppearsTransparent && window.titleVisibility == .hidden,
-                         "the title bar is transparent and its text hidden")
-            let bar = window.frame.height - window.contentLayoutRect.height
-            suite.expect(bar > plain, "the compact toolbar makes the title bar taller: \(plain) -> \(bar)")
-
-            guard let frameView = content.superview else {
-                suite.expect(false, "the content view has a frame view")
-                return
-            }
-            let point = NSPoint(x: 300, y: window.frame.height - bar / 2)
-            let hit = frameView.hitTest(frameView.convert(point, from: nil))
-            suite.expect(hit === content, "a click in the title bar band reaches the content view: \(String(describing: hit))")
-        }
     }
 }

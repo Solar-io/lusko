@@ -274,7 +274,7 @@ private struct LuskoMonitorWindowHooks: NSViewRepresentable {
 
 enum LuskoSystemMonitorWindow {
     static let id = LuskoMenuRows.monitorID
-    static let title = "System Monitor"
+    static var title: String { LuskoMenuStrings.current.systemMonitor }
 
     @MainActor
     static var spec: LuskoAppWindowSpec {

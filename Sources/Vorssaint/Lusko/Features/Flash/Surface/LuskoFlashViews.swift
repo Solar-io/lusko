@@ -297,13 +297,13 @@ func flashImageSymbol(_ kind: FlashSourceKind) -> String {
 
 func flashKindName(_ kind: FlashSourceKind) -> String {
     switch kind {
-    case .raw: return "raw image"
+    case .raw: return LuskoToolWords.text("raw image")
     case .gzip: return "gzip"
     case .bzip2: return "bzip2"
     case .xz: return "xz"
     case .zip: return "zip"
-    case .dmg: return "disk image"
-    case .archive: return "archive"
+    case .dmg: return LuskoToolWords.text("disk image")
+    case .archive: return LuskoToolWords.text("archive")
     }
 }
 
@@ -380,19 +380,19 @@ struct LuskoFlashPageView: View {
     private var modeBar: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
-                Picker("Mode", selection: Binding(get: { screen.mode }, set: actions.setMode)) {
+                Picker(LuskoToolWords.text("Mode"), selection: Binding(get: { screen.mode }, set: actions.setMode)) {
                     ForEach(FlashPageMode.allCases) { mode in Text(mode.title).tag(mode) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .disabled(screen.locked)
                 Button(action: actions.showLog) {
-                    Label("Log", systemImage: "list.bullet.rectangle")
+                    Label(LuskoToolWords.text("Log"), systemImage: "list.bullet.rectangle")
                 }
-                .help("Show the Flash log")
+                .help(LuskoToolWords.text("Show the Flash log"))
             }
             if screen.locked {
-                Text("Finish or cancel the current job to switch.")
+                Text(LuskoToolWords.text("Finish or cancel the current job to switch."))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
@@ -429,7 +429,7 @@ struct LuskoFlashPageView: View {
                 ProgressView().controlSize(.small)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isRestore ? LuskoFlashStrings.readingBackup : LuskoFlashStrings.readingImage).font(.system(size: 13, weight: .semibold))
-                    Text(bytes > 0 ? "\(FlashFormat.bytes(bytes)) read" : (isRestore ? LuskoFlashStrings.readingBackupDetail : LuskoFlashStrings.readingImageDetail))
+                    Text(bytes > 0 ? String(format: LuskoToolWords.text("%@ read"), FlashFormat.bytes(bytes)) : (isRestore ? LuskoFlashStrings.readingBackupDetail : LuskoFlashStrings.readingImageDetail))
                         .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -441,7 +441,7 @@ struct LuskoFlashPageView: View {
             VStack(spacing: 12) {
                 if case .failed(let why) = state.imageStatus {
                     FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking,
-                                                       title: isRestore ? "This backup cannot be used" : (screen.url.open ? "The download did not work" : "This image cannot be used"),
+                                                       title: isRestore ? LuskoToolWords.text("This backup cannot be used") : (screen.url.open ? LuskoToolWords.text("The download did not work") : LuskoToolWords.text("This image cannot be used")),
                                                        detail: why))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -513,7 +513,7 @@ struct LuskoFlashPageView: View {
                     FlashTag(text: FlashScreenCopy.chosenCount(state.selectedDrives.count), color: .accentColor)
                 }
                 Spacer()
-                Text("Up to 8").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(LuskoToolWords.text("Up to 8")).font(.system(size: 11)).foregroundStyle(.secondary)
                 if state.scanning { ProgressView().controlSize(.mini) }
                 Button(LuskoFlashStrings.refresh, action: actions.refresh).controlSize(.small)
             }
@@ -521,7 +521,7 @@ struct LuskoFlashPageView: View {
                 FlashStatusLine(tone: .caution, text: notice)
             }
             if let message = state.rowsMessage {
-                FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "No drives offered", detail: message))
+                FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("No drives offered"), detail: message))
             } else if state.rows.isEmpty {
                 Text(LuskoFlashStrings.noDrives).font(.system(size: 12)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
@@ -581,7 +581,7 @@ struct LuskoFlashPageView: View {
                     }
                 }
                 Spacer()
-                Button(isRestore ? "Change backup" : LuskoFlashStrings.changeImage, action: actions.changeImage).controlSize(.small)
+                Button(isRestore ? LuskoToolWords.text("Change backup") : LuskoFlashStrings.changeImage, action: actions.changeImage).controlSize(.small)
             }
             ForEach(image.notices) { FlashNoticeRow(notice: $0) }
         }
@@ -591,11 +591,11 @@ struct LuskoFlashPageView: View {
         HStack(spacing: 10) {
             FlashTile(symbol: "rectangle.on.rectangle")
             VStack(alignment: .leading, spacing: 2) {
-                Text("Copying \(source.name)").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                Text("\(source.sizeText) · \(source.facts.bsdName) · it is read, not changed").font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Text(String(format: LuskoToolWords.text("Copying %@"), source.name)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text("\(source.sizeText) · \(source.facts.bsdName) · " + LuskoToolWords.text("it is read, not changed")).font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Change drive", action: actions.beginClone).controlSize(.small)
+            Button(LuskoToolWords.text("Change drive"), action: actions.beginClone).controlSize(.small)
         }
     }
 
@@ -609,7 +609,7 @@ struct LuskoFlashPageView: View {
             HStack(spacing: 10) {
                 FlashTile(symbol: symbol)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.cancelling ? "Cancelling…" : (tracker?.statusText ?? LuskoFlashStrings.preparing))
+                    Text(state.cancelling ? LuskoToolWords.text("Cancelling…") : (tracker?.statusText ?? LuskoFlashStrings.preparing))
                         .font(.system(size: 14, weight: .semibold))
                     Text(state.activeLabel ?? "").font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
                 }
@@ -644,7 +644,7 @@ struct LuskoFlashPageView: View {
         if tracker.stage == .expanding {
             if tracker.total > 0 { parts.append("\(Int((Double(tracker.done) / Double(tracker.total) * 100).rounded()))%") }
         } else {
-            if tracker.total > 0 { parts.append("\(FlashFormat.bytes(tracker.done)) of \(FlashFormat.bytes(tracker.total))") }
+            if tracker.total > 0 { parts.append(String(format: LuskoToolWords.text("%@ of %@"), "\(FlashFormat.bytes(tracker.done))", "\(FlashFormat.bytes(tracker.total))")) }
             if let speed = FlashFormat.speed(bytesPerSecond: tracker.bytesPerSecond) { parts.append(speed) }
             if let eta = FlashFormat.duration(seconds: tracker.etaSeconds) { parts.append("\(eta) remaining") }
         }
@@ -685,11 +685,11 @@ struct LuskoFlashPageView: View {
     private func deviceRow(_ device: FlashDeviceOutcome) -> some View {
         let (symbol, color, tag): (String, Color, String) = {
             switch device.state {
-            case .verified: return ("checkmark.circle.fill", LuskoFlashPalette.positive, "Validated")
-            case .written: return ("checkmark.circle", LuskoFlashPalette.positive, "Written")
-            case .notExpanded: return ("exclamationmark.triangle.fill", LuskoFlashPalette.caution, "Not grown")
-            case .failed: return ("xmark.octagon.fill", LuskoFlashPalette.critical, "Failed")
-            case .unknown: return ("questionmark.circle", LuskoTheme.muted, "No result")
+            case .verified: return ("checkmark.circle.fill", LuskoFlashPalette.positive, LuskoToolWords.text("Validated"))
+            case .written: return ("checkmark.circle", LuskoFlashPalette.positive, LuskoToolWords.text("Written"))
+            case .notExpanded: return ("exclamationmark.triangle.fill", LuskoFlashPalette.caution, LuskoToolWords.text("Not grown"))
+            case .failed: return ("xmark.octagon.fill", LuskoFlashPalette.critical, LuskoToolWords.text("Failed"))
+            case .unknown: return ("questionmark.circle", LuskoTheme.muted, LuskoToolWords.text("No result"))
             }
         }()
         return FlashInset {
@@ -722,7 +722,7 @@ struct LuskoFlashPageView: View {
                     HStack {
                         Text(LuskoFlashStrings.extraFreeTitle)
                         Spacer()
-                        Text(options.shrinkExtraFreeMiB == 0 ? "None" : "\(options.shrinkExtraFreeMiB) MB")
+                        Text(options.shrinkExtraFreeMiB == 0 ? LuskoToolWords.text("None") : "\(options.shrinkExtraFreeMiB) MB")
                             .foregroundStyle(.secondary).monospacedDigit()
                         Stepper("", value: Binding(get: { options.shrinkExtraFreeMiB },
                                                    set: { var o = options; o.shrinkExtraFreeMiB = FlashOptionsStore.clampExtra($0); actions.setOptions(o) }),
@@ -800,7 +800,9 @@ struct LuskoFlashDriveRow: View {
 
     private var subtitle: String {
         var parts = [row.sizeText, row.facts.bsdName]
-        if !row.volumes.isEmpty { parts.append(row.volumes.count == 1 ? "1 volume mounted" : "\(row.volumes.count) volumes mounted") }
+        if !row.volumes.isEmpty {
+            parts.append(row.volumes.count == 1 ? LuskoToolWords.text("1 volume mounted") : String(format: LuskoToolWords.text("%d volumes mounted"), row.volumes.count))
+        }
         return parts.joined(separator: " · ")
     }
 }
@@ -823,21 +825,21 @@ struct LuskoFlashURLForm: View {
                 FlashTile(symbol: "globe", size: 32)
                 Text(LuskoFlashStrings.fromURLTitle).font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Button("Choose a file instead", action: actions.closeURL).controlSize(.small)
+                Button(LuskoToolWords.text("Choose a file instead"), action: actions.closeURL).controlSize(.small)
             }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow(alignment: .firstTextBaseline) {
-                    Text("Address").font(.system(size: 12)).gridColumnAlignment(.trailing)
-                    TextField("Address", text: bind(\.address), prompt: Text("https://downloads.raspberrypi.com/…/image.img.xz"))
+                    Text(LuskoToolWords.text("Address")).font(.system(size: 12)).gridColumnAlignment(.trailing)
+                    TextField(LuskoToolWords.text("Address"), text: bind(\.address), prompt: Text("https://downloads.raspberrypi.com/…/image.img.xz"))
                         .labelsHidden().textFieldStyle(.roundedBorder).autocorrectionDisabled().multilineTextAlignment(.leading)
                 }
                 GridRow(alignment: .firstTextBaseline) {
-                    Text("Username").font(.system(size: 12))
+                    Text(LuskoToolWords.text("Username")).font(.system(size: 12))
                     HStack(spacing: 10) {
-                        TextField("Username", text: bind(\.username), prompt: Text("Optional"))
+                        TextField(LuskoToolWords.text("Username"), text: bind(\.username), prompt: Text(LuskoToolWords.text("Optional")))
                             .labelsHidden().textFieldStyle(.roundedBorder).autocorrectionDisabled().multilineTextAlignment(.leading)
-                        Text("Password").font(.system(size: 12))
-                        SecureField("Password", text: bind(\.password), prompt: Text("Optional"))
+                        Text(LuskoToolWords.text("Password")).font(.system(size: 12))
+                        SecureField(LuskoToolWords.text("Password"), text: bind(\.password), prompt: Text(LuskoToolWords.text("Optional")))
                             .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
                     }
                 }
@@ -876,7 +878,7 @@ struct LuskoFlashDownloadingView: View {
             } else {
                 ProgressView().progressViewStyle(.linear)
             }
-            Text(FlashDownloadCopy.line(received: received, total: total) + " · then the image is checked before any drive is offered")
+            Text(FlashDownloadCopy.line(received: received, total: total) + LuskoToolWords.text(" · then the image is checked before any drive is offered"))
                 .font(.system(size: 11.5)).foregroundStyle(.secondary).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
             Button(LuskoFlashStrings.cancel, action: cancel)
@@ -904,7 +906,7 @@ struct LuskoFlashCloneSourceList: View {
             Text(LuskoFlashStrings.cloneSourceHint).font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let message = state.rowsMessage {
-                FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: "No drives offered", detail: message))
+                FlashNoticeRow(notice: FlashNotice(kind: .unsupportedDrive, severity: .blocking, title: LuskoToolWords.text("No drives offered"), detail: message))
             } else if state.sourceRows.isEmpty {
                 Text(LuskoFlashStrings.noDrives).font(.system(size: 12)).foregroundStyle(.secondary).padding(.vertical, 8)
                     .fixedSize(horizontal: false, vertical: true)
@@ -919,7 +921,7 @@ struct LuskoFlashCloneSourceList: View {
             if !compact {
                 Divider()
                 HStack {
-                    Button("Back", action: actions.changeImage)
+                    Button(LuskoToolWords.text("Back"), action: actions.changeImage)
                     Spacer()
                 }
             }
@@ -980,7 +982,7 @@ struct LuskoFlashConfirmSheet: View {
                 FlashTile(symbol: "exclamationmark.triangle.fill", tint: LuskoFlashPalette.critical, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(FlashScreenCopy.confirmTitle(count: rows.count)).font(.system(size: 16, weight: .semibold))
-                    Text(FlashScreenCopy.confirmBody(kind: state.kind, image: state.image?.name ?? "the image",
+                    Text(FlashScreenCopy.confirmBody(kind: state.kind, image: state.image?.name ?? LuskoToolWords.text("the image"),
                                                      source: state.cloneSource?.label, drives: rows.map(\.label)))
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -991,12 +993,12 @@ struct LuskoFlashConfirmSheet: View {
             }
             if state.expandOn {
                 FlashStatusLine(tone: .ok, text: rows.count > 1
-                                ? "After writing, the Linux partition is grown to fill each drive."
-                                : "After writing, the Linux partition is grown to fill the drive.")
+                                ? LuskoToolWords.text("After writing, the Linux partition is grown to fill each drive.")
+                                : LuskoToolWords.text("After writing, the Linux partition is grown to fill the drive."))
             }
             if let typed {
                 VStack(alignment: .leading, spacing: 6) {
-                    (Text("Type ") + Text(typed.expected).bold() + Text(" to confirm."))
+                    (Text(LuskoToolWords.text("Type ")) + Text(typed.expected).bold() + Text(LuskoToolWords.text(" to confirm.")))
                         .font(.system(size: 12))
                     TextField(typed.expected, text: Binding(get: { state.typedText }, set: actions.setTyped))
                         .textFieldStyle(.roundedBorder)

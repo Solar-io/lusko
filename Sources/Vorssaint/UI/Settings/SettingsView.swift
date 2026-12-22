@@ -145,7 +145,8 @@ struct SettingsView: View {
                         strings: l10n.s, language: l10n.language,
                         superKeySource: SuperKeySource.sanitized(superKeySourceRaw),
                         featureRevision: features.revision),
-                    isAvailable: { features.isAvailable($0) }))
+                    isAvailable: { features.isAvailable($0) },
+                    hubListsOnlyUninstalled: LuskoNavDirectory.isEnabled))  // LUSKO: Additional applications lists only what is not installed
         }()
 
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -389,6 +390,16 @@ struct SettingsView: View {
 
     @ViewBuilder
     private func searchResultRows(_ searchResults: SearchResultsSnapshot) -> some View {
+        // LUSKO: a search that finds nothing says so and offers a way back
+        // (Astra g8zj3), Lusko/Bridge/Nav/LuskoSearchEmptyState.swift
+        if LuskoNavDirectory.isEnabled && searchResults.groups.isEmpty {
+            LuskoSearchEmptyState(query: searchQuery,
+                                  clear: { searchQuery = "" },
+                                  browseAll: {
+                                      LuskoNavState.shared.requestExpandAll()
+                                      searchQuery = ""
+                                  })
+        }
         ForEach(searchResults.groups, id: \.parentSuggestion.id) { group in
             searchPageRow(group, searchResults: searchResults)
             ForEach(group.suggestions) { suggestion in
@@ -557,6 +568,8 @@ struct SettingsView: View {
               !sidebarItems.contains(where: { $0.destination == router.destination }) else { return }
         switch router.page {
         case .general:
+            // LUSKO: the report card is on General itself, not one of its tools.
+            guard router.destination.sectionAnchor != .luskoReport else { return }
             // General stays visible when one of its tools is uninstalled.
             router.request(FeatureSettingsDestination(.general), replacingVisit: true)
         case .energy:
@@ -750,9 +763,13 @@ struct AboutSettings: View {
         .formStyle(.mixer)  // LUSKO: sections on Lusko cards, not the system grey box (Lusko/Bridge/LuskoTheme.swift)
         .sheet(isPresented: $showingDisclaimer) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(LuskoDisclaimer.title).font(.title3.bold())
+                Text(LuskoLocale.disclaimerTitle(l10n.language)).font(.title3.bold())  // LUSKO: LuskoLocale
                 ScrollView { DisclaimerText() }
-                HStack { Spacer(); Button("Close") { showingDisclaimer = false }.keyboardShortcut(.defaultAction) }
+                HStack {
+                    Spacer()
+                    Button(LuskoSettingsStrings.for(l10n.language).close) { showingDisclaimer = false }
+                        .keyboardShortcut(.defaultAction)
+                }
             }
             .padding(20)
             .frame(width: 480, height: 460)
@@ -799,8 +816,8 @@ struct AboutSettings: View {
                     appDelegate()?.showUpdateHighlights(isReview: true)
                 }
                 Link("lusko.io", destination: AppInfo.websiteURL)
-                Link("Source code", destination: AppInfo.repositoryURL)
-                Button("Disclaimer") { showingDisclaimer = true }
+                Link(LuskoSettingsStrings.for(l10n.language).sourceCode, destination: AppInfo.repositoryURL)  // LUSKO
+                Button(LuskoSettingsStrings.for(l10n.language).disclaimer) { showingDisclaimer = true }  // LUSKO
             }
             Text(legalNotice)  // LUSKO: solar.io's source credit and the licence, not upstream's copyright (AppInfo.legalNotice)
                 .font(.system(size: 11))

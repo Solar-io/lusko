@@ -60,17 +60,17 @@ enum FilerNameCheck {
     static func problem(forFileName name: String, original: String) -> String? {
         if let why = commonProblem(name, limit: maxNameCharacters) { return why }
         let ext = (name as NSString).pathExtension.lowercased()
-        if ext != (original as NSString).pathExtension.lowercased() { return "Filer suggested a name that changes the file's type." }
+        if ext != (original as NSString).pathExtension.lowercased() { return LuskoToolWords.text("Filer suggested a name that changes the file's type.") }
         return nil
     }
 
     /// Why `name` may not be the name of a new folder (one component, nothing that climbs out), or nil.
     static func problem(forFolderName name: String) -> String? {
-        commonProblem(name, limit: maxFolderCharacters).map { _ in "Filer suggested a folder name that cannot be used." }
+        commonProblem(name, limit: maxFolderCharacters).map { _ in LuskoToolWords.text("Filer suggested a folder name that cannot be used.") }
     }
 
     private static func commonProblem(_ name: String, limit: Int) -> String? {
-        let bad = "Filer suggested a name that cannot be used."
+        let bad = LuskoToolWords.text("Filer suggested a name that cannot be used.")
         guard !name.isEmpty, name.count <= limit else { return bad }
         guard !name.hasPrefix("."), !name.hasPrefix(" "), !name.hasSuffix(" "), !name.hasSuffix("."), !name.contains("..") else { return bad }
         for scalar in name.unicodeScalars {

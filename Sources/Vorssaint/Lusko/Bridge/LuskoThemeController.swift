@@ -80,15 +80,18 @@ final class LuskoThemeController: ObservableObject {
 /// choice needs no reading; the row the app is showing right now says so.
 struct LuskoThemePickers: View {
     @ObservedObject private var themes = LuskoThemeController.shared
+    @ObservedObject private var l10n = L10n.shared
     @Environment(\.colorScheme) private var colorScheme
+
+    private var words: LuskoSettingsStrings { .for(l10n.language) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            row(title: LuskoStrings.themeLightTitle, inUse: colorScheme == .light,
+            row(title: words.themeLightTitle, inUse: colorScheme == .light,
                 choices: LuskoThemeID.lightChoices, dark: false, selection: $themes.lightTheme)
-            row(title: LuskoStrings.themeDarkTitle, inUse: colorScheme == .dark,
+            row(title: words.themeDarkTitle, inUse: colorScheme == .dark,
                 choices: LuskoThemeID.darkChoices, dark: true, selection: $themes.darkTheme)
-            Text(LuskoStrings.themeCaption)
+            Text(words.themeCaption)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -100,7 +103,7 @@ struct LuskoThemePickers: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(title).font(.system(size: 13, weight: .semibold))
-                if inUse { LuskoOutlineTag(text: LuskoStrings.themeInUse.uppercased()) }
+                if inUse { LuskoOutlineTag(text: words.themeInUse.uppercased()) }
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: 10, alignment: .top)],
                       alignment: .leading, spacing: 10) {

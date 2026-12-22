@@ -26,9 +26,9 @@ enum FlashDiskAction: String, Equatable, CaseIterable {
 
     var title: String {
         switch self {
-        case .mount: return "Mount"
-        case .unmount: return "Unmount"
-        case .eject: return "Eject"
+        case .mount: return LuskoToolWords.text("Mount")
+        case .unmount: return LuskoToolWords.text("Unmount")
+        case .eject: return LuskoToolWords.text("Eject")
         }
     }
 
@@ -42,16 +42,36 @@ enum FlashDiskAction: String, Equatable, CaseIterable {
 }
 
 enum FlashDiskTag: String, Equatable {
-    case system, `internal`, locked, diskImage, inUse
+    case system, `internal`, locked, diskImage, macOSImage, inUse
 
     var text: String {
         switch self {
-        case .system: return "Mac runs from this"
-        case .internal: return "Internal"
-        case .locked: return "Locked"
-        case .diskImage: return "Disk image"
-        case .inUse: return "In use by Flash"
+        case .system: return LuskoToolWords.text("Mac runs from this")
+        case .internal: return LuskoToolWords.text("Internal")
+        case .locked: return LuskoToolWords.text("Locked")
+        case .diskImage: return LuskoToolWords.text("Disk image")
+        case .macOSImage: return LuskoToolWords.text("Used by macOS")
+        case .inUse: return LuskoToolWords.text("In use by Flash")
         }
+    }
+}
+
+/// The three kinds of disk the Disks page lists, each under its own heading, in this order. A disk image is a file macOS
+/// attached (a .dmg, or a Cryptex the system mounts for itself); diskutil calls it external, but it is not a drive.
+enum FlashDiskGroup: String, Equatable, CaseIterable {
+    case drives, images, `internal`
+
+    var title: String {
+        switch self {
+        case .drives: return LuskoToolWords.text("Removable drives")
+        case .images: return LuskoToolWords.text("Disk images")
+        case .internal: return LuskoToolWords.text("Internal disks")
+        }
+    }
+
+    /// The line a group shows when it has nothing in it. Only the drives group is shown empty: it is what the page is for.
+    var emptyLine: String? {
+        self == .drives ? LuskoToolWords.text("No USB stick, SD card or external drive is connected.") : nil
     }
 }
 
@@ -67,7 +87,7 @@ struct FlashDiskCard: Equatable, Identifiable {
     var lockedReason: String?
 
     var id: String { facts.bsdName }
-    var name: String { facts.model.isEmpty ? "Untitled disk" : facts.model }
+    var name: String { facts.model.isEmpty ? LuskoToolWords.text("Untitled disk") : facts.model }
     var subtitle: String {
         var parts = [FlashFormat.bytes(facts.sizeBytes)]
         if !facts.interconnect.isEmpty, facts.interconnect != "Virtual Interface" { parts.append(facts.interconnect) }
@@ -95,14 +115,14 @@ enum FlashDisksPanel {
         var out: [String: [FlashDiskPartition]] = [:]
         for disk in disks {
             guard let id = disk["DeviceIdentifier"] as? String, (disk["APFSPhysicalStores"] as? [[String: Any]]) == nil else { continue }
-            out[id] = ((disk["Partitions"] as? [[String: Any]]) ?? []).compactMap { part in
+            out[id] = ((disk[LuskoToolWords.text("Partitions")] as? [[String: Any]]) ?? []).compactMap { part in
                 guard let pid = part["DeviceIdentifier"] as? String else { return nil }
-                let content = (part["Content"] as? String) ?? ""
+                let content = (part[LuskoToolWords.text("Content")] as? String) ?? ""
                 let volume = (part["VolumeName"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 let mount = (part["MountPoint"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                let unnamed = content == "Apple_APFS_ISC" ? "System firmware" : readableContent(content)
+                let unnamed = content == "Apple_APFS_ISC" ? LuskoToolWords.text("System firmware") : readableContent(content)
                 return FlashDiskPartition(id: pid, name: volume ?? unnamed, content: content,
-                                          sizeBytes: (part["Size"] as? NSNumber)?.uint64Value ?? 0, mountPoint: mount)
+                                          sizeBytes: (part[LuskoToolWords.text("Size")] as? NSNumber)?.uint64Value ?? 0, mountPoint: mount)
             }
         }
         return out
@@ -122,7 +142,7 @@ enum FlashDisksPanel {
         switch content {
         case "GUID_partition_scheme": return "GUID (GPT)"
         case "FDisk_partition_scheme": return "MBR"
-        case nil, ""?: return "No partition table"
+        case nil, ""?: return LuskoToolWords.text("No partition table")
         case let other?: return readableContent(other)
         }
     }
@@ -137,10 +157,10 @@ enum FlashDisksPanel {
         case "EFI": return "EFI"
         case "Apple_APFS": return "APFS"
         case "Apple_APFS_ISC": return "APFS (firmware)"
-        case "Apple_APFS_Recovery": return "APFS (recovery)"
+        case "Apple_APFS_Recovery": return LuskoToolWords.text("APFS (recovery)")
         case "Apple_HFS": return "Mac OS Extended"
         case "Linux_Swap": return "Linux swap"
-        case "": return "Unknown"
+        case "": return LuskoToolWords.text("Unknown")
         default: return content.replacingOccurrences(of: "_", with: " ")
         }
     }
@@ -150,20 +170,25 @@ enum FlashDisksPanel {
                      bootStores: FlashBootStores, busy: Set<String>) -> FlashDiskCard {
         var tags: [FlashDiskTag] = []
         let isBoot = bootStores.wholeDisks.contains(facts.bsdName)
-        let isImage = facts.interconnect == "Virtual Interface" || facts.location == "File"
+        let isImage = isDiskImage(facts)
+        let usedByMacOS = isImage && isMacOSImage(partitions: partitions, volumes: volumes)
         let builtInSD = facts.interconnect == "Secure Digital" && facts.isRemovable
         let isInternal = facts.location == "Internal" && !builtInSD
         if isBoot { tags.append(.system) }
         if isInternal { tags.append(.internal) }
-        if isImage { tags.append(.diskImage) }
-        if !facts.isWritable { tags.append(.locked) }
+        // An image macOS mounted for itself says so instead; "Locked" adds nothing to that.
+        if usedByMacOS { tags.append(.macOSImage) } else {
+            if isImage { tags.append(.diskImage) }
+            if !facts.isWritable { tags.append(.locked) }
+        }
         if busy.contains(facts.bsdName) { tags.append(.inUse) }
 
         var reason: String?
-        if isBoot { reason = "The Mac is running from this disk, so it is shown read-only." }
-        else if isInternal { reason = "Internal disks are shown read-only." }
-        else if busy.contains(facts.bsdName) { reason = "Flash is using this drive. Its buttons return when the job ends." }
-        else if !FlashProtocol.isWholeDiskName(facts.bsdName) { reason = "Not a whole disk." }
+        if isBoot { reason = LuskoToolWords.text("The Mac is running from this disk, so it is shown read-only.") }
+        else if isInternal { reason = LuskoToolWords.text("Internal disks are shown read-only.") }
+        else if usedByMacOS { reason = LuskoToolWords.text("macOS attached this image for its own use, so it is shown read-only.") }
+        else if busy.contains(facts.bsdName) { reason = LuskoToolWords.text("Flash is using this drive. Its buttons return when the job ends.") }
+        else if !FlashProtocol.isWholeDiskName(facts.bsdName) { reason = LuskoToolWords.text("Not a whole disk.") }
 
         var actions: [FlashDiskAction] = []
         if reason == nil {
@@ -193,12 +218,58 @@ enum FlashDisksPanel {
         return ["/usr/sbin/diskutil", action.verb, "/dev/" + card.facts.bsdName]
     }
 
-    /// External drives first (what the owner came for), then disk images, then internal disks; by name inside each.
+    /// A file attached as a disk. diskutil reports one as external and removable, so neither flag tells it from a drive:
+    /// the decoder turns its "Disk Image" bus or "Virtual" kind into these two values.
+    static func isDiskImage(_ facts: FlashDriveFacts) -> Bool {
+        facts.interconnect == "Virtual Interface" || facts.location == "File"
+    }
+
+    /// Where macOS mounts images it attaches for itself: Cryptexes (Safari, the system's own, Xcode's developer disk), and
+    /// simulator runtimes. A .dmg a person opens mounts under /Volumes or wherever they chose, never here.
+    static let macOSImageMountPrefixes = ["/System/", "/private/var/run/com.apple.security.cryptexd/", "/Library/Developer/CoreSimulator/"]
+
+    /// An image macOS attached for its own use. Detaching one can break the app or tool that relies on it, so it gets no
+    /// buttons. Known by where its volume is mounted, or by a Cryptex volume name when it is not mounted.
+    static func isMacOSImage(partitions: [FlashDiskPartition], volumes: [FlashMountedVolume]) -> Bool {
+        let mounts = volumes.map(\.mountPoint) + partitions.compactMap(\.mountPoint)
+        if mounts.contains(where: { mount in macOSImageMountPrefixes.contains { mount.hasPrefix($0) } }) { return true }
+        let names = volumes.map(\.name) + partitions.map(\.name)
+        return names.contains { $0.range(of: "cryptex", options: .caseInsensitive) != nil }
+    }
+
+    static func group(of card: FlashDiskCard) -> FlashDiskGroup {
+        if card.tags.contains(.system) || card.tags.contains(.internal) { return .internal }
+        if card.tags.contains(.diskImage) || card.tags.contains(.macOSImage) { return .images }
+        return .drives
+    }
+
+    /// The page's sections: drives always (empty says so), then images and internal disks when there are any. Cards keep
+    /// the order `sorted` gives them.
+    static func groups(_ cards: [FlashDiskCard]) -> [(group: FlashDiskGroup, cards: [FlashDiskCard])] {
+        FlashDiskGroup.allCases.compactMap { group in
+            let members = sorted(cards).filter { self.group(of: $0) == group }
+            return members.isEmpty && group.emptyLine == nil ? nil : (group, members)
+        }
+    }
+
+    /// The page's first line: how many drives are plugged in. Disk images and internal disks are not drives.
+    static func headline(_ cards: [FlashDiskCard]) -> String {
+        let drives = cards.filter { group(of: $0) == .drives }.count
+        switch drives {
+        case 0: return LuskoToolWords.text("No removable drive")
+        case 1: return LuskoToolWords.text("1 removable drive")
+        default: return String(format: LuskoToolWords.text("%@ removable drives"), "\(drives)")
+        }
+    }
+
+    /// Removable drives first (what the owner came for), then disk images, then internal disks; by name inside each.
     static func sorted(_ cards: [FlashDiskCard]) -> [FlashDiskCard] {
         func rank(_ c: FlashDiskCard) -> Int {
-            if c.tags.contains(.system) || c.tags.contains(.internal) { return 2 }
-            if c.tags.contains(.diskImage) { return 1 }
-            return 0
+            switch group(of: c) {
+            case .drives: return 0
+            case .images: return 1
+            case .internal: return 2
+            }
         }
         return cards.sorted { a, b in
             rank(a) != rank(b) ? rank(a) < rank(b) : a.facts.bsdName.compare(b.facts.bsdName, options: .numeric) == .orderedAscending
@@ -208,11 +279,11 @@ enum FlashDisksPanel {
     static func resultLine(_ action: FlashDiskAction, card: FlashDiskCard, ok: Bool) -> String {
         let done: String
         switch action {
-        case .mount: done = "mounted"
-        case .unmount: done = "unmounted"
-        case .eject: done = "ejected"
+        case .mount: done = LuskoToolWords.text("mounted")
+        case .unmount: done = LuskoToolWords.text("unmounted")
+        case .eject: done = LuskoToolWords.text("ejected")
         }
-        return ok ? "\(card.name) was \(done)." : "\(card.name) could not be \(done). A volume may be in use."
+        return String(format: ok ? LuskoToolWords.text("%@ was %@.") : LuskoToolWords.text("%@ could not be %@. A volume may be in use."), card.name, done)
     }
 }
 
@@ -225,11 +296,11 @@ struct FlashDisksCatalog {
         guard let rootInfo = runner.run([FlashDriveCatalog.diskutil, "info", "-plist", "/"]),
               let apfs = runner.run([FlashDriveCatalog.diskutil, "apfs", "list", "-plist"]),
               let boot = FlashDiskutilDecoder.bootStores(rootInfo: rootInfo, apfsList: apfs) else {
-            return ([], "Could not tell which disk the Mac is running from, so no disk is shown.")
+            return ([], LuskoToolWords.text("Could not tell which disk the Mac is running from, so no disk is shown."))
         }
         guard let list = runner.run([FlashDriveCatalog.diskutil, "list", "-plist"]),
               let found = FlashDiskutilList.entries(listPlist: list),
-              let parts = FlashDisksPanel.partitions(listPlist: list) else { return ([], "Could not list the disks.") }
+              let parts = FlashDisksPanel.partitions(listPlist: list) else { return ([], LuskoToolWords.text("Could not list the disks.")) }
         let synthesized = FlashDisksPanel.synthesized(listPlist: list)
         var cards: [FlashDiskCard] = []
         for item in found where FlashProtocol.isWholeDiskName(item.whole) && !synthesized.contains(item.whole) {

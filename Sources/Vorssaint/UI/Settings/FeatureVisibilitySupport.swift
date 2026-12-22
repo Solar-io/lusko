@@ -63,9 +63,14 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case keyboardBrightnessShortcuts
     case fanControl
     case windowMaximizer
+    // LUSKO: cards Lusko adds to upstream pages, so a search result lands
+    // on the card rather than the top of the page (Astra g8zj3).
+    case luskoReport, luskoMenuBarApps, luskoLaunchers
 
     var page: SettingsPage {
         switch self {
+        case .luskoReport: return .general  // LUSKO: see above
+        case .luskoMenuBarApps, .luskoLaunchers: return .monitor  // LUSKO: see above
         case .panelConfiguration, .mixer, .audioPriority, .musicBlocking,
              .soundOutputSwitcher:
             return .general

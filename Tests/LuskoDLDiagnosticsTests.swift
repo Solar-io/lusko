@@ -182,14 +182,14 @@ enum LuskoDLDiagnosticsTests {
 
     private static func testDecision(_ suite: TestSuite) {
         let name = "DiagnosticsTests.testCookieFallbackDecision"
-        let retry: Set<LuskoDLFailure> = [.other, .network]
+        let retry: Set<LuskoDLFailure> = [.other, .network, .siteRefused, .jsRuntimeMissing]
         for failure in LuskoDLFailure.allCases {
             let got = LuskoDLCookieFallback.shouldRetryWithoutCookies(failure: failure, browser: .brave)
             suite.expect(got == retry.contains(failure), "\(name): \(failure) with a browser retries=\(got)")
             suite.expect(!LuskoDLCookieFallback.shouldRetryWithoutCookies(failure: failure, browser: nil),
                          "\(name): \(failure) with no browser never retries")
         }
-        suite.expect(LuskoDLFailure.allCases.count == 11, "\(name): (guard) the failure list still has 11 members, so a new one is classified here")
+        suite.expect(LuskoDLFailure.allCases.count == 13, "\(name): (guard) the failure list still has 13 members, so a new one is classified here")
     }
 
     private static func testDetailCompose(_ suite: TestSuite) {

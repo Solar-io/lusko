@@ -1573,7 +1573,7 @@ enum RepositoryFeatureTests {
                 guard line.contains("String(format:"), !statement.contains("locale:") else { continue }
                 let piece = line.components(separatedBy: "String(format:").dropFirst().first ?? ""
                 let format = piece.components(separatedBy: "\"").dropFirst().first ?? ""
-                if format.contains("f") && format.contains("%") {
+                if format.range(of: #"%[-+ 0-9.]*f"#, options: .regularExpression) != nil {
                     regionlessDecimals.append("\(path):\(index + 1)")
                 }
             }

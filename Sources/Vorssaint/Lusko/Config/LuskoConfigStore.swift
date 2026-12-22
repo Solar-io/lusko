@@ -112,6 +112,9 @@ final class LuskoConfigStore {
     let fileURL: URL
     private(set) var document: LuskoConfigDocument
 
+    /// Whether Dictation's clean-up is on. Read when the file loads, to carry the Dictation model into `ai` (`LuskoAIMigration`).
+    let dictationCleanupOn: () -> Bool
+
     /// Everything wrong right now: parse failures, and every problem the
     /// document itself reports.
     private(set) var problems: [LuskoConfigProblem] = []
@@ -144,9 +147,11 @@ final class LuskoConfigStore {
     // MARK: - Life cycle
 
     init(fileURL: URL = LuskoConfigPaths.configFile,
-         autosaveDelay: TimeInterval = 2) {
+         autosaveDelay: TimeInterval = 2,
+         dictationCleanupOn: @escaping () -> Bool = LuskoAICentralStore.dictationCleanupFromDefaults) {
         self.fileURL = fileURL
         self.document = LuskoConfigDocument()
+        self.dictationCleanupOn = dictationCleanupOn
         self.isEphemeral = false
         self.autosaveDelay = autosaveDelay
         load()
@@ -156,9 +161,15 @@ final class LuskoConfigStore {
     init(inMemory document: LuskoConfigDocument) {
         self.fileURL = URL(fileURLWithPath: "/dev/null")
         self.document = document
+        self.dictationCleanupOn = { false }
         self.isEphemeral = true
         self.autosaveDelay = 2
         self.problems = document.problems
+    }
+
+    /// What the AI gates read for the central section (`LuskoAICentralStore.effective`). nil = unreadable, every AI tool held.
+    var effectiveCentralAI: LuskoAICentralConfig? {
+        LuskoAICentralStore.effective(document, dictationCleanupOn: dictationCleanupOn())
     }
 
     deinit { autosave?.cancel() }
@@ -191,10 +202,14 @@ final class LuskoConfigStore {
             let data = try Data(contentsOf: fileURL)
             var loaded = try LuskoConfigDocument(serialized: data)
             let assigned = loaded.assignMissingDataStoreIdentifiers()
+            // The one-time move of the per-tool AI setup into `ai`. Its backup is written by `writeAtomically`, before the file changes.
+            let centralized = LuskoAIMigration.centralize(loaded, dictationCleanupOn: dictationCleanupOn())
+            let migrated = loaded.aiEntry == nil && centralized.aiEntry != nil
+            loaded = centralized
             document = loaded
             expectedStamp = stamp
             found = loaded.problems
-            if assigned {
+            if assigned || migrated {
                 // A generated identifier is worthless until it is on disk: see
                 // `assignMissingDataStoreIdentifiers`.
                 isDirty = true
@@ -409,12 +424,31 @@ final class LuskoConfigStore {
         DispatchQueue.main.asyncAfter(deadline: .now() + autosaveDelay, execute: work)
     }
 
+    /// `config.json.pre-central-ai`: the bytes from before the `ai` key first existed. Written once, never over an existing copy, and only when this
+    /// save adds `ai` to a file that has none. If it cannot be written the save fails, so the file is never migrated without its backup.
+    static let preCentralAIName = "config.json.pre-central-ai"
+
+    private func preserveBeforeCentralAI() throws {
+        guard document.aiEntry != nil, let original = try? Data(contentsOf: fileURL),
+              !LuskoConfigStore.hasCentralAISection(original) else { return }
+        let backup = fileURL.deletingLastPathComponent().appendingPathComponent(LuskoConfigStore.preCentralAIName)
+        guard !FileManager.default.fileExists(atPath: backup.path) else { return }
+        guard FileManager.default.createFile(atPath: backup.path, contents: original, attributes: [.posixPermissions: 0o600]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+
+    static func hasCentralAISection(_ data: Data) -> Bool {
+        (try? JSONDecoder().decode(LuskoJSONValue.self, from: data))?.objectValue?[LuskoConfigDocument.centralAIKey] != nil
+    }
+
     private func writeAtomically(_ data: Data) throws {
         let directory = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(
             at: directory,
             withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
+        try preserveBeforeCentralAI()
 
         // Rotate the last known-good file first.
         //

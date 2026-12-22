@@ -56,13 +56,14 @@ enum FlashScripts {
     """
 
     /// Writes, then waits for SIGTERM like the helper does and answers exit 6 with `wrote`.
+    /// It waits in short foreground sleeps: a backgrounded `sleep` outlived the stub, even when the trap killed it (the TERM can
+    /// reach the child before it has exec'd).
     static func waitsForTerm(phase: String, wrote: UInt64) -> String {
         """
         trap 'echo "{\\"v\\":2,\\"t\\":\\"error\\",\\"code\\":\\"write\\",\\"msg\\":\\"cancelled\\",\\"wrote\\":\(wrote)}"; exit 6' TERM
         echo '{"v":2,"t":"phase","p":"validate"}'
         echo '{"v":2,"t":"phase","p":"\(phase)"}'
-        sleep 60 >/dev/null 2>&1 &
-        wait $!
+        for i in {1..600}; do sleep 0.1; done
         """
     }
 

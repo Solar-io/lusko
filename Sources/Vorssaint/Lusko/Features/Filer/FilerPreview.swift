@@ -84,8 +84,8 @@ struct FilerPreviewFilter: Equatable, Sendable {
     /// The choices that have rows behind them, with their counts. All is always one.
     static func choices(_ rows: [FilerBenchRow]) -> [Choice] {
         func count(_ action: String) -> Int { rows.filter(FilerPreviewFilter(action: action).matches).count }
-        var out = [Choice(id: everything, label: "All", count: rows.count)]
-        for (id, label) in [(renamed, "Renamed"), (newFolder, "New folder"), (waiting, "Waiting"), (edited, "Edited")] where count(id) > 0 {
+        var out = [Choice(id: everything, label: LuskoToolWords.text("All"), count: rows.count)]
+        for (id, label) in [(renamed, LuskoToolWords.text("Renamed")), (newFolder, LuskoToolWords.text("New folder")), (waiting, LuskoToolWords.text("Waiting")), (edited, LuskoToolWords.text("Edited"))] where count(id) > 0 {
             out.append(Choice(id: id, label: label, count: count(id)))
         }
         var seen = Set<String>()
@@ -133,22 +133,22 @@ enum FilerPlanEdit {
 }
 
 enum FilerPreviewLook {
-    static let applyNote = "Apply moves or copies only the ticked files, to exactly the folders shown. Nothing is replaced, and History can undo it."
-    static let applyStale = "This plan is out of date, so Apply is off. Run again to see the new plan."
-    static func applyDone(_ count: Int) -> String { "\(count.formatted()) applied" }
-    static let empty = "Choose Run Now on a watched folder, or Open in Preview from Workbench."
-    static let stale = "Your rules, prompt or template changed after this plan was made, so Apply would not match. Run again to see the new plan."
-    static let staleBench = "Your rules changed after this run. Run it again in Workbench to see the new plan."
-    static let noFolder = "This folder is not watched any more."
+    static var applyNote: String { LuskoToolWords.text("Apply moves or copies only the ticked files, to exactly the folders shown. Nothing is replaced, and History can undo it.") }
+    static var applyStale: String { LuskoToolWords.text("This plan is out of date, so Apply is off. Run again to see the new plan.") }
+    static func applyDone(_ count: Int) -> String { String(format: LuskoToolWords.text("%@ applied"), count.formatted()) }
+    static var empty: String { LuskoToolWords.text("Choose Run Now on a watched folder, or Open in Preview from Workbench.") }
+    static var stale: String { LuskoToolWords.text("Your rules, prompt or template changed after this plan was made, so Apply would not match. Run again to see the new plan.") }
+    static var staleBench: String { LuskoToolWords.text("Your rules changed after this run. Run it again in Workbench to see the new plan.") }
+    static var noFolder: String { LuskoToolWords.text("This folder is not watched any more.") }
 
-    static func apply(_ ticked: Int) -> String { ticked == 0 ? "Apply" : "Apply \(FilerBenchLook.plural(ticked, "File"))" }
-    static func allLabel(_ count: Int) -> String { "All \(count.formatted())" }
-    static func sampleLabel(_ count: Int) -> String { "Sample of \(count.formatted())" }
-    static func previewAll(_ count: Int) -> String { "Preview All \(count.formatted())" }
+    static func apply(_ ticked: Int) -> String { ticked == 0 ? LuskoToolWords.text("Apply") : String(format: LuskoToolWords.text("Apply %@"), "\(FilerBenchLook.plural(ticked, "File"))") }
+    static func allLabel(_ count: Int) -> String { String(format: LuskoToolWords.text("All %@"), "\(count.formatted())") }
+    static func sampleLabel(_ count: Int) -> String { String(format: LuskoToolWords.text("Sample of %@"), "\(count.formatted())") }
+    static func previewAll(_ count: Int) -> String { String(format: LuskoToolWords.text("Preview All %@"), "\(count.formatted())") }
 
     /// Under a plan: how much of the folder it covers.
     static func coverage(run: FilerPlanRunInfo, listed: Int) -> String? {
         guard run.scope == FilerRunScope.sample.rawValue, listed > (Int(run.fileCount) ?? 0) else { return nil }
-        return "A sample of \(run.fileCount) of \(FilerBenchLook.plural(listed, "file")). All designs its own tree, so its folders may differ."
+        return String(format: LuskoToolWords.text("A sample of %@ of %@. All designs its own tree, so its folders may differ."), "\(run.fileCount)", "\(FilerBenchLook.plural(listed, "file"))")
     }
 }

@@ -33,13 +33,13 @@ extension FilerService {
     }
 
     private nonisolated static func firstRunCount(path: String, appSupport: String, timeout: TimeInterval) -> FilerFirstRunCount {
-        if let why = FilerFolderPolicy.refusal(path: path, appSupport: appSupport) { return FilerFirstRunCount(problem: "Filer can't read this folder: \(why).") }
+        if let why = FilerFolderPolicy.refusal(path: path, appSupport: appSupport) { return FilerFirstRunCount(problem: String(format: LuskoToolWords.text("Filer can't read this folder: %@."), "\(why)")) }
         let counted = FilerDiscovery.count(root: FilerDiscovery.realPath(LuskoRulePaths.expand(path)), stallAfter: timeout)
         return FilerFirstRunCount(count: counted.count, capped: counted.capped, problem: counted.stalled)
     }
 
     private nonisolated static func firstRunLook(path: String, appSupport: String, timeout: TimeInterval) -> FilerFirstRunOutputLook {
-        if let why = FilerTemplatePolicy.placeRefusal(path: path, appSupport: appSupport) { return FilerFirstRunOutputLook(problem: "Filer can't use this folder: \(why).") }
+        if let why = FilerTemplatePolicy.placeRefusal(path: path, appSupport: appSupport) { return FilerFirstRunOutputLook(problem: String(format: LuskoToolWords.text("Filer can't use this folder: %@."), "\(why)")) }
         let root = FilerDiscovery.realPath(LuskoRulePaths.expand(path))
         guard let folders = FilerPlaceTree.folders(in: FilerPlace(key: "o1", path: root), limit: 2_000, stallAfter: timeout) else {
             return FilerFirstRunOutputLook(problem: FilerDiscovery.stallWords(path: root, seconds: timeout))
@@ -49,14 +49,15 @@ extension FilerService {
     }
 
     /// Every way out of First Run ends here: Workbench, with the prompt loaded and whatever was chosen. A step left empty is asked for there, and a provider that is not ready says so there.
-    func finishFirstRun() {
+    /// `landing` is Workbench for every way out except "Continue without AI", which goes where the local path starts.
+    func finishFirstRun(landing: FilerPage = .workbench) {
         store?.setMeta(FilerFirstRun.metaKey, FilerFirstRun.done)
         if let run = firstRun {
             if !run.folder.isEmpty { workbench?.chooseFolder(run.folder) }
             if !run.output.isEmpty { workbench?.chooseOutput(run.output) }
         }
         firstRun = nil
-        FilerNavigation.shared.page = .workbench
+        FilerNavigation.shared.page = landing
     }
 
     /// What Start Over would remove, for its confirm. nil means there is nothing to lose.

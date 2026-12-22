@@ -135,7 +135,7 @@ enum LuskoDLOptionsTests {
                               .embedThumbnail(true), .embedMetadata(true)]))
         suite.expect(all.count > 20, "\(name): the plan was produced (\(all.count) args)")
         suite.expect(all.contains("bv*[height<=720]+ba/b[height<=720]"), "\(name): the height cap reaches the format selector: \(all)")
-        suite.expect(all.firstIndex(of: "-S").map { all[$0 + 1] } == "vcodec:h264,acodec:aac,res,ext:mp4:m4a", "\(name): compatibility sorts H.264 and AAC first")
+        suite.expect(all.firstIndex(of: "-S").map { all[$0 + 1] } == "vcodec:h264,res,acodec:aac,ext:mp4:m4a", "\(name): compatibility sorts H.264 and AAC first")
         suite.expect(all.firstIndex(of: "--sub-langs").map { all[$0 + 1] } == "en,fr", "\(name): languages")
         suite.expect(all.contains("--write-subs") && all.contains("--embed-subs"), "\(name): subtitles are written and embedded")
         suite.expect(all.contains("--embed-thumbnail") && all.contains("--embed-metadata"), "\(name): thumbnail and metadata are embedded")

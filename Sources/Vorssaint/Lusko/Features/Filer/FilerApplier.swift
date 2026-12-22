@@ -184,7 +184,7 @@ final class FilerApplier: @unchecked Sendable {
                 let request = FilerMoveRequest(fileID: 0, fromPath: path, fileKey: "", forHash: "", contentSHA: nil, placePath: job.placePath, folder: "", name: name, op: .copy)
                 var record = FilerRunFileTx(request: request)
                 record.journal = journal
-                _ = try? store.addRunFile(runID: runID, fileID: 0, name: name, description: "The list of what this run did", fromPath: path, toPath: path, op: "mapping", tx: record, state: "done",
+                _ = try? store.addRunFile(runID: runID, fileID: 0, name: name, description: LuskoToolWords.text("The list of what this run did"), fromPath: path, toPath: path, op: "mapping", tx: record, state: "done",
                                           now: now().timeIntervalSince1970)
                 return path
             }
@@ -215,12 +215,12 @@ final class FilerApplier: @unchecked Sendable {
                     let parent = (to as NSString).deletingLastPathComponent
                     guard FilerDiscovery.isDirectory(parent) else {
                         undone = false
-                        report.blocked.append(FilerBlockedUndo(runFileID: file.id, path: from, words: "Can't put this back: the folder \((parent as NSString).lastPathComponent) is gone.", missingFolder: parent))
+                        report.blocked.append(FilerBlockedUndo(runFileID: file.id, path: from, words: String(format: LuskoToolWords.text("Can't put this back: the folder %@ is gone."), "\((parent as NSString).lastPathComponent)"), missingFolder: parent))
                         continue
                     }
                     if FilerDiscovery.exists(to), !FilerPlanner.sameFile(from, to) {
                         undone = false
-                        report.blocked.append(FilerBlockedUndo(runFileID: file.id, path: from, words: "Can't put this back: something is already named \((to as NSString).lastPathComponent) there.", missingFolder: nil))
+                        report.blocked.append(FilerBlockedUndo(runFileID: file.id, path: from, words: String(format: LuskoToolWords.text("Can't put this back: something is already named %@ there."), "\((to as NSString).lastPathComponent)"), missingFolder: nil))
                         continue
                     }
                     do { try FileManager.default.moveItem(atPath: from, toPath: to) } catch {
@@ -232,7 +232,7 @@ final class FilerApplier: @unchecked Sendable {
                             }
                         } else {
                             undone = false
-                            report.blocked.append(FilerBlockedUndo(runFileID: file.id, path: from, words: "Can't put this back: \(error.localizedDescription).", missingFolder: nil))
+                            report.blocked.append(FilerBlockedUndo(runFileID: file.id, path: from, words: String(format: LuskoToolWords.text("Can't put this back: %@."), "\(error.localizedDescription)"), missingFolder: nil))
                         }
                     }
                 case .perform(.trash(let path)):
@@ -242,7 +242,7 @@ final class FilerApplier: @unchecked Sendable {
                         report.trashed.append((landed as URL?)?.path ?? path)
                     } catch {
                         undone = false
-                        report.blocked.append(FilerBlockedUndo(runFileID: file.id, path: path, words: "Can't remove this copy: \(error.localizedDescription).", missingFolder: nil))
+                        report.blocked.append(FilerBlockedUndo(runFileID: file.id, path: path, words: String(format: LuskoToolWords.text("Can't remove this copy: %@."), "\(error.localizedDescription)"), missingFolder: nil))
                     }
                 case .perform:
                     break
@@ -261,7 +261,7 @@ final class FilerApplier: @unchecked Sendable {
         return report
     }
 
-    static let notInTheTrash = "Can't put this back: it is no longer in the Trash."
+    static var notInTheTrash: String { LuskoToolWords.text("Can't put this back: it is no longer in the Trash.") }
 
     /// The words for a file Undo cannot restore. A file Filer sent to the Trash that is not there any more (emptied, or taken out) says so in the Trash's own terms.
     static func blockedWords(_ op: LuskoRuleJournalOp, why: String) -> String {
@@ -277,7 +277,7 @@ final class FilerApplier: @unchecked Sendable {
             case .skip(let why): return Self.blockedWords(op, why: why)
             case .perform(.move(_, let to)):
                 let parent = (to as NSString).deletingLastPathComponent
-                if !FilerDiscovery.isDirectory(parent) { return "Can't put this back: the folder \((parent as NSString).lastPathComponent) is gone." }
+                if !FilerDiscovery.isDirectory(parent) { return String(format: LuskoToolWords.text("Can't put this back: the folder %@ is gone."), "\((parent as NSString).lastPathComponent)") }
             default: break
             }
         }
@@ -294,7 +294,7 @@ final class FilerApplier: @unchecked Sendable {
             settled += 1
             if file.op == "note" { settleInterruptedNote(file); continue }
             guard let tx = file.decoded else {
-                store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed while this was moving, and what happened could not be told.", now: now().timeIntervalSince1970)
+                store.settleRunFile(id: file.id, state: "failed", note: LuskoToolWords.text("Lusko closed while this was moving, and what happened could not be told."), now: now().timeIntervalSince1970)
                 continue
             }
             let request = tx.request
@@ -304,9 +304,9 @@ final class FilerApplier: @unchecked Sendable {
             if file.op == "trash" {
                 // The Trash's own folder is not searched: a file that is not where it was is somewhere Filer cannot tell, and the words say where to look.
                 if source?.fileKey == request.fileKey {
-                    store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed before this went to the Trash. It is still where it was.", now: now().timeIntervalSince1970)
+                    store.settleRunFile(id: file.id, state: "failed", note: LuskoToolWords.text("Lusko closed before this went to the Trash. It is still where it was."), now: now().timeIntervalSince1970)
                 } else {
-                    store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed while this was going to the Trash. Look in the Trash for \(file.name).", now: now().timeIntervalSince1970)
+                    store.settleRunFile(id: file.id, state: "failed", note: String(format: LuskoToolWords.text("Lusko closed while this was going to the Trash. Look in the Trash for %@."), "\(file.name)"), now: now().timeIntervalSince1970)
                 }
                 continue
             }
@@ -315,17 +315,17 @@ final class FilerApplier: @unchecked Sendable {
                 if let landed, landed.fileKey == request.fileKey, source == nil {
                     finishSettled(file, tx: tx, request: request, destination: target)
                 } else if source?.fileKey == request.fileKey, landed == nil {
-                    store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed before this moved. It is still where it was.", now: now().timeIntervalSince1970)
+                    store.settleRunFile(id: file.id, state: "failed", note: LuskoToolWords.text("Lusko closed before this moved. It is still where it was."), now: now().timeIntervalSince1970)
                 } else {
-                    store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed while this was moving, and what happened could not be told. Check both places.", now: now().timeIntervalSince1970)
+                    store.settleRunFile(id: file.id, state: "failed", note: LuskoToolWords.text("Lusko closed while this was moving, and what happened could not be told. Check both places."), now: now().timeIntervalSince1970)
                 }
             case .copy:
                 if let landed, let source, let kept = request.contentSHA, FilerDeepExtractor.sha256(path: target, size: landed.size, limit: request.shaLimit) == kept, source.size == landed.size {
                     finishSettled(file, tx: tx, request: request, destination: target)
                 } else if landed == nil {
-                    store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed before this was copied.", now: now().timeIntervalSince1970)
+                    store.settleRunFile(id: file.id, state: "failed", note: LuskoToolWords.text("Lusko closed before this was copied."), now: now().timeIntervalSince1970)
                 } else {
-                    store.settleRunFile(id: file.id, state: "failed", note: "Lusko closed while this was being copied, and the copy could not be checked. Check both places.", now: now().timeIntervalSince1970)
+                    store.settleRunFile(id: file.id, state: "failed", note: LuskoToolWords.text("Lusko closed while this was being copied, and the copy could not be checked. Check both places."), now: now().timeIntervalSince1970)
                 }
             }
         }
@@ -338,7 +338,7 @@ final class FilerApplier: @unchecked Sendable {
         var next = tx
         next.journal = LuskoRuleTransaction(id: UUID().uuidString, setID: "filer", ruleID: "filer", ruleName: "recovered", at: now(), path: request.fromPath, fileKey: request.fileKey, ops: [op], error: nil,
                                             batchID: String(file.runID), createdFolders: tx.createdFolders)
-        store.settleRunFile(id: file.id, state: "done", tx: next, note: "Lusko closed after this moved; it was found where it should be.", toPath: destination, now: now().timeIntervalSince1970)
+        store.settleRunFile(id: file.id, state: "done", tx: next, note: LuskoToolWords.text("Lusko closed after this moved; it was found where it should be."), toPath: destination, now: now().timeIntervalSince1970)
         store.fileMoved(fileID: request.fileID, destination: destination, op: request.op, now: now().timeIntervalSince1970)
     }
 

@@ -12,129 +12,177 @@
 import Foundation
 
 enum LuskoWebStrings {
-    static let featureTitle = "Web Portal"
-    static let featureSummary =
-        "Pinned web apps in their own windows, each environment with its own "
-        + "separate login. Adding one is an edit to Lusko's config file, not a "
-        + "code change."
+    static var featureTitle: String { LuskoToolWords.text("Web Portal") }
+    static var featureSummary: String {
+        LuskoToolWords.text("Websites one click away in the menu bar, each in its own panel with its own sign-in.")
+    }
 
-    // MARK: Settings page
+    // MARK: Settings page (WEB-PORTAL-REDESIGN §6)
 
-    static let appsSection = "Web apps"
-    static let noApps =
-        "No web apps configured. Press + to add one, or add a \"webApps\" entry "
-        + "to Lusko's config file."
-    static let addButton = "Add a web app"
-    static let removeButton = "Remove the selected web app"
-    static let openButton = "Open"
-    static let openHelp = "Open this web app in its own window"
-    static let appearanceSection = "Appearance"
-    static let environmentsSection = "Environments"
-    static let behaviourSection = "Behaviour"
-    static let storageSection = "Storage"
+    static var sitesSection: String { LuskoToolWords.text("Sites") }
+    static var noSites: String { LuskoToolWords.text("No sites yet. Add one below.") }
 
-    static let keepWarmLabel = "When the window closes"
-    static let keepWarmAlways = "Keep it loaded"
-    static let keepWarmGrace = "Unload after 90 seconds"
-    static let keepWarmNever = "Unload immediately"
-    static let keepWarmNote =
-        "A loaded web app keeps its own WebKit process, typically 80–250 MB. "
-        + "Keeping several loaded is the small-footprint promise inverted."
+    /// "YouTube is open." / nothing with no panel open. The count is not repeated: the heading beside it shows it.
+    static func status(openNames: [String]) -> String? {
+        guard !openNames.isEmpty else { return nil }
+        let names = openNames.count == 1 ? openNames[0]
+            : openNames.dropLast().joined(separator: ", ") + LuskoToolWords.text(" and ") + openNames[openNames.count - 1]
+        return "\(names) " + (openNames.count == 1 ? LuskoToolWords.text("is open.") : LuskoToolWords.text("are open."))
+    }
 
-    static let browsingLabel = "Where it can go"
-    static let browsingLimited = "Only the allowed sites"
-    static let browsingAnywhere = "Any website, like a normal browser"
-    static let browsingNote =
-        "With \"Only the allowed sites\", a link to anywhere else is handled by the "
-        + "setting below. With \"Any website\" everything opens in this window and the "
-        + "allowed sites list no longer matters."
+    static var openButton: String { LuskoToolWords.text("Open") }
+    static var editButton: String { LuskoToolWords.text("Edit") }
+    static var doneButton: String { LuskoToolWords.text("Done") }
+    static var removeButton: String { LuskoToolWords.text("Remove site") }
+    static var undoButton: String { LuskoToolWords.text("Undo") }
+    static var savesNote: String { LuskoToolWords.text("Changes save as you make them.") }
+    static func removed(_ name: String) -> String {
+        String(format: LuskoToolWords.text("%@ removed. Its panel closed and its icon left the menu bar."), name)
+    }
 
-    static let externalLinksLabel = "Links to other sites"
-    static let externalOpenInBrowser = "Open in my default browser"
-    static let externalAsk = "Ask me"
+    /// "Loaded, 212 MB" while the site holds a web view. ("Loaded" rather than the spec's "Open", which is also the
+    /// button beside it.)
+    /// Nil unless the page actually arrived: a web view that failed, or is still loading, is held in memory but not loaded.
+    static func loaded(state: LuskoWebLoadState, megabytes: Int?) -> String? {
+        guard state == .ready else { return nil }
+        return megabytes.map { String(format: LuskoToolWords.text("Loaded, %@ MB"), "\($0)") } ?? LuskoToolWords.text("Loaded")
+    }
 
-    static let userAgentLabel = "Identify as"
-    static let userAgentNote =
-        "A compatibility workaround for sites that gate on the browser name. "
-        + "Not a feature; change it only if a site misbehaves."
+    static var placementOwn: String { LuskoToolWords.text("Menu bar icon") }
+    static var placementMenu: String { LuskoToolWords.text("In Lusko menu") }
+    static var placementOff: String { LuskoToolWords.text("Not in the menu bar") }
 
-    static let insecureTLSToggle = "Turn off TLS verification for this environment"
-    static let insecureTLSNote =
-        "Only for an internal host with a private certificate authority. The "
-        + "correct fix is to trust that authority in Keychain Access. While this "
-        + "is on, the window carries a warning you cannot dismiss."
+    static var cantLoadTag: String { LuskoToolWords.text("CAN'T LOAD") }
 
-    static let storageIdentifierLabel = "Storage"
-    static let storageIdentifierNote =
-        "The isolated cookie jar for this environment. Shown, never edited: "
-        + "changing it signs you out of this environment with nothing to see."
+    // Field labels and choices
+    static var nameLabel: String { LuskoToolWords.text("Name") }
+    static var addressLabel: String { LuskoToolWords.text("Address") }
+    static var iconLabel: String { LuskoToolWords.text("Icon") }
+    static var menuBarLabel: String { LuskoToolWords.text("Menu bar") }
+    static var closeLabel: String { LuskoToolWords.text("When closed") }
+    static var linksLabel: String { LuskoToolWords.text("Other sites") }
 
-    static let sweepButton = "Clean up unused storage"
+    static var iconLogo: String { LuskoToolWords.text("Site's logo") }
+    static var iconLetter: String { LuskoToolWords.text("Letter") }
+    static var iconSymbol: String { LuskoToolWords.text("Config symbol") }
+    static var iconNoLogoNote: String { LuskoToolWords.text("This site hasn't given Lusko a logo yet, so it shows a letter.") }
 
-    static let inspectorToggle = "Enable the Web Inspector"
-    static let inspectorNote =
-        "Lets you right-click inside a web app and choose Inspect Element. "
-        + "Without it, diagnosing a broken internal web app means guessing."
+    static var menuBarOwn: String { LuskoToolWords.text("Own icon") }
+    static var menuBarMenu: String { LuskoToolWords.text("In Lusko menu") }
+    static var menuBarOff: String { LuskoToolWords.text("Off") }
+    static var menuBarOffNote: String { LuskoToolWords.text("Open it with Open on this page.") }
+
+    static var keepLoaded: String { LuskoToolWords.text("Keep loaded") }
+    static var unloadLater: String { LuskoToolWords.text("Unload after 90 s") }
+    static var unloadNow: String { LuskoToolWords.text("Unload right away") }
+    static var keepWarmNote: String { LuskoToolWords.text("A loaded site keeps its own WebKit process, usually 80 to 250 MB, and opens instantly.") }
+
+    static var linksBrowser: String { LuskoToolWords.text("Open in my browser") }
+    static var linksPanel: String { LuskoToolWords.text("Open in its panel") }
+    static var linksAsk: String { LuskoToolWords.text("Ask each time") }
+    static var linksNote: String { LuskoToolWords.text("Sign-in pages always stay in the site's panel, so it keeps its own login.") }
+
+    // The panel's size and Keep on top (solar.io, 2026-12-21)
+    static var sizeLabel: String { LuskoToolWords.text("Size") }
+    static func sizeName(_ size: LuskoWebPanelSize) -> String {
+        switch size {
+        case .compact: return LuskoToolWords.text("Compact")
+        case .medium:  return LuskoToolWords.text("Medium")
+        case .large:   return LuskoToolWords.text("Large")
+        case .wide:    return LuskoToolWords.text("Wide")
+        }
+    }
+    /// "1024 × 768", the same in every language.
+    static func dimensions(_ size: LuskoWebPanelSize) -> String {
+        "\(Int(size.size.width)) × \(Int(size.size.height))"
+    }
+    /// Under the Size choice: "420 × 640. On a smaller screen the panel shrinks to fit."
+    static func sizeNote(_ size: LuskoWebPanelSize) -> String {
+        dimensions(size) + ". " + LuskoToolWords.text("On a smaller screen the panel shrinks to fit.")
+    }
+    /// A row of the panel's Size menu: "Large (1024 × 768)".
+    static func sizeMenuItem(_ size: LuskoWebPanelSize) -> String {
+        "\(sizeName(size)) (\(dimensions(size)))"
+    }
+    static var pinLabel: String { LuskoToolWords.text("Pin") }
+    static var keepOnTop: String { LuskoToolWords.text("Keep on top") }
+    static var stopKeepingOnTop: String { LuskoToolWords.text("Stop keeping on top") }
+    static var keepOnTopNote: String {
+        LuskoToolWords.text("The panel stays above other windows and doesn't close when you click away. The pin on the panel does the same.")
+    }
+
+    static var addressInvalid: String { LuskoToolWords.text("Lusko opens web addresses only.") }
+
+    static func configNote(_ options: [String]) -> String {
+        String(format: LuskoToolWords.text("Also set in the config file: %@."), options.joined(separator: ", "))
+    }
+    static var showConfigFile: String { LuskoToolWords.text("Show config file") }
+
+    // Add a site
+    static var addTitle: String { LuskoToolWords.text("Add a site") }
+    static var addAddressPlaceholder: String { LuskoToolWords.text("Address, like abc.com") }
+    static var addNamePlaceholder: String { LuskoToolWords.text("Name (optional)") }
+    static var addButton: String { LuskoToolWords.text("Add site") }
+    static var addAnyway: String { LuskoToolWords.text("Add anyway") }
+    static var addHelp: String { LuskoToolWords.text("It gets its own panel, its own saved sign-in and an icon in the menu bar.") }
+    static func checking(_ host: String) -> String { String(format: LuskoToolWords.text("Checking %@…"), host) }
+    static func added(_ name: String) -> String { String(format: LuskoToolWords.text("%@ added. Its icon is in the menu bar."), name) }
+    static func unreachable(_ host: String) -> String {
+        String(format: LuskoToolWords.text("%@ didn't answer. Check the address, or add it anyway."), host)
+    }
+
+    // Advanced
+    static var advancedSection: String { LuskoToolWords.text("Advanced") }
+    static var inspectorToggle: String { LuskoToolWords.text("Web Inspector") }
+    static var inspectorNote: String { LuskoToolWords.text("Right-click a page and choose Inspect Element.") }
+    static var sweepLabel: String { LuskoToolWords.text("Unused storage") }
+    static var sweepNote: String { LuskoToolWords.text("Removes sign-ins left behind by sites you removed.") }
+    static var sweepButton: String { LuskoToolWords.text("Clean up") }
+    static var configFileLabel: String { LuskoToolWords.text("Config file") }
+    static var configFileNote: String { LuskoToolWords.text("Every site is also saved in Lusko's config file, with a few rare options.") }
 
     // MARK: Panel states
 
     static func switchingTitle(_ environmentName: String) -> String {
-        "Switching to \(environmentName)…"
+        String(format: LuskoToolWords.text("Switching to %@…"), environmentName)
     }
-    static let switchingDetail =
-        "Building a fresh session for this environment. Nothing is shared "
-        + "between environments, which is the point."
+    static var switchingDetail: String {
+        LuskoToolWords.text("Building a fresh session for this environment. Nothing is shared between environments, which is the point.")
+    }
 
-    static let retryButton = "Retry"
-    static let copyDetailsButton = "Copy Details"
-    static let openInBrowserButton = "Open in Browser"
-    static let stayHereButton = "Stay Here"
+    static var retryButton: String { LuskoToolWords.text("Retry") }
+    static var copyDetailsButton: String { LuskoToolWords.text("Copy Details") }
+    static var openInBrowserButton: String { LuskoToolWords.text("Open in Browser") }
+    static var stayHereButton: String { LuskoToolWords.text("Stay Here") }
 
     static func blockedTitle(_ appName: String) -> String {
-        "This link opens outside \(appName)"
+        String(format: LuskoToolWords.text("This link opens outside %@"), appName)
     }
 
     static func tlsStripText(_ host: String) -> String {
-        "TLS verification is switched off for \(host). "
-            + "Traffic to this site is not verified."
+        String(format: LuskoToolWords.text("TLS verification is switched off for %@. Traffic to this site is not verified."), host)
     }
 
-    static let noEnvironmentsTitle = "No environments configured"
-    static let noEnvironmentsDetail =
-        "This web app has no environment to load. Add at least one with a "
-        + "\"url\" in Lusko's config file, or in the Environments section of "
-        + "this app's settings."
+    static var noEnvironmentsTitle: String { LuskoToolWords.text("No address set") }
+    static var noEnvironmentsDetail: String {
+        LuskoToolWords.text("This site has no address to load. Add one in Settings › Web Portal, or with a \"url\" in Lusko's config file.")
+    }
 
-    static let browserWindowSection = "Open in a browser app window"
-    static let copyAddressButton = "Copy Address"
-    static let reloadIgnoringCacheButton = "Reload Ignoring Cache"
-    // MARK: Menu bar item
+    static var browserWindowSection: String { LuskoToolWords.text("Open in a browser app window") }
+    static var copyAddressButton: String { LuskoToolWords.text("Copy Address") }
+    static var reloadIgnoringCacheButton: String { LuskoToolWords.text("Reload Ignoring Cache") }
 
-    static let menuReload = "Reload"
-    static let menuOpenInWindow = "Open in Window"
-    static let menuEnvironment = "Environment"
-    static let menuOpenInDefaultBrowser = "Open in Default Browser"
-    static var menuQuit: String { "Quit \(LuskoBranding.name)" }
+    // MARK: Menu bar item and the panel's ⋯ menu
 
-    // MARK: The window's frame (LUSKO: app windows)
+    static func menuOpen(_ name: String) -> String { String(format: LuskoToolWords.text("Open %@"), name) }
+    static var menuReload: String { LuskoToolWords.text("Reload") }
+    static var menuOpenInBrowser: String { LuskoToolWords.text("Open in Browser") }
+    static var menuEnvironment: String { LuskoToolWords.text("Address") }
+    static func editInSettings(_ name: String) -> String { String(format: LuskoToolWords.text("Edit %@ in Settings…"), name) }
 
-    static let frameBack = "Back"
-    static let frameForward = "Forward"
-    static let frameReload = "Reload"
-    static let frameOpenIn = "Open in a browser"
-    static let framePin = "Show in the menu bar"
-    static let frameUnpin = "Remove from the menu bar"
-    static let frameMore = "More"
-    static let frameAdd = "Add or edit web apps"
-    static let frameSettings = "Web Portal settings"
-    static let frameEnvironmentHelp = "Each environment has its own separate login"
-    static let frameNotVerified = "TLS verification is off for this site"
-    static let frameNotEncrypted = "This page is not encrypted"
-    static let frameEncrypted = "Encrypted connection"
-
-    /// A rail tile, for VoiceOver and the tooltip: "Notes, 3 unread".
+    /// A site, for VoiceOver and the tooltip: "Notes, 3 unread".
     static func frameTile(_ name: String, unread: Int?) -> String {
         guard let unread else { return name }
-        return "\(name), \(LuskoWebUnread.badge(unread)) unread"
+        return String(format: LuskoToolWords.text("%@, %@ unread"), name, LuskoWebUnread.badge(unread))
     }
 }

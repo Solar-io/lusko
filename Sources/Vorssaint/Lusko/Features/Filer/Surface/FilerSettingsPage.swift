@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Solar-io
 //
-// Filer's settings (docs/lusko/WPN-FILER-REBUILD.md §8: `FilerSettingsPage`), and the provider setup section that
-// First Run (Slice 10) reuses as a step. APP-ONLY. It hosts the EXISTING providers section (the same one Organizer's page uses, bound to
-// Filer's own `filer.ai` block) rather than a copy of it: the master switch, providers, keys in the Keychain, consent to a destination,
-// the picture opt-in ("Send pictures too": asked once, off for a cloud provider by default, no question for one on this Mac), Test,
-// Fetch models and Find Claude Code. Under it, how fast Filer reads.
+// Filer's settings (docs/lusko/WPN-FILER-REBUILD.md §8: `FilerSettingsPage`), and the AI section that First Run (Slice 10) reuses as a step.
+// APP-ONLY. Filer keeps its own "Use AI" switch and shows one "Model: ..." line with a button to Lusko settings, AI Models (docs/lusko/
+// PLAN-CENTRAL-AI-MODELS.md §3.4): providers, keys, consent to a destination and the pictures opt-in are chosen there, for every tool. Under
+// it, how fast Filer reads.
 //
 // The page is Filer's page in Lusko's window, one click from the sidebar. It used to be a page of the Filer window behind its gear, which
 // in turn was behind "Open Filer" here. The window's gear and its "Open Filer Settings" buttons now bring this page up
@@ -13,10 +12,25 @@
 
 import SwiftUI
 
-/// The provider setup, as one reusable block: First Run shows exactly this, with its own heading.
-struct FilerProviderSetup: View {
+/// The AI setup, as one reusable block: First Run shows exactly this, with its own heading. Filer's own "Use AI" switch, then the one line that says
+/// which model Filer uses and the button to Lusko settings, AI Models. The providers, keys, agreements and pictures opt-in live on that page.
+struct FilerModelSetup: View {
+    @ObservedObject var service: FilerService
+
     var body: some View {
-        LuskoAIProvidersSection(storage: .filer)
+        Section(LuskoToolWords.text("AI")) {
+            if service.unreadableConfig != nil {
+                Label(LuskoToolWords.text("The filer section of config.json cannot be read, so Filer is held until it is fixed."), systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+            } else {
+                let on = service.config.ai.enabled
+                Toggle(LuskoToolWords.text("Use AI"), isOn: Binding(get: { on }, set: { value in service.mutateConfig { $0.ai.enabled = value } }))
+                    .accessibilityLabel(LuskoToolWords.text("Use AI"))
+                    .accessibilityIdentifier("filer.settings.useAI")
+                Text(on ? LuskoToolWords.text("AI is on. Files go only to a model you have agreed to.") : FilerStrings.aiOff)
+                    .font(.caption).foregroundStyle(.secondary)
+                LuskoAIModelLineView(tool: .filer, identifier: "filer.settings.model")
+            }
+        }
     }
 }
 
@@ -35,11 +49,11 @@ struct FilerSettingsPage: View {
 
     /// Decision 11's off switch, and how much a search may send.
     private var librarySection: some View {
-        Section("Library") {
-            Toggle("Ask the provider why a result came up", isOn: Binding(get: { service.librarySettings.why }, set: { value in updateLibrary { $0.why = value } }))
-                .accessibilityLabel("Ask the provider why a result came up")
+        Section(LuskoToolWords.text("Library")) {
+            Toggle(LuskoToolWords.text("Ask the provider why a result came up"), isOn: Binding(get: { service.librarySettings.why }, set: { value in updateLibrary { $0.why = value } }))
+                .accessibilityLabel(LuskoToolWords.text("Ask the provider why a result came up"))
                 .accessibilityIdentifier(FilerIdentifiers.settingsWhy)
-            Text("After results appear, your search and the descriptions of the top results go to your provider. File contents, names and paths do not. Off, a search stays on this Mac and Library shows which words matched.")
+            Text(LuskoToolWords.text("After results appear, your search and the descriptions of the top results go to your provider. File contents, names and paths do not. Off, a search stays on this Mac and Library shows which words matched."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if service.librarySettings.why {
@@ -54,59 +68,59 @@ struct FilerSettingsPage: View {
 
     /// Back through First Run, keeping everything, or from nothing.
     private var setUpSection: some View {
-        Section("Setting up") {
+        Section(LuskoToolWords.text("Setting up")) {
             HStack(spacing: 8) {
-                Button("Set Up Again") {
+                Button(LuskoToolWords.text("Set Up Again")) {
                     service.showFirstRun()
                     FilerFeature.openWindow()
                 }
                     .accessibilityIdentifier(FilerIdentifiers.settingsSetUpAgain)
-                Button("Start Over\u{2026}") { confirmingStartOver = true }
+                Button(LuskoToolWords.text("Start Over") + "\u{2026}") { confirmingStartOver = true }
                     .accessibilityIdentifier(FilerIdentifiers.settingsStartOver)
             }
-            Text("Set Up Again goes through provider, folder and output, and changes nothing else. Start Over removes every rule, watched folder and open proposal first. Your files stay where they are.")
+            Text(LuskoToolWords.text("Set Up Again goes through provider, folder and output, and changes nothing else. Start Over removes every rule, watched folder and open proposal first. Your files stay where they are."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .confirmationDialog("Start over?", isPresented: $confirmingStartOver) {
-            Button("Start Over", role: .destructive) {
+        .confirmationDialog(LuskoToolWords.text("Start over?"), isPresented: $confirmingStartOver) {
+            Button(LuskoToolWords.text("Start Over"), role: .destructive) {
                 service.startOver()
                 FilerFeature.openWindow()
             }
         } message: {
-            Text(service.startOverLoss ?? "Filer has no rules, watched folders or open proposals to remove. You go back to the first step.")
+            Text(service.startOverLoss ?? LuskoToolWords.text("Filer has no rules, watched folders or open proposals to remove. You go back to the first step."))
         }
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             Form {
-                FilerProviderSetup()
-                Section("Notifications") {
-                    Toggle("Tell me when files are filed or wait for me", isOn: $notify)
-                        .accessibilityLabel("Tell me when files are filed or wait for me")
+                FilerModelSetup(service: service)
+                Section(LuskoToolWords.text("Notifications")) {
+                    Toggle(LuskoToolWords.text("Tell me when files are filed or wait for me"), isOn: $notify)
+                        .accessibilityLabel(LuskoToolWords.text("Tell me when files are filed or wait for me"))
                         .accessibilityIdentifier("filer.settings.notify")
-                    Text("Counts only. A notification says how many files, never which ones or from where.").font(.caption).foregroundStyle(.secondary)
+                    Text(LuskoToolWords.text("Counts only. A notification says how many files, never which ones or from where.")).font(.caption).foregroundStyle(.secondary)
                 }
-                Section("Reading") {
+                Section(LuskoToolWords.text("Reading")) {
                     Stepper(value: Binding(get: { service.config.read.filesPerHour }, set: { service.setRead(filesPerHour: $0) }), in: 10...100_000, step: 100) {
-                        Text("Read up to \(service.config.read.filesPerHour.formatted()) files an hour")
+                        Text(String(format: LuskoToolWords.text("Read up to %@ files an hour"), service.config.read.filesPerHour.formatted()))
                     }
-                    .accessibilityLabel("Files read an hour")
+                    .accessibilityLabel(LuskoToolWords.text("Files read an hour"))
                     .accessibilityValue(service.config.read.filesPerHour.formatted())
                     .accessibilityIdentifier(FilerIdentifiers.settingsFilesPerHour)
-                    Text("A provider on this Mac reads faster. Files you drop on Filer are always read first.").font(.caption).foregroundStyle(.secondary)
-                    Toggle("Pause reading Library while this Mac is on battery", isOn: Binding(get: { service.config.read.pauseOnBattery }, set: { service.setRead(pauseOnBattery: $0) }))
-                        .accessibilityLabel("Pause reading Library while this Mac is on battery")
+                    Text(LuskoToolWords.text("A provider on this Mac reads faster. Files you drop on Filer are always read first.")).font(.caption).foregroundStyle(.secondary)
+                    Toggle(LuskoToolWords.text("Pause reading Library while this Mac is on battery"), isOn: Binding(get: { service.config.read.pauseOnBattery }, set: { service.setRead(pauseOnBattery: $0) }))
+                        .accessibilityLabel(LuskoToolWords.text("Pause reading Library while this Mac is on battery"))
                         .accessibilityIdentifier(FilerIdentifiers.settingsBattery)
                     Text(service.providerSummary.line).font(.caption).foregroundStyle(.secondary)
                     Stepper(value: Binding(get: { service.config.read.folderTimeout }, set: { service.setRead(folderTimeout: $0) }), in: FilerReadSettings.folderTimeoutRange, step: 15) {
-                        Text("Give up on a silent folder after \(Int(service.config.read.folderTimeout).formatted()) seconds")
+                        Text(String(format: LuskoToolWords.text("Give up on a silent folder after %@ seconds"), Int(service.config.read.folderTimeout).formatted()))
                     }
-                    .accessibilityLabel("Seconds to wait for a silent folder")
+                    .accessibilityLabel(LuskoToolWords.text("Seconds to wait for a silent folder"))
                     .accessibilityValue(Int(service.config.read.folderTimeout).formatted())
                     .accessibilityIdentifier(FilerIdentifiers.settingsFolderTimeout)
-                    Text("A folder can stop answering while macOS waits on a permission question. A folder that keeps finding files is never cut off.").font(.caption).foregroundStyle(.secondary)
+                    Text(LuskoToolWords.text("A folder can stop answering while macOS waits on a permission question. A folder that keeps finding files is never cut off.")).font(.caption).foregroundStyle(.secondary)
                 }
                 librarySection
                 FilerSyncSection(service: service)

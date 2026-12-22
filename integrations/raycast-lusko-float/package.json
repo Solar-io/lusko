@@ -288,6 +288,12 @@
       "mode": "no-view"
     },
     {
+      "name": "module-tool-desksetups",
+      "title": "Desk Setups",
+      "description": "Bring back or save a desk setup.",
+      "mode": "no-view"
+    },
+    {
       "name": "module-tool-folderrules",
       "title": "Filer",
       "description": "Open the Filer panel.",
@@ -360,6 +366,12 @@
       "mode": "no-view"
     },
     {
+      "name": "module-settings-desksetups",
+      "title": "Desk Setups Settings",
+      "description": "Open the Desk setups settings page.",
+      "mode": "no-view"
+    },
+    {
       "name": "module-settings-dictation",
       "title": "Dictation Settings",
       "description": "Open the Dictation settings page.",
@@ -405,6 +417,12 @@
       "name": "module-settings-otp",
       "title": "One-time Codes Settings",
       "description": "Open the One-time codes settings page to add, edit or reorder accounts. Codes stay in the menu bar.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-askai",
+      "title": "Ask AI Settings",
+      "description": "Open the Ask AI settings page: its shortcut, its translation language and the AI model it uses.",
       "mode": "no-view"
     },
     {

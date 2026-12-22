@@ -69,9 +69,9 @@ struct LuskoWebPanelView: View {
     }
 }
 
-/// Everything under the bar: the TLS warning when there is one, then the page or the state standing in for it. Shared by the menu bar
-/// panel, under the installed-app bar above, and by the web app window, inside Mixer's frame (`Surface/LuskoWebFrameView.swift`). It
-/// tells the session when it is on screen and remembers the page's theme colour and icon for the next cold start.
+/// Everything under the bar: the TLS warning when there is one, then the page or the state standing in for it, in the site's menu bar
+/// panel (the only place a site opens). It tells the session when it is on screen and remembers the page's theme colour and icon for
+/// the next cold start.
 struct LuskoWebPanelContent: View {
     let session: LuskoWebSession
 
@@ -87,7 +87,7 @@ struct LuskoWebPanelContent: View {
     var body: some View {
         VStack(spacing: 0) {
             if let controller, controller.isTLSVerificationDisabled {
-                LuskoWebTLSStrip(host: session.environment?.url.host() ?? "this site")
+                LuskoWebTLSStrip(host: session.environment?.url.host() ?? LuskoToolWords.text("this site"))
                 Divider()
             }
 
@@ -210,7 +210,6 @@ private struct LuskoWebTitleBar: View {
             Spacer(minLength: 12)
 
             controls
-                .opacity(isHovering ? 1 : 0.62)
                 .animation(.easeOut(duration: 0.15), value: isHovering)
         }
         .padding(.leading, leadingInset)
@@ -219,7 +218,8 @@ private struct LuskoWebTitleBar: View {
         .foregroundStyle(foreground)
         .tint(foreground)
         .background {
-            LuskoWebTitleBarBacking(color: background, isWindowTitleBar: isWindowTitleBar)
+            LuskoWebTitleBarBacking(color: background, isWindowTitleBar: isWindowTitleBar,
+                                    dragsPanel: isPinned && !isWindowTitleBar)
         }
         .background(LuskoWebShortcuts(session: session))
         // nil scheme (system colours): leave the system's appearance alone.
@@ -230,24 +230,77 @@ private struct LuskoWebTitleBar: View {
     /// Read from the parent, so it is the system's scheme, not the override.
     @Environment(\.colorScheme) private var systemScheme
 
+    /// The cluster rests at reduced opacity until the pointer is over the bar.
+    private var restingOpacity: Double { isHovering ? 1 : 0.62 }
+
+    private var isPinned: Bool { session.record.keepOnTop }
+
     private var controls: some View {
         HStack(spacing: 2) {
-            if controller?.canGoBack == true {
-                LuskoWebBarButton(symbol: "chevron.left", help: "Back") { controller?.goBack() }
+            HStack(spacing: 2) {
+                if controller?.canGoBack == true {
+                    LuskoWebBarButton(symbol: "chevron.left", help: LuskoToolWords.text("Back")) { controller?.goBack() }
+                }
+                if controller?.canGoForward == true {
+                    LuskoWebBarButton(symbol: "chevron.right", help: LuskoToolWords.text("Forward")) { controller?.goForward() }
+                }
+                LuskoWebBarButton(symbol: "arrow.clockwise", help: LuskoToolWords.text("Reload")) { controller?.reload() }
             }
-            if controller?.canGoForward == true {
-                LuskoWebBarButton(symbol: "chevron.right", help: "Forward") { controller?.goForward() }
-            }
-            LuskoWebBarButton(symbol: "arrow.clockwise", help: "Reload") { controller?.reload() }
+            .opacity(restingOpacity)
+            // Pinned, the pin stays fully visible at rest: it is why the panel didn't close when you clicked away.
+            pinButton
+                .opacity(isPinned ? 1 : restingOpacity)
             moreMenu
+                .opacity(restingOpacity)
         }
+    }
+
+    /// Keep on top, for this site (solar.io, 2026-12-21). Saved to the site's record, so it is the same switch as the one on
+    /// the site's row in Settings and it lasts.
+    private var pinButton: some View {
+        Button {
+            var next = session.record
+            next.keepOnTop.toggle()
+            LuskoWebPortalService.shared.save(next)
+        } label: {
+            LuskoWebBarGlyph(symbol: isPinned ? "pin.fill" : "pin")
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(.foreground.opacity(isPinned ? 0.14 : 0)))
+        }
+        .buttonStyle(LuskoWebBarButtonStyle())
+        .help(isPinned ? LuskoWebStrings.stopKeepingOnTop : LuskoWebStrings.keepOnTop)
+        .accessibilityLabel(LuskoWebStrings.keepOnTop)
+        .accessibilityValue(isPinned ? LuskoToolWords.text("on") : LuskoToolWords.text("off"))
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityIdentifier("web.panel.pin")
+    }
+
+    private var sizeSelection: Binding<LuskoWebPanelSize> {
+        Binding(get: { session.record.panelSize },
+                set: { size in
+                    var next = session.record
+                    next.panelSize = size
+                    LuskoWebPortalService.shared.save(next)
+                })
     }
 
     private var moreMenu: some View {
         Menu {
-            Button("Zoom In") { controller?.setZoom(session.zoomIn()) }
-            Button("Zoom Out") { controller?.setZoom(session.zoomOut()) }
-            Button("Actual Size") { controller?.setZoom(1.0) }
+            // The panel's size, for this site: the same choice as Size on its row in Settings.
+            Section(LuskoWebStrings.sizeLabel) {
+                Picker(LuskoWebStrings.sizeLabel, selection: sizeSelection) {
+                    ForEach(LuskoWebPanelSize.allCases, id: \.self) { size in
+                        Text(LuskoWebStrings.sizeMenuItem(size)).tag(size)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+
+            Divider()
+            Button(LuskoToolWords.text("Zoom In")) { controller?.setZoom(session.zoomIn()) }
+            Button(LuskoToolWords.text("Zoom Out")) { controller?.setZoom(session.zoomOut()) }
+            Button(LuskoToolWords.text("Actual Size")) { controller?.setZoom(1.0) }
 
             Divider()
             Button(LuskoWebStrings.reloadIgnoringCacheButton) {
@@ -271,6 +324,12 @@ private struct LuskoWebTitleBar: View {
                     NSPasteboard.general.setString(url.absoluteString, forType: .string)
                 }
             }
+
+            Divider()
+            // The way back to the one settings page, with this site's row open. Settings taking key closes the panel.
+            Button(LuskoWebStrings.editInSettings(session.record.displayName)) {
+                LuskoWebPortalService.shared.requestEdit(session.record.id)
+            }
         } label: {
             LuskoWebBarGlyph(symbol: "ellipsis")
         }
@@ -278,7 +337,7 @@ private struct LuskoWebTitleBar: View {
         .buttonStyle(LuskoWebBarButtonStyle())
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("More")
+        .help(LuskoToolWords.text("More"))
     }
 }
 
@@ -289,17 +348,17 @@ private struct LuskoWebEnvironmentMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Environment", selection: Binding(get: { session.selectedEnvironmentID },
+            Picker(LuskoToolWords.text("Environment"), selection: Binding(get: { session.selectedEnvironmentID },
                                                      set: { session.selectEnvironment($0) })) {
                 ForEach(session.record.environments) { environment in
-                    Text(environment.name).tag(environment.id)
+                    Text(LuskoToolWords.shownName(environment.name)).tag(environment.id)
                 }
             }
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
             HStack(spacing: 3) {
-                Text(session.environment?.name ?? "")
+                Text(LuskoToolWords.shownName(session.environment?.name ?? ""))
                     .font(.system(size: 12))
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8, weight: .bold))
@@ -312,7 +371,7 @@ private struct LuskoWebEnvironmentMenu: View {
         .buttonStyle(LuskoWebBarButtonStyle())
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Environment — each has its own separate login")
+        .help(LuskoToolWords.text("Environment — each has its own separate login"))
     }
 }
 
@@ -399,21 +458,21 @@ struct LuskoWebShortcuts: View {
 
     var body: some View {
         ZStack {
-            Button("Back") { controller?.goBack() }
+            Button(LuskoToolWords.text("Back")) { controller?.goBack() }
                 .keyboardShortcut("[", modifiers: .command)
                 .disabled(controller?.canGoBack != true)
-            Button("Forward") { controller?.goForward() }
+            Button(LuskoToolWords.text("Forward")) { controller?.goForward() }
                 .keyboardShortcut("]", modifiers: .command)
                 .disabled(controller?.canGoForward != true)
-            Button("Reload") { controller?.reload() }
+            Button(LuskoToolWords.text("Reload")) { controller?.reload() }
                 .keyboardShortcut("r", modifiers: .command)
-            Button("Zoom Out") { controller?.setZoom(session.zoomOut()) }
+            Button(LuskoToolWords.text("Zoom Out")) { controller?.setZoom(session.zoomOut()) }
                 .keyboardShortcut("-", modifiers: .command)
-            Button("Actual Size") { controller?.setZoom(1.0) }
+            Button(LuskoToolWords.text("Actual Size")) { controller?.setZoom(1.0) }
                 .keyboardShortcut("0", modifiers: .command)
-            Button("Zoom In") { controller?.setZoom(session.zoomIn()) }
+            Button(LuskoToolWords.text("Zoom In")) { controller?.setZoom(session.zoomIn()) }
                 .keyboardShortcut("+", modifiers: .command)
-            Button("Zoom In") { controller?.setZoom(session.zoomIn()) }
+            Button(LuskoToolWords.text("Zoom In")) { controller?.setZoom(session.zoomIn()) }
                 .keyboardShortcut("=", modifiers: .command)
         }
         .frame(width: 0, height: 0)
@@ -429,6 +488,8 @@ struct LuskoWebShortcuts: View {
 private struct LuskoWebTitleBarBacking: NSViewRepresentable {
     let color: NSColor
     let isWindowTitleBar: Bool
+    /// A pinned panel is dragged by its bar.
+    let dragsPanel: Bool
 
     func makeNSView(context: Context) -> LuskoWebTitleBarView {
         let view = LuskoWebTitleBarView()
@@ -441,6 +502,7 @@ private struct LuskoWebTitleBarBacking: NSViewRepresentable {
     private func update(_ view: LuskoWebTitleBarView) {
         view.fill = color
         view.isWindowTitleBar = isWindowTitleBar
+        view.dragsPanel = dragsPanel
     }
 }
 
@@ -451,6 +513,9 @@ final class LuskoWebTitleBarView: NSView {
     var isWindowTitleBar = false {
         didSet { tintWindow() }
     }
+
+    /// A pinned site panel: dragging the bar moves it. An unpinned one stays under its icon.
+    var dragsPanel = false
 
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { isWindowTitleBar }
@@ -471,6 +536,10 @@ final class LuskoWebTitleBarView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        if dragsPanel, let window {
+            window.performDrag(with: event)
+            return
+        }
         guard isWindowTitleBar, let window else { return super.mouseDown(with: event) }
         if event.clickCount == 2 {
             switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {

@@ -162,6 +162,20 @@ enum LuskoFilerTests {
         suite.expect(L.headline(total: 0) == "Nothing waits for you" && L.headline(total: 1) == "1 file waits for you"
                         && L.headline(total: 12) == "12 files wait for you",
                      "\(name): the headline counts the files (\(L.headline(total: 12)))")
+        suite.expect(L.headline(total: 0, waiting: 5, language: .de) == "5 Dateien warten noch"
+                        && L.headline(total: 0, waiting: 1, language: .enUS) == "1 file is still waiting"
+                        && L.headline(total: 0, waiting: 0, language: .de) == "Nichts wartet auf dich"
+                        && L.headline(total: 2, waiting: 5, language: .enUS) == "2 files wait for you",
+                     "\(name): unread files waiting are never reported as nothing waiting")
+        suite.expect(FilerPage.inbox.emptyTitle(waiting: 5, language: .de) == "Noch nichts freizugeben"
+                        && FilerPage.inbox.emptyTitle(waiting: 5, language: .enUS) == "Nothing to approve yet"
+                        && FilerPage.inbox.emptyTitle(waiting: 0) == FilerPage.inbox.emptyTitle
+                        && FilerPage.history.emptyTitle(waiting: 5) == FilerPage.history.emptyTitle,
+                     "\(name): only a waiting Inbox changes its empty heading")
+        suite.expect(FilerReadStatus.inboxWaiting(read: .needsProvider(reason: "off", left: 5), organizer: .idle) == 5
+                        && FilerReadStatus.inboxWaiting(read: .idle, organizer: .paused(left: 2)) == 2
+                        && FilerReadStatus.inboxWaiting(read: .idle, organizer: .idle) == 0,
+                     "\(name): the waiting count comes from whichever side has files left")
         suite.expect(L.lede(needLook: 0) == "Nothing moves until you approve." && L.lede(needLook: 1) == "Nothing moves until you approve. 1 needs a look."
                         && L.lede(needLook: 3) == "Nothing moves until you approve. 3 need a look.",
                      "\(name): the promise first, then how many need a look (\(L.lede(needLook: 3)))")

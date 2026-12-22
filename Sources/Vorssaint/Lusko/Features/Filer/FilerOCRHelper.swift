@@ -183,7 +183,7 @@ final class FilerOCRClient: LuskoVisionPerforming, FilerRendering, FilerTranscri
         disarmWatchdog(id)
         guard let frame, frame.header["ok"] as? Bool == true else {
             drop(channel)
-            return .unavailable("Reading the speech stopped before it finished, so only the pictures and properties are used.")
+            return .unavailable(LuskoToolWords.text("Reading the speech stopped before it finished, so only the pictures and properties are used."))
         }
         stateLock.lock(); answered += 1; lastUse = Date(); stateLock.unlock()
         scheduleIdleStop()

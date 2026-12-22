@@ -59,12 +59,12 @@ struct FilerMovePlan: Equatable, Sendable {
 }
 
 enum FilerPlanner {
-    static let notAllowed = "This destination is not allowed, so the file was not moved."
-    static let linkOnTheWay = "A link sits on the way to that folder, so the file was not moved."
-    static let placeGone = "The output folder is not there, or is a link, so the file was not moved."
-    static let nameTaken = "A file with this name is already there, so nothing was moved onto it."
-    static let alreadyThere = "The file is already there."
-    static let sourceGone = "The file is no longer where Filer saw it."
+    static var notAllowed: String { LuskoToolWords.text("This destination is not allowed, so the file was not moved.") }
+    static var linkOnTheWay: String { LuskoToolWords.text("A link sits on the way to that folder, so the file was not moved.") }
+    static var placeGone: String { LuskoToolWords.text("The output folder is not there, or is a link, so the file was not moved.") }
+    static var nameTaken: String { LuskoToolWords.text("A file with this name is already there, so nothing was moved onto it.") }
+    static var alreadyThere: String { LuskoToolWords.text("The file is already there.") }
+    static var sourceGone: String { LuskoToolWords.text("The file is no longer where Filer saw it.") }
 
     private static func lstatMode(_ path: String) -> mode_t? {
         var info = stat()
@@ -135,7 +135,7 @@ protocol FilerMoving: Sendable {
 
 extension FilerMoving {
     /// A stand-in mover that does not know about the Trash refuses.
-    func trash(_ request: FilerMoveRequest, approval: PersonApproval) -> FilerMoveOutcome { .refused("This mover cannot send files to the Trash.") }
+    func trash(_ request: FilerMoveRequest, approval: PersonApproval) -> FilerMoveOutcome { .refused(LuskoToolWords.text("This mover cannot send files to the Trash.")) }
 }
 
 final class FilerMover: FilerMoving, @unchecked Sendable {
@@ -144,9 +144,9 @@ final class FilerMover: FilerMoving, @unchecked Sendable {
 
     init() {}
 
-    static let changedWords = "The file changed since Filer read it, so it was not moved."
-    static let contentWords = "The contents changed since Filer read it, so it was not moved."
-    static let cloudWords = "The file is in iCloud and not on this Mac, so it was not moved."
+    static var changedWords: String { LuskoToolWords.text("The file changed since Filer read it, so it was not moved.") }
+    static var contentWords: String { LuskoToolWords.text("The contents changed since Filer read it, so it was not moved.") }
+    static var cloudWords: String { LuskoToolWords.text("The file is in iCloud and not on this Mac, so it was not moved.") }
 
     /// Carries out one request. The grant is the permission; it is not looked at again, because it cannot exist unless a person or the gate made it.
     func apply(_ request: FilerMoveRequest, grant: FilerGrant) -> FilerMoveOutcome {
@@ -175,11 +175,11 @@ final class FilerMover: FilerMoving, @unchecked Sendable {
                 try fm.createDirectory(atPath: folder, withIntermediateDirectories: false)
                 created.append(folder)
             } catch {
-                return created.isEmpty ? .refused("The folder could not be made, so the file was not moved.") : .failed("The folder could not be made. The file was not moved; \(created.count) empty folder\(created.count == 1 ? "" : "s") remain.")
+                return created.isEmpty ? .refused(LuskoToolWords.text("The folder could not be made, so the file was not moved.")) : .failed(String(format: LuskoToolWords.text("The folder could not be made. The file was not moved; %@ remain."), "\(FilerBenchLook.plural(created.count, "empty folder"))"))
             }
             // What was just made must be a plain folder.
             var info = stat()
-            guard lstat(folder, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { return .failed("A folder changed while it was being made. The file was not moved.") }
+            guard lstat(folder, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { return .failed(LuskoToolWords.text("A folder changed while it was being made. The file was not moved.")) }
         }
         // The destination was checked by `FilerPlanner.plan` at the top of this call. If something took the name since, the system itself refuses to replace it.
         do {
@@ -188,21 +188,21 @@ final class FilerMover: FilerMoving, @unchecked Sendable {
             case .copy: try fm.copyItem(atPath: request.fromPath, toPath: plan.destination)
             }
         } catch {
-            return .failed("The file could not be \(request.op == .move ? "moved" : "copied"): \(error.localizedDescription). It is still where it was.")
+            return .failed(String(format: request.op == .move ? LuskoToolWords.text("The file could not be moved: %@. It is still where it was.") : LuskoToolWords.text("The file could not be copied: %@. It is still where it was."), "\(error.localizedDescription)"))
         }
         // Verify.
         if let sha, let landed = FilerDeepExtractor.sha256(path: plan.destination, size: facts.size, limit: request.shaLimit), landed != sha {
             switch request.op {
             case .copy:
                 try? fm.trashItem(at: URL(fileURLWithPath: plan.destination), resultingItemURL: nil)
-                return .failed("The copy did not match the original, so it was sent to the Trash. The original is untouched.")
+                return .failed(LuskoToolWords.text("The copy did not match the original, so it was sent to the Trash. The original is untouched."))
             case .move:
-                return .failed("The file's contents differ after the move. Check \(plan.destination) and \(request.fromPath).")
+                return .failed(String(format: LuskoToolWords.text("The file's contents differ after the move. Check %@ and %@."), "\(plan.destination)", "\(request.fromPath)"))
             }
         }
         if request.op == .copy {
             guard let after = FilerDiscovery.facts(forPath: request.fromPath), FilerExtractor.hash(size: after.size, modified: after.modified) == request.forHash else {
-                return .failed("The original changed while it was copied. The copy is at \(plan.destination).")
+                return .failed(String(format: LuskoToolWords.text("The original changed while it was copied. The copy is at %@."), "\(plan.destination)"))
             }
         }
         let kind: LuskoRuleJournalOp.Kind = request.op == .move ? .move : .copy
@@ -212,7 +212,7 @@ final class FilerMover: FilerMoving, @unchecked Sendable {
 
     // MARK: Trash (Slice 9)
 
-    static let inATrashWords = "The file is in a Trash already, so nothing was done."
+    static var inATrashWords: String { LuskoToolWords.text("The file is in a Trash already, so nothing was done.") }
 
     /// Sends one file to the Trash with the system's own call, which moves it and never erases it. The approval is the permission; like a grant, it is not looked at again.
     /// The same checks as a move come first: the file is the one that was listed (identity, size, time and, where kept, the bytes), not a link, and on this Mac. After it, the file
@@ -233,13 +233,13 @@ final class FilerMover: FilerMoving, @unchecked Sendable {
         do {
             try fm.trashItem(at: URL(fileURLWithPath: request.fromPath), resultingItemURL: &landed)
         } catch {
-            return .failed("The file could not be sent to the Trash: \(error.localizedDescription). It is still where it was.")
+            return .failed(String(format: LuskoToolWords.text("The file could not be sent to the Trash: %@. It is still where it was."), "\(error.localizedDescription)"))
         }
         guard let trashed = (landed as URL?)?.path, FilerDiscovery.exists(trashed) else {
-            return .failed("The file was sent to the Trash, but Filer could not find it there. Look in the Trash for \((request.fromPath as NSString).lastPathComponent).")
+            return .failed(String(format: LuskoToolWords.text("The file was sent to the Trash, but Filer could not find it there. Look in the Trash for %@."), "\((request.fromPath as NSString).lastPathComponent)"))
         }
         if let sha, let after = FilerDeepExtractor.sha256(path: trashed, size: facts.size, limit: request.shaLimit), after != sha {
-            return .failed("The file's contents differ after it was sent to the Trash. Check \(trashed).")
+            return .failed(String(format: LuskoToolWords.text("The file's contents differ after it was sent to the Trash. Check %@."), "\(trashed)"))
         }
         let op = LuskoRuleJournalOp(kind: .trash, from: request.fromPath, to: trashed, fileKey: probe.fileKey(trashed))
         return .moved(FilerMoved(op: op, createdFolders: [], destination: trashed, sha: sha))

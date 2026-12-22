@@ -39,6 +39,9 @@ struct LuskoConfigDocument: Equatable, Sendable {
     /// Clipboard Organizer. The key its AI switches and consent live under (docs/lusko/WPQ-CLIPBOARD.md §8.1).
     static let clipboardOrganizerKey = "clipboardOrganizer"
 
+    /// One place for AI models (docs/lusko/PLAN-CENTRAL-AI-MODELS.md). The providers, defaults and each tool's model and agreements.
+    static let centralAIKey = "ai"
+
     var schemaVersion: Int
     var webApps: [LuskoWebAppRecord]
     /// WP-F. Pinned window floats (docs/lusko/WPF-FLOAT.md §4.8).
@@ -47,6 +50,8 @@ struct LuskoConfigDocument: Equatable, Sendable {
     var filerEntry: FilerEntry?
     /// Clipboard Organizer. Same contract as `filerEntry`: nil = absent, `.invalid` = raw JSON kept, reported, never run.
     var clipboardOrganizerEntry: LuskoClipOrganizerEntry?
+    /// The central AI section. nil = the key is absent (see `LuskoAIMigration`). Same contract as `filerEntry`.
+    var aiEntry: LuskoAICentralEntry?
     /// Every key this build does not recognise, written back untouched.
     var extras: [String: LuskoJSONValue]
 
@@ -55,16 +60,18 @@ struct LuskoConfigDocument: Equatable, Sendable {
          floats: [LuskoFloatRecord] = [],
          filerEntry: FilerEntry? = nil,
          clipboardOrganizerEntry: LuskoClipOrganizerEntry? = nil,
+         aiEntry: LuskoAICentralEntry? = nil,
          extras: [String: LuskoJSONValue] = [:]) {
         self.schemaVersion = schemaVersion
         self.webApps = webApps
         self.floats = floats
         self.filerEntry = filerEntry
         self.clipboardOrganizerEntry = clipboardOrganizerEntry
+        self.aiEntry = aiEntry
         self.extras = extras
     }
 
-    static let knownKeys: Set<String> = ["schemaVersion", webAppsKey, floatsKey, filerKey, clipboardOrganizerKey]
+    static let knownKeys: Set<String> = ["schemaVersion", webAppsKey, floatsKey, filerKey, clipboardOrganizerKey, centralAIKey]
 
     // MARK: - Errors
 
@@ -164,6 +171,16 @@ struct LuskoConfigDocument: Equatable, Sendable {
             clipboardOrganizerEntry = nil
         }
 
+        if let raw = object[LuskoConfigDocument.centralAIKey] {
+            do {
+                aiEntry = .config(try raw.decoded(as: LuskoAICentralConfig.self))
+            } catch {
+                aiEntry = .invalid(raw: raw, reason: LuskoConfigDocument.describe(error))
+            }
+        } else {
+            aiEntry = nil
+        }
+
         extras = object.filter { !LuskoConfigDocument.knownKeys.contains($0.key) }
     }
 
@@ -196,6 +213,14 @@ struct LuskoConfigDocument: Equatable, Sendable {
         case nil:
             break
         }
+        switch aiEntry {
+        case .config(let config)?:
+            if let encoded = try? LuskoJSONValue.encoding(config) { object[LuskoConfigDocument.centralAIKey] = encoded }
+        case .invalid(let raw, _)?:
+            object[LuskoConfigDocument.centralAIKey] = raw
+        case nil:
+            break
+        }
         return .object(object)
     }
 
@@ -220,6 +245,9 @@ struct LuskoConfigDocument: Equatable, Sendable {
 
     /// Clipboard Organizer's configuration when it decoded; nil when absent or unreadable.
     var clipboardOrganizer: LuskoClipOrganizerConfig? { clipboardOrganizerEntry?.config }
+
+    /// The central AI section when it decoded; nil when absent or unreadable. `LuskoAICentralStore.effective` is what the gates read.
+    var centralAI: LuskoAICentralConfig? { aiEntry?.config }
 
     /// A decode error as one readable sentence (Swift's own description is a struct dump).
     static func describe(_ error: Error) -> String {
@@ -273,6 +301,7 @@ struct LuskoConfigDocument: Equatable, Sendable {
         }
         found.append(contentsOf: filerProblems)
         found.append(contentsOf: clipboardOrganizerProblems)
+        found.append(contentsOf: centralAIProblems)
         return found
     }
 
@@ -304,6 +333,26 @@ struct LuskoConfigDocument: Equatable, Sendable {
                     + "Fix it in config.json; it is kept as written until you do.")]
         case .config(let config)?:
             return config.problems(providers: sharedAI.providers)
+        }
+    }
+
+    /// Everything wrong with the `ai` key: an unreadable value, then its structural problems. While it is absent and Filer is unreadable,
+    /// the migration waits and says so.
+    var centralAIProblems: [LuskoConfigProblem] {
+        switch aiEntry {
+        case nil:
+            if case .invalid? = filerEntry {
+                return [LuskoConfigProblem(scope: LuskoConfigDocument.centralAIKey, severity: .warning,
+                    detail: "Your AI models will move to Lusko settings once the filer section can be read.")]
+            }
+            return []
+        case .invalid(_, let reason)?:
+            return [LuskoConfigProblem(
+                scope: LuskoConfigDocument.centralAIKey, severity: .error,
+                detail: "The ai section cannot be read, so no AI tool will run: \(reason). "
+                    + "Fix it in config.json; it is kept as written until you do.")]
+        case .config(let config)?:
+            return config.problems(scope: LuskoConfigDocument.centralAIKey)
         }
     }
 

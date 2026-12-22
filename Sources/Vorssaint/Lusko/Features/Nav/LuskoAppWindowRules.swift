@@ -50,7 +50,6 @@ enum LuskoAppWindowRules {
         rule("diskUsage", "Disk Usage", 1080, 680, minimum: CGSize(width: 720, height: 460)),
         rule("downloader", "Downloader", 580, 800, minimum: CGSize(width: 440, height: 480)),
         rule("player", "Player", 960, 600, minimum: CGSize(width: 320, height: 480)),  // the mini player below 520 pt
-        rule("webPortal", "Web Portal", 640, 640, minimum: CGSize(width: 520, height: 420)),
         rule("mediaTools", "Media tools", 760, 640, minimum: CGSize(width: 560, height: 460)),
         rule("cleaner", "Cleaner", 720, 680, minimum: CGSize(width: 560, height: 480)),
         rule("uninstaller", "Uninstaller", 640, 680, minimum: CGSize(width: 520, height: 460)),
@@ -143,14 +142,14 @@ enum LuskoAppOpenPlan {
     }
 
     static let kinds: [String: Kind] = [
-        "flash": .ownWindow, "downloader": .ownWindow, "player": .ownWindow, "webPortal": .ownWindow,
+        "flash": .ownWindow, "downloader": .ownWindow, "player": .ownWindow,
         "mediaTools": .ownWindow, "cleaner": .ownWindow, "uninstaller": .ownWindow, "homebrew": .ownWindow,
         "appUpdates": .ownWindow,
         "renamer": .ownWindow,
         "diskUsage": .ownWindow,
         "folderRules": .existingWindow, "writer": .existingWindow, "scratchpad": .existingWindow,
         "clipboardOrganizer": .existingWindow, "clipboardHistory": .existingWindow,
-        "measure": .action, "float": .action, "capturePlus": .action, "dictation": .action,
+        "measure": .action, "float": .action, "capturePlus": .action, "dictation": .action, "askAI": .action,
     ]
 
     static func kind(for id: String) -> Kind? { kinds[id] }

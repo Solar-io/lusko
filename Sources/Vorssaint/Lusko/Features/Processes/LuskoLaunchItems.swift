@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lusko
 //
-// Processes module, phase 1 (2026-11-05): the READ-ONLY list of launch items that are installed on this
-// Mac, running or not, each with its plist path and the app that owns it. It is the most direct answer to
+// Processes module, phase 1 (2026-11-05): the list of launch items that are installed on this
+// Mac (items in the user's own LaunchAgents folder can be turned off or removed; see LuskoLaunchItemPlan), running or not, each with its plist path and the app that owns it. It is the most direct answer to
 // "programs I don't use any more". PURE and TEST-LINKED: the file reading lives in `Live/`.
 //
 // Only the LaunchAgents and LaunchDaemons folders in ~/Library and /Library are covered. The records behind

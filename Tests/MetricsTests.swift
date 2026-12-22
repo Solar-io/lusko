@@ -265,6 +265,8 @@ struct MetricsTests {
             ("lusko-measure", { LuskoMeasureTests.run(suite) }),  // LUSKO: WP-J, `--test-suite=lusko-measure` runs just Measure's pure core
             ("lusko-rules", { LuskoRulesTests.run(suite) }),  // LUSKO: WP-M, `--test-suite=lusko-rules` runs just the folder-rules core
             ("lusko-ai-client", { LuskoAIClientTests.run(suite) }),  // LUSKO: WP-O, `--test-suite=lusko-ai-client` runs just the AI client (fake server, fake claude)
+            ("lusko-writer-remote", { LuskoWriterRemoteTests.run(suite) }),  // LUSKO: PLAN-CENTRAL-AI-MODELS Track F, `--test-suite=lusko-writer-remote` runs Strike on a chosen server: routing, agreement, breaker, timeout, fallback
+            ("lusko-ai-models", { LuskoAIModelsPageTests.run(suite) }),  // LUSKO: PLAN-CENTRAL-AI-MODELS Track B, `--test-suite=lusko-ai-models` runs Lusko settings › AI Models' rows, choices, agreements and what a relaunch reads
             ("lusko-extraction", { LuskoExtractionTests.run(suite) }),  // LUSKO: WP-O, `--test-suite=lusko-extraction` runs just on-device extraction (real PDFKit, Vision, ImageIO)
             ("lusko-organizer", { LuskoOrganizerTests.run(suite) }),  // LUSKO: WP-O, `--test-suite=lusko-organizer` runs just Organizer's pure core
             ("lusko-launch", { LuskoLaunchTests.run(suite) }),  // LUSKO: WP-L, `--test-suite=lusko-launch` runs just the open link, gate, router and launcher plan
@@ -279,7 +281,9 @@ struct MetricsTests {
             ("lusko-disk-usage", { LuskoDiskUsageTests.run(suite) }),  // LUSKO: Disk Usage, `--test-suite=lusko-disk-usage` scans real temp trees and checks the model, chart geometry and the Trash guard
             ("lusko-processes", { LuskoProcessesTests.run(suite) }),  // LUSKO: Processes, `--test-suite=lusko-processes` runs the grouping, origin, parsers, ledger, kill plan and list model
             ("lusko-dictation", { _ = LuskoDictationTests.run(suite) }),  // LUSKO: Dictation, `--test-suite=lusko-dictation` runs the hold-to-dictate path, permissions, paste/copy modes, the AI tidy-up gate and the real speech engine
+            ("lusko-askai", { LuskoAskAITests.run(suite) }),  // LUSKO: Ask AI about selected text, `--test-suite=lusko-askai` runs the agreement rule, refusals, Replace, cancel, the log and the German words
             ("lusko-jiggler", { LuskoJigglerTests.run(suite) }),  // LUSKO: Jiggler, `--test-suite=lusko-jiggler` runs the scheduling, preferences, migration and Command Bar rows
+            ("lusko-desk-setups", { LuskoDeskSetupsTests.run(suite) }),  // LUSKO: Desk setups, matching, monitors, restore and the saved file
             ("lusko-otp", { LuskoOTPTests.run(suite) }),  // LUSKO: One-time codes Track A, `--test-suite=lusko-otp` runs the codes, base32, store shape, order, lock, session, pasteboard, backup and the clipboard-history rule
             ("lusko-otp-keychain-live", { LuskoOTPKeychainLiveTests.run(suite) }),  // LUSKO: One-time codes, opt-in real login-Keychain run; a SKIP line unless LUSKO_OTP_KEYCHAIN_LIVE=1 (WPO-OTP §10.2)
             ("lusko-otp-contract", { LuskoOTPContractTests.run(suite) }),  // LUSKO: One-time codes Track 0, `--test-suite=lusko-otp-contract` runs the contract, the lock backup exclusion and the lock read
@@ -298,6 +302,7 @@ struct MetricsTests {
             ("lusko-backup", { LuskoBackupTests.run(suite) }),  // LUSKO: export-wipe-import-compare, the version 1 fixture, clipboard rules, nightly backup retention and schedule, --test-suite=lusko-backup
             ("lusko-nav-foundation", { LuskoNavFoundationTests.run(suite) }),  // LUSKO: IA T0, `--test-suite=lusko-nav-foundation` runs the catalog, placement, migration and backup keys
             ("lusko-nav", { LuskoNavTests.run(suite) }),  // LUSKO: IA track A, `--test-suite=lusko-nav`
+            ("lusko-l10n", { LuskoLocaleTests.run(suite) }),  // LUSKO: Astra kzdss, `--test-suite=lusko-l10n` runs Lusko's German: every string filled, names current, the live switch
             ("lusko-app-window", { LuskoAppWindowTests.run(suite) }),  // LUSKO: IA track B, `--test-suite=lusko-app-window`
             ("lusko-monitor", { LuskoMonitorTests.run(suite) }),  // LUSKO: IA track C, `--test-suite=lusko-monitor`
             ("lusko-monitor-wall", { LuskoMonitorWallTests.run(suite) }),  // LUSKO: apps redesign, `--test-suite=lusko-monitor-wall` runs System Monitor's card wall and the dropdown's six cards

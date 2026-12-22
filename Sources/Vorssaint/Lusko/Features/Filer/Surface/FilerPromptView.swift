@@ -38,7 +38,7 @@ struct FilerPromptView: View {
     private var statusWords: String {
         guard let latest = prompt.latest else { return "" }
         let date = FilerPromptWords.when(latest.createdAt)
-        return prompt.isDirty ? "Unsaved edits to version \(latest.n)." : "Version \(latest.n), saved \(date)."
+        return prompt.isDirty ? String(format: LuskoToolWords.text("Unsaved edits to version %@."), "\(latest.n)") : String(format: LuskoToolWords.text("Version %@, saved %@."), "\(latest.n)", "\(date)")
     }
 
     private var header: some View {
@@ -52,9 +52,9 @@ struct FilerPromptView: View {
                 .lineLimit(1)
                 .accessibilityIdentifier(FilerIdentifiers.subtitle)
             Spacer(minLength: 0)
-            Button("Try in Workbench") { service.openWorkbench(organizing: prompt.organizing, reading: prompt.reading, version: prompt.isDirty ? nil : prompt.latest?.n) }
+            Button(LuskoToolWords.text("Try in Workbench")) { service.openWorkbench(organizing: prompt.organizing, reading: prompt.reading, version: prompt.isDirty ? nil : prompt.latest?.n) }
                 .buttonStyle(FilerPillButtonStyle())
-                .help("Run this prompt on sample files. Nothing moves.")
+                .help(LuskoToolWords.text("Run this prompt on sample files. Nothing moves."))
                 .accessibilityIdentifier(FilerIdentifiers.promptTry)
         }
         .padding(.leading, 14)
@@ -69,7 +69,7 @@ struct FilerPromptView: View {
     private var editor: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                FilerSegmented(items: FilerPromptEditor.Stage.allCases.map { .init(value: $0, label: $0.label, identifier: "\(FilerIdentifiers.promptTabs).\($0.rawValue)") }, selected: stage, label: "Which prompt") { stage = $0 }
+                FilerSegmented(items: FilerPromptEditor.Stage.allCases.map { .init(value: $0, label: $0.label, identifier: "\(FilerIdentifiers.promptTabs).\($0.rawValue)") }, selected: stage, label: LuskoToolWords.text("Which prompt")) { stage = $0 }
                 Text(stage.note).font(.system(size: 12)).foregroundStyle(FilerTheme.t2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
@@ -89,13 +89,13 @@ struct FilerPromptView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: frameOpen ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold)).frame(width: 10)
-                    Text("What Filer adds around this prompt").font(.system(size: 12))
+                    Text(LuskoToolWords.text("What Filer adds around this prompt")).font(.system(size: 12))
                 }
                 .foregroundStyle(FilerTheme.t2)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(frameOpen ? "Open" : "Closed")
+            .accessibilityValue(frameOpen ? LuskoToolWords.sense("Open", "state") : LuskoToolWords.text("Closed"))
             .accessibilityIdentifier(FilerIdentifiers.promptFrame)
             if frameOpen {
                 FilerCodeTextView(text: FilerRequestFrame.disclosure(for: stage.frame), identifier: "\(FilerIdentifiers.promptFrame).text")
@@ -107,20 +107,20 @@ struct FilerPromptView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            TextField("", text: $note, prompt: Text(prompt.latest.map { "Note for version \($0.n + 1) (optional)" } ?? "Note (optional)").foregroundStyle(FilerTheme.t3))
+            TextField("", text: $note, prompt: Text(prompt.latest.map { String(format: LuskoToolWords.text("Note for version %@ (optional)"), "\($0.n + 1)") } ?? LuskoToolWords.text("Note (optional)")).foregroundStyle(FilerTheme.t3))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .padding(.horizontal, 10)
                 .frame(height: 28)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(FilerTheme.ctl))
                 .onSubmit(save)
-                .accessibilityLabel("Note for this version")
+                .accessibilityLabel(LuskoToolWords.text("Note for this version"))
                 .accessibilityIdentifier(FilerIdentifiers.promptNote)
-            Button("Revert") { confirmingRevert = true }
+            Button(LuskoToolWords.text("Revert")) { confirmingRevert = true }
                 .buttonStyle(FilerPillButtonStyle())
                 .disabled(!prompt.isDirty)
                 .accessibilityIdentifier(FilerIdentifiers.promptRevert)
-            Button("Save Version", action: save)
+            Button(LuskoToolWords.text("Save Version"), action: save)
                 .buttonStyle(FilerPillButtonStyle(prominent: true))
                 .disabled(!prompt.isDirty)
                 .keyboardShortcut("s", modifiers: .command)
@@ -129,10 +129,10 @@ struct FilerPromptView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .overlay(alignment: .top) { Rectangle().fill(FilerTheme.hair).frame(height: 1) }
-        .confirmationDialog("Throw away your unsaved edits?", isPresented: $confirmingRevert) {
-            Button("Revert", role: .destructive) { prompt.revert() }
+        .confirmationDialog(LuskoToolWords.text("Throw away your unsaved edits?"), isPresented: $confirmingRevert) {
+            Button(LuskoToolWords.text("Revert"), role: .destructive) { prompt.revert() }
         } message: {
-            Text("The editor goes back to the latest saved version.")
+            Text(LuskoToolWords.text("The editor goes back to the latest saved version."))
         }
     }
 
@@ -148,29 +148,31 @@ struct FilerPromptView: View {
 }
 
 enum FilerPromptWords {
-    private static let day: DateFormatter = {
+    private static var day: DateFormatter {
         let format = DateFormatter()
+        format.locale = LuskoToolWords.locale()
         format.dateStyle = .medium
         format.timeStyle = .none
         format.doesRelativeDateFormatting = true
         return format
-    }()
-    private static let time: DateFormatter = {
+    }
+    private static var time: DateFormatter {
         let format = DateFormatter()
+        format.locale = LuskoToolWords.locale()
         format.dateStyle = .none
         format.timeStyle = .short
         return format
-    }()
+    }
 
     static func when(_ seconds: Double) -> String {
         let date = Date(timeIntervalSince1970: seconds)
-        return "\(day.string(from: date).lowercasedFirst) at \(time.string(from: date))"
+        return String(format: LuskoToolWords.text("%@ at %@"), "\(day.string(from: date).lowercasedFirst)", "\(time.string(from: date))")
     }
 }
 
 private extension String {
     /// "Today" reads as a word in a sentence; "Oct 12" keeps its capital.
-    var lowercasedFirst: String { self == "Today" || self == "Yesterday" ? lowercased() : self }
+    var lowercasedFirst: String { self == LuskoToolWords.text("Today") || self == LuskoToolWords.text("Yesterday") ? lowercased() : self }
 }
 
 // MARK: - versions
@@ -191,7 +193,7 @@ private struct FilerPromptVersionsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Versions").font(.system(size: 13, weight: .semibold))
+                Text(LuskoToolWords.text("Versions")).font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
                 Text("\(prompt.versions.count)").font(.system(size: 12)).monospacedDigit().foregroundStyle(FilerTheme.t3)
             }
@@ -223,28 +225,28 @@ private struct FilerPromptVersionsPane: View {
                 .accessibilityIdentifier(FilerIdentifiers.status)
         }
         .onChange(of: prompt.latest?.n) { _, _ in chosen = nil }
-        .confirmationDialog("Restore version \(shown?.n ?? 0)?", isPresented: $confirmingRestore) {
-            Button("Restore") { restore() }
+        .confirmationDialog(String(format: LuskoToolWords.text("Restore version %@?"), "\(shown?.n ?? 0)"), isPresented: $confirmingRestore) {
+            Button(LuskoToolWords.text("Restore")) { restore() }
         } message: {
-            Text("Your unsaved edits go, and the old text becomes a new version. No version is lost.")
+            Text(LuskoToolWords.text("Your unsaved edits go, and the old text becomes a new version. No version is lost."))
         }
     }
 
     private func changes(of version: FilerPromptVersion) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("\(stage.label) prompt").font(.system(size: 12, weight: .semibold)).foregroundStyle(FilerTheme.t2)
+                Text(String(format: LuskoToolWords.text("%@ prompt"), stage.label)).font(.system(size: 12, weight: .semibold)).foregroundStyle(FilerTheme.t2)
                 Spacer(minLength: 0)
                 if version.n != prompt.latest?.n {
-                    Button("Restore") { if prompt.isDirty { confirmingRestore = true } else { restore() } }
+                    Button(LuskoToolWords.text("Restore")) { if prompt.isDirty { confirmingRestore = true } else { restore() } }
                         .buttonStyle(FilerPillButtonStyle(small: true))
-                        .help("Makes a new version with this text.")
+                        .help(LuskoToolWords.text("Makes a new version with this text."))
                         .accessibilityIdentifier(FilerIdentifiers.promptRestore)
                 }
             }
-            FilerSegmented(items: [.init(value: Against.previous, label: version.n == 1 ? "Its text" : "Since \(version.n - 1)", identifier: "filer.prompt.against.previous"),
-                                   .init(value: Against.editor, label: "To the editor", identifier: "filer.prompt.against.editor")],
-                           selected: against, label: "Compare this version", pad: 9) { against = $0 }
+            FilerSegmented(items: [.init(value: Against.previous, label: version.n == 1 ? LuskoToolWords.text("Its text") : String(format: LuskoToolWords.text("Since %@"), "\(version.n - 1)"), identifier: "filer.prompt.against.previous"),
+                                   .init(value: Against.editor, label: LuskoToolWords.text("To the editor"), identifier: "filer.prompt.against.editor")],
+                           selected: against, label: LuskoToolWords.text("Compare this version"), pad: 9) { against = $0 }
             ScrollView {
                 Group {
                     // The first version has nothing before it, so it is its text, not a page of additions.
@@ -291,11 +293,11 @@ private struct FilerPromptVersionRow: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text("Version \(version.n)").font(.system(size: 12.5, weight: .medium)).foregroundStyle(FilerTheme.t1)
-                    if latest { FilerStatusTag(text: "LATEST", tone: .accent) }
+                    Text(String(format: LuskoToolWords.text("Version %@"), "\(version.n)")).font(.system(size: 12.5, weight: .medium)).foregroundStyle(FilerTheme.t1)
+                    if latest { FilerStatusTag(text: LuskoToolWords.text("LATEST"), tone: .accent) }
                     Spacer(minLength: 0)
                 }
-                Text(version.note.isEmpty ? FilerPromptWords.when(version.createdAt) : version.note)
+                Text(version.note.isEmpty ? FilerPromptWords.when(version.createdAt) : LuskoToolWords.shownName(version.note))
                     .font(.system(size: 12))
                     .foregroundStyle(FilerTheme.t3)
                     .lineLimit(1)
@@ -346,7 +348,7 @@ struct FilerWordDiff: View {
         if lines.contains(where: { if case .same = $0 { return false }; return true }) {
             Text(text).font(.system(size: 12.5)).filerLines(18, size: 12.5).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         } else {
-            Text("No changes.").font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
+            Text(LuskoToolWords.text("No changes.")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
         }
     }
 }

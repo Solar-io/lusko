@@ -71,15 +71,19 @@ enum LuskoNavFoundationTests {
         suite.expect(LuskoNavCatalog.integrityProblems(items: stray) == ["ghost: ghostFeature is not an AppFeature"],
                      "\(n): an item naming a feature that does not exist fails loudly")
 
-        suite.expect(LuskoNavCatalog.all.count == 74, "\(n): 74 items (got \(LuskoNavCatalog.all.count))")
+        suite.expect(LuskoNavCatalog.all.count == 76, "\(n): 76 items (got \(LuskoNavCatalog.all.count))")
         suite.expect(LuskoNavCategory.navigable.count == 10, "\(n): ten sidebar categories")
         suite.expect(LuskoNavCatalog.items(in: .gear).map(\.id) == ["mixerConfig"], "\(n): Lusko Config sits under the gear")
 
         for id in ["writer", "measure", "capturePlus", "mediaTools", "downloader", "flash", "folderRules", "float",
-                   "webPortal", "player", "scratchpad", "clipboardHistory", "clipboardOrganizer"] {
+                   "player", "scratchpad", "clipboardHistory", "clipboardOrganizer"] {
             suite.expect(LuskoNavCatalog.item(forID: id)?.kind == .app, "\(n): \(id) is an app")
         }
         suite.expect(LuskoNavCatalog.item(forID: "shelf")?.kind == .utility, "\(n): Shelf is a utility")
+        // WEB-PORTAL-REDESIGN §0: Web Portal is only its settings page; each site is its own icon or menu row.
+        let portal = LuskoNavCatalog.item(forID: "webPortal")
+        suite.expect(portal?.kind == .utility && portal?.supportedPlacements == [],
+                     "\(n): Web Portal is a utility with no menu bar placement of its own")
         suite.expect(LuskoNavCatalog.item(forID: "systemMonitor")?.kind == .monitor, "\(n): System Monitor is the monitor")
         suite.expect(LuskoNavCatalog.item(forID: "processes") == nil
                         && LuskoNavCatalog.item(forFeature: "processes")?.id == "systemMonitor",

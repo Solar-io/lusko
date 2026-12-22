@@ -12,10 +12,10 @@ enum FilerRunChange: String, Hashable, Sendable {
 
     var tag: String {
         switch self {
-        case .moved: return "MOVED"
-        case .renamed: return "RENAMED"
-        case .reason: return "NEW REASON"
-        case .added: return "NEW FILE"
+        case .moved: return LuskoToolWords.text("MOVED")
+        case .renamed: return LuskoToolWords.text("RENAMED")
+        case .reason: return LuskoToolWords.text("NEW REASON")
+        case .added: return LuskoToolWords.text("NEW FILE")
         }
     }
 }
@@ -61,18 +61,18 @@ struct FilerBenchRow: Equatable, Identifiable, Sendable {
     /// What a waiting row says on its own line.
     var waitWords: String {
         if let problem { return problem }
-        return doing == .noHome ? "Filer found no home for this file." : "Left for you to decide."
+        return doing == .noHome ? LuskoToolWords.text("Filer found no home for this file.") : LuskoToolWords.text("Left for you to decide.")
     }
 
     /// Before the organize pass has answered, what is happening to this file.
     var readWords: String {
         switch read {
-        case .queued: return "Waiting to be read"
-        case .read: return "Read"
-        case .reused: return "Read in an earlier run"
-        case .nameOnly(let note): return note.isEmpty ? "Name only" : note
-        case .unreadable(let note): return note.isEmpty ? "Could not be read" : note
-        case .failed(let note): return note.isEmpty ? "Not read" : "Not read: \(note)"
+        case .queued: return LuskoToolWords.text("Waiting to be read")
+        case .read: return LuskoToolWords.sense("Read", "done")
+        case .reused: return LuskoToolWords.text("Read in an earlier run")
+        case .nameOnly(let note): return note.isEmpty ? LuskoToolWords.text("Name only") : LuskoToolWords.stored(note)
+        case .unreadable(let note): return note.isEmpty ? LuskoToolWords.text("Could not be read") : LuskoToolWords.stored(note)
+        case .failed(let note): return note.isEmpty ? LuskoToolWords.text("Not read") : String(format: LuskoToolWords.text("Not read: %@"), LuskoToolWords.stored(note))
         }
     }
 
@@ -95,9 +95,9 @@ enum FilerBenchFilter: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .all: return "All"
-        case .changed: return "Changed"
-        case .waiting: return "Waiting"
+        case .all: return LuskoToolWords.text("All")
+        case .changed: return LuskoToolWords.text("Changed")
+        case .waiting: return LuskoToolWords.text("Waiting")
         }
     }
 
@@ -154,7 +154,7 @@ struct FilerRunCompare: Equatable, Sendable {
     private static func key(_ row: FilerPlanRow) -> String { row.fileKey.isEmpty ? row.fromPath : row.fileKey }
     private static func spot(_ row: FilerPlanRow) -> String? { row.doing == .place && row.problem == nil ? row.placeKey + "/" + row.folder : nil }
     private static func shown(_ row: FilerPlanRow) -> String {
-        guard spot(row) != nil else { return row.problem == nil && row.doing == .noHome ? "No home" : "Waits for you" }
+        guard spot(row) != nil else { return row.problem == nil && row.doing == .noHome ? LuskoToolWords.text("No home") : LuskoToolWords.text("Waits for you") }
         return row.folder.isEmpty ? row.name : row.folder + "/" + row.name
     }
     private static func folders(_ rows: [FilerPlanRow]) -> Set<String> {
@@ -264,35 +264,35 @@ enum FilerRunTree {
 // MARK: - words
 
 enum FilerBenchLook {
-    static func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n.formatted()) \(n == 1 ? one : (many ?? one + "s"))" }
+    static func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n.formatted()) \(LuskoToolWords.text(n == 1 ? one : (many ?? one + "s")))" }
 
     static func duration(_ seconds: Double) -> String {
         let whole = Int(seconds.rounded())
         if whole < 60 { return "\(max(whole, 0)) s" }
-        return "\(whole / 60) min \(whole % 60) s"
+        return String(format: LuskoToolWords.text("%@ min %@ s"), "\(whole / 60)", "\(whole % 60)")
     }
 
     /// The line at the top of a finished run: what happened to the files.
     static func headline(_ rows: [FilerBenchRow]) -> String {
         let placed = rows.filter(\.isPlaced).count, waiting = rows.filter(\.waits).count
         let folders = Set(rows.filter(\.isPlaced).map(\.folder)).count
-        if rows.isEmpty { return "No files in this run." }
-        if placed == 0, waiting == 0 { return "\(plural(rows.count, "file")) read. Nothing was organized." }
-        var line = "\(plural(rows.count, "file")): \(placed.formatted()) placed in \(plural(folders, "folder"))"
-        if waiting > 0 { line += ", \(waiting.formatted()) \(waiting == 1 ? "waits" : "wait") for you" }
+        if rows.isEmpty { return LuskoToolWords.text("No files in this run.") }
+        if placed == 0, waiting == 0 { return String(format: LuskoToolWords.text("%@ read. Nothing was organized."), "\(plural(rows.count, "file"))") }
+        var line = String(format: LuskoToolWords.text("%@: %@ placed in %@"), "\(plural(rows.count, "file"))", "\(placed.formatted())", "\(plural(folders, "folder"))")
+        if waiting > 0 { line += String(format: waiting == 1 ? LuskoToolWords.text(", %@ waits for you") : LuskoToolWords.text(", %@ wait for you"), "\(waiting.formatted())") }
         return line + "."
     }
 
     /// The line under it: what the run changed. Nil when there is no run to compare with.
     static func changes(_ compare: FilerRunCompare?) -> String? {
         guard let compare else { return nil }
-        if compare.changedFiles == 0 { return "Same plan as run \(compare.before)." }
+        if compare.changedFiles == 0 { return String(format: LuskoToolWords.text("Same plan as run %@."), "\(compare.before)") }
         var parts: [String] = []
-        if compare.moved > 0 { parts.append("\(compare.moved.formatted()) moved") }
-        if compare.renamed > 0 { parts.append("\(compare.renamed.formatted()) renamed") }
-        if compare.reasonChanged > 0 { parts.append("\(compare.reasonChanged.formatted()) with a new reason") }
-        if compare.added > 0 { parts.append("\(compare.added.formatted()) new") }
-        return "Since run \(compare.before): " + parts.joined(separator: ", ") + "."
+        if compare.moved > 0 { parts.append(String(format: LuskoToolWords.text("%@ moved"), "\(compare.moved.formatted())")) }
+        if compare.renamed > 0 { parts.append(String(format: LuskoToolWords.text("%@ renamed"), "\(compare.renamed.formatted())")) }
+        if compare.reasonChanged > 0 { parts.append(String(format: LuskoToolWords.text("%@ with a new reason"), "\(compare.reasonChanged.formatted())")) }
+        if compare.added > 0 { parts.append(String(format: LuskoToolWords.text("%@ new"), "\(compare.added.formatted())")) }
+        return String(format: LuskoToolWords.text("Since run %@: "), "\(compare.before)") + parts.joined(separator: ", ") + "."
     }
 
     /// A number with its change, for Compare: `47,210 (+1,204)`.
@@ -398,23 +398,23 @@ struct FilerWorkbenchEstimate: Equatable, Sendable {
     }
 
     static func time(_ seconds: Double) -> String {
-        if seconds < 45 { return "under a minute" }
+        if seconds < 45 { return LuskoToolWords.text("under a minute") }
         let minutes = Int((seconds / 60).rounded())
-        return minutes == 1 ? "about a minute" : "about \(minutes) minutes"
+        return minutes == 1 ? LuskoToolWords.text("about a minute") : String(format: LuskoToolWords.text("about %@ minutes"), "\(minutes)")
     }
 
     /// The time part of the line: the measured figure, or a plain statement that there is none yet.
-    static func timeWords(_ seconds: Double?) -> String { seconds.map { time($0) } ?? "time not measured yet" }
+    static func timeWords(_ seconds: Double?) -> String { seconds.map { time($0) } ?? LuskoToolWords.text("time not measured yet") }
 
     /// `47 files. 12 to read, 35 already read. 13 requests, about 58,000 tokens in, about 3 minutes.`
     var line: String {
-        guard files > 0 else { return "No files yet." }
+        guard files > 0 else { return LuskoToolWords.text("No files yet.") }
         if namesOnly {
-            return "\(FilerBenchLook.plural(files, "file")). Names and dates only: nothing is read. \(FilerBenchLook.plural(organizeRequests, "request")), about \(Self.roundedTokens(tokensIn)) tokens in, \(Self.timeWords(seconds))."
+            return String(format: LuskoToolWords.text("%@. Names and dates only: nothing is read. %@, about %@ tokens in, %@."), "\(FilerBenchLook.plural(files, "file"))", "\(FilerBenchLook.plural(organizeRequests, "request"))", "\(Self.roundedTokens(tokensIn))", "\(Self.timeWords(seconds))")
         }
         var parts = [FilerBenchLook.plural(files, "file") + "."]
-        parts.append(reused == 0 ? "All to read." : (toRead == 0 ? "All read already." : "\(toRead.formatted()) to read, \(reused.formatted()) read already."))
-        parts.append("\(FilerBenchLook.plural(readRequests + organizeRequests, "request")), about \(Self.roundedTokens(tokensIn)) tokens in, \(Self.timeWords(seconds)).")
+        parts.append(reused == 0 ? LuskoToolWords.text("All to read.") : (toRead == 0 ? LuskoToolWords.text("All read already.") : String(format: LuskoToolWords.text("%@ to read, %@ read already."), "\(toRead.formatted())", "\(reused.formatted())")))
+        parts.append(String(format: LuskoToolWords.text("%@, about %@ tokens in, %@."), "\(FilerBenchLook.plural(readRequests + organizeRequests, "request"))", "\(Self.roundedTokens(tokensIn))", "\(Self.timeWords(seconds))"))
         return parts.joined(separator: " ")
     }
 
@@ -455,44 +455,46 @@ struct FilerBenchNumber: Identifiable {
         FilerBenchNumber(id: id, label: label, help: help, section: section, range: range, step: step, get: { Int($0[keyPath: path]) }, set: { $0[keyPath: path] = TimeInterval($1) })
     }
 
-    static let all: [FilerBenchNumber] = [
-        FilerBenchNumber(id: "textKB", label: "Text per file, KB", help: "Over this, the start, spaced samples and the end go, and the model is told how much was skipped. Ceiling 1 MB.",
-                         section: .reading, range: 1...1_024, step: 8, get: { $0.read.textBytes / 1_024 }, set: { $0.read.textBytes = $1 * 1_024 }),
-        int("pageImages", "Page images", "Pages of a PDF sent as pictures when they hold little text.", .reading, 0...100, step: 1, \.read.pageImages),
-        int("imageSide", "Longest picture side", "Pixels, for pictures, page images and video frames.", .reading, 256...4_096, step: 128, \.read.imageSide),
-        int("videoFrames", "Video frames", "Half where the picture changes, the rest spread evenly. Ceiling 1,000.", .reading, 0...1_000, step: 1, \.read.videoFrames),
-        int("speechMinutes", "Speech, minutes", "How much of a recording is turned into words. 0 is all of it.", .reading, 0...100_000, step: 5, \.read.speechMinutes),
-        int("sceneProbes", "Moments compared", "Moments of a video compared to find where the picture changes.", .readingMore, 2...5_000, step: 20, \.read.sceneProbes),
-        seconds("speechTimeout", "Speech timeout, s", "A recording still being read after this is left to its pictures and properties.", .readingMore, 10...86_400, step: 300, \.read.speechTimeout),
-        int("recordCharacters", "Record length", "Characters kept of what the model says about a file. Ceiling 16,000.", .reading, 200...16_000, step: 500, \.read.recordCharacters),
-        int("fieldCharacters", "Field length", "Characters kept of each other thing the model writes about a file: an item worth attention, a field, where a date came from.", .readingMore, 100...16_000, step: 500, \.read.fieldCharacters),
-        int("filesPerRequest", "Files per request", "1 keeps every file in its own request. Above 1, a hostile file can reach the others in its request.", .reading, 1...50, step: 1, \.read.filesPerRequest),
-        int("concurrent", "Requests at once", "1 to 8.", .reading, 1...8, step: 1, \.read.concurrent),
-        int("picturesPerRequest", "Pictures per request", "The provider sets the real limit.", .readingMore, 0...100, step: 1, \.read.picturesPerRequest),
-        int("thinPage", "Thin page, characters", "A PDF page with less text than this is sent as a picture.", .readingMore, 0...2_000, step: 10, \.read.thinPageCharacters),
-        int("headerBytes", "Header bytes", "Read from the front of a file nothing else can read, for its printable text.", .readingMore, 0...262_144, step: 1_024, \.read.headerBytes),
-        int("readOutput", "Reply tokens", "The most a reading reply may use.", .readingMore, 256...200_000, step: 1_000, \.read.maxOutputTokens),
-        seconds("readTimeout", "Request timeout, s", "A stuck provider must end. Ceiling 30 minutes.", .readingMore, 10...1_800, step: 30, \.read.requestTimeout),
-        seconds("helperTimeout", "Extraction timeout, s", "A stalled or hostile file must not hang the run.", .readingMore, 5...1_800, step: 15, \.read.helperTimeout),
-        int("stopAfter", "Failures before stopping", "This many failures in a row stop the run.", .readingMore, 1...1_000, step: 1, \.read.stopAfterFailures),
-        int("inputTokens", "Input tokens", "A set larger than this is not sent. Must fit the model's context.", .organizing, 1_000...10_000_000, step: 10_000, \.organize.inputTokens),
-        int("outputTokens", "Output tokens", "The most the reply may use. A cut reply loses rows.", .organizing, 256...200_000, step: 1_000, \.organize.outputTokens),
-        seconds("organizeTimeout", "Timeout, s", "A stuck provider must end. Ceiling 30 minutes.", .organizing, 10...1_800, step: 30, \.organize.timeout),
-        int("asks", "Times to ask", "How often a file the reply left out is asked about before it gets a row saying so.", .organizingMore, 1...10, step: 1, \.organize.asks),
-        int("reasonCharacters", "Reason length", "Characters kept of each reason. Ceiling 2,000.", .organizingMore, 100...2_000, step: 100, \.organize.reasonCharacters),
-        int("noteCharacters", "Note length", "Characters kept of the run's summary.", .organizingMore, 100...64_000, step: 500, \.organize.noteCharacters),
-        int("groupCharacters", "Group length", "Characters kept of the group the model gives a file.", .organizingMore, 10...16_000, step: 500, \.organize.groupCharacters),
-        int("sureCharacters", "Sure length", "Characters kept of what the model says about how sure it is.", .organizingMore, 10...16_000, step: 500, \.organize.sureCharacters),
-        int("attentionCharacters", "Attention length", "Characters kept of each item worth attention.", .organizingMore, 100...64_000, step: 500, \.organize.attentionCharacters),
-        int("summaryCharacters", "Summary length", "Characters of a file's record kept on its row, for the mapping text.", .organizingMore, 100...16_000, step: 500, \.organize.summaryCharacters),
-        int("sampleFiles", "Sample size", "Files a sample takes in Preview, spread by type and age.", .organizingMore, 1...2_000, step: 10, \.organize.sampleFiles),
-        int("treeFolders", "Folders listed", "Folders the model is told about from the output place.", .organizingMore, 1...200_000, step: 1_000, \.organize.treeFolders),
-        int("chunkFiles", "Files per pass", "Most files in one request of a large set. 0 is as many as fit the input tokens.", .organizingMore, 0...50_000, step: 50, \.organize.chunkFiles),
-        int("digestCharacters", "Digest length", "Characters of a record in the digest a large set's design request carries.", .organizingMore, 0...16_000, step: 100, \.organize.digestCharacters),
-        seconds("fitSettle", "Arrivals wait, s", "New files wait this long for company, so a trip's photos go in one request.", .organizingMore, 0...86_400, step: 30, \.organize.fitSettleSeconds),
-        int("neighbours", "Filed files shown", "Files already filed that are shown beside each new file.", .organizingMore, 0...200, step: 1, \.organize.neighbours),
-        int("autoPerHour", "Auto moves an hour", "An Auto folder stops at this many until you resume it. Ceiling 10,000.", .organizingMore, 1...10_000, step: 10, \.organize.autoPerHour),
-    ]
+    static var all: [FilerBenchNumber] {
+        [
+            FilerBenchNumber(id: "textKB", label: LuskoToolWords.text("Text per file, KB"), help: LuskoToolWords.text("Over this, the start, spaced samples and the end go, and the model is told how much was skipped. Ceiling 1 MB."),
+                             section: .reading, range: 1...1_024, step: 8, get: { $0.read.textBytes / 1_024 }, set: { $0.read.textBytes = $1 * 1_024 }),
+            int("pageImages", LuskoToolWords.text("Page images"), LuskoToolWords.text("Pages of a PDF sent as pictures when they hold little text."), .reading, 0...100, step: 1, \.read.pageImages),
+            int("imageSide", LuskoToolWords.text("Longest picture side"), LuskoToolWords.text("Pixels, for pictures, page images and video frames."), .reading, 256...4_096, step: 128, \.read.imageSide),
+            int("videoFrames", LuskoToolWords.text("Video frames"), LuskoToolWords.text("Half where the picture changes, the rest spread evenly. Ceiling 1,000."), .reading, 0...1_000, step: 1, \.read.videoFrames),
+            int("speechMinutes", "Speech, minutes", LuskoToolWords.text("How much of a recording is turned into words. 0 is all of it."), .reading, 0...100_000, step: 5, \.read.speechMinutes),
+            int("sceneProbes", LuskoToolWords.text("Moments compared"), LuskoToolWords.text("Moments of a video compared to find where the picture changes."), .readingMore, 2...5_000, step: 20, \.read.sceneProbes),
+            seconds("speechTimeout", LuskoToolWords.text("Speech timeout, s"), LuskoToolWords.text("A recording still being read after this is left to its pictures and properties."), .readingMore, 10...86_400, step: 300, \.read.speechTimeout),
+            int("recordCharacters", LuskoToolWords.text("Record length"), LuskoToolWords.text("Characters kept of what the model says about a file. Ceiling 16,000."), .reading, 200...16_000, step: 500, \.read.recordCharacters),
+            int("fieldCharacters", LuskoToolWords.text("Field length"), LuskoToolWords.text("Characters kept of each other thing the model writes about a file: an item worth attention, a field, where a date came from."), .readingMore, 100...16_000, step: 500, \.read.fieldCharacters),
+            int("filesPerRequest", LuskoToolWords.text("Files per request"), LuskoToolWords.text("1 keeps every file in its own request. Above 1, a hostile file can reach the others in its request."), .reading, 1...50, step: 1, \.read.filesPerRequest),
+            int("concurrent", LuskoToolWords.text("Requests at once"), "1 to 8.", .reading, 1...8, step: 1, \.read.concurrent),
+            int("picturesPerRequest", LuskoToolWords.text("Pictures per request"), LuskoToolWords.text("The provider sets the real limit."), .readingMore, 0...100, step: 1, \.read.picturesPerRequest),
+            int("thinPage", LuskoToolWords.text("Thin page, characters"), LuskoToolWords.text("A PDF page with less text than this is sent as a picture."), .readingMore, 0...2_000, step: 10, \.read.thinPageCharacters),
+            int("headerBytes", LuskoToolWords.text("Header bytes"), LuskoToolWords.text("Read from the front of a file nothing else can read, for its printable text."), .readingMore, 0...262_144, step: 1_024, \.read.headerBytes),
+            int("readOutput", LuskoToolWords.text("Reply tokens"), LuskoToolWords.text("The most a reading reply may use."), .readingMore, 256...200_000, step: 1_000, \.read.maxOutputTokens),
+            seconds("readTimeout", LuskoToolWords.text("Request timeout, s"), LuskoToolWords.text("A stuck provider must end. Ceiling 30 minutes."), .readingMore, 10...1_800, step: 30, \.read.requestTimeout),
+            seconds("helperTimeout", LuskoToolWords.text("Extraction timeout, s"), LuskoToolWords.text("A stalled or hostile file must not hang the run."), .readingMore, 5...1_800, step: 15, \.read.helperTimeout),
+            int("stopAfter", LuskoToolWords.text("Failures before stopping"), LuskoToolWords.text("This many failures in a row stop the run."), .readingMore, 1...1_000, step: 1, \.read.stopAfterFailures),
+            int("inputTokens", LuskoToolWords.text("Input tokens"), LuskoToolWords.text("A set larger than this is not sent. Must fit the model's context."), .organizing, 1_000...10_000_000, step: 10_000, \.organize.inputTokens),
+            int("outputTokens", LuskoToolWords.text("Output tokens"), LuskoToolWords.text("The most the reply may use. A cut reply loses rows."), .organizing, 256...200_000, step: 1_000, \.organize.outputTokens),
+            seconds("organizeTimeout", LuskoToolWords.text("Timeout, s"), LuskoToolWords.text("A stuck provider must end. Ceiling 30 minutes."), .organizing, 10...1_800, step: 30, \.organize.timeout),
+            int("asks", LuskoToolWords.text("Times to ask"), LuskoToolWords.text("How often a file the reply left out is asked about before it gets a row saying so."), .organizingMore, 1...10, step: 1, \.organize.asks),
+            int("reasonCharacters", LuskoToolWords.text("Reason length"), LuskoToolWords.text("Characters kept of each reason. Ceiling 2,000."), .organizingMore, 100...2_000, step: 100, \.organize.reasonCharacters),
+            int("noteCharacters", LuskoToolWords.text("Note length"), LuskoToolWords.text("Characters kept of the run's summary."), .organizingMore, 100...64_000, step: 500, \.organize.noteCharacters),
+            int("groupCharacters", LuskoToolWords.text("Group length"), LuskoToolWords.text("Characters kept of the group the model gives a file."), .organizingMore, 10...16_000, step: 500, \.organize.groupCharacters),
+            int("sureCharacters", LuskoToolWords.text("Sure length"), LuskoToolWords.text("Characters kept of what the model says about how sure it is."), .organizingMore, 10...16_000, step: 500, \.organize.sureCharacters),
+            int("attentionCharacters", LuskoToolWords.text("Attention length"), LuskoToolWords.text("Characters kept of each item worth attention."), .organizingMore, 100...64_000, step: 500, \.organize.attentionCharacters),
+            int("summaryCharacters", LuskoToolWords.text("Summary length"), LuskoToolWords.text("Characters of a file's record kept on its row, for the mapping text."), .organizingMore, 100...16_000, step: 500, \.organize.summaryCharacters),
+            int("sampleFiles", LuskoToolWords.text("Sample size"), LuskoToolWords.text("Files a sample takes in Preview, spread by type and age."), .organizingMore, 1...2_000, step: 10, \.organize.sampleFiles),
+            int("treeFolders", LuskoToolWords.text("Folders listed"), LuskoToolWords.text("Folders the model is told about from the output place."), .organizingMore, 1...200_000, step: 1_000, \.organize.treeFolders),
+            int("chunkFiles", LuskoToolWords.text("Files per pass"), LuskoToolWords.text("Most files in one request of a large set. 0 is as many as fit the input tokens."), .organizingMore, 0...50_000, step: 50, \.organize.chunkFiles),
+            int("digestCharacters", LuskoToolWords.text("Digest length"), LuskoToolWords.text("Characters of a record in the digest a large set's design request carries."), .organizingMore, 0...16_000, step: 100, \.organize.digestCharacters),
+            seconds("fitSettle", LuskoToolWords.text("Arrivals wait, s"), LuskoToolWords.text("New files wait this long for company, so a trip's photos go in one request."), .organizingMore, 0...86_400, step: 30, \.organize.fitSettleSeconds),
+            int("neighbours", LuskoToolWords.text("Filed files shown"), LuskoToolWords.text("Files already filed that are shown beside each new file."), .organizingMore, 0...200, step: 1, \.organize.neighbours),
+            int("autoPerHour", LuskoToolWords.text("Auto moves an hour"), LuskoToolWords.text("An Auto folder stops at this many until you resume it. Ceiling 10,000."), .organizingMore, 1...10_000, step: 10, \.organize.autoPerHour),
+        ]
+    }
 
     static func numbers(_ section: Section) -> [FilerBenchNumber] { all.filter { $0.section == section } }
 }

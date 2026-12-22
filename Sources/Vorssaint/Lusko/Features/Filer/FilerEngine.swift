@@ -186,7 +186,7 @@ final class FilerEngine: @unchecked Sendable {
     /// Starts the stream (replaying from the saved id when it is still this folder) and a full scan.
     private func begin(_ runtime: Runtime) {
         if let why = FilerFolderPolicy.refusal(path: runtime.folder.path, home: home, appSupport: appSupport) {
-            runtime.status.problem = "Filer will not watch this folder: \(why)."
+            runtime.status.problem = String(format: LuskoToolWords.text("Filer will not watch this folder: %@."), "\(why)")
             runtime.status.watching = false
             return
         }
@@ -199,7 +199,7 @@ final class FilerEngine: @unchecked Sendable {
             self.receive(events, for: runtime)
         })
         guard watcher.start() else {
-            runtime.status.problem = "macOS would not let Lusko watch this folder. Check Files and Folders in System Settings."
+            runtime.status.problem = LuskoToolWords.text("macOS would not let Lusko watch this folder. Check Files and Folders in System Settings.")
             return
         }
         store.setMeta("fsroot.\(id)", runtime.root)
@@ -274,9 +274,9 @@ final class FilerEngine: @unchecked Sendable {
                 runtime.status.lastScanSeconds = seconds
                 runtime.status.lastScanComplete = result.complete
                 if result.stalled {
-                    runtime.status.problem = "\(result.reason ?? "") Nothing was removed from Library."
+                    runtime.status.problem = String(format: LuskoToolWords.text("%@ Nothing was removed from Library."), "\(result.reason ?? "")")
                 } else {
-                    runtime.status.problem = result.complete ? nil : (failure ?? result.reason).map { "The last look was not complete: \($0). Nothing was removed from Library." }
+                    runtime.status.problem = result.complete ? nil : (failure ?? result.reason).map { String(format: LuskoToolWords.text("The last look was not complete: %@. Nothing was removed from Library."), "\($0)") }
                 }
                 if let latest = runtime.watcher?.latestEventID, latest > 0 { store.setMeta("fsevents.\(id)", String(latest)) }
                 if runtime.rescanAfterScan, runtime.watcher != nil { runtime.rescanAfterScan = false; scheduleScan(runtime) }

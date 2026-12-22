@@ -29,10 +29,10 @@ enum FilerTrashRestore {
 
     /// The words when the file cannot be brought out. The file is still in the Trash, and the words say so.
     static func stayedWords(name: String, detail: String) -> String {
-        "Can't put this back: macOS will not let Lusko move \(name) out of the Trash\(detail). It is still in the Trash, untouched. In Finder, open the Trash, right-click it and choose Put Back."
+        String(format: LuskoToolWords.text("Can't put this back: macOS will not let Lusko move %@ out of the Trash%@. It is still in the Trash, untouched. In Finder, open the Trash, right-click it and choose Put Back."), "\(name)", "\(detail)")
     }
 
-    static let notAllowedDetail = ", and Lusko is not allowed to ask Finder to do it (System Settings > Privacy & Security > Automation, then turn on Finder under Lusko)"
+    static var notAllowedDetail: String { LuskoToolWords.text(", and Lusko is not allowed to ask Finder to do it (System Settings > Privacy & Security > Automation, then turn on Finder under Lusko)") }
 
     /// Asks Finder to move `from` into the folder of `to`. The caller has checked that `to` is free. Finder keeps the name, so a restore to a different name is not asked of it.
     static func finderMove(from: String, to: String) -> Result {

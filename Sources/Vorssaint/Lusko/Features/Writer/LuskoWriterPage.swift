@@ -18,7 +18,7 @@ import Combine
 import Foundation
 
 enum LuskoWriterPage: String, CaseIterable, Identifiable {
-    case overview, behavior, apps, dictionary, rewriting, appearance, model, rules
+    case overview, behavior, apps, dictionary, rewriting, appearance, rules
 
     enum Group: CaseIterable, Equatable {
         case top, writing, system
@@ -41,7 +41,7 @@ enum LuskoWriterPage: String, CaseIterable, Identifiable {
         switch self {
         case .overview: return .top
         case .behavior, .apps, .dictionary, .rewriting: return .writing
-        case .appearance, .model, .rules: return .system
+        case .appearance, .rules: return .system
         }
     }
 
@@ -53,7 +53,6 @@ enum LuskoWriterPage: String, CaseIterable, Identifiable {
         case .dictionary: return LuskoWriterStrings.pageDictionary
         case .rewriting: return LuskoWriterStrings.pageRewriting
         case .appearance: return LuskoWriterStrings.pageAppearance
-        case .model: return LuskoWriterStrings.pageModel
         case .rules: return LuskoWriterStrings.pageRules
         }
     }
@@ -63,7 +62,6 @@ enum LuskoWriterPage: String, CaseIterable, Identifiable {
     var stripTitle: String {
         switch self {
         case .appearance: return LuskoWriterStrings.pageAppearanceShort
-        case .model: return LuskoWriterStrings.pageModelShort
         case .rules: return LuskoWriterStrings.pageRulesShort
         default: return title
         }
@@ -77,17 +75,16 @@ enum LuskoWriterPage: String, CaseIterable, Identifiable {
         case .dictionary: return "character.book.closed"
         case .rewriting: return "pencil"
         case .appearance: return "strikethrough"
-        case .model: return "cpu"
         case .rules: return "list.bullet.rectangle"
         }
     }
 
-    /// The pages that act on what Strike does as you type go quiet while the master switch is off. Appearance, the language model and
-    /// the prompt stay live: a download or a look can be set up before Strike is turned on.
+    /// The pages that act on what Strike does as you type go quiet while the master switch is off. Appearance and
+    /// the prompt stay live: a look can be set up before Strike is turned on.
     var followsMasterSwitch: Bool {
         switch self {
         case .behavior, .apps, .dictionary, .rewriting: return true
-        case .overview, .appearance, .model, .rules: return false
+        case .overview, .appearance, .rules: return false
         }
     }
 

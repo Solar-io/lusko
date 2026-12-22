@@ -51,7 +51,9 @@ private final class LuskoAIProcessRun: @unchecked Sendable {
         let room = max(0, maxStderr - err.count)
         if room > 0 { err.append(chunk.prefix(room)) }
     }
-    func started(_ pid: pid_t) { lock.lock(); self.pid = pid; lock.unlock() }
+    /// Records the leader's pid. Returns true when a stop (cancel or timeout) was asked for before the child existed:
+    /// `terminate` had no group to signal then, so the caller must stop the child now.
+    func started(_ pid: pid_t) -> Bool { lock.lock(); defer { lock.unlock() }; self.pid = pid; return cancelled || timedOut }
     func markExited() { lock.lock(); exited = true; lock.unlock() }
     var snapshot: (out: Data, err: Data, truncated: Bool, timedOut: Bool, cancelled: Bool) {
         lock.lock(); defer { lock.unlock() }
@@ -140,7 +142,10 @@ enum LuskoAIProcess {
             continuation.resume(returning: LuskoAIProcessResult(status: -1, stdout: Data(), stderr: Data(), spawnError: spawnStatus))
             return
         }
-        run.started(pid)
+        if run.started(pid) {
+            // Cancelled while posix_spawn was running: the signal found no group then, so stop it now, not at the timeout.
+            run.terminate(timedOut: run.snapshot.timedOut, grace: grace)
+        }
 
         // The prompt: written on a thread of its own so a prompt bigger than the pipe buffer cannot deadlock
         // against a child that writes before it reads.

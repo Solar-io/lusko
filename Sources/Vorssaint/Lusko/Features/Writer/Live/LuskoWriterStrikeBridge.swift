@@ -40,8 +40,9 @@ final class LuskoWriterStrikeBridge: LuskoAIStrikeEngine, @unchecked Sendable {
                 let started = ProcessInfo.processInfo.systemUptime
                 guard engine.startAndWait(timeout: min(Self.startTimeout, timeout)) != nil else { continuation.resume(returning: .failed); return }
                 let left = max(5, timeout - (ProcessInfo.processInfo.systemUptime - started))
-                switch engine.chat(body: body, timeout: left) {
-                case .text(let text): continuation.resume(returning: .text(text))
+                var cutOff = false
+                switch engine.chat(body: body, timeout: left, onCutOff: { cutOff = true }) {
+                case .text(let text): continuation.resume(returning: cutOff ? .cutOff(text) : .text(text))
                 case .failed(.timeout): continuation.resume(returning: .timedOut)
                 case .failed(.badResponse): continuation.resume(returning: .badResponse)
                 case .failed(.unavailable): continuation.resume(returning: .failed)

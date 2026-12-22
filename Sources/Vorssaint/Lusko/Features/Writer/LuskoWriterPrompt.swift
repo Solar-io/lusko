@@ -39,6 +39,13 @@ enum LuskoWriterCompletionResult: Equatable {
 /// The engine seam. `timeout` is a hard bound for the whole call. Implementations never throw and never block longer.
 protocol LuskoWriterCompleting {
     func complete(_ request: LuskoWriterCompletionRequest, timeout: TimeInterval) -> LuskoWriterCompletionResult
+    /// The least time a slow-but-useful caller (the sentence review) should allow this engine. The bundled model needs none; a server does
+    /// (`LuskoWriterRoutedEngine`). A caller's own shorter timeout is still a hard bound on the call.
+    var timeoutFloor: TimeInterval { get }
+}
+
+extension LuskoWriterCompleting {
+    var timeoutFloor: TimeInterval { 0 }
 }
 
 enum LuskoWriterPrompt {

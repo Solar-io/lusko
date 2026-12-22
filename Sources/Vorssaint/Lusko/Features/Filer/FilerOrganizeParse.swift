@@ -103,7 +103,7 @@ enum FilerOrganizeParse {
         row.actions = actions.filter { enabledActions.contains($0) }
         guard let doing = FilerPlanRow.Doing(rawValue: text("do")) else {
             row.doing = .hold
-            row.problem = "Filer's answer did not say what to do with this file."
+            row.problem = LuskoToolWords.text("Filer's answer did not say what to do with this file.")
             return row
         }
         // A kind that is off may not be used, by name or by filling in its fields.
@@ -111,7 +111,7 @@ enum FilerOrganizeParse {
         let context = FilerRunContext(places: places, originalName: item.name)
         if row.actions.count != actions.count || registry.kinds.contains(where: { !enabledActions.contains($0.id) && $0.isUsed(reply, context) }) {
             row.doing = .hold
-            row.problem = "Filer used an action that is not turned on."
+            row.problem = LuskoToolWords.text("Filer used an action that is not turned on.")
             return row
         }
         row.doing = doing
@@ -121,7 +121,7 @@ enum FilerOrganizeParse {
         // Filing is what gives a row somewhere to go, and §0.2 keeps every output inside a place. With it off a file stays where it is, and says so.
         guard enabledActions.contains(FilerFileAction.id) || noteOnly else {
             row.doing = .hold
-            row.problem = "This template has File turned off, so this file has nowhere to go."
+            row.problem = LuskoToolWords.text("This template has File turned off, so this file has nowhere to go.")
             return row
         }
 
@@ -162,7 +162,7 @@ enum FilerOrganizeParse {
         }
     }
 
-    static let ownNameProblem = "This file's own name cannot be used as it is (it starts or ends with a space or a dot), so it stays put. Rename it in Finder, then run again."
+    static var ownNameProblem: String { LuskoToolWords.text("This file's own name cannot be used as it is (it starts or ends with a space or a dot), so it stays put. Rename it in Finder, then run again.") }
 
     private static func failed(_ row: FilerPlanRow, _ why: FilerPathProblem) -> FilerPlanRow {
         var out = row

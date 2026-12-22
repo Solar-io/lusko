@@ -227,7 +227,6 @@ struct LuskoWriterPageContent: View {
         case .dictionary: LuskoWriterDictionaryPage()
         case .rewriting: LuskoWriterRewritingPage()
         case .appearance: LuskoWriterAppearancePage()
-        case .model: LuskoWriterModelPage()
         case .rules: LuskoWriterRulesPage()
         }
     }

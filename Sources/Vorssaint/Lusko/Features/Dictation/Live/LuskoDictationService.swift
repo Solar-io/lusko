@@ -14,15 +14,18 @@ extension LuskoDictationFeature {
     }
 }
 
-/// Strike's on-device model as the tidying pass (2026-11-21: "use the same model selected by strike, locally on
-/// the host"). The words never leave the Mac: no address, key or consent is involved, and the provider chosen for text in
-/// the AI settings is not used. The engine bridge lives on the main actor, so it is fetched there for every dictation.
-private struct LuskoDictationStrikeCleanup: LuskoDictationCleaning {
+/// The tidying pass, by the model Lusko settings, AI Models names for Dictation (`tools.dictation`). It starts as the on-device model (migration pins
+/// it), which needs no key and no agreement and sends nothing off this Mac. A model on the internet is used only when Dictation has its own agreement for it;
+/// the shared gate checks that, the address and the key, so this file never decides it. The cleanup switch is the session's: it asks only when that is on.
+/// Nothing is logged (no activity log is given), so the words reach nothing but the chosen model.
+private struct LuskoDictationCentralCleanup: LuskoDictationCleaning {
     func clean(_ text: String, preferredSpellings: [String]) async -> LuskoDictationCleanOutcome {
-        let provider = await MainActor.run { () -> any LuskoAIProvider in
-            LuskoAIStrikeProvider(config: .strike, engine: LuskoWriterStrikeBridge.shared)
+        let answer = await MainActor.run { () -> Result<any LuskoAIProvider, LuskoAIError> in
+            let config = LuskoAICentralStore.gateConfig(LuskoConfigStore.shared, tool: .dictation, toolEnabled: true)
+            let keys = LuskoKeychainAIKeyStore(service: LuskoAIKeychainSpec.service(developerBuild: AppInfo.isDeveloperBuild))
+            return LuskoAIGate(keys: keys, log: nil, strikeEngine: LuskoWriterStrikeBridge.shared).provider(config: config, capability: .text)
         }
-        return await LuskoDictationAICleanup(provider: { .success(provider) }).clean(text, preferredSpellings: preferredSpellings)
+        return await LuskoDictationAICleanup(provider: { answer }).clean(text, preferredSpellings: preferredSpellings)
     }
 }
 
@@ -40,7 +43,7 @@ final class LuskoDictationService: ObservableObject {
                                             permissions: LuskoDictationSystemPermissions(),
                                             output: LuskoDictationSystemOutput(),
                                             indicator: indicator,
-                                            cleaner: LuskoDictationStrikeCleanup())
+                                            cleaner: LuskoDictationCentralCleanup())
         session.onStateChange = { [weak self] state in self?.state = state }
         // The message names what happened, never the words.
         session.onResult = { [weak self] result in self?.lastMessage = result.message }

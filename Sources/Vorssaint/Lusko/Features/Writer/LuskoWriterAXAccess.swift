@@ -128,6 +128,66 @@ struct LuskoWriterDeadline {
     var expired: Bool { remaining <= 0 }
 }
 
+// MARK: - hidden line breaks
+
+/// Chromium's contenteditable gives the text before the caret, and every selection offset, with the lines of its `<div>`s GLUED
+/// ("fineand"), while AXValue holds the "\n" between them. This puts those breaks back ("logical" offsets) and takes a range back to
+/// the field's own ("glued") offsets. It answers nil rather than guess, both when aligning and when mapping a range.
+struct LuskoWriterLineMap: Equatable {
+    /// All the text before the caret, with the hidden breaks in it.
+    let before: String
+    /// What AXValue holds after the caret's place. A leading "\n" means the caret may be on either side of that break.
+    let after: String
+    /// The glued offset of each hidden break, ascending.
+    let hidden: [Int]
+    /// The caret as the field counts it.
+    let caret: Int
+
+    var logicalCaret: Int { caret + hidden.count }
+
+    /// The end of `before`, as long as the writer's ordinary window.
+    var window: String {
+        let ns = before as NSString
+        return ns.substring(from: max(0, ns.length - LuskoWriterShadow.capacity))
+    }
+
+    /// `glued` must be ALL the field's text before the caret. Nil unless `value` is exactly that text with "\n"s added, and nil when a
+    /// hidden break touches a shown one (which of the two the field shows cannot be told).
+    static func align(glued: String, value: String) -> LuskoWriterLineMap? {
+        let g = Array(glued.utf16), v = Array(value.utf16)
+        let newline = UInt16(10)
+        var i = 0, j = 0
+        var hidden = [Int]()
+        while j < g.count {
+            guard i < v.count else { return nil }
+            if v[i] == g[j] { j += 1 }
+            else if v[i] == newline { hidden.append(j) }
+            else { return nil }
+            i += 1
+        }
+        guard !hidden.isEmpty,
+              !hidden.contains(where: { ($0 < g.count && g[$0] == newline) || ($0 > 0 && g[$0 - 1] == newline) }) else { return nil }
+        return LuskoWriterLineMap(before: String(decoding: v[..<i], as: UTF16.self), after: String(decoding: v[i...], as: UTF16.self),
+                                  hidden: hidden, caret: g.count)
+    }
+
+    /// The field's own range for a logical one. Nil when it holds a break; ends at one (Chromium resolves that end to the next line, so
+    /// typing over it deletes the break); starts at more than one (an empty line: which line the start lands on is not known); or
+    /// reaches past the caret, where nothing was aligned.
+    func axRange(_ logical: NSRange) -> NSRange? {
+        guard logical.location >= 0, logical.length >= 0, NSMaxRange(logical) <= logicalCaret else { return nil }
+        let breaks = hidden.enumerated().map { $0.element + $0.offset }
+        guard !breaks.contains(where: { $0 >= logical.location && $0 < NSMaxRange(logical) }) else { return nil }
+        let start = logical.location - breaks.filter { $0 < logical.location }.count
+        let end = start + logical.length
+        guard !hidden.contains(end), !(end == caret && after.hasPrefix("\n")), hidden.filter({ $0 == start }).count < 2 else { return nil }
+        return NSRange(location: start, length: logical.length)
+    }
+
+    /// Whether a hidden break lies between the glued offset `offset` and the caret.
+    func hasBreak(after offset: Int) -> Bool { hidden.contains { $0 > offset } }
+}
+
 // MARK: - the guarded reader/writer
 
 struct LuskoWriterAXSnapshot {
@@ -554,6 +614,25 @@ final class LuskoWriterAX {
         let ns = value as NSString
         guard ns.length <= Self.agreementValueCap else { return .unknown }
         return Self.textAgrees(value: ns, before: before, endingAt: snapshot.selection.location) ? .agrees : .disagrees
+    }
+
+    /// The hidden line breaks before this snapshot's caret; nil when the field hides none, or when they cannot be placed for certain.
+    func lineMap(of snapshot: LuskoWriterAXSnapshot, budget: TimeInterval) -> LuskoWriterLineMap? {
+        guard snapshot.beforeFromRange, let before = snapshot.beforeCaret else { return nil }
+        let caret = snapshot.selection.location
+        let deadline = deadline(budget)
+        let target = LuskoWriterAXTarget.element(snapshot.element)
+        guard case .value(.string(let value)) = read(LuskoWriterAXPolicy.value, of: target, deadline),
+              (value as NSString).length <= Self.agreementValueCap,
+              !Self.textAgrees(value: value as NSString, before: before, endingAt: caret) else { return nil }
+        // Every offset counts from the start of the field, so the alignment needs the text from there, not just the window.
+        var all = before
+        if (before as NSString).length < caret {
+            guard case .value(.string(let text)) = readRange(NSRange(location: 0, length: caret), of: target, deadline) else { return nil }
+            all = text
+        }
+        guard (all as NSString).length == caret, all.hasSuffix(before) else { return nil }
+        return LuskoWriterLineMap.align(glued: all, value: value)
     }
 
     static func textAgrees(value: NSString, before: String, endingAt end: Int) -> Bool {
@@ -1306,10 +1385,31 @@ final class LuskoWriterWriter {
         case .unavailable: lastSkipDetail = "read." + (ax.snapshotWhy ?? "unknown"); return .unavailable
         case .ok(let snapshot):
             guard snapshot.selection.length == 0 else { return .selection }
-            guard let before = snapshot.beforeCaret else { lastSkipDetail = "read.noTextBeforeCaret"; return .unavailable }
+            guard var before = snapshot.beforeCaret else { lastSkipDetail = "read.noTextBeforeCaret"; return .unavailable }
+            var caret = snapshot.selection.location
+            if keyWriteApp(bundleIDForReads), let lines = ax.lineMap(of: snapshot, budget: budget) {
+                before = lines.window
+                caret = lines.logicalCaret
+                noteHiddenLines(pid)
+            }
             return .read(ReviewRead(identity: LuskoWriterFieldIdentity(pid: pid, element: LuskoWriterAXIdentity.of(snapshot.element), window: windowNumber(pid)),
-                                    before: before, caret: snapshot.selection.location))
+                                    before: before, caret: caret))
         }
+    }
+
+    // Apps in which a review's offsets have had hidden line breaks put back, so a place in such a review is not the field's own offset.
+    private let hiddenLinesLock = NSLock()
+    private var hiddenLinePIDs = Set<Int32>()
+
+    private func noteHiddenLines(_ pid: Int32) { hiddenLinesLock.withLock { _ = hiddenLinePIDs.insert(pid) } }
+
+    /// The field's own ranges for places given in a review's offsets (the red line). Nil for a place that cannot be mapped for certain.
+    private func fieldRanges(pid: Int32, _ ranges: [NSRange], budget: TimeInterval) -> [NSRange?] {
+        guard hiddenLinesLock.withLock({ hiddenLinePIDs.contains(pid) }) else { return ranges }
+        guard let ax, case .ok(let snapshot) = ax.snapshot(pid: pid, budget: budget, needCount: false) else { return ranges.map { _ in nil } }
+        if let lines = ax.lineMap(of: snapshot, budget: budget) { return ranges.map { lines.axRange($0) } }
+        if ax.beforeAgreement(of: snapshot, budget: budget) == .disagrees { return ranges.map { _ in nil } }
+        return ranges
     }
 
     /// Test seam: a line per look of a review write. Nil in the app.
@@ -1401,6 +1501,10 @@ final class LuskoWriterWriter {
         var found: NSRange
         // A look is trusted only when the one before it said the same (the app can take a key in between the reads of one look).
         var previous: (selection: NSRange, count: Int, before: String)?
+        // The accepted look in the review's offsets: hidden line breaks put back (`lines`), else the field's own.
+        var lines: LuskoWriterLineMap?
+        var readBefore = ""
+        var readCaret = 0
         // How far an edit before the sentence has moved it since the review read the field (0 when it is where it was read).
         var carriedBy = 0
         while true {
@@ -1425,10 +1529,13 @@ final class LuskoWriterWriter {
             case .ok(let current):
                 book.recordAXRead(bundleID, works: true)
                 guard current.selection.length == 0 else { return .selection }
-                guard let before = current.beforeCaret else { lastSkipDetail = "refind.noTextBeforeCaret"; return .unavailable }
+                guard let raw = current.beforeCaret else { lastSkipDetail = "refind.noTextBeforeCaret"; return .unavailable }
+                let map = keyWriteApp(bundleID) ? ax.lineMap(of: current, budget: LuskoWriterDeadline.returnPath) : nil
+                let before = map?.window ?? raw
+                let caret = map?.logicalCaret ?? current.selection.location
                 let ns = before as NSString
                 // The sentence is where it was read, character for character (the window ends at the caret; its start is the caret minus its length).
-                let windowStart = current.selection.location - ns.length
+                let windowStart = caret - ns.length
                 let sentenceUnits = (sentence as NSString).length
                 var at = expectedStart - windowStart
                 carriedBy = 0
@@ -1467,10 +1574,11 @@ final class LuskoWriterWriter {
                     }
                 }
                 if let note = debug { note("look sel \(current.selection) count \(current.characterCount) before ...\(before.suffix(12))") }
-                let signature = (current.selection, current.characterCount, before)
+                let signature = (current.selection, current.characterCount, raw)
                 if let previous, previous.selection == signature.0, previous.count == signature.1, previous.before == signature.2 {
                     snapshot = current
                     found = range
+                    (lines, readBefore, readCaret) = (map, before, caret)
                 } else {
                     previous = signature
                     guard !deadline.expired else { return .lagging }
@@ -1482,9 +1590,19 @@ final class LuskoWriterWriter {
             break
         }
         ax.debug = debug
-        let ns = snapshot.beforeCaret! as NSString
-        let sentenceStart = snapshot.selection.location - ns.length + found.location
-        let target = NSRange(location: sentenceStart + span.lowerBound, length: span.count)
+        let ns = readBefore as NSString
+        let sentenceStart = readCaret - ns.length + found.location
+        var target = NSRange(location: sentenceStart + span.lowerBound, length: span.count)
+        if let lines {
+            // Back to the field's own offsets, or nothing. A break at the caret leaves it unknown which side the caret is on, and a break
+            // between the span and a caret that is not at the end of the text leaves no sure way to walk the caret back.
+            guard let own = lines.axRange(target), !lines.after.hasPrefix("\n"),
+                  lines.after.isEmpty || !lines.hasBreak(after: NSMaxRange(own)) else {
+                lastSkipDetail = "hiddenLineBreaks"
+                return .caretNotAtEnd
+            }
+            target = own
+        }
         // Last look before the replacement: the span reads back, on its own, as exactly what the caller expects to replace. (The sentence
         // matched above, but the span is what is overwritten, and an app that rewrites text between two reads must not be trusted.)
         let expectedSpanText = (sentence as NSString).substring(with: NSRange(location: span.lowerBound, length: span.count))
@@ -1496,7 +1614,7 @@ final class LuskoWriterWriter {
         // `<div>` lines in the ranged read while AXValue holds the breaks, so a span in that glued text may cross a line the field never
         // shows (Noet, VM 2026-12-07): a mismatch skips in any app, and when agreement cannot be proven (AXValue unreadable or over the cap,
         // or the text came from the whole-value fallback) the apps written by posted keys skip too, because keys type over the real text.
-        switch ax.beforeAgreement(of: snapshot, budget: LuskoWriterDeadline.returnPath) {
+        switch lines != nil ? .agrees : ax.beforeAgreement(of: snapshot, budget: LuskoWriterDeadline.returnPath) {
         case .agrees: break
         case .disagrees:
             lastSkipDetail = "hiddenLineBreaks"
@@ -1521,18 +1639,21 @@ final class LuskoWriterWriter {
         // pasted, and the read-back would then disagree with a paste that did what it should).
         let pasteable = pasteInsert != nil && !replacement.isEmpty && replacement == replacement.trimmingCharacters(in: .whitespacesAndNewlines)
         if route == .paste, !pasteable { route = .keys }
+        // Offsets put back across hidden breaks have only been seen to work with a selection and posted keys.
+        if lines != nil, route == .ax { route = .keys }
         // The caret was at the end of the text, nothing selected: after typed keys it goes back there with a posted Cmd+Down, which queues
         // behind the replacement keys (an AX selection write races them). The same goes for a PASTED replacement: the Cmd-V is posted and
         // delivered before `type` returns, so the Cmd+Down queues behind it, while an AX selection write reaches an editor that applies a paste
         // late (a web view, Messages) by another route and can land before it, or be undone by it, leaving the person's next keys inside the
         // sentence just fixed. An AUTOMATIC fix by typing is only made in that case; a manual one with the caret elsewhere parks through AX.
-        let atEnd = snapshot.characterCount >= 0 && snapshot.selection.length == 0 && snapshot.selection.location == snapshot.characterCount
+        let atEnd = lines?.after.isEmpty
+            ?? (snapshot.characterCount >= 0 && snapshot.selection.length == 0 && snapshot.selection.location == snapshot.characterCount)
         // A3: a field that reports a trailing newline (a WebKit contenteditable with several paragraphs: 68 characters, the caret at 67)
         // has its caret at the end of what was typed. Only blank text may follow it. A Cmd+Down would move the caret past that newline,
         // so such a field parks the caret through AX, like a manual fix.
         let blankAfterCaret: Bool = {
             let after = snapshot.characterCount - snapshot.selection.location
-            guard snapshot.characterCount >= 0, snapshot.selection.length == 0, after > 0, after <= Self.blankTailLimit,
+            guard lines == nil, snapshot.characterCount >= 0, snapshot.selection.length == 0, after > 0, after <= Self.blankTailLimit,
                   let tail = ax.stringOfRange(pid: pid, range: NSRange(location: snapshot.selection.location, length: after),
                                               budget: LuskoWriterDeadline.returnPath) else { return false }
             return tail.unicodeScalars.allSatisfy { CharacterSet.whitespacesAndNewlines.contains($0) }
@@ -1547,7 +1668,9 @@ final class LuskoWriterWriter {
             if rightPresses.read { return rightPresses.value }
             var k: Int?
             let spanEnd = target.location + target.length
-            if snapshot.characterCount >= 0, snapshot.selection.length == 0, snapshot.selection.location >= spanEnd {
+            // A hidden break in the way is one more press than the text shows: not counted, the caret goes to the end (where it was).
+            if snapshot.characterCount >= 0, snapshot.selection.length == 0, snapshot.selection.location >= spanEnd,
+               lines?.hasBreak(after: spanEnd) != true {
                 let units = snapshot.selection.location - spanEnd
                 if units == 0 { k = 0 }
                 else if units <= Self.maxRightPresses * 4,
@@ -1651,7 +1774,8 @@ final class LuskoWriterWriter {
                 }
             }
             var landed = Landed(fieldBefore: "", sentenceStart: nil, carried: carriedBy)
-            if case .ok(let after) = ax.snapshot(pid: pid, budget: LuskoWriterDeadline.returnPath, needCount: false), let text = after.beforeCaret {
+            if case .ok(let after) = ax.snapshot(pid: pid, budget: LuskoWriterDeadline.returnPath, needCount: false),
+               let text = lines == nil ? after.beforeCaret : ax.lineMap(of: after, budget: LuskoWriterDeadline.returnPath)?.window {
                 let units = (text as NSString).length
                 let start = units - (distanceFromEnd + delta)
                 landed = Landed(fieldBefore: text, sentenceStart: start >= 0 ? start : nil, carried: carriedBy)
@@ -1732,6 +1856,7 @@ final class LuskoWriterWriter {
     func changedWordRect(pid: Int32, range: NSRange, text: String, budget: TimeInterval, allowUnread: Bool = false) -> CGRect? {
         guard let ax else { return nil }
         let deadline = ax.deadline(budget)
+        guard let range = fieldRanges(pid: pid, [range], budget: deadline.remaining)[0] else { return nil }
         let read = ax.stringOfRange(pid: pid, range: range, budget: deadline.remaining)
         guard read == text || (allowUnread && read == nil),
               let rect = ax.boundsOfRange(pid: pid, range: range, budget: deadline.remaining),
@@ -1746,7 +1871,11 @@ final class LuskoWriterWriter {
     func validatedWordRects(pid: Int32, spans: [(range: NSRange, text: String)], selectToMeasure: Bool,
                             budget: TimeInterval = 0.6) -> (rects: [CGRect?], selectionRestored: Bool) {
         guard let ax else { return (spans.map { _ in nil }, true) }
-        return ax.validatedWordRects(pid: pid, spans: spans, selectToMeasure: selectToMeasure, budget: budget, wait: { [self] in nap(ax) })
+        let ranges = fieldRanges(pid: pid, spans.map(\.range), budget: budget)
+        let mapped = zip(ranges, spans).compactMap { pair in pair.0.map { (range: $0, text: pair.1.text) } }
+        let got = ax.validatedWordRects(pid: pid, spans: mapped, selectToMeasure: selectToMeasure, budget: budget, wait: { [self] in nap(ax) })
+        var rects = got.rects.makeIterator()
+        return (ranges.map { $0 == nil ? nil : rects.next() ?? nil }, got.selectionRestored)
     }
 
     /// One look at the focused field for the session check (STEP 2): which element it is and the text before a collapsed caret. Nil when AX is

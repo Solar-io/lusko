@@ -113,6 +113,8 @@ enum LuskoClaudeCLI {
         var costUSD: Double?
         var usage: LuskoAIUsage?
         var toolUses: [LuskoAIToolUse] = []
+        /// The model stopped at its reply limit.
+        var cutOff = false
     }
 
     /// The tools the model used, read from a stream-json run: every `tool_use` block of an assistant message, in order. Input is capped so a
@@ -185,7 +187,8 @@ enum LuskoClaudeCLI {
         }
         let usage = object["usage"].map { LuskoAIUsage.anthropic($0) }
         return .success(Parsed(text: resultText, structured: object["structured_output"], model: object["modelUsage"]?.objectValue?.keys.sorted().first,
-                               costUSD: object["total_cost_usd"]?.doubleValue, usage: usage, toolUses: toolUses(run.stdout)))
+                               costUSD: object["total_cost_usd"]?.doubleValue, usage: usage, toolUses: toolUses(run.stdout),
+                               cutOff: object["stop_reason"]?.stringValue == "max_tokens"))
     }
 
     /// Runs `--version` and `--help` (5 s each) and reports the version and any required flag that is missing.
@@ -272,7 +275,8 @@ struct LuskoAIClaudeCLIProvider: LuskoAIProvider {
         case .failure(let error): throw error
         case .success(let parsed):
             return LuskoAIResponse(text: parsed.text, json: parsed.structured, modelUsed: parsed.model ?? model ?? LuskoClaudeCLI.defaultModel,
-                                   usage: parsed.usage, elapsed: Date().timeIntervalSince(started), toolUses: parsed.toolUses)
+                                   usage: parsed.usage, elapsed: Date().timeIntervalSince(started), toolUses: parsed.toolUses,
+                                   cutOff: parsed.cutOff)
         }
     }
 

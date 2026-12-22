@@ -79,7 +79,13 @@ enum LuskoFilerFirstRunTests {
         suite.expect(run.step == .provider && run.step.counter == "Step 1 of 3", "\(name): it starts on the provider")
         suite.expect(!run.canContinue(providerReady: false), "\(name): Continue waits for a provider")
         suite.expect(run.canContinue(providerReady: true), "\(name): a ready provider goes on")
+        // Astra j3y9e: the local path stands beside the held Continue, and lands where it starts.
+        suite.expect(run.offersContinueWithoutAI(providerReady: false), "\(name): no provider: Continue without AI is offered beside Continue")
+        suite.expect(!run.offersContinueWithoutAI(providerReady: true), "\(name): a ready provider: only Continue")
+        suite.expect(FilerFirstRun.withoutAILanding == .watched && FilerFirstRun.continueWithoutAI == "Continue without AI",
+                     "\(name): without AI lands on Watched folders")
         run.next()
+        suite.expect(!run.offersContinueWithoutAI(providerReady: false), "\(name): past the provider step it is not offered")
         suite.expect(run.step == .folder && !run.canContinue(providerReady: true), "\(name): a folder must be chosen to continue")
         run.choose(folder: "~/fx/Everything")
         suite.expect(run.folderCount?.count == 20 && run.canContinue(providerReady: false), "\(name): a counted folder goes on, whatever the provider")
@@ -172,11 +178,11 @@ enum LuskoFilerFirstRunTests {
     private static func providerLine(_ suite: TestSuite) {
         let name = "providerLine"
         var ai = LuskoAIConfig()
-        suite.expect(FilerFirstRun.providerLine(ai: ai, ready: false, name: "", problem: nil) == "Turn on Use AI, then add a provider.", "\(name): from nothing")
+        suite.expect(FilerFirstRun.providerLine(ai: ai, ready: false, name: "", problem: nil) == "Turn on Use AI, then add a model in Lusko settings.", "\(name): from nothing")
         ai.enabled = true
-        suite.expect(FilerFirstRun.providerLine(ai: ai, ready: false, name: "", problem: nil) == "Add a provider.", "\(name): AI on, no provider")
+        suite.expect(FilerFirstRun.providerLine(ai: ai, ready: false, name: "", problem: nil) == "Add or choose a model in Lusko settings.", "\(name): AI on, no model")
         ai.providers = [provider()]
-        suite.expect(FilerFirstRun.providerLine(ai: ai, ready: false, name: "", problem: nil) == "Choose a text provider.", "\(name): a provider, not chosen")
+        suite.expect(FilerFirstRun.providerLine(ai: ai, ready: false, name: "", problem: nil) == "Add or choose a model in Lusko settings.", "\(name): a provider, not chosen")
         ai.textProvider = "fake"
         suite.expect(FilerFirstRun.providerLine(ai: ai, ready: false, name: "", problem: "This provider has no key yet.") == "This provider has no key yet.", "\(name): the gate's own reason")
         suite.expect(FilerFirstRun.providerLine(ai: ai, ready: true, name: "Claude Code", problem: nil) == "Claude Code is set up. Nothing is sent until you press Run.", "\(name): ready")
@@ -257,6 +263,17 @@ enum LuskoFilerFirstRunTests {
         suite.expect(FilerLibraryLook.footer(files: 20, described: 20, waiting: 0, folders: 1) == "20 files described across 1 watched folder.", "\(name): nothing waiting")
         suite.expect(FilerLibraryLook.footer(files: 7, described: 0, waiting: 7, folders: 1) == "7 files listed across 1 watched folder. 7 still being read.", "\(name): nothing described yet")
         suite.expect(FilerLibraryLook.footer(files: 2, described: 2, waiting: 0, folders: 0) == "2 files described.", "\(name): dropped files, no folders")
+        let german: [(files: Int, described: Int, waiting: Int, folders: Int, line: String)] = [
+            (5, 0, 5, 1, "5 Dateien in 1 überwachten Ordner aufgelistet. Noch zu lesen: 5."),
+            (1, 0, 0, 3, "1 Datei in 3 überwachten Ordnern aufgelistet."),
+            (20, 20, 0, 3, "20 Dateien in 3 überwachten Ordnern beschrieben."),
+            (1, 1, 0, 1, "1 Datei in 1 überwachten Ordner beschrieben."),
+            (2, 2, 0, 0, "2 Dateien beschrieben."),
+        ]
+        for c in german {
+            let line = FilerLibraryLook.footer(files: c.files, described: c.described, waiting: c.waiting, folders: c.folders, language: .de)
+            suite.expect(line == c.line, "\(name): German footer, got \(line)")
+        }
         let three = [row(1), row(2), row(3)]
         suite.expect(FilerLibraryLook.sections(rows: three, relatedStart: 3, searching: false).map { "\($0.title):\($0.rows.count)" } == ["Recent files:3"], "\(name): nothing searched is one list")
         suite.expect(FilerLibraryLook.sections(rows: three, relatedStart: 1, searching: true).map { "\($0.title):\($0.rows.count)" } == ["Closest:1", "Also related:2"], "\(name): words first, then close")

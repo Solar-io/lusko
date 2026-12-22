@@ -201,10 +201,10 @@ struct FilerPromptEditor: View {
     enum Stage: String, CaseIterable {
         case organizing, reading
 
-        var label: String { self == .organizing ? "Organizing" : "Reading" }
+        var label: String { self == .organizing ? LuskoToolWords.text("Organizing") : LuskoToolWords.text("Reading") }
         /// What editing this one costs, which is the reason they are two.
         var note: String {
-            self == .organizing ? "Sent once, with the whole set. Editing it costs one request." : "Sent with each file. Editing it reads every file again."
+            self == .organizing ? LuskoToolWords.text("Sent once, with the whole set. Editing it costs one request.") : LuskoToolWords.text("Sent with each file. Editing it reads every file again.")
         }
         var frame: FilerRequestFrame.Stage { self == .organizing ? .organize : .read }
     }
@@ -215,15 +215,15 @@ struct FilerPromptEditor: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            FilerPromptTextView(text: $text, insertion: $insertion, identifier: FilerIdentifiers.promptEditor, label: "\(stage.label) prompt")
+            FilerPromptTextView(text: $text, insertion: $insertion, identifier: FilerIdentifiers.promptEditor, label: String(format: LuskoToolWords.text("%@ prompt"), stage.label))
                 .id(stage)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(FilerTheme.card))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(FilerTheme.line, lineWidth: 1))
             HStack(spacing: 6) {
                 if stage == .organizing {
-                    Text("Insert").font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
-                    token(FilerRequestFrame.sourcePlaceholder, help: "Filled with the source folder's name, never its path.")
-                    token(FilerRequestFrame.outputPlaceholder, help: "Filled with the output folder's name, never its path.")
+                    Text(LuskoToolWords.text("Insert")).font(.system(size: 12)).foregroundStyle(FilerTheme.t3)
+                    token(FilerRequestFrame.sourcePlaceholder, help: LuskoToolWords.text("Filled with the source folder's name, never its path."))
+                    token(FilerRequestFrame.outputPlaceholder, help: LuskoToolWords.text("Filled with the output folder's name, never its path."))
                 }
                 Spacer(minLength: 0)
                 Text(Self.count(text))
@@ -236,14 +236,14 @@ struct FilerPromptEditor: View {
     }
 
     static func count(_ text: String) -> String {
-        "\(FilerBenchLook.plural(text.count, "character")), about \(FilerBenchLook.plural(FilerPromptText.estimatedTokens(text), "token"))"
+        String(format: LuskoToolWords.text("%@, about %@"), "\(FilerBenchLook.plural(text.count, "character"))", "\(FilerBenchLook.plural(FilerPromptText.estimatedTokens(text), "token"))")
     }
 
     private func token(_ word: String, help: String) -> some View {
         Button { insertion = word } label: { FilerChip(text: word, outlined: true) }
             .buttonStyle(.plain)
             .help(help)
-            .accessibilityLabel("Insert \(word)")
+            .accessibilityLabel(String(format: LuskoToolWords.text("Insert %@"), "\(word)"))
             .accessibilityIdentifier(FilerIdentifiers.promptToken(word.trimmingCharacters(in: CharacterSet(charactersIn: "{}"))))
     }
 }

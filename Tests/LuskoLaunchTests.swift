@@ -392,7 +392,7 @@ enum LuskoLaunchTests {
 
     private static let expectedBarRows = [
         "action.module.clipboardOrganizer", "action.module.writer", "action.module.folderRules",
-        "action.module.flash", "action.module.renamer", "action.module.diskUsage", "action.module.downloader", "action.module.player", "action.module.webPortal",
+        "action.module.flash", "action.module.renamer", "action.module.diskUsage", "action.module.downloader", "action.module.player",
         "action.module.mediaTools", "action.module.capturePlus", "action.module.measure",
         "action.module.systemMonitor", "action.module.appUpdates", "action.module.homebrew",
         "action.module.uninstaller", "action.module.cleaner",
@@ -475,7 +475,7 @@ enum LuskoLaunchTests {
         }
         suite.expect(openedTools == ["cloudMount", "cameraMic", "processes"], "tool rows open their tool (got \(openedTools))")
         suite.expect(openedApps == ["clipboardOrganizer", "writer", "folderRules", "flash", "renamer", "diskUsage", "downloader", "player",
-                                    "webPortal", "mediaTools", "capturePlus", "measure", "systemMonitor", "appUpdates",
+                                    "mediaTools", "capturePlus", "measure", "systemMonitor", "appUpdates",
                                     "homebrew", "uninstaller", "cleaner"],
                      "app rows open their own item (got \(openedApps))")
         // Through the real registry: a row's route runs the registered action once, and an unavailable item is refused.

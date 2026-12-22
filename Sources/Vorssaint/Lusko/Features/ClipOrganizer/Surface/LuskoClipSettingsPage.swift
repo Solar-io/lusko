@@ -29,24 +29,18 @@ protocol LuskoClipSettingsActions: AnyObject {
     func aiSettingsChanged()
 }
 
-/// §8.1: our switches and our consent, in config.json. Providers, models and keys are Organizer's, read here and edited in the section below.
+/// §8.1: our switches and limits, in config.json. The model, its keys and our agreement to send to it live in Lusko settings, AI Models.
 @MainActor
 final class LuskoClipAISettingsModel: ObservableObject {
     @Published private(set) var ai = LuskoClipAIConfig()
-    @Published private(set) var providers: [LuskoAIProviderConfig] = []
-    /// Whether Strike's model, the one built-in choice, can answer now. Re-read each time the page loads or reloads.
-    @Published private(set) var strikeAvailability = LuskoAIStrikeAvailability.ready
     @Published private(set) var unreadable = false
     @Published private(set) var saveFailed = false
 
     private let store: LuskoConfigStore
     private let changed: () -> Void
-    private let strikeStatus: @MainActor () -> LuskoAIStrikeAvailability
 
-    init(store: LuskoConfigStore = .shared, strikeStatus: @escaping @MainActor () -> LuskoAIStrikeAvailability = { LuskoWriterService.shared.strikeAvailability },
-         changed: @escaping () -> Void = {}) {
+    init(store: LuskoConfigStore = .shared, changed: @escaping () -> Void = {}) {
         self.store = store
-        self.strikeStatus = strikeStatus
         self.changed = changed
         reload()
         NotificationCenter.default.addObserver(forName: LuskoConfigService.didChangeExternally, object: nil, queue: .main) { [weak self] _ in
@@ -60,13 +54,7 @@ final class LuskoClipAISettingsModel: ObservableObject {
         case .invalid?: unreadable = true
         case nil: ai = LuskoClipAIConfig(); unreadable = false
         }
-        providers = store.document.sharedAI.providers
-        strikeAvailability = strikeStatus()
     }
-
-    /// Organizer's providers, then Strike's model.
-    var choices: [LuskoAIProviderConfig] { LuskoClipAIConfig.choices(from: providers) }
-    var strikeChosen: Bool { ai.provider == LuskoAIProviderConfig.strikeID }
 
     func commit(_ change: (inout LuskoClipAIConfig) -> Void) {
         guard !unreadable else { return }
@@ -81,24 +69,6 @@ final class LuskoClipAISettingsModel: ObservableObject {
         changed()
     }
 
-    var chosen: LuskoAIProviderConfig? { choices.first { $0.id == ai.provider } }
-
-    /// Ours, for this provider, at the address it has now. A local provider needs none (§8.1).
-    var hasConsent: Bool {
-        guard let chosen else { return false }
-        if chosen.isLocal { return true }
-        return ai.consent?.provider == chosen.id && ai.consent?.endpoint == chosen.endpointKey
-    }
-
-    /// We agreed once, and the address has moved since.
-    var consentWasVoided: Bool {
-        guard let chosen, !chosen.isLocal, let consent = ai.consent, consent.provider == chosen.id else { return false }
-        return consent.endpoint != chosen.endpointKey
-    }
-
-    var destination: String {
-        chosen.map { $0.endpointKey.split(separator: "|").last.map(String.init) ?? $0.title } ?? ""
-    }
 }
 
 struct LuskoClipSettingsPage: View {
@@ -120,14 +90,12 @@ struct LuskoClipSettingsPage: View {
 
     var body: some View {
         LuskoClipSettingsForm(failure: failure, opening: service.phase == .opening, running: service.phase == .running, status: service.status, missing: missing,
-                              actions: service, ai: LuskoClipAISettingsModel(changed: { service.aiSettingsChanged() })) { changed in
-            LuskoAIProvidersSection(listOnly: true, onChange: changed)
-        }
+                              actions: service, ai: LuskoClipAISettingsModel(changed: { service.aiSettingsChanged() }))
         .onAppear { service.refreshStatus() }
     }
 }
 
-struct LuskoClipSettingsForm<Providers: View>: View {
+struct LuskoClipSettingsForm: View {
     let failure: String?
     let opening: Bool
     let running: Bool
@@ -135,8 +103,6 @@ struct LuskoClipSettingsForm<Providers: View>: View {
     let missing: [LuskoClipDependency.Missing]
     let actions: LuskoClipSettingsActions
     @StateObject private var ai: LuskoClipAISettingsModel
-    /// The provider list, told how to say it changed.
-    let providers: (@escaping () -> Void) -> Providers
 
     @AppStorage(LuskoClipDefaults.opensWithShortcutKey) private var opensWithShortcut = true
     @AppStorage(LuskoClipDefaults.keepRichTextKey) private var keepRichText = true
@@ -157,10 +123,9 @@ struct LuskoClipSettingsForm<Providers: View>: View {
     @State private var confirmRemoveFormatting = false
     @State private var formattingRemoved: Int?
     @State private var collectionsNote: String?
-    @State private var consenting = false
 
     init(failure: String?, opening: Bool, running: Bool, status: LuskoClipStatus, missing: [LuskoClipDependency.Missing], actions: LuskoClipSettingsActions,
-         ai: @autoclosure @escaping () -> LuskoClipAISettingsModel, @ViewBuilder providers: @escaping (@escaping () -> Void) -> Providers) {
+         ai: @autoclosure @escaping () -> LuskoClipAISettingsModel) {
         self.failure = failure
         self.opening = opening
         self.running = running
@@ -168,7 +133,6 @@ struct LuskoClipSettingsForm<Providers: View>: View {
         self.missing = missing
         self.actions = actions
         _ai = StateObject(wrappedValue: ai())
-        self.providers = providers
     }
 
     var body: some View {
@@ -227,7 +191,6 @@ struct LuskoClipSettingsForm<Providers: View>: View {
             collectionsSection
         case .ai:
             aiSection
-            if ai.ai.enabled, !ai.unreadable { providers { ai.reload() } }
         }
     }
 
@@ -401,7 +364,7 @@ struct LuskoClipSettingsForm<Providers: View>: View {
                 Toggle(LuskoClipStrings.aiToggle, isOn: Binding(get: { ai.ai.enabled }, set: { value in ai.commit { $0.enabled = value } }))
                 note(ai.ai.enabled ? LuskoClipStrings.aiOnNote : LuskoClipStrings.aiOffNote)
                 if ai.ai.enabled {
-                    providerChoice
+                    LuskoAIModelLineView(tool: .clipboardOrganizer, identifier: "clip.settings.model")
                     Toggle(LuskoClipStrings.aiBackground, isOn: Binding(get: { ai.ai.background }, set: { value in ai.commit { $0.background = value } }))
                     note(LuskoClipStrings.aiBackgroundNote)
                     Toggle(LuskoClipStrings.aiAutoFile, isOn: Binding(get: { ai.ai.autoFile }, set: { value in ai.commit { $0.autoFile = value } }))
@@ -417,7 +380,6 @@ struct LuskoClipSettingsForm<Providers: View>: View {
                     Picker(LuskoClipStrings.aiDailyCap, selection: Binding(get: { ai.ai.dailyItemCap }, set: { value in ai.commit { $0.dailyItemCap = value } })) {
                         ForEach(Self.choices([50, 100, 200, 500, 1_000, 5_000], including: ai.ai.dailyItemCap), id: \.self) { Text($0.formatted()).tag($0) }
                     }
-                    note(LuskoClipStrings.aiProvidersNote)
                 }
                 if ai.saveFailed { Text(LuskoClipStrings.aiSaveFailed).font(.caption).foregroundStyle(LuskoClipTheme.amber) }
             }
@@ -430,40 +392,6 @@ struct LuskoClipSettingsForm<Providers: View>: View {
     private static func confidenceChoices(including value: Double) -> [Double] {
         let list = [0.7, 0.8, 0.9, 0.95]
         return list.contains(value) ? list : (list + [value]).sorted()
-    }
-
-    @ViewBuilder
-    private var providerChoice: some View {
-        Picker(LuskoClipStrings.aiProvider, selection: Binding(get: { ai.ai.provider ?? "" }, set: { value in ai.commit { $0.provider = value.isEmpty ? nil : value } })) {
-            Text(LuskoClipStrings.aiNoProvider).tag("")
-            ForEach(ai.choices) { Text($0.title).tag($0.id) }
-        }
-        if ai.strikeChosen, !ai.strikeAvailability.isReady {
-            Label(ai.strikeAvailability.message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(LuskoClipTheme.amber)
-        }
-        if let provider = ai.chosen {
-            if provider.kind == .strike {
-                note(LuskoClipStrings.aiStrikeNote(readsPictures: LuskoWriterStrikeBridge.shared.chosenModelReadsPictures))
-            } else if provider.isLocal {
-                note(LuskoClipStrings.aiLocalNote)
-            } else if ai.hasConsent {
-                HStack {
-                    Label(LuskoClipStrings.aiConsented(ai.destination), systemImage: "checkmark.shield").font(.caption).foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    Button(LuskoClipStrings.aiRevoke) { ai.commit { $0.revokeConsent() } }.controlSize(.small)
-                }
-            } else {
-                if ai.consentWasVoided { note(LuskoClipStrings.aiConsentVoid) }
-                Button(LuskoClipStrings.aiConsentButton) { consenting = true }
-                    .confirmationDialog(LuskoClipStrings.aiConsentTitle, isPresented: $consenting) {
-                        Button(LuskoClipStrings.aiAgree) { ai.commit { $0.recordConsent(for: provider) } }
-                        Button(LuskoClipStrings.cancel, role: .cancel) {}
-                    } message: {
-                        Text(provider.kind == .claudeCLI ? LuskoClipStrings.aiConsentClaudeBody
-                             : LuskoClipStrings.aiConsentBody(provider: provider.title, destination: ai.destination))
-                    }
-            }
-        }
     }
 
     // MARK: Collections

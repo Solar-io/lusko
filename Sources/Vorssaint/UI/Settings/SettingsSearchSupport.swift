@@ -25,6 +25,11 @@ struct SettingsSearchItem: Identifiable {
     /// whose `id` stays `.page(...)` for identity stability. `nil` for a
     /// purely generic page (Features itself, General, ...).
     var feature: AppFeature?
+    // LUSKO: words people type that a result's own name does not contain
+    // ("otp" for One-time codes, "feedback" for Report a problem or idea).
+    // They find the result and never show as a row of their own. Filled by
+    // Lusko/Features/Nav/LuskoSearchTerms.swift (Astra g8zj3).
+    var synonyms: [String] = []
 }
 
 /// One selectable row inside a grouped Settings search result. A page-level
@@ -201,7 +206,7 @@ enum SettingsSearchSupport {
         for item in items {
             switch matchRank(foldedQuery: foldedQuery,
                              title: item.title,
-                             keywords: item.keywords) {
+                             keywords: item.keywords + item.synonyms) {  // LUSKO: synonyms find, never show
             case .exactTitle: exactTitleMatches.append(item)
             case .title: titleMatches.append(item)
             case .keyword: keywordMatches.append(item)
@@ -214,9 +219,15 @@ enum SettingsSearchSupport {
     /// Groups ranked matches beneath their main Settings pages. Page keywords
     /// become visible setting rows instead of silently producing only a page
     /// result, and generated feature rows retain their anchored destinations.
+    /// `hubListsOnlyUninstalled` (LUSKO): the Features route is Lusko's
+    /// Additional applications page, which lists only what is not installed
+    /// yet. An installed utility's row there repeats a hit shown under its own
+    /// page (Astra g8zj3: "Lusko Config" and "Processes" twice), so it is
+    /// dropped whenever the utility already has a result of its own.
     static func groupedMatchingItems(query: String,
                                      items: [SettingsSearchItem],
-                                     isAvailable: (AppFeature) -> Bool = { $0.isAvailable })
+                                     isAvailable: (AppFeature) -> Bool = { $0.isAvailable },
+                                     hubListsOnlyUninstalled: Bool = false)
         -> [SettingsSearchGroup] {
         let foldedQuery = fold(query)
         guard !foldedQuery.isEmpty else { return [] }
@@ -231,7 +242,7 @@ enum SettingsSearchSupport {
                 // are on; the loop below drops the others.
                 var fallbackItem = item
                 fallbackItem.keywords = []
-                fallbackItem.keywordFeatures = []
+                fallbackItem.keywordFeatures = []  // LUSKO: synonyms name the utility itself, so they stay
                 return fallbackItem
             }
             guard FeatureVisibilitySupport.isPageVisible(
@@ -263,11 +274,21 @@ enum SettingsSearchSupport {
                 if matchRank(foldedQuery: foldedQuery, title: item.title, keywords: []) != nil {
                     builder.parentMatches = true
                 }
+                // LUSKO: a synonym of the page itself shows the page.
+                if item.synonyms.contains(where: { containsAllWords(foldedQuery, in: $0) }) {
+                    builder.parentMatches = true
+                }
                 for (index, keyword) in item.keywords.enumerated()
-                    where fold(keyword).contains(foldedQuery) {
+                    where containsAllWords(foldedQuery, in: keyword) {  // LUSKO: every word, any order
                     let keywordFeature = item.keywordFeatures.indices.contains(index)
                         ? item.keywordFeatures[index] : nil
                     if let keywordFeature, !isAvailable(keywordFeature) { continue }
+                    // LUSKO: the page's own name as a row under itself is the
+                    // page row twice; it is the page that matched.
+                    if fold(keyword) == fold(pageItem.title) {
+                        builder.parentMatches = true
+                        continue
+                    }
                     let suggestionItem = keywordFeature.map { feature in
                         SettingsSearchItem(id: .feature(feature),
                                            destination: feature.settingsDestination,
@@ -284,6 +305,8 @@ enum SettingsSearchSupport {
                                                     ? keywordFeature : nil),
                         to: &builder)
                 }
+            } else if fold(item.title) == fold(pageItem.title) {
+                builder.parentMatches = true  // LUSKO: see the page-name row above
             } else {
                 appendSuggestion(
                     SettingsSearchSuggestion(id: .item(page, item.id),
@@ -293,6 +316,24 @@ enum SettingsSearchSupport {
                     to: &builder)
             }
             builders[page] = builder
+        }
+
+        if hubListsOnlyUninstalled, var hub = builders[.features] {
+            // LUSKO: see the doc comment. Only installed utilities with a hit
+            // of their own elsewhere are dropped, so nothing becomes unfindable.
+            let elsewhere = pageOrder.filter { $0 != .features }.compactMap { builders[$0] }
+            let shownFeatures = Set(elsewhere.flatMap { builder in
+                [builder.pageItem.feature].compactMap { $0 } + builder.suggestions.compactMap(\.item.feature)
+            })
+            let shownTitles = Set(elsewhere.flatMap { builder in
+                [fold(builder.pageItem.title)] + builder.suggestions.map { fold($0.title) }
+            })
+            hub.suggestions.removeAll { suggestion in
+                guard let feature = suggestion.featureHubTarget ?? suggestion.item.feature,
+                      isAvailable(feature) else { return false }
+                return shownFeatures.contains(feature) || shownTitles.contains(fold(suggestion.title))
+            }
+            builders[.features] = hub
         }
 
         return pageOrder.compactMap { page in
@@ -370,9 +411,20 @@ enum SettingsSearchSupport {
                                    keywords: [String]) -> MatchRank? {
         let foldedTitle = fold(title)
         if foldedTitle == foldedQuery { return .exactTitle }
-        if foldedTitle.contains(foldedQuery) { return .title }
-        if keywords.contains(where: { fold($0).contains(foldedQuery) }) { return .keyword }
+        if containsAllWords(foldedQuery, in: title) { return .title }  // LUSKO: every word, any order
+        if keywords.contains(where: { containsAllWords(foldedQuery, in: $0) }) { return .keyword }
         return nil
+    }
+
+    // LUSKO: a query of several words finds a label holding every one of
+    // them in any order, so "menu bar apps" finds "Apps in the Menu Bar"
+    // (Astra g8zj3). One word, or the words in order, matches as before.
+    static func containsAllWords(_ foldedQuery: String, in label: String) -> Bool {
+        let foldedLabel = fold(label)
+        if foldedLabel.contains(foldedQuery) { return true }
+        let words = foldedQuery.split(whereSeparator: \.isWhitespace)
+        guard words.count > 1 else { return false }
+        return words.allSatisfy { foldedLabel.contains($0) }
     }
 
     /// Returns the next selection index with deterministic wrapping.

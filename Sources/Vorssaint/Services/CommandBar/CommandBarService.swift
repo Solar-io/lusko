@@ -3057,10 +3057,6 @@ final class CommandBarService: ObservableObject {
         return result.output.split(separator: "\n").map(String.init)
     }
 
-    /// Open windows, listed away from the main thread because the walk asks
-    /// Accessibility. Titles only exist with Screen Recording granted, so
-    /// without it there is nothing to show and the rows stay out rather than
-    /// filling the list with repeated app names.
     /// The menu bar of the app that was in front when the bar opened, walked
     /// away from the main thread and kept per app for a few seconds. Nothing
     /// is read while the bar is closed, and nothing is read for our own app.
@@ -3125,7 +3121,7 @@ final class CommandBarService: ObservableObject {
         guard !selectionLoading else { return }
         selectionLoading = true
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let (text, exact, typesOver) = CommandBarSelectionReader.readSelection()
+            let (text, exact, typesOver, processID, bundleID) = CommandBarSelectionReader.readSelection()
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.selectionLoading = false
@@ -3140,8 +3136,13 @@ final class CommandBarService: ObservableObject {
                 }
                 let bar = FeatureStrings.commandBar(L10n.shared.language)
                 self.selectedText = text
+                // LUSKO: Ask AI rows hand over the text this read already has and the app it came from. The bar stays open for the rest.
+                let handoff = LuskoAskAIHandoff(text: text, processID: processID, bundleID: bundleID, readOnly: !typesOver)
                 self.selectionEntries = CommandBarCatalog.selectionEntries(text, exactly: exact,
-                                                                           typesOver: typesOver, bar: bar) {
+                                                                           typesOver: typesOver, bar: bar,
+                                                                           askAI: { action in
+                    LuskoAskAIService.shared.runFromCommandBar(handoff, action: action)
+                }) {
                     [weak self] selected in
                     // The bar stays open: the point is to convert, add up or
                     // look up what was selected without retyping it.

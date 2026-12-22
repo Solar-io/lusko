@@ -9,7 +9,8 @@
 import Foundation
 
 enum LuskoWriterAXOptInTests {
-    static let caseNames = ["testAXOptInPlan", "testAXOptInOutcomesAndFlags", "testWriteRouteForChromiumApps", "testKeyWriteVerifiesLikeAnAXWrite",
+    static let caseNames = ["testHiddenLineBreaksArePutBackAndOffsetsMapped", "testAReviewReadsAndFixesGluedLines",
+                            "testAFixAcrossGluedLinesSkipsWhenThePlaceIsNotCertain", "testATimeOutSwitchToManualLapses", "testAXOptInPlan", "testAXOptInOutcomesAndFlags", "testWriteRouteForChromiumApps", "testKeyWriteVerifiesLikeAnAXWrite",
                             "testKeysNeverGoToTheWrongPlace", "testChromiumWritesWithKeysByDefault", "testChromiumIsWokenByOneRoleRead",
                             "testAChromiumAppThatWasNotReadableIsAskedAgain", "testAReviewAsksAgainWhenTheFirstLookIsEmpty", "testChromiumRedLineGeometry",
                             "testPlausibleWordRect", "testTheAccessibilityAttributeIsNamedInOnePlace",
@@ -53,6 +54,10 @@ enum LuskoWriterAXOptInTests {
         suite.run("\(t).testASentenceAboveASignatureIsFixedAndTheCaretStays") { midTextSignature(suite) }
         suite.run("\(t).testASpanEndingAtALineBreakIsNotWrittenByKeys") { spanEndsAtLineBreak(suite) }
         suite.run("\(t).testAFieldThatHidesLineBreaksIsNotWrittenByKeys") { fieldHidesLineBreaks(suite) }
+        suite.run("\(t).testHiddenLineBreaksArePutBackAndOffsetsMapped") { hiddenBreaksMapped(suite) }
+        suite.run("\(t).testAReviewReadsAndFixesGluedLines") { gluedLinesAreFixed(suite) }
+        suite.run("\(t).testAFixAcrossGluedLinesSkipsWhenThePlaceIsNotCertain") { gluedLinesSkip(suite) }
+        suite.run("\(t).testATimeOutSwitchToManualLapses") { timeOutSwitchLapses(suite) }
         suite.run("\(t).testASpanAcrossAHiddenLineBreakIsNotWrittenByKeys") { spanCrossesHiddenLine(suite) }
         suite.run("\(t).testTheCaretKeysHaveLandedWhenTheWriteReturns") { caretKeysLandedAtReturn(suite) }
         suite.run("\(t).testTheRightArrowCountIsCharactersNotUnits") { rightPressesCountCharacters(suite) }
@@ -164,6 +169,24 @@ enum LuskoWriterAXOptInTests {
         var valueOverride: String?
         var valueUnreadable = false
         var clipsRanges = false
+        /// Chromium's `<div>` lines, kept live: glued offsets of the breaks AXValue and the count hold and `text` does not.
+        var blockBreaks = [Int]()
+        var blockValue: String {
+            let out = NSMutableString(string: text)
+            for (k, at) in blockBreaks.enumerated() { out.insert("\n", at: at + k) }
+            return out as String
+        }
+        /// Text typed over a selection. A break inside it, or at its END (Chromium resolves that end to the next line), is deleted.
+        func replaceSelection(_ s: String) {
+            let gone = selection
+            let delta = (s as NSString).length - gone.length
+            blockBreaks = blockBreaks.compactMap { b in
+                if b > NSMaxRange(gone) || (b == NSMaxRange(gone) && gone.length == 0 && b > gone.location) { return b + delta }
+                return gone.length > 0 && b > gone.location ? nil : b
+            }
+            text.replaceCharacters(in: gone, with: s)
+            selection = NSRange(location: gone.location + (s as NSString).length, length: 0)
+        }
         init(_ text: String) { self.text = NSMutableString(string: text); selection = NSRange(location: (text as NSString).length, length: 0) }
         func lineOf(_ index: Int) -> Int { if let b = hiddenBreak, index >= b { return 1 } else { return 0 } }
         func copy(parameterized attribute: String, index: Int, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> LuskoWriterAXValue? {
@@ -177,10 +200,10 @@ enum LuskoWriterAXOptInTests {
                 if let n = swapFocusAtRead { if n <= 1 { element = NSObject(); swapFocusAtRead = nil } else { swapFocusAtRead = n - 1 } }
                 return .element(element)
             case ("AXSelectedTextRange", .element): return .range(location: selection.location, length: selection.length)
-            case ("AXNumberOfCharacters", .element): return .integer(text.length + hiddenCount)
+            case ("AXNumberOfCharacters", .element): return .integer(text.length + hiddenCount + blockBreaks.count)
             case ("AXValue", .element):
                 if valueUnreadable { return nil }
-                return .string(valueOverride ?? text as String)
+                return .string(valueOverride ?? blockValue)
             default: return nil
             }
         }
@@ -220,10 +243,7 @@ enum LuskoWriterAXOptInTests {
         }
         /// What the app does with typed keys: replace the selection.
         func typeKeys(_ s: String) {
-            let apply = { [self] in
-                text.replaceCharacters(in: selection, with: s)
-                selection = NSRange(location: selection.location + (s as NSString).length, length: 0)
-            }
+            let apply = { [self] in replaceSelection(s) }
             if delayed { keyQueue.append(apply) } else { apply() }
         }
         /// Backspace: deletes the selection, or the character before the caret when nothing is selected.
@@ -858,6 +878,128 @@ enum LuskoWriterAXOptInTests {
         }
     }
 
+    private static func hiddenBreaksMapped(_ suite: TestSuite) {
+        let name = "LuskoWriterAXOptInTests.testHiddenLineBreaksArePutBackAndOffsetsMapped"
+        // "one two" / "teh end" / "last", the caret after "last".
+        guard let map = LuskoWriterLineMap.align(glued: "one twoteh endlast", value: "one two\nteh end\nlast") else {
+            suite.expect(false, "\(name): aligned"); return
+        }
+        suite.expect(map.before == "one two\nteh end\nlast" && map.hidden == [7, 14] && map.logicalCaret == 20 && map.after == "",
+                     "\(name): \(map)")
+        suite.expect(map.axRange(NSRange(location: 8, length: 3)) == NSRange(location: 7, length: 3), "\(name): the first word of line 2")
+        suite.expect(map.axRange(NSRange(location: 12, length: 2)) == NSRange(location: 11, length: 2), "\(name): mid line 2")
+        suite.expect(map.axRange(NSRange(location: 16, length: 4)) == NSRange(location: 14, length: 4), "\(name): line 3")
+        suite.expect(map.axRange(NSRange(location: 4, length: 3)) == nil, "\(name): a range ending at a break")
+        suite.expect(map.axRange(NSRange(location: 4, length: 7)) == nil, "\(name): a range holding a break")
+        suite.expect(map.axRange(NSRange(location: 16, length: 9)) == nil, "\(name): a range past the caret")
+        let empty = LuskoWriterLineMap.align(glued: "oneteh", value: "one\n\nteh")
+        suite.expect(empty?.hidden == [3, 3] && empty?.axRange(NSRange(location: 5, length: 3)) == nil, "\(name): after an empty line: \(String(describing: empty))")
+        let atCaret = LuskoWriterLineMap.align(glued: "oneteh", value: "one\nteh\nmore")
+        suite.expect(atCaret?.after == "\nmore" && atCaret?.axRange(NSRange(location: 4, length: 3)) == nil, "\(name): a range ending at the break after the caret")
+        suite.expect(LuskoWriterLineMap.align(glued: "onetwo", value: "one\nthree") == nil, "\(name): other text")
+        suite.expect(LuskoWriterLineMap.align(glued: "onetwo", value: "one\n") == nil, "\(name): a short value")
+        suite.expect(LuskoWriterLineMap.align(glued: "one\ntwo", value: "one\n\ntwo") == nil, "\(name): a shown break beside a hidden one")
+        suite.expect(LuskoWriterLineMap.align(glued: "one", value: "one\ntwo") == nil, "\(name): nothing hidden before the caret")
+    }
+
+    /// The caret at the glued offset `caret` (nil: the end) in a contenteditable of these lines.
+    private static func blocks(_ lines: [String], caret: Int? = nil) -> Field {
+        let field = Field(lines.joined())
+        var at = 0
+        for line in lines.dropLast() { at += (line as NSString).length; field.blockBreaks.append(at) }
+        field.selection = NSRange(location: caret ?? field.text.length, length: 0)
+        return field
+    }
+
+    private static func gluedLinesAreFixed(_ suite: TestSuite) {
+        let name = "LuskoWriterAXOptInTests.testAReviewReadsAndFixesGluedLines"
+        // The review's read has the lines apart, so the sentence on line 2 is not glued to line 1's last word.
+        let read = blocks(["The budget passed", "teh dog ran."])
+        var now = 0.0
+        let ax = LuskoWriterAX(backend: read, clock: { now += 0.01; return now })
+        let writer = LuskoWriterWriter(ax: ax, poster: FieldPoster(read), book: LuskoWriterCapabilityBook(clock: { now }))
+        writer.keyWriteApp = { _ in true }
+        writer.bundleIDForReads = "com.brave.Browser"
+        if case .read(let got) = writer.readForReview(pid: 1) {
+            suite.expect(got.before == "The budget passed\nteh dog ran." && got.caret == 30, "\(name): read \(got.before.debugDescription) caret \(got.caret)")
+        } else { suite.expect(false, "\(name): read") }
+
+        // First word of line 2, the caret at the end of the text on the same line: Right arrows walk it back.
+        let first = blocks(["The budget passed", "teh dog ran."])
+        let r1 = raceFix(first, keyTicks: 0, text: "teh dog ran.", start: 18, span: 0..<3)
+        if case .landed(let landed) = r1.outcome {
+            suite.expect(landed.fieldBefore == "The budget passed\nthe dog ran." && landed.sentenceStart == 18, "\(name): landed \(landed)")
+        } else { suite.expect(false, "\(name): first word: \(r1.outcome) \(String(describing: r1.detail))") }
+        suite.expect(first.blockValue == "The budget passed\nthe dog ran.XY" && r1.poster.rightKeys == 9, "\(name): \(first.blockValue.debugDescription) keys \(r1.poster.rightKeys)")
+
+        // A line between the sentence and the caret: the caret goes to the end of the text, where it was.
+        let above = blocks(["We saw teh dog.", "more"])
+        let r2 = raceFix(above, keyTicks: 0, text: "We saw teh dog.", start: 0)
+        suite.expect(above.blockValue == "We saw the dog.\nmoreXY" && r2.poster.caretKeys == 1 && r2.poster.rightKeys == 0,
+                     "\(name): \(r2.outcome) \(above.blockValue.debugDescription) keys \(r2.poster.caretKeys)/\(r2.poster.rightKeys)")
+
+        // The caret mid-line with a later line: the Right arrows stay on the line.
+        let middle = blocks(["Header", "We saw teh dog and ran", "tail"], caret: 6 + 14)
+        let r3 = raceFix(middle, keyTicks: 0, text: "We saw teh dog", start: 7)
+        suite.expect(middle.blockValue == "Header\nWe saw the dogXY and ran\ntail" && r3.poster.rightKeys == 4,
+                     "\(name): \(r3.outcome) \(middle.blockValue.debugDescription) keys \(r3.poster.rightKeys)")
+
+        // A field longer than the read window: the offsets still count from the start of the field.
+        let filler = String(repeating: "word ", count: 500)
+        let long = blocks([filler, "teh end."])
+        let r4 = raceFix(long, keyTicks: 0, continuation: "", text: "teh end.", start: 2501, span: 0..<3)
+        suite.expect(long.blockValue == filler + "\nthe end.", "\(name): long field: \(r4.outcome) \(String(describing: r4.detail))")
+    }
+
+    private static func gluedLinesSkip(_ suite: TestSuite) {
+        let name = "LuskoWriterAXOptInTests.testAFixAcrossGluedLinesSkipsWhenThePlaceIsNotCertain"
+        func skips(_ label: String, _ field: Field, sentence: String, start: Int, span: Range<Int>) {
+            let value = field.blockValue
+            let r = raceFix(field, keyTicks: 0, continuation: "", text: sentence, start: start, span: span)
+            suite.expect(r.outcome == .caretNotAtEnd && r.detail == "hiddenLineBreaks", "\(name): \(label): \(r.outcome) \(String(describing: r.detail))")
+            suite.expect(field.blockValue == value && r.poster.caretKeys == 0 && r.poster.rightKeys == 0, "\(name): \(label): nothing written (\(field.blockValue.debugDescription))")
+        }
+        skips("the span ends at a break", blocks(["We saw teh", "more"]), sentence: "We saw teh", start: 0, span: 7..<10)
+        // Return just pressed: AXValue has a break after everything, and the offsets cannot say which side the caret is on.
+        let returned = blocks(["Header", "We saw teh dog", ""])
+        skips("a break at the caret", returned, sentence: "We saw teh dog", start: 7, span: 7..<10)
+        skips("the caret mid-document with a line between", blocks(["We saw teh dog.", "more", "tail"], caret: 19), sentence: "We saw teh dog.", start: 0, span: 7..<10)
+        skips("an empty line before the word", blocks(["Header", "", "teh dog."]), sentence: "teh dog.", start: 8, span: 0..<3)
+    }
+
+    private static func timeOutSwitchLapses(_ suite: TestSuite) {
+        let name = "LuskoWriterAXOptInTests.testATimeOutSwitchToManualLapses"
+        let app = "com.brave.Browser"
+        var now = 1000.0
+        let book = LuskoWriterCapabilityBook(clock: { now })
+        for _ in 0..<3 { book.recordFailure(app, .axTimeout) }
+        suite.expect(book.isDowngraded(app), "\(name): three time-outs switch the app")
+        now = 1119
+        suite.expect(book.isDowngraded(app), "\(name): still Manual at 119 s")
+        now = 1120
+        suite.expect(!book.isDowngraded(app) && book.downgradedBundleIDs.isEmpty && book.downgradeReason(for: app) == nil, "\(name): back at 120 s")
+        suite.expect(book.recordFailure(app, .axTimeout), "\(name): one more time-out switches it again")
+        now = 1359
+        suite.expect(book.isDowngraded(app), "\(name): the second wait is 240 s")
+        now = 1360
+        suite.expect(!book.isDowngraded(app), "\(name): back after 240 s")
+        book.recordSuccess(app)
+        suite.expect(!book.recordFailure(app, .axTimeout), "\(name): after a fix that worked it takes three again")
+
+        // A refusal or a bad read-back is not a slow app: those switches stay.
+        let refused = LuskoWriterCapabilityBook(clock: { now })
+        refused.recordFailure(app, .axTimeout)
+        refused.recordFailure(app, .axTimeout)
+        refused.recordFailure(app, .axReadbackMismatch)
+        now += 100_000
+        suite.expect(refused.isDowngraded(app), "\(name): a switch with a bad read-back in it stays")
+        let later = LuskoWriterCapabilityBook(clock: { now })
+        for _ in 0..<3 { later.recordFailure(app, .axTimeout) }
+        later.recordFailure(app, .axWriteRejected)
+        now += 100_000
+        suite.expect(later.isDowngraded(app), "\(name): a refusal while switched makes it stay")
+    }
+
     /// Noet in Brave (VM 2026-12-07): AXLineForIndex answers 0 for every index and AXBoundsForRange a zero rect, and the ranged read of the
     /// text before the caret is glued (no "\n" between `<div>` lines) while AXValue holds the breaks (the tail range is refused, so count
     /// equals the value's length and a length check cannot see it). The glued text no longer sits in AXValue at the caret's offsets: the
@@ -872,7 +1014,11 @@ enum LuskoWriterAXOptInTests {
             field.valueOverride = "We saw te\nh dog and ran"
             field.answersLine = true; field.answersBounds = true; field.boundsAreZero = true
             let r = raceFix(field, keyTicks: 0, continuation: "", keysApp: keys)
-            suite.expect(r.outcome == .caretNotAtEnd && r.detail == "hiddenLineBreaks", "\(name): \(label): skipped with the note (\(r.outcome), \(String(describing: r.detail)))")
+            if keys {
+                suite.expect(r.outcome == .stale, "\(name): \(label): the glued sentence is not in the field's lines (\(r.outcome), \(String(describing: r.detail)))")
+            } else {
+                suite.expect(r.outcome == .caretNotAtEnd && r.detail == "hiddenLineBreaks", "\(name): \(label): skipped with the note (\(r.outcome), \(String(describing: r.detail)))")
+            }
             suite.expect(field.text as String == glued && r.poster.rightKeys == 0 && r.poster.caretKeys == 0 && field.textWrites == 0,
                          "\(name): \(label): nothing written, no keys (\"\(field.text)\", keys \(r.poster.caretKeys)/\(r.poster.rightKeys), writes \(field.textWrites))")
         }

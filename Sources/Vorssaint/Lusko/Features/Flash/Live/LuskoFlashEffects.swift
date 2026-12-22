@@ -137,7 +137,7 @@ final class FlashMountDissenter: FlashMountDissenting {
                 guard names.contains(where: { FlashMountDissent.shouldDissent(bsdName: String(cString: name), target: $0) }) else { return nil }
                 return Unmanaged.passRetained(
                     DADissenterCreate(kCFAllocatorDefault, DAReturn(kDAReturnNotPermitted),
-                                      "Lusko Flash is writing to this drive" as CFString))
+                                      LuskoToolWords.text("Lusko Flash is writing to this drive") as CFString))
             }, box.toOpaque())
             DASessionSetDispatchQueue(session, queue)
             self.session = session
