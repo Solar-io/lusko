@@ -61,6 +61,18 @@ enum LuskoLocaleTests {
         ("Flash log sheet", ["Nothing logged yet", "1 line", "%d lines", "Copy", "Save…", "Clear",
                              "Passwords and secret parts of addresses are removed before a line is kept. Also saved to %@.",
                              "Each write, backup, restore and image tool adds its steps here."]),
+        ("Scratchpad settings", ["Where it opens", "Window", "Left edge", "Right edge",
+                                 "Opens in the Dynamic Island. Double-click it in the sidebar.",
+                                 "Opens at the left edge. Double-click it in the sidebar to open it.",
+                                 "Opens at the right edge. Double-click it in the sidebar to open it.",
+                                 "The pad stays hidden at the side of the screen. The shortcut below slides it out and puts it away.",
+                                 "Pointer at the screen edge", "With Command held", "On its own, after a pause", "Off",
+                                 "Hold Command and push the pointer against the left edge of the screen. Do it again to put the pad away.",
+                                 "Hold Command and push the pointer against the right edge of the screen. Do it again to put the pad away.",
+                                 "Rest the pointer against the edge for a moment. With Command held the pad opens at once.",
+                                 "Only the shortcut, the menu and the Open button bring the pad out.",
+                                 "Width", "You can also drag the inner edge of the pad."]),
+        ("Docked scratchpad", ["Hide"]),
     ]
 
     private static func toolPages(_ suite: TestSuite) {

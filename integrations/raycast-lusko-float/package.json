@@ -324,6 +324,12 @@
       "mode": "no-view"
     },
     {
+      "name": "module-tool-timezones",
+      "title": "Time Zones Panel",
+      "description": "Open the Time Zones (world clock and meeting finder) panel.",
+      "mode": "no-view"
+    },
+    {
       "name": "module-settings-config",
       "title": "Lusko Config Settings",
       "description": "Open the Lusko Config settings page.",
@@ -363,6 +369,24 @@
       "name": "module-settings-jiggler",
       "title": "Jiggler Settings",
       "description": "Open the Jiggler settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-editfile",
+      "title": "Edit File Settings",
+      "description": "Open the Edit File (crop, resize, mark up, trim) settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-nowplaying",
+      "title": "Now Playing Settings",
+      "description": "Open the Now Playing (Apple Music and Spotify controls) settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-timezones",
+      "title": "Time Zones Settings",
+      "description": "Open the Time Zones (world clock and meeting finder) settings page.",
       "mode": "no-view"
     },
     {

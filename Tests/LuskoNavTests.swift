@@ -11,8 +11,8 @@ import Foundation
 
 enum LuskoNavTests {
     static func run(_ suite: TestSuite) {
-        suite.expect(LuskoNavCategory.navigable.count == 10 && LuskoNavCatalog.items(in: .system).count == 6,
-                     "nav: ten categories, six items under System")
+        suite.expect(LuskoNavCategory.navigable.count == 10 && LuskoNavCatalog.items(in: .system).count == 7,
+                     "nav: ten categories, seven items under System")
         sections(suite)
         available(suite)
         addOnsAndInstall(suite)
@@ -21,6 +21,8 @@ enum LuskoNavTests {
         opening(suite)
         footAndLegalLine(suite)
         search(suite)
+        searchBySidebarName(suite)
+        oneToolPerPage(suite)
     }
 
     private static func on(_ ids: [String]) -> LuskoNavModel.IsAvailable {
@@ -33,7 +35,7 @@ enum LuskoNavTests {
     // MARK: Installed, by category
 
     private static func sections(_ suite: TestSuite) {
-        suite.expect(navigableIDs.count == 75, "nav: 75 items outside the gear (got \(navigableIDs.count))")
+        suite.expect(navigableIDs.count == 79, "nav: 79 items outside the gear (got \(navigableIDs.count))")
 
         let some = on(["downloader", "player", "shelf", "scrollInverter", "monitorGPU"])
         let listed = LuskoNavModel.installedSections(isAvailable: some).map { ($0.category, $0.items.map(\.id)) }
@@ -47,7 +49,7 @@ enum LuskoNavTests {
         let all = LuskoNavModel.installedSections(isAvailable: { _ in true })
         let ids = all.flatMap { $0.items.map(\.id) }
         suite.expect(all.count == 10, "nav: all ten categories show when everything is installed")
-        suite.expect(ids.count == 75 && Set(ids).count == 75 && Set(ids) == Set(navigableIDs),
+        suite.expect(ids.count == 79 && Set(ids).count == 79 && Set(ids) == Set(navigableIDs),
                      "nav: every installed item appears exactly once (got \(ids.count), \(Set(ids).count) distinct)")
         suite.expect(all.allSatisfy { section in section.items.allSatisfy { $0.category == section.category } },
                      "nav: each item sits under its own category")
@@ -71,13 +73,13 @@ enum LuskoNavTests {
         let expected = navigableIDs.filter { !["downloader", "player", "shelf", "scrollInverter", "systemMonitor"]
             .contains($0) }
         suite.expect(offered == expected, "nav: Available lists exactly the uninstalled items, catalog order")
-        suite.expect(offered.count == 70 && LuskoNavModel.availableCount(isAvailable: some) == 70,
-                     "nav: 75 items, 5 installed, 70 available (got \(offered.count))")
+        suite.expect(offered.count == 74 && LuskoNavModel.availableCount(isAvailable: some) == 74,
+                     "nav: 79 items, 5 installed, 74 available (got \(offered.count))")
         suite.expect(Set(offered).isDisjoint(with: shown) && Set(offered).union(shown) == Set(navigableIDs),
                      "nav: installed and Available split the catalog with no overlap and no gap")
 
-        suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in false }) == 75,
-                     "nav: nothing installed, all 75 available")
+        suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in false }) == 79,
+                     "nav: nothing installed, all 79 available")
         suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in true }) == 0,
                      "nav: everything installed, Available is empty")
 
@@ -98,13 +100,13 @@ enum LuskoNavTests {
             LuskoNavModel.availableSections(isAvailable: installed, keeping: keeping).first { $0.category == .system }?.items.map(\.id)
         }
         let withOTP = on(["otp"])
-        suite.expect(system(on([]), []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "otp"],
-                     "nav: before +, System offers six (got \(String(describing: system(on([]), []))))")
-        suite.expect(system(withOTP, []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner"],
+        suite.expect(system(on([]), []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "otp", "timeZones"],
+                     "nav: before +, System offers seven (got \(String(describing: system(on([]), []))))")
+        suite.expect(system(withOTP, []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "timeZones"],
                      "nav: on the next visit an installed item is gone")
-        suite.expect(system(withOTP, ["otp"]) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "otp"],
+        suite.expect(system(withOTP, ["otp"]) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "otp", "timeZones"],
                      "nav: just added, it stays in its place on this visit (got \(String(describing: system(withOTP, ["otp"]))))")
-        suite.expect(LuskoNavModel.availableCount(isAvailable: withOTP) == 74,
+        suite.expect(LuskoNavModel.availableCount(isAvailable: withOTP) == 78,
                      "nav: the count says what is left to add, not the kept row")
         suite.expect(LuskoNavModel.sidebarSectionID(for: .system) == 209 && LuskoNavModel.sidebarSectionID(for: .clipboardText) == 200
                      && LuskoNavModel.sidebarSectionID(for: .gear) == nil,
@@ -305,10 +307,50 @@ enum LuskoNavTests {
         return LuskoSearchTerms.attach(items)
     }
 
+    /// Every tool in the sidebar is found by the name the sidebar shows for it, once, whatever upstream calls it.
+    /// Upstream's names are stand-ins here that share no word with the sidebar's, as "Rename shortcut" (Rename in
+    /// Finder), "Displays" (Brightness) and "Quit on close" (Auto quit) really do not.
+    private static func searchBySidebarName(_ suite: TestSuite) {
+        let original = L10n.shared.language
+        defer { L10n.shared.language = original }
+        for language in [AppLanguage.enUS, .de] {
+            L10n.shared.language = language
+            func upstream(_ feature: AppFeature) -> String { "upstream \(AppFeature.allCases.firstIndex(of: feature)!)." }
+            // The pages upstream built for one tool, the shared pages, and the two items that stand for many features.
+            let owned = AppFeature.allCases.map(\.settingsDestination.page).filter { $0 != .features }
+            var seen: Set<SettingsPage> = []
+            let pages = (owned + [.monitor, .notch, .features]).filter { seen.insert($0).inserted }.map { page -> SettingsSearchItem in
+                let title = page == .notch ? FeatureStrings.notch(language).title : "page \(page)"
+                let features = page == .features ? AppFeature.allCases
+                    : FeatureVisibilitySupport.features(for: page).filter { $0.settingsDestination.page == page }
+                return SettingsSearchItem(id: .page(page), destination: FeatureSettingsDestination(page), title: title, icon: "gear",
+                                          keywords: features.map(upstream), keywordFeatures: features)
+            }
+            let index = LuskoSearchTerms.attach(SettingsSearchSupport.combinedItems(
+                pageItems: pages, featureItems: SettingsSearchSupport.featureItems(language: language, title: upstream)))
+            for item in LuskoNavCatalog.all {
+                for installed in [true, false] {
+                    // Installed or not, what the search lists under this name; not installed, it is a row on Additional applications.
+                    let groups = SettingsSearchSupport.groupedMatchingItems(
+                        query: item.title, items: index,
+                        isAvailable: { installed || !item.members.contains($0.rawValue) }, hubListsOnlyUninstalled: true)
+                    let named = groups.filter { $0.parentMatches && $0.pageItem.title == item.title }.map(\.pageItem.id)
+                        + groups.flatMap(\.suggestions).filter { $0.title == item.title }.map(\.item.id)
+                    // The island and System Monitor are pages; not installed, their page is not there to be found.
+                    if !installed, item.members.count > 1 { continue }
+                    suite.expect(named.count == 1, "search \(language.rawValue): \(installed ? "" : "not installed, ")\(item.id) is found once by its name \(item.title) (got \(named.count))")
+                }
+            }
+            // The name upstream gives it still finds the tool, under the sidebar's name.
+            let old = SettingsSearchSupport.matchingItems(query: upstream(.finderRename), items: index).map(\.title)
+            suite.expect(old.contains(LuskoNavCatalog.item(forID: "finderRename")!.title), "search \(language.rawValue): upstream's name still finds the tool (got \(old))")
+        }
+    }
+
     private static func search(_ suite: TestSuite) {
         let index = searchIndex()
-        // Lusko's defaults: everything that ships on is on, One-time codes is not.
-        let shipped: (AppFeature) -> Bool = { $0 != .otp }
+        // Lusko's defaults: everything that ships on is on, One-time codes and Time Zones are not.
+        let shipped: (AppFeature) -> Bool = { $0 != .otp && $0 != .timeZones }
         func groups(_ query: String, onlyUninstalled: Bool = true) -> [SettingsSearchGroup] {
             SettingsSearchSupport.groupedMatchingItems(query: query, items: index, isAvailable: shipped,
                                                        hubListsOnlyUninstalled: onlyUninstalled)
@@ -324,8 +366,17 @@ enum LuskoNavTests {
             suite.expect(rows(query) == ["Additional applications > One-time codes"],
                          "search: \(query) finds One-time codes to add (got \(rows(query)))")
         }
+        for query in ["world clock", "timezone", "time zones", "utc", "meeting planner"] {
+            suite.expect(rows(query) == ["Additional applications > Time Zones"],
+                         "search: \(query) finds Time Zones to add (got \(rows(query)))")
+        }
         suite.expect(rows("one-time codes") == ["Additional applications > One-time codes"],
                      "search: the tool's own name still finds it (got \(rows("one-time codes")))")
+        // Upstream calls this one "Screen recording"; the sidebar says Screen recorder.
+        for query in ["recorder", "screen recorder", "record audio"] {
+            let found = SettingsSearchSupport.matchingItems(query: query, items: index).map(\.title)
+            suite.expect(found.contains("Screen recorder"), "search: \(query) finds Screen recorder (got \(found))")
+        }
         for query in ["feedback", "bug report", "report"] {
             suite.expect(rows(query) == ["General > Report a problem or idea"],
                          "search: \(query) finds the report card on General (got \(rows(query)))")
@@ -340,11 +391,11 @@ enum LuskoNavTests {
                      "search: the menu bar groups open Monitor at their cards")
         suite.expect(LuskoSearchTerms.cardItems().allSatisfy { $0.destination.hasValidSectionAnchor },
                      "search: each card's anchor belongs to the page it opens")
-        suite.expect(rows("menu bar apps") == ["Monitor > Apps in the Menu Bar"],
+        suite.expect(rows("menu bar apps") == ["System Monitor > Apps in the Menu Bar"],
                      "search: menu bar apps finds Apps in the Menu Bar, words in any order (got \(rows("menu bar apps")))")
-        suite.expect(rows("menubar apps") == ["Monitor > Apps in the Menu Bar"],
+        suite.expect(rows("menubar apps") == ["System Monitor > Apps in the Menu Bar"],
                      "search: menubar apps, one word, finds it too (got \(rows("menubar apps")))")
-        suite.expect(rows("launchers menu bar") == ["Monitor > Launchers in the Menu Bar"],
+        suite.expect(rows("launchers menu bar") == ["System Monitor > Launchers in the Menu Bar"],
                      "search: launchers menu bar finds the launchers group (got \(rows("launchers menu bar")))")
         suite.expect(rows("status bar").contains("General > Menu bar"),
                      "search: status bar finds Lusko's menu bar page (got \(rows("status bar")))")
@@ -383,5 +434,85 @@ enum LuskoNavTests {
                      "search: every word must be in one label, in any order")
         let unknown = LuskoSearchTerms.featureSynonyms.keys.filter { AppFeature(rawValue: $0) == nil }
         suite.expect(unknown.isEmpty, "search: every synonym key is a feature id (unknown \(unknown.sorted()))")
+    }
+
+    // MARK: One tool per page
+
+    /// The eight tools that share upstream's quick tools page: each opens a page
+    /// that draws that tool and no other.
+    private static func oneToolPerPage(_ suite: TestSuite) {
+        // What each shared page holds. Reverse and Horizontal scroll share one section, told apart by the tool that was clicked.
+        let pages: [(SettingsPage, [AppFeature])] = [
+            (.quickTools, [.quickLauncher, .quickToggles, .quitApps, .micMute, .cameraPreview, .wallpaper, .scratchpad, .cleaningMode]),
+            (.clipboard, [.clipboardHistory, .pastePlain]),
+            (.cutPaste, [.finderCutPaste, .finderRename]),
+            (.dock, [.dockPreview, .dockClick, .spacesOrder]),
+            (.windowLayout, [.windowLayout, .windowMaximizer]),
+            (.mouse, [.scrollInverter, .focusFollowsMouse, .smoothScroll, .linearScroll, .mouseAcceleration, .mouseNavigation,
+                      .mouseButtonShortcuts, .middleClick, .mouseClickDebounce]),
+        ]
+        suite.expect(Set(LuskoToolPage.pages) == Set(pages.map(\.0)), "one tool per page: these are the pages that hold several tools")
+        for (page, tools) in pages {
+            let held = FeatureVisibilitySupport.features(for: page).filter { $0.settingsDestination.page == page && $0 != .scrollHorizontal }
+            suite.expect(Set(held) == Set(tools) && held.count == tools.count, "one tool per page: \(page) holds \(tools.map(\.rawValue)) (got \(held.map(\.rawValue)))")
+            for tool in tools {
+                let focus = LuskoToolPage.focus(tool.settingsDestination, isAvailable: { _ in true })
+                let drawn = tools.filter { LuskoToolPage.shows($0, focus: focus) }
+                suite.expect(tool.settingsDestination.page == page && drawn == [tool],
+                             "one tool per page: \(tool.rawValue) opens on its own settings (drew \(drawn.map(\.rawValue)))")
+            }
+        }
+
+        // The sidebar and the search go to the same place.
+        let clicked = LuskoNavCatalog.all.first { $0.id == "scratchpad" }
+            .flatMap { AppFeature(rawValue: $0.primary) }?.settingsDestination
+        let row = FeatureSettingsDestination(.quickTools, sectionAnchor: .scratchpad)
+        suite.expect(clicked == row && LuskoToolPage.focus(row, isAvailable: { _ in true }) == .scratchpad,
+                     "one tool per page: the Scratchpad's sidebar item is the place its search row opens")
+
+        // A result that names the page and no tool opens the tool whose name the page carries.
+        let named: [(SettingsPage, AppFeature)] = [(.quickTools, .quickLauncher), (.clipboard, .clipboardHistory),
+                                                   (.cutPaste, .finderCutPaste), (.dock, .dockPreview)]
+        for (page, tool) in named {
+            let destination = FeatureSettingsDestination(page)
+            suite.expect(LuskoToolPage.focus(destination, isAvailable: { $0 == tool }) == tool.settingsDestination.sectionAnchor,
+                         "one tool per page: the name of \(page) opens \(tool.rawValue)")
+            let without = LuskoToolPage.focus(destination, isAvailable: { $0 != tool })
+            suite.expect(without == nil && pages.first { $0.0 == page }!.1.allSatisfy { LuskoToolPage.shows($0, focus: without) },
+                         "one tool per page: without \(tool.rawValue) the name of \(page) still opens the whole page")
+        }
+        let mouse = LuskoToolPage.focus(FeatureSettingsDestination(.mouse), isAvailable: { _ in true })
+        suite.expect(mouse == nil && FeatureVisibilitySupport.features(for: .mouse).allSatisfy { LuskoToolPage.shows($0, focus: mouse) },
+                     "one tool per page: Mouse names no tool, so it opens the overview of them all")
+
+        // A tool that is not installed keeps its own page, not a neighbour's.
+        suite.expect(LuskoToolPage.focus(row, isAvailable: { $0 == .quickLauncher }) == .scratchpad,
+                     "one tool per page: an uninstalled tool does not fall back to another tool's settings")
+
+        // Going from one of them to another is a visit, so Back returns to it.
+        for (first, second) in [(AppFeature.scratchpad, AppFeature.micMute), (.clipboardHistory, .pastePlain), (.finderCutPaste, .finderRename),
+                                (.windowLayout, .windowMaximizer), (.dockPreview, .dockClick), (.smoothScroll, .middleClick)] {
+            let router = SettingsRouter()
+            router.request(first.settingsDestination)
+            router.request(second.settingsDestination)
+            router.goBack()
+            suite.expect(router.destination == first.settingsDestination,
+                         "one tool per page: Back from \(second.rawValue) returns to \(first.rawValue)")
+            router.goForward()
+            suite.expect(router.destination == second.settingsDestination,
+                         "one tool per page: Forward goes to \(second.rawValue) again")
+        }
+
+        // These two share an address, and are still two pages.
+        let scroll = SettingsRouter()
+        scroll.request(AppFeature.scrollInverter.settingsDestination, sidebarFeature: .scrollInverter)
+        scroll.request(AppFeature.scrollHorizontal.settingsDestination, sidebarFeature: .scrollHorizontal)
+        scroll.request(AppFeature.scrollHorizontal.settingsDestination, sidebarFeature: .scrollHorizontal)
+        scroll.goBack()
+        suite.expect(scroll.page == .mouse && scroll.sidebarFeature == .scrollInverter,
+                     "one tool per page: Back from Horizontal scroll returns to Reverse scroll")
+        scroll.goForward()
+        suite.expect(scroll.sidebarFeature == .scrollHorizontal,
+                     "one tool per page: Forward goes to Horizontal scroll again")
     }
 }

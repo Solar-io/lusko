@@ -29,6 +29,19 @@
 				<string>org.webmproject.webp</string>
 			</array>
 		</dict>
+		<!-- LUSKO: Edit File opens videos too. public.movie, as QuickTime Player declares it: naming MP4 and MOV themselves is more specific and would make Lusko the default for them -->
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Video</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.movie</string>
+			</array>
+		</dict>
 	</array>
 	<!-- LUSKO: WP-I D6, the lusko:// scheme (mixer:// still accepted) for the browser extension. Every link is validated and confirmed unless it carries the pairing token (docs/lusko/WPI-DOWNLOADER.md) -->
 	<key>CFBundleURLTypes</key>

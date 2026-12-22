@@ -183,6 +183,7 @@ enum ScreenshotShareCompletionTests {
 
     final class ScreenshotEditorController {
         let capture: Int
+        var luskoFile: AnyObject?  // LUSKO: Edit File
         var shown = false
         init(capture: Int) { self.capture = capture }
         func show() { shown = true }

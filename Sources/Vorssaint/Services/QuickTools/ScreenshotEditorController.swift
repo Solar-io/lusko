@@ -16,7 +16,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// remembered between captures like the blur strength.
     @Published var spotlightDimStrength: CGFloat {
         didSet {
-            UserDefaults.standard.set(Double(spotlightDimStrength),
+            remember(Double(spotlightDimStrength),
                                       forKey: DefaultsKey.screenshotSpotlightDim)
             refreshDirtyState()
         }
@@ -31,7 +31,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     @Published var editingTextID: UUID?
     @Published var tool: ScreenshotSupport.Tool {
         didSet {
-            UserDefaults.standard.set(tool.rawValue, forKey: DefaultsKey.screenshotLastTool)
+            remember(tool.rawValue, forKey: DefaultsKey.screenshotLastTool)
             if oldValue == .expandCanvas, tool != .expandCanvas { cancelCanvasExpansion() }
             if tool != .select { clearTextSelection() }
             if tool != oldValue, tool != .select {
@@ -62,13 +62,13 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     @Published private(set) var qrReading: BarcodeDetector.Reading?
     @Published var color: ScreenshotSupport.ColorID {
         didSet {
-            UserDefaults.standard.set(color.rawValue, forKey: DefaultsKey.screenshotLastColor)
+            remember(color.rawValue, forKey: DefaultsKey.screenshotLastColor)
             applyStyleToSelection()
         }
     }
     @Published var stroke: ScreenshotSupport.StrokeID {
         didSet {
-            UserDefaults.standard.set(stroke.rawValue, forKey: DefaultsKey.screenshotLastStroke)
+            remember(stroke.rawValue, forKey: DefaultsKey.screenshotLastStroke)
             applyStyleToSelection()
         }
     }
@@ -76,7 +76,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// which is where shapes start, so they draw as they always did until a colour is chosen.
     @Published var fillColor: ScreenshotSupport.ColorID? {
         didSet {
-            UserDefaults.standard.set(fillColor?.rawValue ?? ScreenshotSupport.noFillStorage,
+            remember(fillColor?.rawValue ?? ScreenshotSupport.noFillStorage,
                                       forKey: DefaultsKey.screenshotLastFillColor)
             applyStyleToSelection()
         }
@@ -84,51 +84,51 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// LUSKO: how strong that fill is, one of `ScreenshotSupport.FillOpacity.levels`.
     @Published var fillOpacity: Double {
         didSet {
-            UserDefaults.standard.set(fillOpacity, forKey: DefaultsKey.screenshotLastFillOpacity)
+            remember(fillOpacity, forKey: DefaultsKey.screenshotLastFillOpacity)
             applyStyleToSelection()
         }
     }
     @Published var textSize: Int {
         didSet {
-            UserDefaults.standard.set(textSize, forKey: DefaultsKey.screenshotLastTextSize)
+            remember(textSize, forKey: DefaultsKey.screenshotLastTextSize)
             applyStyleToSelection()
         }
     }
     @Published var blurLevel: Int {
         didSet {
-            UserDefaults.standard.set(blurLevel, forKey: DefaultsKey.screenshotLastBlurLevel)
+            remember(blurLevel, forKey: DefaultsKey.screenshotLastBlurLevel)
             applyBlurToSelection()
         }
     }
     @Published var blurStyle: ScreenshotSupport.BlurStyleID {
         didSet {
-            UserDefaults.standard.set(blurStyle.rawValue, forKey: DefaultsKey.screenshotLastBlurStyle)
+            remember(blurStyle.rawValue, forKey: DefaultsKey.screenshotLastBlurStyle)
             applyBlurToSelection()
         }
     }
     @Published var blurTextOnly: Bool {
         didSet {
-            UserDefaults.standard.set(blurTextOnly, forKey: DefaultsKey.screenshotLastBlurTextOnly)
+            remember(blurTextOnly, forKey: DefaultsKey.screenshotLastBlurTextOnly)
             applyBlurToSelection()
         }
     }
     @Published var arrowStyle: ScreenshotSupport.ArrowStyleID {
         didSet {
-            UserDefaults.standard.set(arrowStyle.rawValue,
+            remember(arrowStyle.rawValue,
                                       forKey: DefaultsKey.screenshotLastArrowStyle)
             applyStyleToSelection()
         }
     }
     @Published var sticker: ScreenshotSupport.StickerID {
         didSet {
-            UserDefaults.standard.set(sticker.rawValue,
+            remember(sticker.rawValue,
                                       forKey: DefaultsKey.screenshotLastSticker)
             applyStickerToSelection()
         }
     }
     @Published var annotationShadowsEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(annotationShadowsEnabled,
+            remember(annotationShadowsEnabled,
                                       forKey: DefaultsKey.screenshotAnnotationShadows)
             refreshDirtyState()
         }
@@ -137,7 +137,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// corner sliders), persisted as JSON and applied live on the canvas.
     @Published var backdropStyle: ScreenshotSupport.BackdropStyle {
         didSet {
-            UserDefaults.standard.set(backdropStyle.encoded(),
+            remember(backdropStyle.encoded(),
                                       forKey: DefaultsKey.screenshotBackdropStyle)
             reloadBackdropImageIfNeeded()
             refreshDirtyState()
@@ -146,7 +146,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// Custom backdrops the user chose to keep.
     @Published private(set) var backdropPresets: [ScreenshotSupport.BackdropStyle] {
         didSet {
-            UserDefaults.standard.set(
+            remember(
                 ScreenshotSupport.encodedBackdropPresets(backdropPresets),
                 forKey: DefaultsKey.screenshotBackdropPresets)
         }
@@ -158,7 +158,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// backdrop and applied live on the canvas.
     @Published var watermarkStyle: ScreenshotSupport.WatermarkStyle {
         didSet {
-            UserDefaults.standard.set(watermarkStyle.encoded(),
+            remember(watermarkStyle.encoded(),
                                       forKey: DefaultsKey.screenshotWatermarkStyle)
             reloadWatermarkImageIfNeeded()
             refreshDirtyState()
@@ -170,7 +170,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// Watermarks the user chose to keep.
     @Published private(set) var watermarkPresets: [ScreenshotSupport.WatermarkStyle] {
         didSet {
-            UserDefaults.standard.set(
+            remember(
                 ScreenshotSupport.encodedWatermarkPresets(watermarkPresets),
                 forKey: DefaultsKey.screenshotWatermarkPresets)
         }
@@ -190,7 +190,14 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// True while there is work that never left the app: closing then asks.
     @Published private(set) var isDirty = false
 
-    let scale: CGFloat
+    private(set) var scale: CGFloat  // LUSKO: Edit File resizes pictures, and a mark's weight with them
+    /// LUSKO: a picture opened by Edit File. It starts plain, whatever backdrop or colours the last screenshot had, and
+    /// remembers nothing for the next one (Lusko/Features/EditFile/Live/LuskoEditFileSession.swift).
+    let luskoIsFile: Bool
+    /// LUSKO: Edit File shows this instead of the picture while a slider moves.
+    @Published var luskoPreview: CGImage?
+    /// LUSKO: Edit File's crop keeps this shape, width over height. Nil, as for every screenshot, is any shape.
+    var luskoCropRatio: CGFloat?
     /// Sampled mosaics of the base image, one per blur level in use.
     private(set) var pixelated: [Int: CGImage] = [:]
     /// Small soft blurs of the base image, one per blur level in use.
@@ -208,8 +215,8 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
                                        imageLayerCache: imageLayerCache)
     }
 
-    private var undoStack: [(image: CGImage, annotations: [ScreenshotSupport.Annotation])] = []
-    private var redoStack: [(image: CGImage, annotations: [ScreenshotSupport.Annotation])] = []
+    private var undoStack: [(image: CGImage, annotations: [ScreenshotSupport.Annotation], scale: CGFloat)] = []
+    private var redoStack: [(image: CGImage, annotations: [ScreenshotSupport.Annotation], scale: CGFloat)] = []
     private static let undoLimit = 60
     private var cleanImage: CGImage?
     private var cleanAnnotations: [ScreenshotSupport.Annotation] = []
@@ -248,9 +255,10 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
         CGSize(width: CGFloat(baseImage.width) / scale, height: CGFloat(baseImage.height) / scale)
     }
 
-    init(image: CGImage, scale: CGFloat) {
+    init(image: CGImage, scale: CGFloat, luskoIsFile: Bool = false) {
         baseImage = image
         self.scale = scale
+        self.luskoIsFile = luskoIsFile
         let defaults = UserDefaults.standard
         tool = ScreenshotSupport.Tool.startingTool(
             remembered: defaults.string(forKey: DefaultsKey.screenshotLastTool))
@@ -286,9 +294,90 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
         watermarkPresets = ScreenshotSupport.decodedWatermarkPresets(
             defaults.string(forKey: DefaultsKey.screenshotWatermarkPresets))
         pixelated = [:]
+        if luskoIsFile { luskoStartPlain() }  // LUSKO: Edit File
         reloadBackdropImageIfNeeded()
         reloadWatermarkImageIfNeeded()
         recordCleanState()
+    }
+
+    /// The editor's choices carry over to the next screenshot. LUSKO: a file's do not.
+    private func remember(_ value: Any?, forKey key: String) {
+        guard !luskoIsFile else { return }
+        UserDefaults.standard.set(value, forKey: key)
+    }
+
+    // MARK: - LUSKO: Edit File
+
+    private func luskoStartPlain() {
+        tool = .select
+        var plain = ScreenshotSupport.BackdropStyle()
+        plain.cornerRadius = 0
+        backdropStyle = plain
+        watermarkStyle = ScreenshotSupport.WatermarkStyle()
+        annotationShadowsEnabled = false
+        color = .red
+        stroke = .medium
+        fillColor = nil
+        textSize = LuskoEditFileMarkStyle.textSizes[1]
+        blurStyle = .blur
+        blurLevel = LuskoEditFileMarkStyle.blurLevels[0]
+        blurTextOnly = false
+        arrowStyle = .filled
+    }
+
+    /// Pixels per point for grips and how near a press must be to one. A screenshot's is its capture scale. A file is shown
+    /// at any size, so its grips are measured on screen.
+    var luskoGripScale: CGFloat {
+        luskoIsFile ? 1 / max(currentDisplayZoom, 0.001) : scale
+    }
+
+    /// Every picture this editor can still show: the one on the canvas and those behind undo and redo.
+    var luskoPictures: [CGImage] {
+        [baseImage] + (undoStack + redoStack).map(\.image)
+    }
+
+    /// Puts another picture in this one's place as one undo step, with the marks and their weight that go with it.
+    func luskoReplace(with image: CGImage, annotations: [ScreenshotSupport.Annotation], scale: CGFloat) {
+        registerUndo()
+        baseImage = image
+        self.scale = scale
+        self.annotations = annotations
+        luskoPreview = nil
+        pixelated = [:]
+        softBlurred = [:]
+        textRuns = nil
+        textWords = []
+        clearTextSelection()
+        selectedID = nil
+        editingTextID = nil
+        cropDraft = nil
+        pruneCarriedRuns()
+        ensureBlurSamplesForAnnotations()
+    }
+
+    /// Crops, and measures new marks for the smaller picture when none are drawn yet.
+    func luskoApplyCrop() {
+        let before = imageSize
+        applyCrop()
+        guard imageSize != before else { return }
+        if annotations.isEmpty { scale = LuskoEditFileMarks.weight(for: imageSize) }
+        // A blur is as strong as the picture is large. Cropping close to one must not make what it hides readable.
+        annotations = annotations.map { mark in
+            var kept = mark
+            if mark.tool == .pixelate { kept.renderReferenceSize = mark.renderReferenceSize ?? before }
+            return kept
+        }
+        ensureBlurSamplesForAnnotations()
+    }
+
+    /// The crop draft in the chosen shape, or as it was drawn when there is none.
+    private func luskoShaped(_ draft: CGRect, handle: ScreenshotSupport.Handle?, to point: CGPoint) -> CGRect {
+        guard let ratio = luskoCropRatio else { return draft }
+        let bounds = CGRect(origin: .zero, size: imageSize)
+        let shaped = handle.flatMap { handle in
+            cropResizeOrigin.map { LuskoEditFileCrop.dragged($0, handle: handle, to: point, ratio: ratio, in: bounds) }
+        } ?? LuskoEditFileCrop.drawn(from: dragStart, to: point, ratio: ratio, in: bounds)
+        return ScreenshotSupport.pixelSnappedCropRect(shaped, within: bounds)
     }
 
     /// Backdrop margin in image pixels for the current settings; zero while
@@ -461,6 +550,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// Word-level recognition of the base capture, off the main thread; the
     /// boxes land in image pixels with their line index.
     func recognizeText() {
+        guard !luskoIsFile else { return }  // LUSKO: Edit File selects no text on the canvas
         let image = baseImage
         let width = CGFloat(image.width)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -534,6 +624,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// the copy or open action in the toolbar. Re-run whenever the base image
     /// changes (crop, undo) so a cropped out code stops being offered.
     func recognizeQRCodes() {
+        guard !luskoIsFile else { return }  // LUSKO: Edit File
         let image = baseImage
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let current = self, image === current.baseImage else { return }
@@ -626,9 +717,13 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     // MARK: - Undo
 
     func registerUndo() {  // LUSKO: WP-G (was private; the ruler's imprint registers an undo step)
-        undoStack.append((baseImage, annotations))
+        undoStack.append((baseImage, annotations, scale))
         if undoStack.count > Self.undoLimit {
             undoStack.removeFirst()
+        }
+        if luskoIsFile {  // LUSKO: Edit File, where every step can hold a whole photo
+            undoStack.removeFirst(LuskoEditFileUndo.stepsToForget(
+                undoStack.map { (ObjectIdentifier($0.image), $0.image.bytesPerRow * $0.image.height) }))
         }
         redoStack.removeAll()
         refreshUndoFlags()
@@ -637,13 +732,13 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
 
     func undo() {
         guard let last = undoStack.popLast() else { return }
-        redoStack.append((baseImage, annotations))
+        redoStack.append((baseImage, annotations, scale))
         restore(last)
     }
 
     func redo() {
         guard let next = redoStack.popLast() else { return }
-        undoStack.append((baseImage, annotations))
+        undoStack.append((baseImage, annotations, scale))
         restore(next)
     }
 
@@ -653,8 +748,10 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
         carriedRuns = carriedRuns.filter { live.contains($0.key) }
     }
 
-    private func restore(_ state: (image: CGImage, annotations: [ScreenshotSupport.Annotation])) {
+    private func restore(_ state: (image: CGImage, annotations: [ScreenshotSupport.Annotation], scale: CGFloat)) {
         cancelCanvasExpansion()
+        scale = state.scale
+        luskoPreview = nil
         if state.image !== baseImage {
             baseImage = state.image
             pixelated = [:]
@@ -837,7 +934,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
             let bounds = CGRect(origin: .zero, size: imageSize)
             if let draft = cropDraft,
                let handle = ScreenshotSupport.handle(at: point, rect: draft,
-                                                     tolerance: 14 * scale) {
+                                                     tolerance: 14 * luskoGripScale) {
                 activeHandle = handle
                 cropResizeOrigin = draft
                 cropLoupePoint = handle.position(in: draft)
@@ -890,7 +987,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
         if luskoBeginGrip(at: point) { return }  // LUSKO: WP-G G8 extras, a curved arrow's bend grip
         if let selectedID,
            let selected = annotations.first(where: { $0.id == selectedID }) {
-            let tolerance = 12 * scale
+            let tolerance = 12 * luskoGripScale
             if selected.tool.resizesWithHandles,
                let handle = selected.tool == .image
                     ? ScreenshotCanvasSupport.imageHandle(at: point, rect: selected.rect, tolerance: tolerance)
@@ -939,13 +1036,13 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
             let bounds = CGRect(origin: .zero, size: imageSize)
             if let handle = activeHandle, let origin = cropResizeOrigin {
                 let rect = ScreenshotSupport.resizedRect(origin, dragging: handle, to: point)
-                let snapped = ScreenshotSupport.pixelSnappedCropRect(rect, within: bounds)
+                let snapped = luskoShaped(ScreenshotSupport.pixelSnappedCropRect(rect, within: bounds), handle: handle, to: point)
                 cropDraft = snapped
                 cropLoupePoint = handle.position(in: snapped)
             } else if cropSelectionOrigin != nil {
-                cropDraft = ScreenshotSupport.pixelSnappedCropRect(
+                cropDraft = luskoShaped(ScreenshotSupport.pixelSnappedCropRect(
                     ScreenshotSupport.selectionRect(from: dragStart, to: point),
-                    within: bounds)
+                    within: bounds), handle: nil, to: point)
             } else if let origin = cropMoveOrigin {
                 let delta = CGPoint(x: point.x - dragStart.x, y: point.y - dragStart.y)
                 cropDraft = ScreenshotSupport.pixelSnappedCropRect(
@@ -1107,7 +1204,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
         guard let selectedID,
               let selected = annotations.first(where: { $0.id == selectedID })
         else { return false }
-        let tolerance = 12 * scale
+        let tolerance = 12 * luskoGripScale
         if selected.tool.resizesWithHandles,
            (selected.tool == .image
                 ? ScreenshotCanvasSupport.imageHandle(at: point, rect: selected.rect, tolerance: tolerance)
@@ -1172,7 +1269,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// edge, so their inside stays free for placing a new text, sticker or
     /// counter — the tap that used to create one there must keep doing so.
     func hitTest(_ point: CGPoint, includeShapeInteriors: Bool = true) -> UUID? {
-        let tolerance = 10 * scale
+        let tolerance = 10 * luskoGripScale
         for annotation in annotations.reversed() {
             switch annotation.tool {
             case .arrow, .line:
@@ -1417,6 +1514,8 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
 /// effect: clipboard, files, pins, text recognition and the close-confirm.
 final class ScreenshotEditorController: NSObject, NSWindowDelegate {
     let model: ScreenshotEditorModel
+    /// LUSKO: the file this window edits for Edit File, which puts its own, simpler controls around the canvas.
+    let luskoFile: LuskoEditFileSession?
     private var window: NSWindow?
     private var keyMonitor: Any?
     private var scrollMonitor: Any?
@@ -1432,10 +1531,27 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
 
     init(capture: ScreenshotSelectionController.Capture) {
         model = ScreenshotEditorModel(image: capture.image, scale: capture.scale)
+        luskoFile = nil
+        super.init()
+    }
+
+    /// LUSKO: Edit File. The same canvas and model, with the file's own controls around them.
+    init(luskoFile: LuskoEditFileSession) {
+        model = luskoFile.model
+        self.luskoFile = luskoFile
         super.init()
     }
 
     func show() {
+        if let luskoFile {  // LUSKO: Edit File
+            let window = luskoFile.makeWindow(controller: self)
+            window.delegate = self
+            self.window = window
+            installKeyMonitor()
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
         let screen = NSScreen.pointerVisibleFrame
         let minimumSize = ScreenshotSupport.editorMinimumContentSize(visibleSize: screen.size)
         // The hosting view rewrites the window's size limits on its first
@@ -1511,6 +1627,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
             if ShortcutCapture.isCapturing { return event }
             // While a text field edits, every key belongs to it.
             if window.firstResponder is NSText || self.model.editingTextID != nil {
+                if self.luskoFile?.handleKeyWhileTyping(event) == true { return nil }  // LUSKO: Edit File
                 return event
             }
             return self.handleKey(event) ? nil : event
@@ -1562,6 +1679,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
     }
 
     private func handleKey(_ event: NSEvent) -> Bool {
+        if let luskoFile { return luskoFile.handleKey(event) }  // LUSKO: Edit File
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let key = Int(event.keyCode)
         if ScreenshotSupport.editorIgnoresRepeatedOutputKey(
@@ -1880,6 +1998,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard model.isDirty else { return true }
+        if let luskoFile { return luskoFile.mayClose() }  // LUSKO: Edit File
         let alert = NSAlert()
         alert.messageText = strings.discardTitle
         alert.informativeText = strings.discardMessage

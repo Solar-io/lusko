@@ -38,9 +38,16 @@ struct WindowLayoutSettings: View {
         FeatureStrings.windowLayout(l10n.language)
     }
 
+    /// LUSKO: the tool this page was opened for; only that one is drawn (LuskoToolPage).
+    var focus: SettingsSectionAnchor?
+
+    private func shows(_ feature: AppFeature) -> Bool {
+        feature.isAvailable && LuskoToolPage.shows(feature, focus: focus)
+    }
+
     var body: some View {
         Form {
-            if AppFeature.windowLayout.isAvailable {
+            if shows(.windowLayout) {
                 Section {
                     Toggle(text.showInPanel, isOn: $showInPanel)
                     Text(text.caption)
@@ -61,11 +68,11 @@ struct WindowLayoutSettings: View {
             // The green button override has no page of its own; it lives here
             // with the other window behaviors and keeps this page reachable
             // when it is the only one of the two still switched on in the hub.
-            if AppFeature.windowMaximizer.isAvailable {
+            if shows(.windowMaximizer) {
                 windowMaximizerSection
             }
 
-            if AppFeature.windowLayout.isAvailable || AppFeature.windowMaximizer.isAvailable {
+            if shows(.windowLayout) || shows(.windowMaximizer) {
                 Section {
                     Toggle(WindowStageManagerStrings.localized(l10n.language).title,
                            isOn: $reserveStageManagerSpace)
@@ -75,7 +82,7 @@ struct WindowLayoutSettings: View {
                 }
             }
 
-            if AppFeature.windowLayout.isAvailable {
+            if shows(.windowLayout) {
                 Section(text.gestureSection) {
                     Toggle(text.edgeSnapEnable, isOn: $edgeSnapEnabled)
                         .onChange(of: edgeSnapEnabled) { _, _ in

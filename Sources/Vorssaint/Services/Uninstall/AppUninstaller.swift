@@ -68,6 +68,9 @@ final class AppUninstaller: ObservableObject {
     private var allowedRemovalPaths = Set<String>()
     private var targetFileIdentity: UninstallerSupport.FileIdentity?
     private var targetInfoIdentity: UninstallerSupport.FileIdentity?
+    /// Set when the app was moved to the Trash by Finder: the witnessed move that
+    /// makes its leftovers offerable. Nil for every other selection.
+    private var targetTrashMove: UninstallerSupport.TrashMove?
     private var homebrewRemovalSize: Int64 = 0
     private var homebrewRemovedApplication = false
     private var homebrewRemovalObservation: AnyCancellable?
@@ -99,6 +102,25 @@ final class AppUninstaller: ObservableObject {
             && status.isActive
     }
 
+    /// An unsolicited offer must not replace a checklist the person is using.
+    func canOfferTrashCleanup(of move: UninstallerSupport.TrashMove) -> Bool {
+        switch phase {
+        case .empty, .done:
+            return targetFileIdentity != move.selection.identity && Self.trashMoveIsCurrent(move)
+        case .scanning, .results, .removing:
+            return false
+        }
+    }
+
+    /// True while the app is still the last copy Finder moved to the Trash and
+    /// nothing has reinstalled it or left it running.
+    private static func trashMoveIsCurrent(_ move: UninstallerSupport.TrashMove) -> Bool {
+        let id = move.selection.bundleID
+        return move.isLastCopy(registered: NSWorkspace.shared.urlsForApplications(withBundleIdentifier: id),
+                               running: !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty,
+                               home: FileManager.default.homeDirectoryForCurrentUser)
+    }
+
     var isRemoving: Bool {
         phase == .removing || isRemovingWithHomebrew
     }
@@ -122,16 +144,27 @@ final class AppUninstaller: ObservableObject {
 
     /// Reads an app bundle and starts scanning for its leftovers.
     @discardableResult
-    func select(appURL: URL) -> Bool {
+    func select(appURL: URL, trashMove: UninstallerSupport.TrashMove? = nil) -> Bool {
         guard !isRemoving else { return false }
         let selection: UninstallerSupport.Selection
-        switch UninstallerSupport.evaluate(appURL) {
-        case let .success(accepted):
-            selection = accepted
-        case let .failure(reason):
-            refusal = UninstallerSupport.RefusedApp(name: UninstallerSupport.appName(at: appURL),
-                                                    refusal: reason)
-            return false
+        if let trashMove {
+            // The Trash copy is the app now. Accept it only while the witnessed
+            // move still holds, so a reinstalled or running app is never cleaned.
+            guard trashMove.selection.isCurrent, Self.trashMoveIsCurrent(trashMove) else {
+                refusal = UninstallerSupport.RefusedApp(name: trashMove.selection.url.lastPathComponent,
+                                                        refusal: .unverifiedTrashMove)
+                return false
+            }
+            selection = trashMove.selection
+        } else {
+            switch UninstallerSupport.evaluate(appURL) {
+            case let .success(accepted):
+                selection = accepted
+            case let .failure(reason):
+                refusal = UninstallerSupport.RefusedApp(name: UninstallerSupport.appName(at: appURL),
+                                                        refusal: reason)
+                return false
+            }
         }
         refusal = nil
         let bundleID = selection.bundleID
@@ -144,6 +177,7 @@ final class AppUninstaller: ObservableObject {
         target = Target(name: name, bundleID: bundleID, url: selectedURL, icon: icon)
         targetFileIdentity = selectedIdentity
         targetInfoIdentity = selectedInfoIdentity
+        targetTrashMove = trashMove
         homebrewPackage = nil
         homebrewRemovalSize = 0
         homebrewRemovedApplication = false
@@ -161,7 +195,8 @@ final class AppUninstaller: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard !cancellation.isCancelled else { return }
             let ownedBundleIDs = Self.allBundleIDs(in: selectedURL, fm: .default)
-            let mayClaimSharedData = UninstallerSupport.applicationIsInTrustedInstallRoot(
+            // A Trash copy was witnessed leaving a trusted install root, so it may claim shared data too.
+            let mayClaimSharedData = trashMove != nil || UninstallerSupport.applicationIsInTrustedInstallRoot(
                 selectedURL, home: FileManager.default.homeDirectoryForCurrentUser)
             let knownApplications = mayClaimSharedData
                 ? Self.knownApplicationURLs(candidateBundleIDs: ownedBundleIDs)
@@ -195,7 +230,9 @@ final class AppUninstaller: ObservableObject {
                     self.reset()
                     return
                 }
-                HomebrewManager.shared.packageManagingApplication(at: selectedURL) { [weak self] package in
+                // A Trash cleanup asks about the original install path: a cask still
+                // owning it may be updating or waiting to reinstall, so its data stays.
+                HomebrewManager.shared.packageManagingApplication(at: trashMove?.originalURL ?? selectedURL) { [weak self] package in
                     // Drop the result if the user picked a different app (or reset)
                     // while this scan was running — never show A's files under B.
                     guard let self, !cancellation.isCancelled,
@@ -206,7 +243,22 @@ final class AppUninstaller: ObservableObject {
                         self.reset()
                         return
                     }
-                    self.items = found
+                    if let trashMove {
+                        guard package == nil, Self.trashMoveIsCurrent(trashMove) else {
+                            let name = target?.name ?? trashMove.selection.url.lastPathComponent
+                            self.reset()
+                            self.refusal = UninstallerSupport.RefusedApp(name: name, refusal: .unverifiedTrashMove)
+                            return
+                        }
+                        // Leave every item unchecked: removal needs a separate confirmation.
+                        self.items = found.map { leftover in
+                            var unchecked = leftover
+                            unchecked.include = false
+                            return unchecked
+                        }
+                    } else {
+                        self.items = found
+                    }
                     self.homebrewPackage = package
                     self.allowedRemovalPaths = Set(found.map { $0.url.standardizedFileURL.path })
                     self.scanCancellation = nil
@@ -236,6 +288,7 @@ final class AppUninstaller: ObservableObject {
         target = nil
         targetFileIdentity = nil
         targetInfoIdentity = nil
+        targetTrashMove = nil
         homebrewPackage = nil
         homebrewRemovalSize = 0
         homebrewRemovedApplication = false
@@ -250,13 +303,39 @@ final class AppUninstaller: ObservableObject {
 
     func removeSelected() {
         guard phase == .results, !isRemoving else { return }
-        let chosen = items.filter(\.include)
+        var chosen = items.filter(\.include)
         guard !chosen.isEmpty else { return }
+        if let move = targetTrashMove {
+            // Finder already moved the app itself to the Trash, so only its data is
+            // removed, and only after the person confirms it. Ownership is checked
+            // again at the moment of the alert, not just when the scan ran.
+            guard Self.trashMoveIsCurrent(move), targetFileIdentity == move.selection.identity,
+                  HomebrewManager.shared.operation == nil else {
+                reset()
+                refusal = UninstallerSupport.RefusedApp(name: move.selection.url.lastPathComponent,
+                                                        refusal: .unverifiedTrashMove)
+                return
+            }
+            chosen = chosen.filter { $0.category != .app }
+            guard !chosen.isEmpty else { return }
+            let alert = NSAlert()
+            alert.messageText = target?.name ?? move.selection.url.lastPathComponent
+            alert.informativeText = L10n.shared.s.uninstallerConfirmTrashCleanup
+            alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+            alert.addButton(withTitle: L10n.shared.s.uninstallerRemove)
+            let confirmed = alert.runModal() == .alertSecondButtonReturn
+            // The Trash and the bundle can change while the alert is open, so both are checked again.
+            guard UninstallerSupport.trashCleanupMayRemove(
+                    confirmed: confirmed,
+                    moveIsCurrent: phase == .results && Self.trashMoveIsCurrent(move),
+                    bundleIsSelected: targetFileIdentity == move.selection.identity) else { return }
+        }
         phase = .removing
 
         // Quit the app and any background app embedded inside it before the
         // bundle moves. Embedded helpers do not always share the main bundle ID.
-        if let targetURL = target?.url {
+        // A Trash cleanup has nothing to quit: the app left the Applications folder.
+        if targetTrashMove == nil, let targetURL = target?.url {
             for app in NSWorkspace.shared.runningApplications where
                 app.bundleURL?.resolvingSymlinksInPath().standardizedFileURL == targetURL
                 || UninstallerSupport.isNestedBundle(app.bundleURL, in: targetURL) {

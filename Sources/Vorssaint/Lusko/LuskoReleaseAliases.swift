@@ -33,6 +33,9 @@ enum LuskoReleaseAliases {
         case .jiggler: return ["jiggler", "mouse jiggler", "keyboard jiggler"]
         case .deskSetups: return ["desk setups", "desk setup", "window arrangement"]
         case .askAI: return ["ask ai", "translate selection", "explain selection", "shorten selection", "selected text"]
+        case .timeZones: return ["time zones", "world clock", "meeting finder"]
+        case .nowPlaying: return ["now playing", "spotify", "apple music", "music control"]
+        case .editFile: return ["edit file", "image editor", "photo editor", "picture editor"]
         case .otp: return ["otp", "2fa", "two-factor", "authenticator", "one-time code", "totp"]
         default: return []
         }

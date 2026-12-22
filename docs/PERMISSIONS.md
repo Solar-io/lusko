@@ -15,9 +15,9 @@ You can review or change every grant in System Settings, under Privacy and Secur
 | Bluetooth | Yes | Accessory battery levels in Monitor, optional accessory alerts in the notch and Bluetooth on sleep |
 | Files and Folders | Yes | Monitoring downloads in a folder you choose |
 | Notifications | Yes | Keep awake, battery, Monitor and update alerts |
-| Full Disk Access | Yes | A deeper uninstaller scan |
+| Full Disk Access | Yes | A deeper uninstaller scan and the optional cleanup offer for apps moved to the Trash |
 | Administrator (one time) | Yes | Password free closed lid toggling |
-| Automation | Yes | Finder actions, Homebrew Terminal handoff and supported music playback controls |
+| Automation | Yes | Finder actions, Homebrew Terminal handoff, music playback controls and Now Playing |
 | App Management | Yes | App installs, updates and removal |
 
 ## Accessibility
@@ -42,6 +42,8 @@ You can review or change every grant in System Settings, under Privacy and Secur
   for you and for the optional side button trigger; opening apps, files and
   links with the keyboard shortcut alone needs nothing.
 
+**What does without it.** While the Scratchpad is docked at a side of the screen, Lusko watches where the pointer is, and whether Command is down as it moves, to notice it reaching that edge. macOS shares pointer moves with any app and asks for no permission. Nothing is recorded, no key you type is seen, and the watching stops when you undock the pad or set the pointer option to Off. The Shelf watches drags in the same way.
+
 **If you say no.** These features stay off. Lusko sees the moment you grant the permission and brings them to life with no relaunch.
 
 **Optional.** Yes. macOS shows its prompt the first time a feature needs it, and you can also grant it later in System Settings, under Privacy and Security, Accessibility.
@@ -56,7 +58,7 @@ One-time codes uses it only when you choose Scan QR code on screen, to read the 
 
 The color picker also uses this permission for Lusko's magnifier and keyboard controls. Arrow keys select a pixel; Return or keypad Enter copies its color and closes the picker. C copies without closing. Without this permission, the native macOS color picker remains available.
 
-**If you say no.** The switcher falls back to app icons. Dock Preview, screenshots, copy text from screen and screen recording stay unavailable. Previews and text recognition remain local. A screenshot or recording is written only when you ask, and leaves your Mac only if you explicitly create a temporary link.
+**If you say no.** The switcher falls back to app icons. Dock Preview, screenshots, copy text from screen and screen recording stay unavailable. Previews and text recognition remain local. A screenshot or recording is written only when you ask, and leaves your Mac only if you send it somewhere yourself.
 
 **Optional.** Yes.
 
@@ -78,7 +80,7 @@ The color picker also uses this permission for Lusko's magnifier and keyboard co
 
 **If you say no.** Screen recording still works without your microphone. System audio remains a separate choice.
 
-**Optional.** Yes. Microphone audio stays in the recording on your Mac unless you explicitly create a temporary link for the finished video.
+**Optional.** Yes. Microphone audio stays in the recording on your Mac.
 
 ## Camera
 
@@ -132,9 +134,9 @@ Download monitoring watches only the folder you choose in the system picker. Fol
 
 **Why it comes up.** The uninstaller hunts down the files an app leaves behind, like caches, preferences and logs. Some of those spots are protected by macOS and only open up with Full Disk Access.
 
-**What uses it.** The uninstaller, for a deeper scan.
+**What uses it.** The uninstaller, for a deeper scan. The optional Finder cleanup offer watches for an app moving from an Applications folder into your local Trash. You choose the data to remove and confirm that you intended to uninstall the app. Cancel if an updater moved it.
 
-**If you say no.** The uninstaller still works and scans the places it can reach. It just might not surface files tucked away in protected folders.
+**If you say no.** The uninstaller still works and scans the places it can reach. It just might not surface files tucked away in protected folders, and the cleanup offer for trashed apps stays off.
 
 **Optional.** Yes. There is no pop up for Full Disk Access. You add Lusko in System Settings, under Privacy and Security, Full Disk Access, and Lusko opens that pane for you when the feature calls for it.
 
@@ -159,6 +161,7 @@ Download monitoring watches only the folder you choose in the system picker. Fol
 - **Empty the Trash** in Quick toggles, which asks Finder to empty it. The other quick toggles, dark mode included, need no permission.
 - **Homebrew manager**, which can open Terminal with the exact Homebrew install or setup command when the app should not collect a password itself.
 - **Dynamic Island playback**, when a music app requires Automation to control its own playback while another app is active. Only playback commands declared by the selected app are used; an explicit button requests permission before a new action can be sent. The shuffle button on the music page reads and switches only the shuffle setting the app declares, and reads whether shuffle is available for what is playing when the app declares that too. Until the app is allowed, its first press only asks for this permission, even for an app whose playback controls work without it.
+- **Now Playing**, which reads the song from Apple Music and Spotify and sends play, pause, next, previous, position, shuffle and repeat. macOS asks once for each of the two, only after you press Allow. Lusko sends nothing to a player that is closed, and never opens one by itself.
 
 **If you say no.** Those Finder or Terminal handoff steps will not go through. Music stays visible, and you can open its player to control it there. You can switch Automation back on in System Settings, under Privacy and Security, Automation.
 

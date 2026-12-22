@@ -143,7 +143,7 @@ struct PanelSectionID: RawRepresentable, CaseIterable, Identifiable, Hashable, S
                                 .finderCutPaste, .autoQuit,
                                 .shelf, .windowMaximizer, .dockPreview, .keyboardDebounce, .dockClick, .spacesOrder,
                                 .middleClick, .textSnippets, .superKey, .radialMenu, .mouseClickDebounce, .notch]
-        case .toggles: return [.quickToggles, .micMute]
+        case .toggles: return [.quickToggles, .micMute, .quitApps]
         case .wallpaper: return [.wallpaper]
         // LUSKO: kept alive by exactly the feature that contributes it.
         default: return LuskoPanelSections.featureIDs(forSectionID: rawValue)

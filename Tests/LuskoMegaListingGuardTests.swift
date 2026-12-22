@@ -22,6 +22,7 @@ enum LuskoMegaListingGuardTests {
         suite.run("MegaListingGuard.testAPutBodyAndItsAnswerAreRelayedExactly") { testPut(suite) }
         suite.run("MegaListingGuard.testAGetIsStreamedNotHeld") { testGetStreams(suite) }
         suite.run("MegaListingGuard.testADeadUpstreamIsA502") { testDeadUpstream(suite) }
+        suite.run("MegaListingGuard.testAStoppedGuardTakesNoLaterConnections") { testStoppedGuard(suite) }
         suite.run("MegaListingGuard.testThePortIsKeptAndTheListenerIsLoopbackOnly") { testPorts(suite) }
         suite.run("MegaListingGuard.testResponseCompletenessAndMethodParsing") { testParsing(suite) }
         suite.run("MegaListingGuard.testTheProbeAnd507") { testProbe507(suite) }
@@ -36,6 +37,7 @@ enum LuskoMegaListingGuardTests {
         private let handler: @Sendable (Int32) -> Void
         private let lock = NSLock()
         private var stopped = false
+        private let ended = DispatchSemaphore(value: 0)
         private(set) var connections = 0
 
         init(handler: @escaping @Sendable (Int32) -> Void) {
@@ -58,10 +60,17 @@ enum LuskoMegaListingGuardTests {
             self.fd = fd
             self.port = UInt16(bigEndian: address.sin_port)
             self.handler = handler
+            _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
             Thread.detachNewThread { [self] in
+                defer { ended.signal() }
                 while true {
+                    var watched = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                    _ = Darwin.poll(&watched, 1, 5)
+                    lock.lock(); let over = stopped; lock.unlock()
+                    if over { return }
                     let client = Darwin.accept(fd, nil, nil)
-                    if client < 0 { return }
+                    if client < 0 { continue }
+                    _ = fcntl(client, F_SETFL, fcntl(client, F_GETFL) & ~O_NONBLOCK)
                     lock.lock(); connections += 1; lock.unlock()
                     var yes: Int32 = 1
                     setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
@@ -70,8 +79,11 @@ enum LuskoMegaListingGuardTests {
             }
         }
 
+        /// Waits for the accept thread before closing: a number closed under it goes to the next socket
+        /// opened (the guard's own listener), whose connections that thread would then take.
         func stop() {
-            Darwin.shutdown(fd, SHUT_RDWR)
+            lock.lock(); stopped = true; lock.unlock()
+            ended.wait()
             Darwin.close(fd)
         }
     }
@@ -214,12 +226,17 @@ enum LuskoMegaListingGuardTests {
         suite.expect(result.total < 3, "\(name): within the idle time, not rclone's timeout: \(result.total) s")
         suite.expect(result.response.count < 500, "\(name): none of the truncated body is passed on: \(result.response.count) bytes")
         suite.expect(relay.tooLargeCount == 1 && relay.lastTooLarge != nil, "\(name): the event is recorded once")
-        // The same folder through the real probe: a 507 is "too large", fast.
+        // The same folder through the real probe: a 507 is "too large", and it does not sit out the deadline.
+        // The guard's own speed is bounded above, on a raw socket. This clock also covers URLSession and the
+        // Swift task pool, which a busy Mac can hold for seconds, so it is read against a long deadline.
+        let deadline: TimeInterval = 60
         let started = Date()
         let url = URL(string: "http://127.0.0.1:\(port)/ROOT/big")!
-        let outcome = blockingProbe(url, timeout: 10)
+        let outcome = blockingProbe(url, timeout: deadline)
+        let took = Date().timeIntervalSince(started)
         suite.expect(outcome == .folderTooLarge, "\(name): the probe reads it as folderTooLarge: \(outcome)")
-        suite.expect(Date().timeIntervalSince(started) < 3, "\(name): and does not wait for its own timeout")
+        suite.expect(relay.tooLargeCount == 2, "\(name): because the guard answered it, a second stall: \(relay.tooLargeCount)")
+        suite.expect(took < deadline / 2, "\(name): and does not wait for its own timeout: \(took) s")
     }
 
     private static func blockingProbe(_ url: URL, timeout: TimeInterval) -> LuskoMegaWebDavListing.Outcome {
@@ -350,9 +367,9 @@ enum LuskoMegaListingGuardTests {
 
     private static func testDeadUpstream(_ suite: TestSuite) {
         let name = "MegaListingGuard.testADeadUpstreamIsA502"
-        let upstream = Upstream { _ in }
-        let deadPort = upstream.port
-        upstream.stop()
+        // tcpmux: nothing listens there, and the system never hands a port this low to anyone who asks for a
+        // free one. A port just freed would be a guess, and one bound but not listening does not refuse.
+        let deadPort: UInt16 = 1
         let relay = LuskoMegaListingGuard(upstreamHosts: ["127.0.0.1"], config: guardConfig())
         guard let port = try? relay.start(upstreamPort: deadPort, preferredPort: nil) else {
             suite.expect(false, "\(name): the guard did not start"); return
@@ -362,6 +379,26 @@ enum LuskoMegaListingGuardTests {
         suite.expect(String(decoding: result.response, as: UTF8.self).hasPrefix("HTTP/1.1 502 Bad Gateway"),
                      "\(name): a refused upstream is a 502, not a hang: \(String(decoding: result.response.prefix(24), as: UTF8.self))")
         suite.expect(result.total < 3, "\(name): and quick")
+    }
+
+    private static func testStoppedGuard(_ suite: TestSuite) {
+        let name = "MegaListingGuard.testAStoppedGuardTakesNoLaterConnections"
+        let relay = LuskoMegaListingGuard(upstreamHosts: ["127.0.0.1"], config: guardConfig())
+        var started = 0, answered = 0
+        for round in 0..<200 {
+            guard (try? relay.start(upstreamPort: 9, preferredPort: nil)) != nil else { continue }
+            started += 1
+            // Stopped before the accept thread has got going, and once it is waiting in accept.
+            if round % 2 == 1 { usleep(500) }
+            relay.stop()
+            // The next socket opened gets the number the guard's listener had.
+            let next = Upstream { fd in _ = readRequest(fd); send(fd, "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n") }
+            let result = exchange(port: next.port, request: request("PROPFIND"))
+            if String(decoding: result.response, as: UTF8.self).hasPrefix("HTTP/1.1 204") { answered += 1 }
+            next.stop()
+        }
+        suite.expect(started == 200, "\(name): every round started a guard: \(started)")
+        suite.expect(answered == 200, "\(name): every connection to the next listener reached it: \(answered) of 200")
     }
 
     private static func testPorts(_ suite: TestSuite) {

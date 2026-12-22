@@ -73,6 +73,7 @@ enum LuskoGerman {
         "writer": ("Strike", "Strike"),
         "dictation": ("Dictation", "Diktat"),
         "askAI": ("Ask AI", "KI fragen"),
+        "nowPlaying": ("Now Playing", "Jetzt läuft"),
         "textSnippets": ("Text snippets", "Textbausteine"),
         "pastePlain": ("Paste as plain text", "Als reinen Text einsetzen"),
         "urlCleaner": ("Clean URLs", "URLs bereinigen"),
@@ -136,12 +137,15 @@ enum LuskoGerman {
         "commandBar": ("Command bar", "Befehlsleiste"),
         "radialMenu": ("Radial menu", "Kreismenü"),
         "quickToggles": ("Quick toggles", "Schnellschalter"),
+        "quitApps": ("Quit apps", "Apps beenden"),
         "systemMonitor": ("System Monitor", "Systemmonitor"),
         "appUpdates": ("App updates", "App-Updates"),
         "homebrew": ("Homebrew", "Homebrew"),
         "uninstaller": ("Uninstaller", "Deinstallation"),
         "cleaner": ("Cleaner", "Aufräumen"),
         "otp": ("One-time codes", "Einmalcodes"),
+        "timeZones": ("Time Zones", "Zeitzonen"),
+        "editFile": ("Edit File", "Datei bearbeiten"),
         "mixerConfig": ("Lusko Config", "Lusko-Konfiguration"),
         // A Lusko feature that is a tab of System Monitor rather than an item.
         "processes": ("Processes", "Prozesse"),
@@ -209,6 +213,8 @@ enum LuskoGerman {
                                    + "also wie dort.",
         "processes": "Zeigt, wie viel Speicher jede App wirklich nutzt, mit all ihren Hilfsprozessen zusammengerechnet, "
                           + "und von wo jeder Prozess startet.",
+        "nowPlaying": "Sieh und steuere, was in Apple Music und Spotify läuft, in der Menüleiste oder in einem kleinen "
+                          + "schwebenden Player.",
         "askAI": "Markiere Text in einer beliebigen App und übersetze, kürze oder erkläre ihn mit dem KI-Modell deiner Wahl. Ersetzt wird nichts, bevor du Ersetzen drückst.",
         "dictation": "Kurzbefehl halten, sprechen, loslassen: Was du gesagt hast, wird in die App getippt, in der du "
                           + "bist, kopiert oder beides. Die Wörter werden auf diesem Mac erkannt.",
@@ -217,6 +223,8 @@ enum LuskoGerman {
                         + "eigenes Intervall.",
         "deskSetups": "Merkt sich, welche Fenster wo auf deinen Monitoren liegen, und holt alles mit einem "
                            + "Kurzbefehl zurück.",
+        "timeZones": LuskoTimeZonesStrings.de.summary,
+        "editFile": LuskoEditFileStrings(language: .de).summary,
         "otp": "Hält deine Codes für die Anmeldung in zwei Schritten in der Menüleiste bereit. Klicke auf einen Code, "
                     + "um ihn zu kopieren. Die Schlüssel bleiben in deinem Anmelde-Schlüsselbund, und Touch ID oder "
                     + "dein Passwort entsperrt sie.",

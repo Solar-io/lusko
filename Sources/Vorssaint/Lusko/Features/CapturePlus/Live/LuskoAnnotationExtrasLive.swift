@@ -28,7 +28,7 @@ enum LuskoEditorGesture {
 
 extension ScreenshotEditorModel {
     private var luskoInstalled: Bool {
-        UserDefaults.standard.bool(forKey: AppFeature.capturePlus.availabilityKey)
+        !luskoIsFile && UserDefaults.standard.bool(forKey: AppFeature.capturePlus.availabilityKey)  // Edit File stays plain
     }
 
     // MARK: Snapping while drawing

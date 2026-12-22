@@ -51,16 +51,28 @@ enum CommandBarFeatureTests {
         }
         typealias UserDefaults = Defaults
         enum Mode { case search, actions, naming, argument }
+        /// What the production `subtitle(for:)` reads off a row.
+        struct CommandBarEntry {
+            let id: String
+            let subtitle: String
+            var isAnswer = false
+        }
         final class Bar {
             static let shared = Bar()
-            let scriptRunner = CommandBarScriptRunner()
+            let scriptRunner: CommandBarScriptRunner
+            typealias CommandBarEntry = ScriptRunHost.CommandBarEntry
+            var runningScriptRows: Set<String> = []
             var queryWhenRun = ""
             var query = "" { didSet { if query != oldValue { refresh() } } }
             var mode = Mode.search
             var activeCategory: CommandBarSource?
             var prefilled: [String] = []
             var hidden = 0
-            init() { scriptRunner.onResult = { [weak self] in self?.refresh() } }
+            init(timeLimit: TimeInterval = TimeInterval(CommandBarLinks.scriptTimeLimitSeconds)) {
+                scriptRunner = CommandBarScriptRunner(timeLimit: timeLimit)
+                watchScriptRuns()
+            }
+            func refreshResults() { refresh() }
             func prefill(_ text: String) {
                 prefilled.append(text)
                 query = text
@@ -518,7 +530,8 @@ enum CommandBarFeatureTests {
             }
             let bar = ScriptRunHost.Bar.shared
             func settle() {
-                let deadline = Date().addingTimeInterval(5)
+                // Past the script limit, so a busy Mac is not given up on first.
+                let deadline = Date().addingTimeInterval(35)
                 while bar.scriptRunner.isAwaiting && Date() < deadline {
                     RunLoop.main.run(until: Date().addingTimeInterval(0.005))
                 }
@@ -559,11 +572,93 @@ enum CommandBarFeatureTests {
                              && bar.query == typed,
                        "a script run from \(place) that succeeds without printing runs once and leaves the bar open as it was, found \(runs(toggle)) runs, \(ScriptRunHost.copied) and \(bar.hidden)")
             }
+            // A silent script typed once is not launched again by a refresh
+            // nobody typed for, in the same opening. Return runs it again, and
+            // closing and reopening the bar starts fresh.
+            let silent = script("Toggle Dark Mode", printing: "")
+            ScriptRunHost.Defaults.standard.links = [silent]
+            bar.scriptRunner.reset()
+            bar.mode = .search
+            bar.activeCategory = nil
+            bar.prefilled = []
+            bar.hidden = 0
+            ScriptRunHost.copied = []
+            bar.query = "toggle dark mode"
+            bar.queryWhenRun = "toggle dark mode"
+            settle()
+            let afterTyping = runs(silent)
+            bar.refresh()
+            settle()
+            let afterRefresh = runs(silent)
+            ScriptRunHost.runScript(silent)
+            settle()
+            let afterReturn = runs(silent)
+            bar.refresh()
+            settle()
+            bar.query = ""
+            bar.scriptRunner.reset()
+            bar.query = "toggle dark mode"
+            bar.queryWhenRun = "toggle dark mode"
+            settle()
+            let reopened = runs(silent)
+            suite.expect(afterTyping == 1 && afterRefresh == 1 && afterReturn == 2 && reopened == 3
+                         && ScriptRunHost.copied.isEmpty && bar.hidden == 0,
+                   "a silent script runs once when typed, not again on a refresh, twice after Return, and afresh after reopening, found \(afterTyping), \(afterRefresh), \(afterReturn), \(reopened), \(ScriptRunHost.copied) and \(bar.hidden)")
+            // A word typed and taken back within the pause must not run.
+            bar.query = "toggle dark mode x"
+            bar.query = "toggle dark mode"
+            settle()
+            suite.expect(runs(silent) == 3,
+                   "words taken back before the pause ends do not run a silent script, found \(runs(silent))")
             let failing = script("Copy Path", printing: "", failing: true)
             returnOnScript(failing, typed: "co", saved: [failing])
             suite.expect(runs(failing) == 1 && bar.hidden == 1
                          && ScriptRunHost.copied == [FeatureStrings.commandBar(L10n.shared.language).scriptRunFailed],
                    "a script that fails without printing answers with the failure, as its answer row would, found \(ScriptRunHost.copied)")
+            // A script stopped at the limit, with and without output already
+            // printed, typed and on Return. The runner gets a short limit.
+            let stopped = FeatureStrings.commandBar(L10n.shared.language).scriptTimedOut
+            suite.expect(FeatureStrings.commandBar(.enUS).scriptTimedOut == "Stopped after 30 seconds"
+                         && FeatureStrings.commandBar(.enUS).scriptHint.hasSuffix("It is stopped if it runs longer than 30 seconds."),
+                   "the stopped message and the hint name the 30 second limit")
+            suite.expect(FeatureStrings.commandBar(.de).scriptTimedOut == "Nach 30 Sekunden abgebrochen"
+                         && FeatureStrings.commandBar(.de).scriptHint.hasSuffix("Läuft sie länger als 30 Sekunden, wird sie beendet."),
+                   "the German stopped message and hint read correctly")
+            for language in AppLanguage.allCases {
+                let strings = FeatureStrings.commandBar(language)
+                for text in [strings.scriptTimedOut, strings.scriptHint] {
+                    suite.expect(text.components(separatedBy: "30").count == 2,
+                           "\(language) names the script limit exactly once, found \(text)")
+                }
+            }
+            suite.expect(ScriptRunHost.CommandBarScriptRunner().timeLimit == 30,
+                   "a script has 30 seconds, not the 5 other commands get")
+            for printed in ["", "partial"] {
+                for onReturn in [false, true] {
+                    let file = folder.appending(path: UUID().uuidString)
+                    let body = "#!/bin/sh\n" + (printed.isEmpty ? "" : "echo \(printed)\n")
+                        + "exec sleep 20\n"
+                    FileManager.default.createFile(atPath: file.path, contents: Data(body.utf8),
+                                                   attributes: [.posixPermissions: 0o755])
+                    let link = CommandBarLink(name: "Slow", kind: .script, destination: file.path,
+                                              runsWithoutArgument: true)
+                    // Long enough for the script to have printed on a busy Mac.
+                    let runner = ScriptRunHost.CommandBarScriptRunner(timeLimit: 1)
+                    var answered: String?
+                    if onReturn {
+                        runner.runNow(link: link, argument: "") { answered = $0.text }
+                    } else {
+                        runner.schedule(link: link, argument: "")
+                    }
+                    let deadline = Date().addingTimeInterval(15)
+                    while runner.isAwaiting && Date() < deadline {
+                        RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+                    }
+                    let shown = runner.cachedResult(linkID: link.id, argument: "")?.text
+                    suite.expect(shown == stopped && answered == (onReturn ? stopped : nil),
+                           "a script stopped at the limit says so \(onReturn ? "on Return" : "when typed"), having printed '\(printed)', found \(shown ?? "nothing") and \(answered ?? "nothing")")
+                }
+            }
             let meanwhiles: [(what: String, typed: String, action: () -> Void)] = [
                 ("the field is edited", "co", { bar.query = "cop" }),
                 ("the bar lists a row's actions", "co", { bar.mode = .actions }),
@@ -638,6 +733,80 @@ enum CommandBarFeatureTests {
             returnOnScript(needsInput, typed: "co", saved: [needsInput])
             suite.expect(bar.prefilled == ["Copy Path "] && runs(needsInput) == 0,
                    "a script that needs input still asks for it instead of running")
+
+            // The row says its script is running, for as long as the process
+            // goes. A held script waits for a file the test writes, so what
+            // the row says is read while it is certainly still going.
+            let runningText = FeatureStrings.commandBar(L10n.shared.language).scriptRunning
+            func held(printing output: String) -> CommandBarLink {
+                let link = script("Copy Path", printing: output)
+                let body = ["#!/bin/sh", "echo run >> \"$0.runs\"",
+                            "while [ ! -f \"$0.go\" ]; do sleep 0.02; done",
+                            output.isEmpty ? "" : "echo '\(output)'"].joined(separator: "\n") + "\n"
+                try? Data(body.utf8).write(to: URL(fileURLWithPath: link.destination))
+                return link
+            }
+            func release(_ link: CommandBarLink) {
+                FileManager.default.createFile(atPath: link.destination + ".go", contents: nil)
+            }
+            func row(_ link: CommandBarLink, answer: Bool = false) -> ScriptRunHost.CommandBarEntry {
+                .init(id: "link.\(link.id.uuidString)", subtitle: "hint", isAnswer: answer)
+            }
+            func wait(_ seconds: TimeInterval, until done: () -> Bool) {
+                let deadline = Date().addingTimeInterval(seconds)
+                while !done() && Date() < deadline {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+                }
+            }
+            // The typing pause: output, nothing to show, and the time limit.
+            for (ending, output, limit) in [("an answer", "/tmp/notes", 30.0),
+                                            ("nothing to show", "", 30.0),
+                                            ("the time limit", "", 2.0)] {
+                let link = held(printing: output)
+                let other = script("Other", printing: "x")
+                let typing = ScriptRunHost.Bar(timeLimit: limit)
+                ScriptRunHost.Defaults.standard.links = [link]
+                typing.query = "copy path"
+                let before = typing.subtitle(for: row(link))
+                wait(35) { runs(link) == 1 }
+                let during = typing.subtitle(for: row(link))
+                suite.expect(before == "hint" && during == runningText,
+                       "a row says Running only once its script is going, before \(ending), found \(before) then \(during)")
+                suite.expect(typing.subtitle(for: row(other)) == "hint"
+                             && typing.subtitle(for: row(link, answer: true)) == "hint",
+                       "another row and an answer on screen keep their own subtitle")
+                if ending != "the time limit" { release(link) }
+                wait(35) { !typing.scriptRunner.isAwaiting }
+                // Long enough for a run scheduled again to pass its pause.
+                wait(ScriptRunHost.CommandBarScriptRunner.debounce * 3) { false }
+                suite.expect(typing.subtitle(for: row(link)) == "hint" && runs(link) == 1
+                             && !typing.scriptRunner.isAwaiting,
+                       "a run ending with \(ending) takes Running off and is not launched again, found \(typing.subtitle(for: row(link))) and \(runs(link)) runs")
+            }
+            // Return on part of a name, and inside a category.
+            for (place, typed, category, output) in [
+                ("part of its name", "co", CommandBarSource?.none, "/tmp/notes"),
+                ("a category", "copy path", CommandBarSource?.some(.links), ""),
+            ] {
+                let link = held(printing: output)
+                var during = ""
+                returnOnScript(link, typed: typed, saved: [link], category: category, meanwhile: {
+                    during = bar.subtitle(for: row(link))
+                    release(link)
+                })
+                suite.expect(during == runningText && bar.subtitle(for: row(link)) == "hint"
+                             && runs(link) >= 1,
+                       "Return through \(place) says Running until the run ends, found \(during) then \(bar.subtitle(for: row(link)))")
+            }
+            // Closing the bar drops the run, and its row's Running with it.
+            let abandoned = held(printing: "")
+            bar.scriptRunner.reset()
+            bar.scriptRunner.runNow(link: abandoned, argument: "")
+            wait(35) { runs(abandoned) == 1 }
+            bar.scriptRunner.reset()
+            suite.expect(bar.subtitle(for: row(abandoned)) == "hint",
+                   "closing the bar while a script runs leaves no row saying Running")
+            release(abandoned)
         }
         for (x, expected, beeps) in [(50.0, [CGDirectDisplayID(2)], 0), (150.0, [], 1)] {
             BrightnessHost.Event.mouseLocation = NSPoint(x: x, y: 50)
@@ -922,7 +1091,10 @@ enum CommandBarFeatureTests {
                 of: #"AppFeature\.uninstaller\.isAvailable,\s*UninstallerSupport\.selection\(for:\s*app\.url\) != nil"#,
                 options: .regularExpression) != nil,
                "the uninstall row is offered only for an app the uninstaller will take")
-        suite.expect(commandBarServiceSource.contains("uninstaller.select(appURL: url) || uninstaller.isRemoving"),
+        let appDelegateSource = (try? String(
+            contentsOfFile: "Sources/Vorssaint/App/AppDelegate.swift", encoding: .utf8)) ?? ""
+        suite.expect(commandBarServiceSource.contains("appDelegate()?.openUninstaller(for: url)")
+                && appDelegateSource.contains("uninstaller.select(appURL: appURL, trashMove: trashMove) || (trashMove == nil && uninstaller.isRemoving)"),
                "the uninstall row still opens the page on a removal already running")
         suite.expect(commandBarServiceSource.contains("UninstallerSupport.acceptedApplicationIDs(apps)")
                 && commandBarServiceSource.contains("uninstallable: uninstallableAppIDs"),
@@ -2931,14 +3103,46 @@ enum CommandBarTerminationContract {
     enum Bar {
         static var shared = CommandBarInputSourceContract.Service()
     }
+    /// The recorder's quit barrier, as AppDelegate sees it: a recording in progress is
+    /// stopped once and quit waits for its audio to reach the file.
+    final class Recorder {
+        static var shared = Recorder()
+        enum Phase { case idle, recording, finishing }
+        var phase: Phase = .idle
+        var closing = false
+        var stopRequests = 0
+        var onFinish: (() -> Void)?
+
+        func beginTermination() -> Bool {
+            closing = true
+            if phase == .recording {
+                stopRequests += 1
+                phase = .finishing
+            }
+            return phase == .finishing
+        }
+        func finishAudioBeforeTermination(_ completion: @escaping () -> Void) {
+            if phase == .finishing { onFinish = completion }
+            else { completion() }
+        }
+        func cancelTermination() { closing = false }
+        func finish() {
+            phase = .idle
+            let completion = onFinish
+            onFinish = nil
+            completion?()
+        }
+    }
     class Fixture {
         typealias NSApplication = Application
         typealias CommandBarService = Bar
+        typealias ScreenRecorderService = Recorder
         var inputSourceRestorationPending = false
     }
     static func run(_ suite: TestSuite) {
         func reset(borrowed: Bool) -> (Host, Application) {
             Bar.shared = CommandBarInputSourceContract.Service()
+            Recorder.shared = Recorder()
             Bar.shared.suspendedInputSourceID = borrowed ? "original" : nil
             CommandBarInputSourceContract.Sources.current = borrowed ? "ascii" : "original"
             CommandBarInputSourceContract.Sources.selected = []
@@ -2953,6 +3157,7 @@ enum CommandBarTerminationContract {
         }
         defer {
             Bar.shared = CommandBarInputSourceContract.Service()
+            Recorder.shared = Recorder()
             CommandBarInputSourceContract.Sources.current = "original"
             CommandBarInputSourceContract.Sources.selected = []
             CommandBarInputSourceContract.Sources.acceptsSelection = true
@@ -2961,6 +3166,24 @@ enum CommandBarTerminationContract {
         suite.expect(idle.applicationShouldTerminate(idleApp) == .terminateNow
                      && idleApp.replies.isEmpty,
                      "termination without a borrowed layout does not create an asynchronous reply")
+        // Audio still being written: quit waits, stops an active recording once, and
+        // replies only after the file is finished. Finished audio alone releases it.
+        for phase in [Recorder.Phase.recording, .finishing] {
+            let (audioHost, audioApp) = reset(borrowed: false)
+            Recorder.shared.phase = phase
+            suite.expect(audioHost.applicationShouldTerminate(audioApp) == .terminateLater
+                         && audioHost.applicationShouldTerminate(audioApp) == .terminateLater,
+                         "ordinary quit waits for active and already-finishing audio")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+            suite.expect(audioApp.replies.isEmpty && Recorder.shared.closing
+                         && Recorder.shared.stopRequests == (phase == .recording ? 1 : 0),
+                         "the quit reply waits for finalization, and an active recording is stopped only once")
+            Recorder.shared.finish()
+            awaitReply(audioApp, mode: .modalPanel)
+            suite.expect(audioApp.replies == [true] && !audioHost.inputSourceRestorationPending,
+                         "finalized audio releases exactly one deferred AppKit reply")
+        }
+
         let (host, app) = reset(borrowed: true)
         suite.expect(host.applicationShouldTerminate(app) == .terminateLater
                      && CommandBarInputSourceContract.Sources.selected.isEmpty && app.replies.isEmpty,

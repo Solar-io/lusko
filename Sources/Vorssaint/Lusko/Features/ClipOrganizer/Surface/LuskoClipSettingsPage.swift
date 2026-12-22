@@ -410,7 +410,7 @@ struct LuskoClipSettingsForm: View {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = LuskoClipStrings.exportFileName
         panel.allowedContentTypes = [.json]
-        panel.begin { response in
+        panel.beginOnKeyWindow { response in
             guard response == .OK, let url = panel.url else { return }
             MainActor.assumeIsolated {
                 actions.exportCollections(to: url) { worked in
@@ -424,7 +424,7 @@ struct LuskoClipSettingsForm: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
-        panel.begin { response in
+        panel.beginOnKeyWindow { response in
             guard response == .OK, let url = panel.url else { return }
             MainActor.assumeIsolated {
                 actions.importCollections(from: url) { result in

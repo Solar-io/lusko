@@ -208,11 +208,15 @@ struct LuskoPadColorButton: View {
 struct LuskoPadBackground: View {
     let color: LuskoPadColor
     let sliderOpacity: Double
+    var dockSide = LuskoPadDock.off
 
     var body: some View {
         ZStack {
             if color.fillOpacity(slider: sliderOpacity) < 1 {
-                HUDBackdrop(cornerRadius: 14)
+                HUDBackdrop(cornerRadius: LuskoPadSheetShape.radius)
+                    // Docked, its two outer corners sit past the screen's edge.
+                    .padding(.leading, dockSide == .left ? -LuskoPadSheetShape.radius : 0)
+                    .padding(.trailing, dockSide == .right ? -LuskoPadSheetShape.radius : 0)
             }
             if let fill = color.fill {
                 Color(fill).opacity(color.fillOpacity(slider: sliderOpacity))

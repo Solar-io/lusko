@@ -21,6 +21,7 @@ struct RecentCapturesView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var history = RecentCaptureService.shared
     @Environment(\.notchPresentation) private var inNotch
+    @Environment(\.notchSettingsPreview) private var settingsPreview
     @State private var confirmingClear = false
 
     var onClose: (() -> Void)?
@@ -147,11 +148,34 @@ struct RecentCapturesView: View {
                     .font(.system(size: 9.5))
                     .foregroundStyle(.tertiary)
                 HStack(spacing: 6) {
-                    Button(entry.kind == .screenshot ? text.restore : text.open) {
+                    let title = entry.kind == .screenshot ? text.restore : text.open
+                    Button {
                         history.open(entry)
+                    } label: {
+                        if notchSize != nil && entry.kind == .screenshot {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 10, weight: .semibold))
+                        } else {
+                            Text(title)
+                        }
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.mini)
+                    .help(title)
+                    .accessibilityLabel(title)
+                    if entry.kind == .screenshot {
+                        let copy = FeatureStrings.screenshot(l10n.language).copyButton
+                        Button {
+                            history.copy(entry)
+                        } label: {
+                            Image(systemName: "doc.on.doc")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        .help(copy)
+                        .accessibilityLabel(copy)
+                    }
                     Button {
                         history.remove(entry)
                     } label: {
@@ -182,7 +206,7 @@ struct RecentCapturesView: View {
                     .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             } else {
-                Image(systemName: entry.kind == .screenshot ? "photo" : "film")
+                Image(systemName: entry.kind == .screenshot ? "photo" : (entry.audioOnly == true ? "waveform" : "film"))
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.tertiary)
             }

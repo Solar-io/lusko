@@ -338,6 +338,12 @@ final class LuskoWriterAX {
     /// Own budget for putting the caret back after an edit, so a spent write deadline cannot leave it mid-sentence.
     static let caretParkBudget: TimeInterval = 0.3
 
+    /// How long after the replacement keys are posted the field has to show them. MEASURED (2026-12-22, Brave 154 in a VM): every AX call
+    /// answers in milliseconds even then; what is slow is the page taking the keys in (an input handler of 700 ms: the fix landed, but the
+    /// write's 0.5 s had ended first, and three of those switched Brave to Manual "too slow to answer"). Spent only while the field does
+    /// not show the text; the person's keys are queued behind the replacement anyway.
+    static let keyLandingBudget: TimeInterval = 1.5
+
     func deadline(_ budget: TimeInterval) -> LuskoWriterDeadline { LuskoWriterDeadline(budget: budget, clock: clock) }
 
     // MARK: guarded primitives (the ONLY way anything reaches the backend)
@@ -1004,13 +1010,14 @@ final class LuskoWriterAX {
             _ = guardedPark?()
             return .focusMoved
         }
-        // The keys reach the app after this call returns: poll until the field shows the replacement (or the deadline passes: then judge).
+        // The keys reach the app after this call returns: poll until the field shows the replacement (or the landing time passes: then judge).
+        let landing = self.deadline(max(Self.keyLandingBudget, deadline.remaining))
         let expectedCaret = range.location + (replacement as NSString).length
-        while !deadline.expired {
+        while !landing.expired {
             wait()
-            if case .ok(let now) = self.snapshot(of: snapshot.element, deadline), now.selection.location == expectedCaret, now.selection.length == 0 { break }
+            if case .ok(let now) = self.snapshot(of: snapshot.element, landing), now.selection.location == expectedCaret, now.selection.length == 0 { break }
         }
-        return confirmReplace(range: range, replacement: replacement, in: snapshot, restoreCaret: restoreCaret, deadline: deadline, wait: wait,
+        return confirmReplace(range: range, replacement: replacement, in: snapshot, restoreCaret: restoreCaret, deadline: landing, wait: wait,
                               parkByKey: guardedPark, foldQuotes: foldQuotes)
     }
 

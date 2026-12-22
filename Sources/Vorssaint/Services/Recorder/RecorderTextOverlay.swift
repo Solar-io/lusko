@@ -37,12 +37,16 @@ struct RecorderTextOverlay: Codable, Equatable, Identifiable, RecorderTimelineBl
         /// Captions and pictures place the same way, so the nine places mean
         /// the same thing whatever is put in them.
         func origin(of contentSize: CGSize, in canvas: CGSize) -> CGPoint {
-            let margin = min(canvas.width, canvas.height) * 0.05
+            let margin = Self.margin(in: canvas)
             let point = unitPoint
             let x = margin + (canvas.width - contentSize.width - margin * 2) * point.x
             // The anchor counts down from the top, the way the screen does.
             let topY = margin + (canvas.height - contentSize.height - margin * 2) * point.y
             return CGPoint(x: x, y: canvas.height - topY - contentSize.height)
+        }
+
+        static func margin(in canvas: CGSize) -> CGFloat {
+            min(canvas.width, canvas.height) * 0.05
         }
     }
 

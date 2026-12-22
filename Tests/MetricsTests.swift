@@ -100,6 +100,8 @@ struct MetricsTests {
                 ScreenshotAttachedCaptureTests.run(suite)
                 ScreenCaptureToolPickerTests.run(suite)
             }),
+            ("recorder-text", { RecorderTextWrapTests.run(suite) }),  // Overlay text stays inside the frame; seconds, so it runs on its own too
+            ("recorder-opened", { RecorderOpenedFileTests.run(suite) }),  // A video opened with Edit File: the copy's name, undo, the part to cut out
             ("recorder", {
                 RecorderGIFWriterTests.run(suite)
                 RecorderFeatureTests.run(suite)
@@ -107,6 +109,7 @@ struct MetricsTests {
                 RecorderExportSpeedTests.run(suite)
                 RecorderExportRenderingTests.run(suite)
             }),
+            ("recorder-video", { RecorderVideoEditTests.run(suite) }),  // Edit file's video tools: real clips, real exports, ~15 min
             ("command-bar", {
                 CommandBarFeatureTests.run(suite)
                 CommandBarSelectionTests.run(suite)
@@ -132,6 +135,8 @@ struct MetricsTests {
                 UtilitiesFeatureTests.run(suite)
                 TextSnippetExpansionTests.run(suite)
                 QuickTogglesAlertTests.run(suite)
+                QuickTogglesQuitAllTests.run(suite)
+                QuitAppsRuntimeTests.run(suite)
                 PortManagerRefreshTests.run(suite)
             }),
             ("settings", {
@@ -243,6 +248,7 @@ struct MetricsTests {
             // LUSKO: WP-F. `--test-suite=lusko-float` runs just Float.
             ("lusko-pad-color", { LuskoPadColorTests.run(suite) }),  // LUSKO: scratchpad colour presets, `--test-suite=lusko-pad-color`
             ("lusko-pad-window", { LuskoPadWindowTests.run(suite) }),  // LUSKO: scratchpad size and pin, `--test-suite=lusko-pad-window`
+            ("lusko-pad-dock", { LuskoPadDockTests.run(suite) }),  // LUSKO: the docked scratchpad, `--test-suite=lusko-pad-dock`
             ("lusko-command-bar-size", { LuskoCommandBarSizeTests.run(suite) }),  // LUSKO: command bar size, `--test-suite=lusko-command-bar-size`
             ("lusko-themes", { LuskoThemesTests.run(suite) }),  // LUSKO: colour themes, `--test-suite=lusko-themes`
             ("lusko-float",{ LuskoFloatTests.run(suite) }),
@@ -284,6 +290,8 @@ struct MetricsTests {
             ("lusko-askai", { LuskoAskAITests.run(suite) }),  // LUSKO: Ask AI about selected text, `--test-suite=lusko-askai` runs the agreement rule, refusals, Replace, cancel, the log and the German words
             ("lusko-jiggler", { LuskoJigglerTests.run(suite) }),  // LUSKO: Jiggler, `--test-suite=lusko-jiggler` runs the scheduling, preferences, migration and Command Bar rows
             ("lusko-desk-setups", { LuskoDeskSetupsTests.run(suite) }),  // LUSKO: Desk setups, matching, monitors, restore and the saved file
+            ("lusko-now-playing", { LuskoNowPlayingTests.run(suite) }),  // LUSKO: Now Playing, `--test-suite=lusko-now-playing` runs what is sent to a player, the state, the menu bar item, covers and the German words
+            ("lusko-edit-file", { LuskoEditFileTests.run(suite) }),  // LUSKO: Edit File, `--test-suite=lusko-edit-file` runs opening, each edit, marks, crops, the copy and the untouched original
             ("lusko-otp", { LuskoOTPTests.run(suite) }),  // LUSKO: One-time codes Track A, `--test-suite=lusko-otp` runs the codes, base32, store shape, order, lock, session, pasteboard, backup and the clipboard-history rule
             ("lusko-otp-keychain-live", { LuskoOTPKeychainLiveTests.run(suite) }),  // LUSKO: One-time codes, opt-in real login-Keychain run; a SKIP line unless LUSKO_OTP_KEYCHAIN_LIVE=1 (WPO-OTP §10.2)
             ("lusko-otp-contract", { LuskoOTPContractTests.run(suite) }),  // LUSKO: One-time codes Track 0, `--test-suite=lusko-otp-contract` runs the contract, the lock backup exclusion and the lock read
@@ -302,6 +310,7 @@ struct MetricsTests {
             ("lusko-backup", { LuskoBackupTests.run(suite) }),  // LUSKO: export-wipe-import-compare, the version 1 fixture, clipboard rules, nightly backup retention and schedule, --test-suite=lusko-backup
             ("lusko-nav-foundation", { LuskoNavFoundationTests.run(suite) }),  // LUSKO: IA T0, `--test-suite=lusko-nav-foundation` runs the catalog, placement, migration and backup keys
             ("lusko-nav", { LuskoNavTests.run(suite) }),  // LUSKO: IA track A, `--test-suite=lusko-nav`
+            ("lusko-time-zones", { LuskoTimeZonesTests.run(suite) }),  // LUSKO: `--test-suite=lusko-time-zones` runs Time Zones: city search, rows, clock changes, the typed time and the meeting finder
             ("lusko-l10n", { LuskoLocaleTests.run(suite) }),  // LUSKO: Astra kzdss, `--test-suite=lusko-l10n` runs Lusko's German: every string filled, names current, the live switch
             ("lusko-app-window", { LuskoAppWindowTests.run(suite) }),  // LUSKO: IA track B, `--test-suite=lusko-app-window`
             ("lusko-monitor", { LuskoMonitorTests.run(suite) }),  // LUSKO: IA track C, `--test-suite=lusko-monitor`
@@ -309,6 +318,7 @@ struct MetricsTests {
             ("lusko-net-analyzer", { LuskoNetAnalyzerTests.run(suite) }),  // LUSKO: `--test-suite=lusko-net-analyzer` runs the Network Analyzer: netstat and nettop parsing on real captures, rows, filters, the country table, the resolver's limits and the poll loop
             ("lusko-menu-icon", { LuskoMenuIconTests.run(suite) }),  // LUSKO: IA track D, `--test-suite=lusko-menu-icon`
             ("lusko-filer-ondevice", { LuskoFilerOnDeviceTests.run(suite) }),  // LUSKO: `--test-suite=lusko-filer-ondevice` runs Filer on Strike's on-device model: the option, its config and First Run, the fitting to a 4096-token window, and no pictures
+            ("lusko-trash-cleanup", { LuskoTrashCleanupTests.run(suite) }),  // LUSKO: Trash leftovers review, `--test-suite=lusko-trash-cleanup` runs the removal gate
         ]
         var selected = Set<String>()
         var listOnly = false

@@ -354,6 +354,10 @@ extension Strings {
         uninstallerCommandBarBrowseTitle: "卸载 App",
         uninstallerCommandBarToggle: "在命令栏中显示",
         uninstallerCommandBarCaption: "在命令栏中选择并卸载 App。",
+        uninstallerWatchTrashToggle: "将 App 移到废纸篓时提供清理",
+        uninstallerWatchTrashCaption: "在访达中删除 App 时打开卸载器。需要完全磁盘访问权限。",
+        uninstallerConfirmTrashCleanup: "如果你是要卸载此 App 并已将其移到废纸篓，请确认以将所选数据也移到废纸篓。如果 App 正在更新，请取消以保留数据。",
+        uninstallerTrashUnavailable: "只有从“应用程序”文件夹将最后一个已安装的副本移到废纸篓后，才能清理数据。如果 App 仍已安装或正在更新，数据将被保留。",
         uninstallerCommandBarFinderTitle: "卸载 Finder 中选中的 App",
         uninstallerSelectionUnavailable: "请在 Finder 中选择可移除的 App，或从列表中选择其他 App。",
         uninstallerRefusedNotApp: "只能卸载 App。",
@@ -1108,6 +1112,8 @@ extension Strings {
         shelfShortcutFinderSelection: "使用快捷键添加访达中的所选项",
         shelfShortcutFinderSelectionCaption: "访达位于前台时，快捷键会打开暂存架并放入所选文件。未选择任何内容时照常打开。",
         spacesOrderName: "固定空间顺序",
-        spacesOrderCaption: "阻止 macOS 按最近使用情况重新排列空间，让它们保持你设定的顺序。关闭此选项后会恢复之前的设置。为应用更改，Dock 可能会重新启动一次。"
+        spacesOrderCaption: "阻止 macOS 按最近使用情况重新排列空间，让它们保持你设定的顺序。关闭此选项后会恢复之前的设置。为应用更改，Dock 可能会重新启动一次。",
+        quitAppsName: "退出应用",
+        quitAppsCaption: "列出打开的应用，可逐个退出、全部退出，或退出最前面应用以外的所有应用。退出任何应用前都会先显示列表。"
     )
 }

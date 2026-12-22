@@ -153,6 +153,8 @@ final class CommandBarService: ObservableObject {
 
     private var catalog: [CommandBarEntry] = [] { didSet { foldedSections[.catalog] = nil } }
     let scriptRunner = CommandBarScriptRunner()
+    /// The rows whose script is running right now.
+    @Published private(set) var runningScriptRows: Set<String> = []
     let fileSearch = CommandBarFileSearch()
     let currencyRates = CommandBarCurrencyRates()
     /// Which row answered which few letters, for as long as the app runs. Not
@@ -263,9 +265,23 @@ final class CommandBarService: ObservableObject {
     private init() {
         queryHabitStore.reload(UserDefaults.standard.string(forKey: DefaultsKey.commandBarQueryHabits))
         hotkey.onPress = { [weak self] in self?.toggle() }
-        scriptRunner.onResult = { [weak self] in self?.refreshResults() }
+        watchScriptRuns()
         fileSearch.onResult = { [weak self] in self?.refreshResults() }
         currencyRates.onResult = { [weak self] in self?.refreshResults() }
+    }
+
+    private func watchScriptRuns() {
+        scriptRunner.onResult = { [weak self] in self?.refreshResults() }
+        // Only the subtitle: a full refresh would schedule again a script
+        // that ended without printing anything.
+        scriptRunner.onRunningChange = { [weak self] rows in self?.runningScriptRows = rows }
+    }
+
+    /// What a row says under its name right now. An answer already on screen
+    /// keeps its own hint, even with another run of its script going.
+    func subtitle(for entry: CommandBarEntry) -> String {
+        guard !entry.isAnswer, runningScriptRows.contains(entry.id) else { return entry.subtitle }
+        return FeatureStrings.commandBar(L10n.shared.language).scriptRunning
     }
 
     // MARK: - Lifecycle
@@ -2421,10 +2437,7 @@ final class CommandBarService: ObservableObject {
     /// opens on that removal instead of the bar closing on nothing.
     private func openUninstaller(for url: URL) {
         hide()
-        let uninstaller = AppUninstaller.shared
-        guard uninstaller.select(appURL: url) || uninstaller.isRemoving else { return }
-        SettingsRouter.shared.page = .uninstaller
-        appDelegate()?.openSettingsWindow()
+        appDelegate()?.openUninstaller(for: url)
     }
 
     /// Return (or the Remove button) from the review checklist while it is

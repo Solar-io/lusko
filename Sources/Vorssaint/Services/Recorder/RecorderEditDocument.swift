@@ -52,6 +52,16 @@ struct RecorderEditDocument: Codable, Equatable {
     var keepsMicrophone: Bool
     var systemAudioGain: Double
     var microphoneGain: Double
+    /// Turns and flips of the picture itself. Applied before anything is drawn
+    /// on it, so text and pictures keep their place on the frame.
+    var orientation: RecorderOrientation
+    /// The file the editor works from when it is not the take's own copy: the
+    /// result of joining clips. Nil is the take's original copy.
+    var masterFile: String?
+    /// Where a crop keeps its part of the picture, from the left and the top:
+    /// 0.5 keeps the middle. Only a crop that cuts the picture uses it.
+    var cropFocusX: Double
+    var cropFocusY: Double
 
     init(trimStart: Double = 0,
          trimEnd: Double = 0,
@@ -77,7 +87,11 @@ struct RecorderEditDocument: Codable, Equatable {
          blurs: [RecorderBlurRegion] = [],
          keepsMicrophone: Bool = true,
          systemAudioGain: Double = 1,
-         microphoneGain: Double = 1) {
+         microphoneGain: Double = 1,
+         orientation: RecorderOrientation = .identity,
+         masterFile: String? = nil,
+         cropFocusX: Double = 0.5,
+         cropFocusY: Double = 0.5) {
         self.trimStart = trimStart
         self.trimEnd = trimEnd
         self.quality = quality
@@ -103,6 +117,10 @@ struct RecorderEditDocument: Codable, Equatable {
         self.keepsMicrophone = keepsMicrophone
         self.systemAudioGain = systemAudioGain
         self.microphoneGain = microphoneGain
+        self.orientation = orientation
+        self.masterFile = masterFile
+        self.cropFocusX = cropFocusX
+        self.cropFocusY = cropFocusY
     }
 
     /// A document written before these fields existed still opens: every one
@@ -139,6 +157,11 @@ struct RecorderEditDocument: Codable, Equatable {
         keepsMicrophone = try container.decodeIfPresent(Bool.self, forKey: .keepsMicrophone) ?? true
         systemAudioGain = try container.decodeIfPresent(Double.self, forKey: .systemAudioGain) ?? 1
         microphoneGain = try container.decodeIfPresent(Double.self, forKey: .microphoneGain) ?? 1
+        orientation = try container.decodeIfPresent(RecorderOrientation.self, forKey: .orientation)
+            ?? .identity
+        masterFile = try container.decodeIfPresent(String.self, forKey: .masterFile)
+        cropFocusX = try container.decodeIfPresent(Double.self, forKey: .cropFocusX) ?? 0.5
+        cropFocusY = try container.decodeIfPresent(Double.self, forKey: .cropFocusY) ?? 0.5
     }
 
     // MARK: - Timeline
@@ -273,10 +296,41 @@ struct RecorderEditDocument: Codable, Equatable {
         RecorderSupport.sanitizedTrim(start: trimStart, end: trimEnd, duration: duration)
     }
 
+    /// The document after one turn or flip of the picture. Blur areas turn with
+    /// the picture, so each keeps covering the same part of it.
+    func applyingOrientationStep(_ step: RecorderOrientation.Step) -> RecorderEditDocument {
+        var next = self
+        let stepOnly = RecorderOrientation.identity.applying(step)
+        next.orientation = orientation.applying(step)
+        next.blurs = blurs.map { region in
+            var moved = region
+            let rect = stepOnly.map(rect: CGRect(x: region.x, y: region.y,
+                                                 width: region.width, height: region.height))
+            moved.x = Double(rect.minX)
+            moved.y = Double(rect.minY)
+            moved.width = Double(rect.width)
+            moved.height = Double(rect.height)
+            return moved
+        }
+        return next
+    }
+
+    /// The document once a joined file replaces the master. An end that was
+    /// "to the end" stays so; an end set earlier is kept, trimming the new clip.
+    func joined(toMaster name: String, previousDuration: Double) -> RecorderEditDocument {
+        var next = self
+        next.masterFile = name
+        if trimEnd == 0 || trimEnd >= previousDuration - 0.01 { next.trimEnd = 0 }
+        return next
+    }
+
     /// Whether two documents would draw a different picture. Trim and audio
     /// do not, so dragging a handle never rebuilds the preview pipeline.
     func affectsPicture(_ other: RecorderEditDocument) -> Bool {
-        backdrop != other.backdrop
+        orientation != other.orientation
+            || cropFocusX != other.cropFocusX
+            || cropFocusY != other.cropFocusY
+            || backdrop != other.backdrop
             || aspect != other.aspect
             || showsPointer != other.showsPointer
             || pointerSmoothing != other.pointerSmoothing
@@ -312,7 +366,8 @@ struct RecorderEditDocument: Codable, Equatable {
         return trim.start > 0.01 || trim.end < duration - 0.01 || !keepsSystemAudio
             || !keepsMicrophone || systemAudioGain != 1 || microphoneGain != 1
             || !cuts.isEmpty || !zoomSegments.isEmpty || !texts.isEmpty || !blurs.isEmpty
-            || !images.isEmpty || exportTiming.speed != 1
+            || !images.isEmpty || exportTiming.speed != 1 || !orientation.isIdentity
+            || masterFile != nil
     }
 
     /// A damaged or hand-edited document can never wedge the editor: every
@@ -340,7 +395,18 @@ struct RecorderEditDocument: Codable, Equatable {
         document.texts = RecorderTextOverlay.normalized(texts, duration: duration)
         document.images = RecorderImageOverlay.normalized(images, duration: duration)
         document.blurs = RecorderBlurRegion.normalized(blurs, duration: duration)
+        if let masterFile, !Self.isJoinedMasterName(masterFile) { document.masterFile = nil }
+        document.cropFocusX = RecorderSupport.clampedFocus(cropFocusX)
+        document.cropFocusY = RecorderSupport.clampedFocus(cropFocusY)
         return document
+    }
+
+    /// Names the joined masters this app writes, and nothing else, so a
+    /// document cannot point the editor at a file outside its own take.
+    static func isJoinedMasterName(_ name: String) -> Bool {
+        name.hasPrefix("joined-") && name.hasSuffix(".mov")
+            && !name.contains("/") && !name.contains("..")
+            && name.count <= 64
     }
 
     func encoded() -> Data? {

@@ -244,6 +244,13 @@ enum RecorderSupport {
         featureIsAvailable && requestGeneration == currentGeneration
     }
 
+    /// Stop pressed before the recording reported itself started. Samples can
+    /// already be in the file by then (the system and microphone streams begin
+    /// before that report), so a take is discarded only when it holds nothing.
+    static func discardsStartupTake(stoppedBeforeRecording: Bool, capturedAudio: Bool) -> Bool {
+        stoppedBeforeRecording && !capturedAudio
+    }
+
 
     // MARK: - What is being recorded
 
@@ -451,6 +458,8 @@ enum RecorderSupport {
     /// somewhere with a shape of its own.
     enum Aspect: String, CaseIterable {
         case original, wide, square, vertical
+        /// Imports only: the portrait shape of Instagram-style posts.
+        case fourFive
 
         var ratio: CGFloat? {
             switch self {
@@ -458,6 +467,7 @@ enum RecorderSupport {
             case .wide: return 16.0 / 9.0
             case .square: return 1
             case .vertical: return 9.0 / 16.0
+            case .fourFive: return 4.0 / 5.0
             }
         }
     }
@@ -542,7 +552,8 @@ enum RecorderSupport {
     static func cardRect(canvas: CGSize,
                          source: CGSize,
                          padding: Double,
-                         fillsCanvas: Bool = false) -> CGRect {
+                         fillsCanvas: Bool = false,
+                         focus: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> CGRect {
         guard source.width > 0, source.height > 0, canvas.width > 0, canvas.height > 0
         else { return CGRect(origin: .zero, size: canvas) }
         let margin = min(0.35, max(0, padding))
@@ -552,10 +563,60 @@ enum RecorderSupport {
         let factor = fillsCanvas ? max(factors.0, factors.1) : min(factors.0, factors.1)
         let size = CGSize(width: (source.width * factor).rounded(),
                           height: (source.height * factor).rounded())
-        return CGRect(x: ((canvas.width - size.width) / 2).rounded(),
-                      y: ((canvas.height - size.height) / 2).rounded(),
-                      width: size.width,
-                      height: size.height)
+        // A crop lets the excess hang out of the canvas. The focus says how much
+        // of that excess lies to the left and above the kept part, so 0.5 keeps
+        // the middle. A framed recording always sits in the middle.
+        let free = CGSize(width: canvas.width - size.width, height: canvas.height - size.height)
+        let focusX = CGFloat(clampedFocus(Double(focus.x)))
+        let focusY = CGFloat(clampedFocus(Double(focus.y)))
+        let x = fillsCanvas ? free.width * focusX : free.width / 2
+        // Core Image measures from the bottom, so the top is the far end.
+        let y = fillsCanvas ? free.height * (1 - focusY) : free.height / 2
+        return CGRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
+    }
+
+    /// A crop focus kept inside the picture: 0 is the left or top edge, 1 the
+    /// right or bottom edge. A missing value falls back to the middle.
+    static func clampedFocus(_ value: Double) -> Double {
+        guard value.isFinite else { return 0.5 }
+        return min(1, max(0, value))
+    }
+
+    /// The crop focus after a drag on the stage. `drag` is measured from where
+    /// the drag began, in the points `displayed` covers the canvas with. The
+    /// picture follows the pointer, so dragging right shows more of its left
+    /// side and dragging down shows more of its top. The picture never leaves
+    /// the frame: the focus stops at the edges.
+    static func cropFocus(after drag: CGSize,
+                          from focus: CGPoint,
+                          displayed: CGSize,
+                          canvas: CGSize,
+                          card: CGSize) -> CGPoint {
+        var result = CGPoint(x: clampedFocus(Double(focus.x)), y: clampedFocus(Double(focus.y)))
+        guard displayed.width > 0, displayed.height > 0 else { return result }
+        let travelX = Double(canvas.width - card.width)
+        if travelX < -0.5 {
+            let moved = Double(drag.width / displayed.width * canvas.width)
+            result.x = CGFloat(clampedFocus(Double(result.x) + moved / travelX))
+        }
+        let travelY = Double(canvas.height - card.height)
+        if travelY < -0.5 {
+            // Measured the way the card is placed: the origin moves up when the
+            // pointer moves up, so the focus from the top is one minus that origin.
+            let origin = 1 - Double(result.y)
+            let moved = -Double(drag.height / displayed.height * canvas.height)
+            result.y = CGFloat(1 - clampedFocus(origin + moved / travelY))
+        }
+        return result
+    }
+
+    /// The size a picture of `size` takes when it is fitted inside `container`
+    /// and keeps its shape, as the player shows it.
+    static func fittedSize(_ size: CGSize, in container: CGSize) -> CGSize {
+        guard size.width > 0, size.height > 0, container.width > 0, container.height > 0
+        else { return .zero }
+        let fit = min(container.width / size.width, container.height / size.height)
+        return CGSize(width: size.width * fit, height: size.height * fit)
     }
 
     /// How round the recording's corners are, as a share of its short side.
@@ -649,6 +710,9 @@ enum RecorderSupport {
     static let takePointerName = "pointer.bin"
     static let takeTypingName = "typing.json"
     static let takeEditName = "edit.json"
+    /// Marks a take that was opened from a file rather than recorded. Pointer
+    /// and zoom tracks mean nothing for those, so only they get the file tools.
+    static let takeImportedName = "imported"
     static let takeFolderPrefix = "Take-"
 
     static func takeFolderName(id: UUID) -> String {

@@ -52,6 +52,9 @@ enum LuskoRegistry {
         LuskoOTPFeature.self,
         LuskoDeskSetupsFeature.self,
         LuskoAskAIFeature.self,
+        LuskoTimeZonesFeature.self,
+        LuskoNowPlayingFeature.self,
+        LuskoEditFileFeature.self,
     ]
 
     /// The raw values this table claims. Anything else that reaches our
@@ -184,6 +187,9 @@ enum LuskoRegistry {
             .merging(LuskoDeskSetupsDefaults.registered) { _, desk in desk }
             .merging(LuskoOTPDefaults.registered) { _, otp in otp }
             .merging(LuskoAskAIDefaults.registered) { _, askAI in askAI }  // LUSKO: Ask AI shortcut and translate language
+            .merging(LuskoTimeZonesDefaults.registered) { _, zones in zones }  // LUSKO: Time Zones cities, hours, menu bar and shortcut
+            .merging(LuskoNowPlayingDefaults.registered) { _, nowPlaying in nowPlaying }
+            .merging(LuskoEditFileDefaults.registered) { _, editFile in editFile }
             .merging(LuskoNavDefaults.registered) { _, nav in nav }  // LUSKO: IA restructure (favorites, monitor tabs)
             .merging(LuskoNightlyBackupDefaults.registered) { _, backup in backup }  // LUSKO: nightly local backup switch and retention
             .merging(LuskoThemeSelection.registered) { _, theme in theme }  // LUSKO: light and dark themes, command bar appearance

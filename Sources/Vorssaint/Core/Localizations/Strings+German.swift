@@ -354,6 +354,10 @@ extension Strings {
         uninstallerCommandBarBrowseTitle: "Anwendung deinstallieren",
         uninstallerCommandBarToggle: "In der Befehlsleiste anzeigen",
         uninstallerCommandBarCaption: "Apps in der Befehlsleiste auswählen und deinstallieren.",
+        uninstallerWatchTrashToggle: "Bereinigung anbieten, wenn eine App im Papierkorb landet",
+        uninstallerWatchTrashCaption: "Öffnet das Deinstallationsprogramm, wenn du eine App im Finder löschst. Erfordert Festplattenvollzugriff.",
+        uninstallerConfirmTrashCleanup: "Wenn du diese App zur Deinstallation in den Papierkorb gelegt hast, bestätige, um auch die ausgewählten Daten in den Papierkorb zu legen. Brich ab, falls die App gerade aktualisiert wird.",
+        uninstallerTrashUnavailable: "Die Bereinigung setzt voraus, dass die letzte installierte Kopie aus einem Programme-Ordner in den Papierkorb bewegt wurde. Solange die App installiert ist oder aktualisiert wird, bleiben die Daten erhalten.",
         uninstallerCommandBarFinderTitle: "Im Finder ausgewählte App deinstallieren",
         uninstallerSelectionUnavailable: "Wähle im Finder eine App, die entfernt werden kann, oder eine andere aus der Liste.",
         uninstallerRefusedNotApp: "Nur Apps können deinstalliert werden.",
@@ -1108,6 +1112,8 @@ extension Strings {
         shelfShortcutFinderSelection: "Finder-Auswahl per Kurzbefehl hinzufügen",
         shelfShortcutFinderSelectionCaption: "Ist der Finder im Vordergrund, öffnet der Kurzbefehl die Ablage bereits mit den ausgewählten Dateien. Ohne Auswahl öffnet sie sich wie gewohnt.",
         spacesOrderName: "Spaces in fester Reihenfolge halten",
-        spacesOrderCaption: "Verhindert, dass macOS die Spaces nach der letzten Nutzung neu anordnet, damit sie in deiner Reihenfolge bleiben. Deine vorherige Einstellung kehrt zurück, wenn du dies ausschaltest. Das Dock startet dafür eventuell einmal neu."
+        spacesOrderCaption: "Verhindert, dass macOS die Spaces nach der letzten Nutzung neu anordnet, damit sie in deiner Reihenfolge bleiben. Deine vorherige Einstellung kehrt zurück, wenn du dies ausschaltest. Das Dock startet dafür eventuell einmal neu.",
+        quitAppsName: "Apps beenden",
+        quitAppsCaption: "Listet deine geöffneten Apps auf, um sie einzeln, alle auf einmal oder alle außer der vorderen zu beenden. Zeigt immer zuerst die Liste, bevor etwas beendet wird."
     )
 }

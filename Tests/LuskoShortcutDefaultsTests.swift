@@ -22,6 +22,9 @@ enum LuskoShortcutDefaultsTests {
         var entries: [(String, GlobalShortcut)] = GlobalShortcutRole.allCases.map { ("role \($0)", $0.defaultShortcut) }
         entries += LuskoShortcutOwners.all.map { ($0.title, $0.defaultShortcut) }
         entries.append(("Desk setups", LuskoDeskSetupsDefaults.firstShortcut))
+        let layout = WindowLayoutAction.allCases.compactMap { action in action.defaultShortcut.map { ("Window layout \(action)", $0) } }
+        suite.expect(layout.count >= 17, "the check covers the Window layout defaults (\(layout.count) entries)")
+        entries += layout
         suite.expect(entries.count >= 30, "the check covers every role and every Lusko owner (\(entries.count) entries)")
         for (name, shortcut) in entries {
             if let other = seen[shortcut] {

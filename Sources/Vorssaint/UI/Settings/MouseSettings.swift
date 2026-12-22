@@ -50,51 +50,65 @@ struct MouseSettings: View {
 
     private var hub: FeatureHubStrings { FeatureStrings.hub(l10n.language) }
 
+    /// LUSKO: the tool this page was opened for; only that one is drawn (LuskoToolPage).
+    var focus: SettingsSectionAnchor?
+    /// Reverse scroll and Horizontal scroll share a section; this tells them apart.
+    var tool: AppFeature?
+
+    private func shows(_ feature: AppFeature) -> Bool {
+        feature.isAvailable && LuskoToolPage.shows(feature, focus: focus)
+    }
+
+    /// LUSKO: one tool's page already has its name as the page title.
+    private func cardTitle(_ title: String) -> String? { focus == nil ? title : nil }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(l10n.s.tabMouse).font(.title2.bold())
-                    Text(FeatureStrings.settingsPages(l10n.language).mouseDescription)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                if focus == nil {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(l10n.s.tabMouse).font(.title2.bold())
+                        Text(FeatureStrings.settingsPages(l10n.language).mouseDescription)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if !legendFeatures.isEmpty {
+                if focus == nil, !legendFeatures.isEmpty {
                     legendCard
                 }
-                if AppFeature.scrollInverter.isAvailable || AppFeature.scrollHorizontal.isAvailable {
+                if shows(.scrollInverter) || shows(.scrollHorizontal) {
                     scrollCard
                         .settingsSectionAnchor(.scrollDirection, cornerRadius: 16)
                 }
-                if AppFeature.focusFollowsMouse.isAvailable {
+                if shows(.focusFollowsMouse) {
                     focusFollowsMouseCard
                         .settingsSectionAnchor(.focusFollowsMouse, cornerRadius: 16)
                 }
-                if AppFeature.smoothScroll.isAvailable {
+                if shows(.smoothScroll) {
                     smoothScrollCard
                         .settingsSectionAnchor(.smoothScroll, cornerRadius: 16)
                 }
-                if AppFeature.linearScroll.isAvailable {
+                if shows(.linearScroll) {
                     linearScrollCard
                         .settingsSectionAnchor(.linearScroll, cornerRadius: 16)
                 }
-                if AppFeature.mouseAcceleration.isAvailable {
+                if shows(.mouseAcceleration) {
                     accelerationCard
                         .settingsSectionAnchor(.mouseAcceleration, cornerRadius: 16)
                 }
-                if AppFeature.mouseNavigation.isAvailable {
+                if shows(.mouseNavigation) {
                     navigationCard
                         .settingsSectionAnchor(.mouseNavigation, cornerRadius: 16)
                 }
-                if AppFeature.mouseButtonShortcuts.isAvailable {
-                    MouseButtonShortcutsSection()
+                if shows(.mouseButtonShortcuts) {
+                    MouseButtonShortcutsSection(showsTitle: focus == nil)
                 }
-                if AppFeature.mouseClickDebounce.isAvailable {
+                if shows(.mouseClickDebounce) {
                     clickDebounceCard
                         .settingsSectionAnchor(.mouseClickDebounce, cornerRadius: 16)
                 }
-                if AppFeature.middleClick.isAvailable {
+                if shows(.middleClick) {
                     middleClickCard
                         .settingsSectionAnchor(.middleClick, cornerRadius: 16)
                 }
@@ -156,7 +170,8 @@ struct MouseSettings: View {
                             Circle()
                                 .fill(on ? Color.accentColor : Color.secondary.opacity(0.35))
                                 .frame(width: 8, height: 8)
-                            Text(feature.hubTitle(l10n.s, hub: hub))
+                            // LUSKO: the names the sidebar beside this list shows.
+                            Text(LuskoSearchTerms.sidebarName(of: feature) ?? feature.hubTitle(l10n.s, hub: hub))
                                 .font(.callout)
                                 .foregroundStyle(on ? .primary : .secondary)
                                 .lineLimit(1)
@@ -178,8 +193,8 @@ struct MouseSettings: View {
     // MARK: - Scrolling
 
     private var scrollCard: some View {
-        SettingsCard(title: l10n.s.scrollSection) {
-            if AppFeature.scrollInverter.isAvailable {
+        SettingsCard(title: cardTitle(l10n.s.scrollSection)) {
+            if AppFeature.scrollInverter.isAvailable, tool != .scrollHorizontal {
                 SettingsRow(symbol: "arrow.up.arrow.down", title: l10n.s.invertVerticalScroll) {
                     Toggle(l10n.s.invertVerticalScroll, isOn: $invertVertical)
                         .labelsHidden()
@@ -197,7 +212,7 @@ struct MouseSettings: View {
                         }
                 }
             }
-            if AppFeature.scrollHorizontal.isAvailable {
+            if AppFeature.scrollHorizontal.isAvailable, tool != .scrollInverter {
                 SettingsRow(symbol: "arrow.left.and.right", title: l10n.s.scrollHorizontalName,
                             caption: l10n.s.scrollHorizontalCaption) {
                     Toggle(l10n.s.scrollHorizontalName, isOn: $horizontalScrollEnabled)
@@ -212,7 +227,7 @@ struct MouseSettings: View {
                         .padding(.leading, settingsRowTextInset)
                 }
             }
-            if scrollInversionEnabled, inverter.isRunning {
+            if scrollInversionEnabled, tool != .scrollHorizontal, inverter.isRunning {
                 activeBadge(l10n.s.scrollActiveNow)
             }
             Text(l10n.s.scrollTrackpadNote)
@@ -407,7 +422,7 @@ struct MouseSettings: View {
     }
 
     private var navigationCard: some View {
-        SettingsCard(title: l10n.s.mouseNavigationSection) {
+        SettingsCard(title: cardTitle(l10n.s.mouseNavigationSection)) {
             SettingsRow(symbol: "arrowshape.turn.up.left", title: l10n.s.mouseNavigationEnable,
                         caption: l10n.s.mouseNavigationCaption) {
                 Toggle(l10n.s.mouseNavigationEnable, isOn: $mouseNavigationEnabled)
@@ -461,7 +476,7 @@ struct MouseSettings: View {
     }
 
     private var middleClickCard: some View {
-        SettingsCard(title: l10n.s.middleClickSection) {
+        SettingsCard(title: cardTitle(l10n.s.middleClickSection)) {
             SettingsRow(symbol: "hand.tap", title: l10n.s.middleClickEnable,
                         caption: l10n.s.middleClickEnableCaption) {
                 Toggle(l10n.s.middleClickEnable, isOn: $middleClickEnabled)
@@ -540,15 +555,15 @@ struct MouseSettings: View {
     /// Only features that are on AND still available can ask for the
     /// permission note; a hub-disabled one no longer needs anything.
     private var accessibilityNoteVisible: Bool {
-        let anyEngaged = scrollDirectionEnabled
-            || (focusFollowsMouseEnabled && AppFeature.focusFollowsMouse.isAvailable)
-            || (smoothScrollEnabled && AppFeature.smoothScroll.isAvailable)
-            || (linearScrollEnabled && AppFeature.linearScroll.isAvailable)
-            || (mouseNavigationEnabled && AppFeature.mouseNavigation.isAvailable)
+        let anyEngaged = (scrollDirectionEnabled && LuskoToolPage.shows(.scrollInverter, focus: focus))
+            || (focusFollowsMouseEnabled && shows(.focusFollowsMouse))
+            || (smoothScrollEnabled && shows(.smoothScroll))
+            || (linearScrollEnabled && shows(.linearScroll))
+            || (mouseNavigationEnabled && shows(.mouseNavigation))
             || ((mouseButtonShortcutsEnabled || spacesEnabled)
-                && AppFeature.mouseButtonShortcuts.isAvailable)
-            || (mouseClickDebounceEnabled && AppFeature.mouseClickDebounce.isAvailable)
-            || (middleClickEnabled && AppFeature.middleClick.isAvailable)
+                && shows(.mouseButtonShortcuts))
+            || (mouseClickDebounceEnabled && shows(.mouseClickDebounce))
+            || (middleClickEnabled && shows(.middleClick))
         return anyEngaged && !permissions.accessibility
     }
 

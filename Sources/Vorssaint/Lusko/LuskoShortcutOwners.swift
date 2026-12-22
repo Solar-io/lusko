@@ -34,6 +34,8 @@ enum LuskoShortcutOwners {
                            storageKey: LuskoDictationDefaults.hotkeyShortcutKey, defaultShortcut: LuskoDictationDefaults.defaultHotkey),
         LuskoShortcutOwner(title: LuskoAskAIDefaults.shortcutOwnerTitle, enabledKey: LuskoAskAIDefaults.hotkeyEnabledKey,
                            storageKey: LuskoAskAIDefaults.hotkeyShortcutKey, defaultShortcut: LuskoAskAIDefaults.defaultHotkey),
+        LuskoShortcutOwner(title: LuskoTimeZonesDefaults.shortcutOwnerTitle, enabledKey: LuskoTimeZonesDefaults.hotkeyEnabledKey,
+                           storageKey: LuskoTimeZonesDefaults.hotkeyShortcutKey, defaultShortcut: LuskoTimeZonesDefaults.defaultHotkey),
     ]
 
     /// The title of the Lusko feature that currently holds `shortcut` (its saved value, or its default when nothing is saved, with the

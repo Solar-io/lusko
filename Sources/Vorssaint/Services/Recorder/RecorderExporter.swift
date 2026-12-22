@@ -53,7 +53,7 @@ final class RecorderExporter {
                 output: Output,
                 to destination: URL,
                 progress: @escaping (Double) -> Void) async -> Failure? {
-        let asset = AVURLAsset(url: take.videoURL)
+        let asset = AVURLAsset(url: take.masterURL(named: document.masterFile))
         guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
               let durationTime = try? await asset.load(.duration)
         else { return .noVideo }
@@ -116,7 +116,7 @@ final class RecorderExporter {
         guard RecorderTakeStore.shared.owns(take) else {
             return (nil, .invalidShareArtifact)
         }
-        let asset = AVURLAsset(url: take.videoURL)
+        let asset = AVURLAsset(url: take.masterURL(named: document.masterFile))
         guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
               let durationTime = try? await asset.load(.duration)
         else { return (nil, .noVideo) }
@@ -205,7 +205,9 @@ final class RecorderExporter {
 
         let style = document.resolvedBackdrop
         let padding = style.kind == .none ? 0 : style.padding * 0.18
-        let fullCanvas = RecorderSupport.canvasSize(source: sourceSize,
+        // The picture the composer draws is the recording after its orientation.
+        let pictureSize = document.orientation.outputSize(for: sourceSize)
+        let fullCanvas = RecorderSupport.canvasSize(source: pictureSize,
                                                     padding: padding,
                                                     aspect: document.resolvedAspect,
                                                     cropsToAspect: style.kind == .none)
@@ -242,7 +244,7 @@ final class RecorderExporter {
         let composer = plan.map { RecorderComposer(plan: $0) }
         let outputSize = composer?.canvasSize
             ?? sharingPlan?.size
-            ?? RecorderSupport.outputSize(source: RecorderSupport.evenSize(sourceSize),
+            ?? RecorderSupport.outputSize(source: RecorderSupport.evenSize(pictureSize),
                                           quality: document.resolvedQuality)
         guard let composition = await RecorderComposer.videoComposition(
             track: timelineVideo,
@@ -582,7 +584,8 @@ final class RecorderExporter {
                                              frameRate: RecorderSupport.sanitizedFrameRate(frameRate),
                                              duration: duration)
         let composer = plan.map { RecorderComposer(plan: $0) }
-        let canvas = composer?.canvasSize ?? RecorderSupport.evenSize(sourceSize)
+        let canvas = composer?.canvasSize
+            ?? RecorderSupport.evenSize(document.orientation.outputSize(for: sourceSize))
         let size = RecorderSupport.gifOutputSize(source: canvas, size: document.resolvedGIFSize)
 
         let generator = AVAssetImageGenerator(asset: timeline)

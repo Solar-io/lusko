@@ -72,10 +72,19 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     private(set) var modalInteractionActive = false
     /// LUSKO: when `hide()` last ran on a shown pad (menu bar icon double-fire guard).
     private var lastHiddenAt: Date?
+    // LUSKO: the docked placement. The view lays its tabs out by `dockSide`.
+    @Published private(set) var dockSide = LuskoPadDock.off
+    private let edgeMonitor = LuskoPadEdgeMonitor()
+    private var dockScreenID: CGDirectDisplayID = 0
+    private var screenObserver: NSObjectProtocol?
+    /// The pad is on its way out: still on screen, no longer open.
+    private var isSlidingAway = false
+    private var slideGeneration = 0
 
     private override init() {
         super.init()
         hotkey.onPress = { [weak self] in self?.toggle() }
+        edgeMonitor.onReach = { [weak self] in self?.pointerReachedEdge(of: $0, byCommand: $1) }
     }
 
     func syncWithPreferences() {
@@ -86,8 +95,9 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
                                             fallback: .scratchpadDefault)
         shortcutRegistrationFailed = !hotkey.sync(enabled: enabled, shortcut: shortcut,
                                                   storageKey: DefaultsKey.scratchpadShortcut)
+        syncDock(available: available)  // LUSKO: docked placement
         if !available {
-            hide()
+            hide(animated: false)
             // Uninstalled in the hub: nothing stays resident.
             panel = nil
         }
@@ -95,11 +105,12 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
 
     func suspend() {
         hotkey.unregister()
-        hide()
+        edgeMonitor.stop()  // LUSKO: docked placement
+        hide(animated: false)
     }
 
     var isVisible: Bool {
-        panel?.isVisible == true
+        panel?.isVisible == true && !isSlidingAway
     }
 
     /// The shortcut is a strict toggle only while the pad has the keyboard:
@@ -118,30 +129,43 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
-    /// LUSKO: the island is skipped when the user chose "Scratchpad opens as its own window".
+    /// LUSKO: the island is skipped when the user chose a window or a side of the screen in "Where it opens".
     private func triesIsland(callerAllows: Bool) -> Bool {
         LuskoScratchpadRouting.triesIsland(
             callerAllows: callerAllows,
-            opensStandalone: UserDefaults.standard.bool(forKey: DefaultsKey.luskoScratchpadStandalone))
+            opensStandalone: UserDefaults.standard.bool(forKey: DefaultsKey.luskoScratchpadStandalone),
+            isDocked: dockSide != .off)
     }
 
-    /// LUSKO: the menu bar icon's click. Always the standalone pad, whatever
-    /// the island setting says.
-    func toggleStandaloneFromMenuBar() {
+    /// LUSKO: the pad opens in the island, so a click on its icon closes the
+    /// island rather than counting as a click away from it.
+    var opensInIsland: Bool {
+        triesIsland(callerAllows: true) && NotchSupport.routesScratchpad()
+    }
+
+    /// LUSKO: the menu bar icon's click. Opens and closes the pad where
+    /// "Where it opens" puts it.
+    func toggleFromMenuBar() {
         guard !modalInteractionActive else { return }
+        if triesIsland(callerAllows: true), NotchService.shared.showScratchpad(toggle: true) {
+            if isVisible { hide() }
+            return
+        }
         let sinceHidden = lastHiddenAt.map { Date().timeIntervalSince($0) }
         switch LuskoScratchpadRouting.iconToggle(isVisible: isVisible,
                                                  hasKey: panel?.isKeyWindow == true,
                                                  secondsSinceHidden: sinceHidden) {
         case .hide: hide()
-        case .show: show(allowsIsland: false)
+        case .show: show()
         case .ignore: break
         }
     }
 
     /// The island's own open action passes false: it moves the document out
     /// to the floating pad instead of routing it back into the island.
-    func show(allowsIsland: Bool = true) {
+    /// LUSKO: `screen` and `takesKeyboard` serve the docked pad, which opens
+    /// where the pointer reached the edge.
+    func show(allowsIsland: Bool = true, on screen: NSScreen? = nil, takesKeyboard: Bool = true) {
         guard AppFeature.scratchpad.isAvailable, !modalInteractionActive else { return }
         if triesIsland(callerAllows: allowsIsland), NotchService.shared.showScratchpad() {
             if isVisible { hide() }
@@ -162,6 +186,10 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         }
         let panel = ensurePanel()
         installMonitors(for: panel)
+        if dockSide != .off {  // LUSKO: docked placement
+            slideIn(panel, on: screen, takesKeyboard: takesKeyboard)
+            return
+        }
         // The pad keeps the spot and size the user gave it while the app
         // runs; it only re-centers when that spot is no longer on any screen.
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
@@ -196,11 +224,21 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func hide() {
-        guard panel != nil else { return }
+        hide(animated: true)
+    }
+
+    private func hide(animated: Bool) {
+        guard let panel else { return }
         lastHiddenAt = Date()
         commitEdits()
         removeMonitors()
-        panel?.orderOut(nil)
+        if animated, dockSide != .off, isVisible {  // LUSKO: docked placement
+            slideOut(panel)
+        } else {
+            slideGeneration += 1
+            isSlidingAway = false
+            panel.orderOut(nil)
+        }
         isPinned = false
         isPreviewing = false
         modalInteractionActive = false
@@ -633,11 +671,15 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
 
     private func ensurePanel() -> NSPanel {
         if let panel { return panel }
+        // LUSKO: a docked pad only changes width, by its own grip, so the system's edge resizing stays off it.
+        let style: NSWindow.StyleMask = dockSide == .off
+            ? [.borderless, .nonactivatingPanel, .resizable] : [.borderless, .nonactivatingPanel]
         let panel = KeyableScratchpadPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 300),
-                                           styleMask: [.borderless, .nonactivatingPanel, .resizable],
+                                           styleMask: style,
                                            backing: .buffered,
                                            defer: false)
         panel.title = AppInfo.name // LUSKO: rename, docs/lusko/BRANDING.md
+        panel.acceptsMouseMovedEvents = dockSide != .off // LUSKO: the pad lies over the edge the pointer is watched at
         panel.isReleasedWhenClosed = false
         // Dragging inside the pad must select text, never move the window;
         // the header strip is the handle.
@@ -680,7 +722,7 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     /// Called when a resize ends, not on every resize: assigning the content
     /// controller in `ensurePanel` resizes the window to its minimum.
     func savePanelSize() {
-        guard let panel else { return }
+        guard let panel, dockSide == .off else { return }
         let size = panel.contentRect(forFrameRect: panel.frame).size
         UserDefaults.standard.set(Double(size.width), forKey: DefaultsKey.luskoScratchpadWidth)
         UserDefaults.standard.set(Double(size.height), forKey: DefaultsKey.luskoScratchpadHeight)
@@ -691,6 +733,122 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     /// `savePanelSize` directly.
     func windowDidEndLiveResize(_ notification: Notification) {
         savePanelSize()
+    }
+
+    // MARK: LUSKO: docked at the side of the screen (rules in LuskoPadDock.swift)
+
+    /// Called with every preference sync: reads the side, moves an open pad
+    /// there and starts or stops watching the pointer.
+    private func syncDock(available: Bool) {
+        let side = available ? LuskoPadDock.current() : .off
+        edgeMonitor.sync(side: side, opening: LuskoPadEdgeOpening.current())
+        guard side != dockSide else { return }
+        let reopens = isVisible && available
+        hide(animated: false)
+        // A floating and a docked pad differ in style, so each is built anew.
+        panel = nil
+        dockSide = side
+        if side == .off {
+            screenObserver.map(NotificationCenter.default.removeObserver)
+            screenObserver = nil
+        } else if screenObserver == nil {
+            // Displays, resolution and the Dock all change the room there is.
+            screenObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+            ) { [weak self] _ in self?.placeDockedPanel() }
+        }
+        if reopens { show() }
+    }
+
+    /// With Command the edge is a toggle, like the shortcut. A bare pointer
+    /// only opens, and leaves the keyboard where the user is typing.
+    private func pointerReachedEdge(of frame: CGRect, byCommand: Bool) {
+        guard dockSide != .off, !modalInteractionActive else { return }
+        let screen = NSScreen.screens.first { $0.frame == frame }
+        if isVisible {
+            guard byCommand else { return }
+            if screen?.displayID == dockScreenID {
+                hide()
+                return
+            }
+            hide(animated: false)
+        }
+        show(allowsIsland: false, on: screen, takesKeyboard: byCommand)
+    }
+
+    private var dockScreen: NSScreen? {
+        NSScreen.screens.first { $0.displayID == dockScreenID } ?? .withMouse ?? NSScreen.screens.first
+    }
+
+    private func dockedFrame(on screen: NSScreen) -> NSRect {
+        let width = LuskoPadDockLayout.width(
+            saved: UserDefaults.standard.double(forKey: DefaultsKey.luskoScratchpadDockWidth),
+            visibleFrame: screen.visibleFrame)
+        return LuskoPadDockLayout.frame(side: dockSide, width: width, visibleFrame: screen.visibleFrame)
+    }
+
+    private func hiddenFrame(from shown: NSRect, on screen: NSScreen) -> NSRect? {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return nil }
+        return LuskoPadDockLayout.hiddenFrame(side: dockSide, shown: shown, screen: screen.frame,
+                                              screens: NSScreen.screens.map(\.frame))
+    }
+
+    private func slideIn(_ panel: NSPanel, on screen: NSScreen?, takesKeyboard: Bool) {
+        guard let screen = screen ?? .withMouse ?? NSScreen.screens.first else { return }
+        let shown = dockedFrame(on: screen)
+        // Caught on its way out, it turns round where it is.
+        let turnsRound = isSlidingAway && dockScreenID == screen.displayID
+        slideGeneration += 1
+        isSlidingAway = false
+        dockScreenID = screen.displayID
+        if !turnsRound {
+            let start = hiddenFrame(from: shown, on: screen)
+            panel.alphaValue = start == nil ? 0 : 1
+            panel.setFrame(start ?? shown, display: true)
+        }
+        panel.orderFrontRegardless()
+        if takesKeyboard { focusText(requiresKeyWindow: false) }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(shown, display: true)
+            panel.animator().alphaValue = 1
+        }
+    }
+
+    private func slideOut(_ panel: NSPanel) {
+        slideGeneration += 1
+        let generation = slideGeneration
+        isSlidingAway = true
+        // Keys pressed while it leaves must not land in the note.
+        panel.makeFirstResponder(nil)
+        let hidden = dockScreen.flatMap { hiddenFrame(from: panel.frame, on: $0) }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.14
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            if let hidden { panel.animator().setFrame(hidden, display: true) } else { panel.animator().alphaValue = 0 }
+        }, completionHandler: { [weak self, weak panel] in
+            guard let self, self.slideGeneration == generation else { return }
+            self.isSlidingAway = false
+            panel?.orderOut(nil)
+        })
+    }
+
+    /// Back against its edge after the screen, or the width in Settings, changed.
+    func placeDockedPanel() {
+        guard dockSide != .off, isVisible, let panel, let screen = dockScreen else { return }
+        dockScreenID = screen.displayID
+        panel.setFrame(dockedFrame(on: screen), display: true)
+    }
+
+    /// The grip on the inner edge: the docked side stays put, the width follows.
+    func setDockedWidth(startWidth: CGFloat, pointerDelta: CGFloat, finished: Bool) {
+        guard dockSide != .off, let panel, let screen = dockScreen else { return }
+        let width = LuskoPadDockLayout.draggedWidth(side: dockSide, startWidth: startWidth,
+                                                    pointerDelta: pointerDelta, visibleFrame: screen.visibleFrame)
+        panel.setFrame(LuskoPadDockLayout.frame(side: dockSide, width: width, visibleFrame: screen.visibleFrame),
+                       display: true)
+        if finished { UserDefaults.standard.set(Double(width), forKey: DefaultsKey.luskoScratchpadDockWidth) }
     }
 
     private func center(_ panel: NSPanel) {

@@ -105,9 +105,10 @@ enum SettingsBackupSupport {
         DefaultsKey.displaysSwitchedOff,
         DefaultsKey.luskoLauncherApprovals,  // LUSKO: a backup must never carry script approval
         DefaultsKey.displaysSwitchedOffFingerprints,
-        // Codex homes are folders on this Mac whose sign-in the cards use,
+        // Agent profiles are folders on this Mac whose sign-in the cards use,
         // never settings to bring to another one.
         DefaultsKey.notchAgentsCodexProfiles,
+        DefaultsKey.notchAgentsClaudeProfile,
         DefaultsKey.dockPreviewRestoreAutohide,
         // The Space arrangement setting to put back, and a Dock restart still
         // owed, belong to this Mac's Dock.
@@ -176,6 +177,7 @@ enum SettingsBackupSupport {
         DefaultsKey.snippetLibraryHeight,
         DefaultsKey.luskoScratchpadWidth,  // LUSKO: stays on the display where it was chosen
         DefaultsKey.luskoScratchpadHeight,  // LUSKO: see luskoScratchpadWidth
+        DefaultsKey.luskoScratchpadDockWidth,  // LUSKO: see luskoScratchpadWidth
         // The last magnifier level is session history; its remembered/default
         // policy remains portable, but another Mac need not inherit the value.
         DefaultsKey.screenshotLoupeLastZoom,

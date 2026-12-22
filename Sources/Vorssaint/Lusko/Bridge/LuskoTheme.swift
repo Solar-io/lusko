@@ -342,6 +342,8 @@ struct LuskoSwitchStyle: ToggleStyle {
 struct LuskoSegmented<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
+    /// More where the control is the main thing to click, as a panel's tabs are.
+    var verticalPadding: CGFloat = 4
     let title: (Value) -> String
     @Environment(\.isEnabled) private var isEnabled
 
@@ -353,7 +355,7 @@ struct LuskoSegmented<Value: Hashable>: View {
                     Text(title(option))
                         .font(.system(size: 12, weight: selected ? .semibold : .regular))
                         .foregroundStyle(textColor(selected: selected))
-                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .padding(.horizontal, 10).padding(.vertical, verticalPadding)
                         .background(Capsule(style: .continuous).fill(fillColor(selected: selected)))
                         .contentShape(Capsule(style: .continuous))
                 }

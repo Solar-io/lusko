@@ -26,33 +26,45 @@ struct DockSettings: View {
     @AppStorage(DefaultsKey.spacesOrderEnabled) private var spacesOrderEnabled = false
 
     private var pages: SettingsPageStrings { FeatureStrings.settingsPages(l10n.language) }
-    private var dockPreviewEngaged: Bool { dockPreviewEnabled && AppFeature.dockPreview.isAvailable }
+    private var dockPreviewEngaged: Bool { dockPreviewEnabled && shows(.dockPreview) }
+
+    /// LUSKO: the tool this page was opened for; only that one is drawn (LuskoToolPage).
+    var focus: SettingsSectionAnchor?
+
+    private func shows(_ feature: AppFeature) -> Bool {
+        feature.isAvailable && LuskoToolPage.shows(feature, focus: focus)
+    }
+
+    /// LUSKO: one tool's page already has its name as the page title.
+    private func cardTitle(_ title: String) -> String? { focus == nil ? title : nil }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(pages.dockTitle).font(.title2.bold())
-                    Text(pages.dockDescription)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                if focus == nil {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(pages.dockTitle).font(.title2.bold())
+                        Text(pages.dockDescription)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if AppFeature.dockPreview.isAvailable {
+                if shows(.dockPreview) {
                     dockPreviewCard
                         .settingsSectionAnchor(.dock, cornerRadius: 16)
                 }
                 // Clicking a Dock icon is its own installable feature in the
                 // hub, so it gets its own card here.
-                if AppFeature.dockClick.isAvailable {
+                if shows(.dockClick) {
                     dockClickCard
                         .settingsSectionAnchor(.dockClick, cornerRadius: 16)
                 }
-                if AppFeature.spacesOrder.isAvailable {
+                if shows(.spacesOrder) {
                     spacesOrderCard
                         .settingsSectionAnchor(.spacesOrder, cornerRadius: 16)
                 }
-                if AppFeature.dockPreview.isAvailable {
+                if shows(.dockPreview) {
                     WindowPreviewsCard(sizeKey: DefaultsKey.previewSize,
                                        excludedAppsKey: DefaultsKey.windowPreviewExcludedApps)
                 }
@@ -75,7 +87,7 @@ struct DockSettings: View {
     }
 
     private var dockPreviewCard: some View {
-        SettingsCard(title: l10n.s.dockPreviewName) {
+        SettingsCard(title: cardTitle(l10n.s.dockPreviewName)) {
             SettingsRow(symbol: "dock.rectangle", title: l10n.s.dockPreviewEnable, caption: dockPreviewCaption) {
                 Toggle(l10n.s.dockPreviewEnable, isOn: $dockPreviewEnabled)
                     .labelsHidden()
@@ -151,7 +163,7 @@ struct DockSettings: View {
     }
 
     private var dockClickCard: some View {
-        SettingsCard(title: FeatureStrings.hub(l10n.language).titleDockClick) {
+        SettingsCard(title: cardTitle(FeatureStrings.hub(l10n.language).titleDockClick)) {
             SettingsRow(symbol: "dock.arrow.down.rectangle", title: l10n.s.dockClickMinimize,
                         caption: l10n.s.dockClickMinimizeCaption) {
                 Toggle(l10n.s.dockClickMinimize, isOn: $dockClickMinimize)
@@ -199,7 +211,7 @@ struct DockSettings: View {
     /// the catalog knows which of them are on right now.
     private var needsAccessibility: Bool {
         FeatureVisibilitySupport.isPermissionNeeded(
-            on: .dock, activeFeatures: AppFeature.activeFeatures(using: .accessibility))
+            on: .dock, activeFeatures: AppFeature.activeFeatures(using: .accessibility).filter(shows))
     }
 
     private var dockPreviewCaption: String {

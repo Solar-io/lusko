@@ -14,7 +14,7 @@ struct SettingsSearchItem: Identifiable {
 
     let id: ID
     let destination: FeatureSettingsDestination
-    let title: String
+    var title: String  // LUSKO: `var`, for the name the sidebar shows (LuskoSearchTerms)
     let icon: String
     var keywords: [String] = []
     /// Optional feature owner for each keyword. This is parallel to
@@ -30,6 +30,8 @@ struct SettingsSearchItem: Identifiable {
     // They find the result and never show as a row of their own. Filled by
     // Lusko/Features/Nav/LuskoSearchTerms.swift (Astra g8zj3).
     var synonyms: [String] = []
+    /// LUSKO: upstream's name for a tool whose title is now the sidebar's name.
+    var upstreamTitle: String?
 }
 
 /// One selectable row inside a grouped Settings search result. A page-level

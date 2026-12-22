@@ -9,12 +9,15 @@ import UniformTypeIdentifiers
 struct ScreenshotEditorView: View {
     @ObservedObject var model: ScreenshotEditorModel
     let controller: ScreenshotEditorController
+    /// LUSKO: Edit File shows the canvas alone, inside its own window (Features/EditFile/Surface/LuskoEditFileView.swift).
+    var luskoCanvasOnly = false
     @ObservedObject private var l10n = L10n.shared
     @StateObject private var keyboard = ScreenshotShortcutContext()
 
     @State private var editingText = ""
     @State private var expansionDragZoom: CGFloat?
     @State private var dragInFlight = false
+    @State private var luskoFinishesText = false  // LUSKO: Edit File
     @State private var drag = ScreenshotSupport.EditorDrag()
     @State private var dragCanvasArea: CGSize?
     @State private var appeared = false
@@ -57,6 +60,10 @@ struct ScreenshotEditorView: View {
     }
 
     var body: some View {
+        if luskoCanvasOnly { canvasArea } else { editorWindow }
+    }
+
+    private var editorWindow: some View {
         // LUSKO: apps design (docs/design/apps, Capture+). The screenshot fills the window, every tool
         // runs across the title bar, the backdrop sits in a panel on the left and a floating bar holds
         // zoom, drag-out and sharing. Real rows and columns, not overlays: the canvas scrolls in its
@@ -177,7 +184,7 @@ struct ScreenshotEditorView: View {
     private func canvas(zoom: CGFloat, canvasSize: CGSize, available: CGSize) -> some View {
         let outerRadius = model.showsBackdrop
             ? 6
-            : max(4, model.cardCornerPixels * zoom)
+            : (luskoCanvasOnly ? 0 : max(4, model.cardCornerPixels * zoom))  // LUSKO: a file's own corners are part of it
         return ZStack {
             if model.showsBackdrop {
                 backdropFillView
@@ -397,7 +404,7 @@ struct ScreenshotEditorView: View {
                              y: canvasHeight - rect.maxY,
                              width: rect.width,
                              height: rect.height)
-        cg.draw(model.baseImage, in: flipped)
+        cg.draw(model.luskoPreview ?? model.baseImage, in: flipped)  // LUSKO: Edit File's sliders
         cg.restoreGState()
     }
 
@@ -412,11 +419,16 @@ struct ScreenshotEditorView: View {
                     dragInFlight = true
                     drag.begin(at: value.startLocation)
                     dragCanvasArea = available
+                    // LUSKO: in Edit File a click beside the text being typed only finishes it, and starts no second one.
+                    luskoFinishesText = model.luskoIsFile && model.tool == .text && model.editingTextID != nil && !editingText.isEmpty
                     commitEditingTextIfNeeded()
+                    if luskoFinishesText { return }
                     model.beginDrag(at: imagePoint(from: value.startLocation, zoom: zoom))
                     if value.location != value.startLocation {
                         model.continueDrag(to: point)
                     }
+                } else if luskoFinishesText {
+                    return
                 } else {
                     model.continueDrag(to: point)
                 }
@@ -426,6 +438,7 @@ struct ScreenshotEditorView: View {
                 defer { expansionDragZoom = nil }
                 dragInFlight = false
                 dragCanvasArea = nil
+                if luskoFinishesText { return }
                 let point = imagePoint(from: value.location, zoom: zoom)
                 drag.update(to: value.location)
                 if model.tool == .expandCanvas { model.continueDrag(to: point) }
@@ -547,11 +560,12 @@ struct ScreenshotEditorView: View {
     // MARK: - Selection and crop chrome
 
     private func drawSelectionChrome(_ cg: CGContext) {
+        if model.luskoIsFile, model.editingTextID != nil { return }  // LUSKO: Edit File, the text box is the outline
         model.luskoDrawChrome(cg)  // LUSKO: WP-G G8 extras, snap guides while drawing and a curved arrow's bend grip
         guard let selectedID = model.selectedID,
               let selected = model.annotations.first(where: { $0.id == selectedID })
         else { return }
-        let scale = model.scale
+        let scale = model.luskoGripScale
         cg.setStrokeColor(CGColor(srgbRed: 0.04, green: 0.52, blue: 1, alpha: 0.9))
         cg.setLineWidth(1.5 * scale)
         cg.setLineDash(phase: 0, lengths: [4 * scale, 3 * scale])
@@ -592,6 +606,10 @@ struct ScreenshotEditorView: View {
 
     private func drawCropChrome(_ cg: CGContext, canvasSize: CGSize, zoom: CGFloat) {
         guard model.tool == .crop, let draft = model.cropDraft else { return }
+        if luskoCanvasOnly {  // LUSKO: Edit File's larger grips and guide lines
+            LuskoEditFileCropChrome.draw(draft, picture: model.imageSize, unit: model.luskoGripScale, in: cg)
+            return
+        }
         let scale = model.scale
         let pad = model.backdropPaddingPixels
         cg.setFillColor(CGColor(gray: 0, alpha: 0.45))
@@ -652,7 +670,7 @@ struct ScreenshotEditorView: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
-                .background(.black.opacity(0.35),
+                .background(.black.opacity(model.luskoIsFile ? 0 : 0.35),  // LUSKO: Edit File shows the text as it will be
                             in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)

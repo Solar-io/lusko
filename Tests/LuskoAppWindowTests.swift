@@ -24,9 +24,9 @@ enum LuskoAppWindowTests {
 
     private static func rules(_ suite: TestSuite) {
         let rules = LuskoAppWindowRules.all
-        suite.expect(rules.map(\.id) == ["flash", "renamer", "diskUsage", "downloader", "player", "mediaTools", "cleaner",
+        suite.expect(rules.map(\.id) == ["flash", "renamer", "diskUsage", "downloader", "player", "mediaTools", "editFile", "cleaner",
                                          "uninstaller", "homebrew", "appUpdates"],
-                     "app window: ten apps get a window of their own, in this order, got \(rules.map(\.id))")
+                     "app window: eleven apps get a window of their own, in this order, got \(rules.map(\.id))")
         suite.expect(Set(rules.map(\.frameName)).count == rules.count, "app window: every app has its own frame name")
         suite.expect(LuskoAppWindowRules.rule(for: "downloader")?.frameName == "MixerApp.downloader"
                         && LuskoAppWindowRules.rule(for: "flash")?.frameName == "MixerApp.flash"
@@ -59,7 +59,7 @@ enum LuskoAppWindowTests {
 
     private static func plan(_ suite: TestSuite) {
         let apps = LuskoNavCatalog.all.filter(\.isApp)
-        suite.expect(apps.count == 20, "open plan: the catalog has 20 apps (Web Portal is a settings page), got \(apps.count)")
+        suite.expect(apps.count == 21, "open plan: the catalog has 21 apps (Web Portal is a settings page), got \(apps.count)")
         let unplanned = apps.filter { LuskoAppOpenPlan.kind(for: $0.id) == nil }.map(\.id)
         suite.expect(unplanned.isEmpty, "open plan: every app in the catalog has an open handler, missing \(unplanned)")
         let strays = LuskoAppOpenPlan.kinds.keys.filter { id in !apps.contains { $0.id == id } }

@@ -23,8 +23,15 @@ final class RecorderComposer {
     /// zoom both need to see the whole recording, so they are solved once,
     /// here, and every frame is then an index lookup.
     struct Plan {
+        /// The picture as it is drawn: the recording after its orientation.
         let sourceSize: CGSize
+        /// The picture as the file holds it, before the orientation is applied.
+        let inputSize: CGSize
+        let orientation: RecorderOrientation
         let canvasSize: CGSize
+        /// The canvas before the export preset makes it smaller, which is what
+        /// the preview draws and where the lines of a text are broken.
+        let fullCanvasSize: CGSize
         let cardRect: CGRect
         let frameRate: Int
         let positions: [CGPoint]
@@ -89,7 +96,10 @@ final class RecorderComposer {
 
     func render(_ source: CIImage, at seconds: Double) -> CIImage {
         let index = frameIndex(for: seconds)
-        var content = source.cropped(to: CGRect(origin: .zero, size: plan.sourceSize))
+        var content = source.cropped(to: CGRect(origin: .zero, size: plan.inputSize))
+        if !plan.orientation.isIdentity {
+            content = content.transformed(by: plan.orientation.transform(forInputSize: plan.inputSize))
+        }
         content = blurred(content, at: seconds)
 
         let pointerWasOnScreen = plan.pointerVisible.indices.contains(index)
@@ -149,7 +159,8 @@ final class RecorderComposer {
             let opacity = plan.textOpacity[order][index]
             guard opacity > 0.01,
                   let image = RecorderTextRenderer.image(for: overlay,
-                                                         canvasHeight: plan.canvasSize.height)
+                                                         canvas: plan.canvasSize,
+                                                         fullCanvas: plan.fullCanvasSize)
             else { continue }
             let size = CGSize(width: image.width, height: image.height)
             let origin = overlay.anchor.origin(of: size, in: plan.canvasSize)

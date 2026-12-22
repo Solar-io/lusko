@@ -9,6 +9,7 @@ import SwiftUI
 /// Mission Control drag (issue #1012) lives at the bottom of the same card,
 /// because it hands a button a job the same way and borrows the same capture.
 struct MouseButtonShortcutsSection: View {
+    var showsTitle = true  // LUSKO: not on a page of its own, which has the name as its title
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var service = MouseButtonShortcutService.shared
@@ -36,7 +37,7 @@ struct MouseButtonShortcutsSection: View {
     private var text: MouseButtonFeatureStrings { FeatureStrings.mouseButtons(l10n.language) }
 
     var body: some View {
-        SettingsCard(title: text.pageTitle) {
+        SettingsCard(title: showsTitle ? text.pageTitle : nil) {
             SettingsRow(symbol: "computermouse.fill", title: text.enableLabel, caption: text.enableCaption) {
                 Toggle(text.enableLabel, isOn: $enabled)
                     .labelsHidden()

@@ -354,6 +354,10 @@ extension Strings {
         uninstallerCommandBarBrowseTitle: "Disinstalla applicazione",
         uninstallerCommandBarToggle: "Mostra nella Barra dei Comandi",
         uninstallerCommandBarCaption: "Scegli e disinstalla le app nella Barra dei Comandi.",
+        uninstallerWatchTrashToggle: "Proponi la pulizia quando un’app finisce nel Cestino",
+        uninstallerWatchTrashCaption: "Apre il Disinstallatore quando elimini un’app nel Finder. Richiede l’Accesso completo al disco.",
+        uninstallerConfirmTrashCleanup: "Se hai spostato l’app nel Cestino per disinstallarla, conferma per spostare anche i dati selezionati. Se l’app si sta aggiornando, annulla per conservare i dati.",
+        uninstallerTrashUnavailable: "La pulizia richiede che l’ultima copia installata venga spostata nel Cestino da una cartella Applicazioni. I dati vengono conservati se l’app è ancora installata o in aggiornamento.",
         uninstallerCommandBarFinderTitle: "Disinstalla l’app selezionata nel Finder",
         uninstallerSelectionUnavailable: "Seleziona nel Finder un’app che può essere rimossa oppure scegline un’altra dall’elenco.",
         uninstallerRefusedNotApp: "Si possono disinstallare solo le app.",
@@ -1108,6 +1112,8 @@ extension Strings {
         shelfShortcutFinderSelection: "Aggiungi la selezione del Finder con la scorciatoia",
         shelfShortcutFinderSelectionCaption: "Con il Finder in primo piano, la scorciatoia apre il ripiano con i file selezionati già dentro. Senza selezione si apre come sempre.",
         spacesOrderName: "Mantieni gli Spazi in ordine fisso",
-        spacesOrderCaption: "Impedisce a macOS di riordinare gli Spazi in base all’uso più recente, così restano nell’ordine che hai scelto. L’impostazione precedente torna quando disattivi questa opzione. Il Dock potrebbe riavviarsi una volta per applicare la modifica."
+        spacesOrderCaption: "Impedisce a macOS di riordinare gli Spazi in base all’uso più recente, così restano nell’ordine che hai scelto. L’impostazione precedente torna quando disattivi questa opzione. Il Dock potrebbe riavviarsi una volta per applicare la modifica.",
+        quitAppsName: "Esci dalle app",
+        quitAppsCaption: "Elenca le app aperte per uscirne una alla volta, tutte insieme o tutte tranne quella in primo piano. Mostra sempre l’elenco prima di chiudere qualcosa."
     )
 }

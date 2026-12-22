@@ -21,6 +21,12 @@ struct ScratchpadView: View {
     @State private var renameDraft = ""
 
     @State private var hoveredPadID: UUID?
+    @State private var padHeight: CGFloat = 0  // LUSKO: how many docked tabs show before they scroll
+
+    private struct PadHeightKey: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    }
 
     private var text: ScratchpadFeatureStrings { FeatureStrings.scratchpad(l10n.language) }
     private var isEmpty: Bool { service.isEmpty }
@@ -39,7 +45,7 @@ struct ScratchpadView: View {
         // with the pads as tabs, the text, and one quiet bottom bar with the marks and the word count.
         // The old header, tab row, marks toggle and footer are folded into those two bars; every action stays.
         VStack(spacing: 0) {
-            topBar
+            if service.dockSide == .off { topBar } else { dockedTop }  // LUSKO: docked, the tabs stack
             if service.saveFailed {
                 Label(text.saveFailed, systemImage: "exclamationmark.triangle")
                     .font(.system(size: 11)).foregroundStyle(LuskoTheme.warn)  // LUSKO: warm warning
@@ -53,16 +59,26 @@ struct ScratchpadView: View {
         .frame(minWidth: 280, minHeight: 220)
         .background {
             LuskoPadBackground(color: padColor,  // LUSKO: colour presets; Default is Lusko's own surface
-                               sliderOpacity: ScratchpadSupport.sanitizedBackgroundOpacity(backgroundOpacity))
+                               sliderOpacity: ScratchpadSupport.sanitizedBackgroundOpacity(backgroundOpacity),
+                               dockSide: service.dockSide)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        // LUSKO: docked, the sheet runs on past the screen's edge
+        .clipShape(LuskoPadSheetShape(side: service.dockSide))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            LuskoPadSheetShape(side: service.dockSide)
                 .strokeBorder(padColor.textColor.map { Color($0).opacity(0.14) } ?? LuskoTheme.line, lineWidth: 1)  // LUSKO: pad colour border
         )
         .luskoChrome()  // LUSKO: amber controls, resolved inside the pad's own appearance
         .luskoPadAppearance(padColor)  // LUSKO: light/dark chrome for the chosen fill
-        .overlay(ScratchpadResizeOverlay())
+        .overlay {
+            if service.dockSide == .off {
+                ScratchpadResizeOverlay()
+            } else {  // LUSKO: docked, only the inner edge moves
+                LuskoPadDockGrip(side: service.dockSide, ink: padColor.chromeInk)
+            }
+        }
+        .background { GeometryReader { Color.clear.preference(key: PadHeightKey.self, value: $0.size.height) } }
+        .onPreferenceChange(PadHeightKey.self) { padHeight = $0 }
         .alert(dialogTitle, isPresented: dialogIsPresented) {
             switch dialog {
             case .rename(let pad):
@@ -150,6 +166,11 @@ struct ScratchpadView: View {
         .padding(.leading, 12)
         .padding(.trailing, 10)
         .frame(height: 46)
+    }
+
+    private var dockedTop: some View {
+        LuskoPadDockedTop(side: service.dockSide, padColor: padColor, storedPadColor: $storedPadColor,
+                          padHeight: padHeight, onRename: presentRename, onClose: requestClose)
     }
 
     /// The tabs at their own width while they fit, so the rest of the bar can

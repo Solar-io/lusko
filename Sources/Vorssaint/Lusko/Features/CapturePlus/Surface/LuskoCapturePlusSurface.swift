@@ -158,7 +158,7 @@ struct LuskoCapturePlusSettingsPage: View {
         panel.allowsMultipleSelection = false
         panel.message = LuskoCapturePlusStrings.pickerMessage
         panel.prompt = LuskoCapturePlusStrings.pickerPrompt
-        panel.begin { response in
+        panel.beginOnKeyWindow { response in
             guard response == .OK, let url = panel.url else { return }
             completion(url)
         }

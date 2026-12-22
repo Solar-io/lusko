@@ -38,9 +38,16 @@ struct ClipboardSettings: View {
         FeatureStrings.clipboardRetention(l10n.language)
     }
 
+    /// LUSKO: the tool this page was opened for; only that one is drawn (LuskoToolPage).
+    var focus: SettingsSectionAnchor?
+
+    private func shows(_ feature: AppFeature) -> Bool {
+        feature.isAvailable && LuskoToolPage.shows(feature, focus: focus)
+    }
+
     var body: some View {
         Form {
-            if AppFeature.clipboardHistory.isAvailable {
+            if shows(.clipboardHistory) {
                 Section {
                     Toggle(text.enable, isOn: $enabled)
                         .onChange(of: enabled) { _, _ in
@@ -104,7 +111,8 @@ struct ClipboardSettings: View {
                 clipboardAutoClearSection
             }
 
-            if AppFeature.finderCutPaste.isAvailable {
+            // LUSKO: a clipboard option that needs the Finder tool; it stays with the history.
+            if AppFeature.finderCutPaste.isAvailable, focus != .pastePlain {
                 Section {
                     Toggle(text.pasteImageAsFile, isOn: $pasteImageAsFile)
                         .onChange(of: pasteImageAsFile) { _, _ in
@@ -119,7 +127,7 @@ struct ClipboardSettings: View {
                 }
             }
 
-            if AppFeature.pastePlain.isAvailable {
+            if shows(.pastePlain) {
                 Section {
                     Toggle(l10n.s.pastePlainName, isOn: $pastePlainEnabled)
                         .onChange(of: pastePlainEnabled) { _, _ in
@@ -141,12 +149,12 @@ struct ClipboardSettings: View {
                         PermissionRow(kind: .accessibility)
                     }
                 } header: {
-                    Text(l10n.s.pastePlainName)
+                    if focus == nil { Text(l10n.s.pastePlainName) }  // LUSKO: the page title already says it
                 }
                 .settingsFormSectionAnchor(.pastePlain)
             }
 
-            if AppFeature.clipboardHistory.isAvailable {
+            if shows(.clipboardHistory) {
                 clipboardStatsSection
             }
         }

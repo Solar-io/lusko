@@ -27,8 +27,8 @@ enum RecorderZoomAimingTests {
             document.zoomSegments = [.init(start: 0, end: 5, amount: 2)]
             return document
         }()
-        var undoStack: [RecorderEditDocument] = []
-        var redoStack: [RecorderEditDocument] = []
+        var history = RecorderEditHistory(landsOpenStepFirst: false)
+        var isImported = false
         var suppressUndo = false
         var trim = RecorderSupport.Trim(start: 0, end: 5)
         var focus: CGPoint? {
@@ -46,11 +46,15 @@ enum RecorderZoomAimingTests {
             player.currentItem?.videoComposition = "edited"
         }
         func beginInteraction() {}
+        func beginSeparateStep() {}
         func commitZoomEdit() {}
         func persist() {}
         func rebuildComposition() {}
         func applyAudioMix() {}
-        func seek(to seconds: Double) {}
+        func reloadMaster() {}
+        var stageSize: CGSize { sourceSize }
+        var seeks: [Double] = []
+        func seek(to seconds: Double) { seeks.append(seconds) }
     }
 
     static func run(_ suite: TestSuite) {
@@ -110,7 +114,7 @@ enum RecorderZoomAimingTests {
     private static func removedByUndo(_ suite: TestSuite) {
         let model = Model()
         let added = model.document.zoomSegments[0].id
-        model.undoStack = [RecorderEditDocument()]
+        model.history.record(RecorderEditDocument())
         model.selectedZoomID = added
         model.beginAiming()
         model.undo()
@@ -125,7 +129,7 @@ enum RecorderZoomAimingTests {
                      "redo brings the zoom back without reviving the stale selection")
         model.selectedZoomID = added
         model.document = RecorderEditDocument()
-        suite.expect(model.selectedZoomID == nil && model.undoStack.count == 2,
+        suite.expect(model.selectedZoomID == nil && model.history.undoStack.count == 2,
                      "an ordinary edit that replaces the zooms drops the selection and stays undoable")
 
         let blurred = Model()
@@ -140,5 +144,25 @@ enum RecorderZoomAimingTests {
         suite.expect(!blurred.isPickingBlurArea && blurred.rebuildCount > rebuilds
                      && blurred.player.currentItem?.videoComposition == "edited",
                      "undo ends drawing the removed blur's area and restores the edited preview")
+        playheadAfterUndo(suite)
+    }
+
+    /// The words just undone are the ones being looked at, so an opened file stays where it is. A recording goes back to
+    /// the start, as it always has.
+    private static func playheadAfterUndo(_ suite: TestSuite) {
+        let opened = Model()
+        opened.isImported = true
+        opened.document.texts = [RecorderTextOverlay(text: "Hello", start: 2, end: 4)]
+        opened.undo()
+        suite.expect(opened.document.texts.isEmpty && opened.seeks.isEmpty,
+                     "undoing words in an opened file leaves the playhead where it is")
+        opened.document.trimEnd = 1
+        opened.undo()
+        suite.expect(opened.seeks == [0], "undoing a cut goes to the start, because the moment itself may have moved")
+
+        let recording = Model()
+        recording.document.texts = [RecorderTextOverlay(text: "Hello", start: 2, end: 4)]
+        recording.undo()
+        suite.expect(recording.seeks == [0], "a recording goes back to the start, as before")
     }
 }

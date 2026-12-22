@@ -355,6 +355,10 @@ extension Strings {
         uninstallerCommandBarBrowseTitle: "애플리케이션 제거",
         uninstallerCommandBarToggle: "명령 바에 표시",
         uninstallerCommandBarCaption: "명령 바에서 앱을 선택하고 제거합니다.",
+        uninstallerWatchTrashToggle: "앱을 휴지통으로 옮기면 정리 제안",
+        uninstallerWatchTrashCaption: "Finder에서 앱을 삭제하면 앱 제거기가 열립니다. 전체 디스크 접근이 필요합니다.",
+        uninstallerConfirmTrashCleanup: "이 앱을 제거하려고 휴지통으로 옮겼다면 선택한 데이터도 휴지통으로 옮기도록 확인하세요. 앱을 업데이트하는 중이라면 취소하여 데이터를 보관하세요.",
+        uninstallerTrashUnavailable: "응용 프로그램 폴더에서 마지막으로 설치된 복사본을 휴지통으로 옮겨야 정리할 수 있습니다. 앱이 아직 설치되어 있거나 업데이트 중이면 데이터가 보관됩니다.",
         uninstallerCommandBarFinderTitle: "Finder에서 선택한 앱 제거",
         uninstallerSelectionUnavailable: "Finder에서 제거할 수 있는 앱을 선택하거나 목록에서 다른 앱을 선택하세요.",
         uninstallerRefusedNotApp: "앱만 제거할 수 있습니다.",
@@ -1109,6 +1113,8 @@ extension Strings {
         shelfShortcutFinderSelection: "단축키로 Finder 선택 항목 추가",
         shelfShortcutFinderSelectionCaption: "Finder가 앞에 있을 때 단축키를 누르면 선택한 파일이 담긴 선반이 열립니다. 아무것도 선택하지 않았다면 평소처럼 열립니다.",
         spacesOrderName: "공간 순서 고정",
-        spacesOrderCaption: "macOS가 최근 사용 순서에 따라 공간을 재정렬하지 않도록 해 정한 순서를 유지합니다. 끄면 이전 설정으로 돌아갑니다. 변경 사항을 적용하려고 Dock이 한 번 다시 시작될 수 있습니다."
+        spacesOrderCaption: "macOS가 최근 사용 순서에 따라 공간을 재정렬하지 않도록 해 정한 순서를 유지합니다. 끄면 이전 설정으로 돌아갑니다. 변경 사항을 적용하려고 Dock이 한 번 다시 시작될 수 있습니다.",
+        quitAppsName: "앱 종료",
+        quitAppsCaption: "열려 있는 앱을 나열해 하나씩, 한 번에 모두, 또는 맨 앞의 앱을 제외하고 모두 종료할 수 있습니다. 무엇이든 종료하기 전에 항상 목록을 먼저 보여 줍니다."
     )
 }

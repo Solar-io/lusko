@@ -196,9 +196,9 @@ enum LuskoMenuBarTools {
 /// What the scratchpad's entry points do about the island.
 enum LuskoScratchpadRouting {
     /// The island is tried only when the caller allows it AND the user has not
-    /// asked for the pad to always be its own window.
-    static func triesIsland(callerAllows: Bool, opensStandalone: Bool) -> Bool {
-        callerAllows && !opensStandalone
+    /// asked for the pad to always be its own window, or docked it.
+    static func triesIsland(callerAllows: Bool, opensStandalone: Bool, isDocked: Bool = false) -> Bool {
+        callerAllows && !opensStandalone && !isDocked
     }
 
     enum Toggle: Equatable { case hide, show, ignore }
