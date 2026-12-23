@@ -266,7 +266,8 @@ enum RecorderWriterTests {
         try manager.copyItem(at: audio, to: take.videoURL)
         try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: take.videoURL.path)
         defer { try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: take.videoURL.path) }
-        await store.sweep(now: Date().addingTimeInterval(25 * 3600))
+        // A later launch: the store that made the take holds it as in use.
+        await RecorderTakeStore(root: recordings).sweep(now: Date().addingTimeInterval(25 * 3600))
         let preserved = manager.fileExists(atPath: take.videoURL.path)
         suite.expect(preserved, "an inaccessible legacy recording survives the orphan sweep")
         guard preserved else { return }

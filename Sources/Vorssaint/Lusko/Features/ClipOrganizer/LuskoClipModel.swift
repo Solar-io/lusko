@@ -43,6 +43,8 @@ struct LuskoClipNewItem: Equatable, Sendable {
     var colorRGBA: String?
     var cleanURL: String?
     var sourceBundleID: String?
+    /// The text read in an image (LuskoImageText). Kept in the search index only.
+    var imageText: String?
     var copiedAt: Date
     var pinnedAt: Date?
     var upstreamID: String?

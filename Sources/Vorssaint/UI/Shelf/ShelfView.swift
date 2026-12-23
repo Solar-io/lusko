@@ -159,16 +159,21 @@ struct ShelfView: View {
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 8) {
+        // LUSKO: the hint has its own line, so a third footer button can't clip it.
+        VStack(alignment: .leading, spacing: 6) {
             Text(l10n.s.shelfHint)
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            shareButton
-            clearButton
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                LuskoShareShelfButton(isEnabled: shelf.hasFilesForActions, urls: shelf.fileURLsForActions) { footerButtonFace(systemImage: "link", tint: .accentColor, hovered: $0) }  // LUSKO: Share Files
+                shareButton
+                clearButton
+            }
+            .frame(minHeight: 30)
         }
-        .frame(minHeight: 30)
     }
 
     private var shareButton: some View {

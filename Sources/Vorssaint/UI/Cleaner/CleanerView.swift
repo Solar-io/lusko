@@ -102,6 +102,27 @@ struct CleanerView: View {
     @State private var whatsAppExpanded = false
     /// Tightens paddings for the panel and launcher.
     var compact = false
+    // LUSKO: the cleanup scan of the person's own files (Lusko/Features/Cleanup), on the full page only.
+    @ObservedObject private var files = LuskoCleanupModel.shared
+    @State private var confirmingFiles = false
+
+    private var words: LuskoCleanupStrings { LuskoCleanupStrings.localized(l10n.language) }
+    private var showsFiles: Bool { !compact && files.scan != .none }
+    private var claimedPaths: [String] { cleaner.items.map(\.url.path) }
+    private var duplicateGroups: [LuskoCleanupGroup] { showsFiles ? files.duplicates.visible(excluding: claimedPaths) : [] }
+    private var similarGroups: [LuskoCleanupGroup] { showsFiles ? files.similar.visible(excluding: claimedPaths) : [] }
+    private var groupedPaths: [String] { files.duplicates.paths + files.similar.paths }
+    /// One path is one row: a file in a group is not listed again on its own.
+    private var looseFiles: [LuskoCleanupRow] {
+        showsFiles ? files.list.visible(excluding: claimedPaths + groupedPaths) : []
+    }
+    private var foundFiles: [LuskoCleanupRow] { looseFiles + (duplicateGroups + similarGroups).flatMap(\.rows) }
+    private var foundBytes: Int64 {
+        looseFiles.reduce(0) { $0 + $1.bytes } + (duplicateGroups + similarGroups).reduce(0) { $0 + $1.reclaimable }
+    }
+    private var chosenFiles: [LuskoCleanupRow] { foundFiles.filter(\.include) }
+    /// Emptying the Trash erases for good, so it is never ticked together with files.
+    private var emptiesTrash: Bool { cleaner.items.contains { $0.category == .trash && $0.include } }
 
     var body: some View {
         content
@@ -110,12 +131,21 @@ struct CleanerView: View {
 
     @ViewBuilder
     private var content: some View {
-        switch cleaner.phase {
-        case .idle: settingsScrolling(idleState)
-        case .scanning: settingsScrolling(busyState(l10n.s.cleanerScanning, detail: scanningDetail))
-        case .results: resultsState
-        case .cleaning: settingsScrolling(busyState(l10n.s.cleanerCleaning, detail: nil))
-        case let .done(freed, failed): settingsScrolling(doneState(freed: freed, failed: failed))
+        if !compact, files.pass != nil {
+            settingsScrolling(LuskoCleanupPassView(files: files, words: words) {
+                files.reset()
+                cleaner.reset()
+            })
+        } else {
+            switch cleaner.phase {
+            case .idle: settingsScrolling(idleState)
+            case .scanning: settingsScrolling(busyState(l10n.s.cleanerScanning, detail: scanningDetail))
+            case .results:
+                resultsState
+                if compact { panelFilesRow }  // LUSKO
+            case .cleaning: settingsScrolling(busyState(l10n.s.cleanerCleaning, detail: nil))
+            case let .done(freed, failed): settingsScrolling(doneState(freed: freed, failed: failed))
+            }
         }
     }
 
@@ -258,9 +288,13 @@ struct CleanerView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 380)
-            Button(l10n.s.cleanerScan) { cleaner.scan(attended: true) }
-                .controlSize(.large)
-                .buttonStyle(.borderedProminent)
+            Button(l10n.s.cleanerScan) {
+                cleaner.scan(attended: true)
+                if !compact { files.start() }
+            }
+            .controlSize(.large)
+            .buttonStyle(.borderedProminent)
+            if compact { panelFilesRow } else { LuskoCleanupStartCards(files: files, words: words) }  // LUSKO
             scheduleCard
             screenshotsCard
             if !compact, !whatsAppEnabled { whatsAppOptInCard }
@@ -767,7 +801,7 @@ struct CleanerView: View {
         VStack(spacing: 0) {
             resultsHeader
             Divider()
-            if cleaner.items.isEmpty {
+            if cleaner.items.isEmpty && !showsFiles {
                 VStack(spacing: 10) {
                     Spacer(minLength: 24)
                     Image(systemName: "checkmark.seal")
@@ -801,6 +835,19 @@ struct CleanerView: View {
     private var resultsGroups: some View {
         section(l10n.s.cleanerSafeSection, groups: DisplayGroup.allCases.filter(\.isSafe))
         section(l10n.s.cleanerOptionalSection, groups: DisplayGroup.allCases.filter { !$0.isSafe })
+        if showsFiles { fileGroups }
+    }
+
+    private var panelFilesRow: some View {
+        LuskoCleanupPanelRow(files: files, words: words, claimed: claimedPaths)
+    }
+
+    private var fileGroups: some View {
+        Group {
+            LuskoCleanupDuplicateSection(files: files, words: words, claimed: claimedPaths, blocked: emptiesTrash)
+            LuskoCleanupSimilarSection(files: files, words: words, claimed: claimedPaths, blocked: emptiesTrash)
+            LuskoCleanupLargeSection(files: files, words: words, claimed: claimedPaths + groupedPaths, blocked: emptiesTrash)
+        }
     }
 
     private var resultsHeader: some View {
@@ -808,7 +855,7 @@ struct CleanerView: View {
             SparkleGlyph(size: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(l10n.s.cleanerName).font(.system(size: 15, weight: .semibold))
-                Text("\(Self.byteString(cleaner.totalSize)) \(l10n.s.uninstallerFoundTitle)")
+                Text("\(Self.byteString(cleaner.totalSize + foundBytes)) \(l10n.s.uninstallerFoundTitle)")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -858,6 +905,8 @@ struct CleanerView: View {
         } label: {
             HStack(spacing: 10) {
                 Toggle("", isOn: groupBinding(group)).labelsHidden().toggleStyle(.checkbox)
+                    .disabled(group == .trash && !chosenFiles.isEmpty)
+                    .help(group == .trash && !chosenFiles.isEmpty ? words.trashBlocked : "")
                 Image(systemName: group.icon)
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
@@ -879,6 +928,8 @@ struct CleanerView: View {
     private func itemRow(_ item: JunkCleaner.Item) -> some View {
         HStack(spacing: 10) {
             Toggle("", isOn: includeBinding(item)).labelsHidden().toggleStyle(.checkbox)
+                .disabled(item.category == .trash && !chosenFiles.isEmpty)
+                .help(item.category == .trash && !chosenFiles.isEmpty ? words.trashBlocked : "")
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.name).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
                 Text(prettyPath(item.url))
@@ -902,20 +953,50 @@ struct CleanerView: View {
     private var resultsFooter: some View {
         HStack {
             Text(String(format: l10n.s.uninstallerSelectedFormat,
-                        cleaner.selectedCount, cleaner.items.count))
+                        cleaner.selectedCount + chosenFiles.count, cleaner.items.count + foundFiles.count))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
             Spacer()
             Button(l10n.s.uninstallerCancel) { cleaner.reset() }
             Button(String(format: l10n.s.cleanerCleanSizeFormat,
-                          Self.byteString(cleaner.selectedSize))) {
-                cleaner.cleanSelected(escalate: true)
+                          Self.byteString(cleaner.selectedSize + chosenFiles.reduce(0) { $0 + $1.bytes }))) {
+                if chosenFiles.isEmpty { clean() } else { confirmingFiles = true }
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(cleaner.selectedCount == 0)
+            .disabled((cleaner.selectedCount == 0 && chosenFiles.isEmpty) || files.busy)
         }
         .padding(compact ? 12 : 16)
+        .alert(words.confirmTitle, isPresented: $confirmingFiles) {
+            Button(words.confirmButton) { clean() }
+            Button(l10n.s.uninstallerCancel, role: .cancel) {}
+        } message: {
+            Text(confirmation)
+        }
+    }
+
+    /// One line per group with its count and size, the Cleaner's ticked groups included.
+    private var confirmation: String {
+        let line = { (title: String, count: Int, bytes: Int64) in "\(title): \(count), \(Self.byteString(bytes))" }
+        var lines = DisplayGroup.allCases.compactMap { group -> String? in
+            let ticked = items(for: group).filter(\.include)
+            return ticked.isEmpty ? nil : line(title(for: group), ticked.count, ticked.reduce(0) { $0 + $1.size })
+        }
+        for (title, rows) in [(words.duplicatesTitle, duplicateGroups.flatMap(\.rows)),
+                              (words.similarTitle, similarGroups.flatMap(\.rows)), (words.groupTitle, looseFiles)] {
+            let ticked = rows.filter(\.include)
+            if !ticked.isEmpty { lines.append(line(title, ticked.count, ticked.reduce(0) { $0 + $1.bytes })) }
+        }
+        return lines.joined(separator: "\n") + "\n\n" + words.confirmSynced
+    }
+
+    /// Ticked files wait in their own model until the Cleaner has finished its part.
+    private func clean() {
+        let groups = showsFiles
+            ? files.duplicates.chosen(excluding: claimedPaths) + files.similar.chosen(excluding: claimedPaths) : []
+        files.clean(looseFiles.filter(\.include), groups: groups,
+                    emptiesTrash: emptiesTrash, after: cleaner.selectedCount > 0 ? cleaner : nil)
+        cleaner.cleanSelected(escalate: true)
     }
 
     // MARK: Done
@@ -939,8 +1020,10 @@ struct CleanerView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 40)
             }
+            LuskoCleanupDoneUndo(files: files, note: cleaner.lastPass, words: words)  // LUSKO
             Button(l10n.s.cleanerAgain) { cleaner.reset() }
                 .controlSize(.large)
+                .disabled(files.busy)
                 .padding(.top, 6)
             Spacer(minLength: compact ? 20 : 0)
         }

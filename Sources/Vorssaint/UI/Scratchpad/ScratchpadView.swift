@@ -113,6 +113,7 @@ struct ScratchpadView: View {
     // own, so close stays a button at the end of the bar where it was.
     private var topBar: some View {
         HStack(spacing: 2) {
+            LuskoPadPlaceButton(padColor: padColor)  // LUSKO: docks the pad at a side of the screen
             tabStrip
                 .layoutPriority(1)
 
@@ -163,7 +164,7 @@ struct ScratchpadView: View {
             .help(l10n.s.menuClose)
             .accessibilityLabel(l10n.s.menuClose)
         }
-        .padding(.leading, 12)
+        .padding(.leading, 7)  // LUSKO: past the 6 pt resize edge; the icon mirrors the close button
         .padding(.trailing, 10)
         .frame(height: 46)
     }
@@ -177,39 +178,26 @@ struct ScratchpadView: View {
     /// move the panel; scrolling once there are more than the bar holds.
     private var tabStrip: some View {
         ViewThatFits(in: .horizontal) {
-            tabRow
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    tabRow
-                }
-                .onAppear {
-                    guard let selected = service.selectedPadID else { return }
-                    proxy.scrollTo(selected, anchor: .center)
-                }
-                .onChange(of: service.selectedPadID) { _, selected in
-                    guard let selected else { return }
-                    withAnimation(scrollRevealAnimation(.easeOut(duration: 0.15))) {
-                        proxy.scrollTo(selected, anchor: .center)
-                    }
-                }
-            }
+            tabRow()
+            LuskoPadTabScroller(selected: service.selectedPadID) { tabRow(room: $0) }  // LUSKO: fits beside the place icon
         }
     }
 
-    private var tabRow: some View {
+    private func tabRow(room: CGFloat = 0) -> some View {
         HStack(spacing: 2) {
             ForEach(service.pads) { pad in
-                tabButton(pad)
+                tabButton(pad, room: room)
                     .id(pad.id)
             }
         }
         .padding(.vertical, 3)
     }
 
-    private func tabButton(_ pad: ScratchpadPad) -> some View {
+    private func tabButton(_ pad: ScratchpadPad, room: CGFloat) -> some View {
         let selected = service.selectedPadID == pad.id
         let isHovered = hoveredPadID == pad.id
-        let showClose = service.canClosePad && (isHovered || selected)
+        let isTight = !LuskoPadTabFit.showsClose(room: room)  // LUSKO: the narrowest pad shows the name alone
+        let showClose = service.canClosePad && !isTight && (isHovered || selected)
         return Button {
             service.selectPad(pad.id)
         } label: {
@@ -217,7 +205,7 @@ struct ScratchpadView: View {
                 Text(pad.name)
                     .font(.system(size: 12, weight: selected ? .semibold : .medium))  // LUSKO: apps design tab
                     .lineLimit(1)
-                    .truncationMode(.tail)
+                    .truncationMode(isTight ? .middle : .tail)  // LUSKO: "Scratchpad 12" keeps its number
                 if showClose {
                     Button {
                         requestClose(pad)
@@ -233,9 +221,9 @@ struct ScratchpadView: View {
                     .accessibilityLabel(text.closePad)
                 }
             }
-                .padding(.leading, 10)
-                .padding(.trailing, showClose ? 3 : 10)
-                .frame(minWidth: 46, maxWidth: 140)
+                .padding(.leading, isTight ? 8 : 10)
+                .padding(.trailing, showClose ? 3 : (isTight ? 8 : 10))
+                .frame(minWidth: 46, maxWidth: LuskoPadTabFit.width(room: room))  // LUSKO: never wider than the strip
                 .fixedSize(horizontal: true, vertical: false)  // LUSKO: each tab at its own width, not an equal share
                 .frame(height: 26)
                 .foregroundStyle(selected ? padColor.chromeInk : padColor.chromeMuted)  // LUSKO: ink on paper

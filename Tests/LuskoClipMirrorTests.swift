@@ -289,6 +289,19 @@ enum LuskoClipMirrorTests {
             suite.expect(engine.store?.imageURL(hash + ".png").flatMap { try? Data(contentsOf: $0) } == png, "the kept image has the captured bytes")
             suite.expect(rowCount(engine.store) == 1, "an image whose file is already gone makes no row, and does not stop the one that is there")
             suite.expect((try? Data(contentsOf: upstream.appendingPathComponent("shot.png"))) == png, "upstream's own file is untouched")
+
+            // The text read in a picture arrives after its row, and leaves with it.
+            func matches() -> Int { (try? engine.store?.search("zyzzyva"))?.count ?? -1 }
+            entries.value = [image]
+            engine.settle()
+            var read = image
+            read.imageText = "zyzzyva ledger"
+            entries.value = [read]
+            engine.settle()
+            suite.expect(matches() == 1, "the Organizer finds the picture by its text, got \(matches())")
+            entries.value = []
+            engine.settle()
+            suite.expect(matches() == 0 && ftsCount(engine.store) == 0, "deleting the picture removes its text, got \(matches())")
         }
     }
 

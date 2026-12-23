@@ -11,6 +11,10 @@ struct ScreenRecordingCaptureSettings: View {
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var service = ScreenRecorderService.shared
     @ObservedObject private var sharing = RecordingShareService.shared
+    @ObservedObject private var prompter = RecorderPrompter.shared
+    @AppStorage(DefaultsKey.recorderPrompterScript) private var prompterScript = ""
+    @AppStorage(DefaultsKey.recorderPrompterSpeed) private var prompterSpeed = 40.0
+    @AppStorage(DefaultsKey.recorderPrompterTextSize) private var prompterTextSize = 28.0
     @AppStorage(DefaultsKey.recorderCountdown) private var countdown = 3
     @AppStorage(DefaultsKey.recorderQuality) private var qualityRaw =
         RecorderSupport.Quality.balanced.rawValue
@@ -39,6 +43,43 @@ struct ScreenRecordingCaptureSettings: View {
 
     private var screenshotStrings: ScreenshotFeatureStrings {
         FeatureStrings.screenshot(l10n.language)
+    }
+
+    private var prompterSection: some View {
+        let words = FeatureStrings.recorderPrompter(l10n.language)
+        return Section {
+            Button {
+                prompter.toggle()
+            } label: {
+                Label(prompter.isVisible ? words.hide : words.show, systemImage: "text.viewfinder")
+                    .frame(maxWidth: .infinity)
+            }
+            .controlSize(.large)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(words.scriptLabel)
+                TextEditor(text: $prompterScript)
+                    .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .padding(8)
+                    .frame(height: 140)
+                    .background(Color.primary.opacity(0.05),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityLabel(words.scriptLabel)
+            }
+            Slider(value: $prompterSpeed, in: RecorderPrompterSupport.speeds,
+                   step: RecorderPrompterSupport.speedStep) {
+                Text(words.speedLabel)
+            }
+            Slider(value: $prompterTextSize, in: RecorderPrompterSupport.textSizes,
+                   step: RecorderPrompterSupport.textSizeStep) {
+                Text(words.sizeLabel)
+            }
+            Text(words.caption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text(words.title)
+        }
     }
 
     var body: some View {
@@ -184,6 +225,10 @@ struct ScreenRecordingCaptureSettings: View {
                     .disclosureIndent()
                 }
             }
+
+            prompterSection  // LUSKO: the teleprompter
+
+            LuskoKeptEditsSettingsSections()  // LUSKO: whether a closed video is kept
 
             if !LuskoBuild.cloudShareDisabled {  // LUSKO: no share server exists; the whole section is gone
             Section {

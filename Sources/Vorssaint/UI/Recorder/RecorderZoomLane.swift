@@ -99,30 +99,46 @@ struct RecorderZoomLane: NSViewRepresentable {
 
         private var duration: Double { max(0.001, model?.duration ?? 1) }
 
+        /// The recording itself on the simple film; the finished video, in pieces, on the timeline.
+        private var layout: RecorderTimelineLayout {
+            model?.timelineLayout ?? RecorderTimelineLayout(duration: duration)
+        }
+
         private func x(for time: Double) -> CGFloat {
-            CGFloat(min(1, max(0, time / duration))) * bounds.width
+            let layout = layout
+            return CGFloat(layout.x(layout.time(ofSource: time, near: model?.currentTime ?? 0),
+                                    width: Double(bounds.width)))
         }
 
         private func time(for x: CGFloat) -> Double {
             guard bounds.width > 0 else { return 0 }
-            return Double(min(1, max(0, x / bounds.width))) * duration
+            return max(0, min(duration, layout.source(atX: Double(x), width: Double(bounds.width))))
         }
 
-        private func rect(for item: Item) -> CGRect {
-            let start = x(for: item.start)
-            let end = x(for: item.end)
-            return CGRect(x: start, y: 2, width: max(6, end - start), height: bounds.height - 4)
+        /// One rectangle for each piece of the block, and which of the block's own ends it carries.
+        private func frames(for item: Item) -> [(rect: CGRect, startsHere: Bool, endsHere: Bool, source: ClosedRange<Double>)] {
+            let layout = layout
+            return layout.pieces(of: item.start...max(item.start, item.end)).map { piece in
+                let start = CGFloat(layout.x(piece.line.lowerBound, width: Double(bounds.width)))
+                let end = CGFloat(layout.x(piece.line.upperBound, width: Double(bounds.width)))
+                return (CGRect(x: start, y: 2, width: max(6, end - start), height: bounds.height - 4),
+                        piece.source.lowerBound <= item.start + 0.002,
+                        piece.source.upperBound >= item.end - 0.002,
+                        piece.source)
+            }
         }
 
         private func segment(at point: CGPoint) -> (segment: Item,
                                                     edge: RecorderTimeline.Edge?)? {
             for segment in items {
-                let frame = rect(for: segment)
-                let grab = min(Self.edgeHit, frame.width * 0.4)
-                guard frame.insetBy(dx: -2, dy: 0).contains(point) else { continue }
-                if point.x <= frame.minX + grab { return (segment, .start) }
-                if point.x >= frame.maxX - grab { return (segment, .end) }
-                return (segment, nil)
+                for piece in frames(for: segment) {
+                    let frame = piece.rect
+                    let grab = min(Self.edgeHit, frame.width * 0.4)
+                    guard frame.insetBy(dx: -2, dy: 0).contains(point) else { continue }
+                    if piece.startsHere, point.x <= frame.minX + grab { return (segment, .start) }
+                    if piece.endsHere, point.x >= frame.maxX - grab { return (segment, .end) }
+                    return (segment, nil)
+                }
             }
             return nil
         }
@@ -137,7 +153,7 @@ struct RecorderZoomLane: NSViewRepresentable {
                 targets.append(segment.start)
                 targets.append(segment.end)
             }
-            let tolerance = Double(Self.snapPoints / max(1, bounds.width)) * duration
+            let tolerance = Double(Self.snapPoints / max(1, bounds.width)) * layout.span
             var best = time
             var bestDistance = tolerance
             for target in targets {
@@ -282,7 +298,11 @@ struct RecorderZoomLane: NSViewRepresentable {
             case .blur: accent = .systemTeal
             }
             for segment in segments {
-                let frame = rect(for: segment)
+                let pieces = frames(for: segment)
+                // The words go on the widest piece, once.
+                let widest = pieces.indices.max { pieces[$0].rect.width < pieces[$1].rect.width }
+                for (order, piece) in pieces.enumerated() {
+                let frame = piece.rect
                 let path = CGPath(roundedRect: frame, cornerWidth: radius,
                                   cornerHeight: radius, transform: nil)
                 context.addPath(path)
@@ -300,8 +320,11 @@ struct RecorderZoomLane: NSViewRepresentable {
                 case .blur: ramp = 0
                 }
                 let rampIn = min(ramp, (segment.end - segment.start) / 2)
-                let holdStart = x(for: segment.start + rampIn)
-                let holdEnd = x(for: max(segment.start + rampIn, segment.end))
+                let perSecond = frame.width / CGFloat(max(0.001, piece.source.upperBound - piece.source.lowerBound))
+                let holdStart = frame.minX
+                    + CGFloat(max(0, segment.start + rampIn - piece.source.lowerBound)) * perSecond
+                let holdEnd = frame.minX
+                    + CGFloat(max(0, max(segment.start + rampIn, segment.end) - piece.source.lowerBound)) * perSecond
                 if holdEnd > holdStart {
                     context.saveGState()
                     context.addPath(path)
@@ -319,10 +342,11 @@ struct RecorderZoomLane: NSViewRepresentable {
                 context.strokePath()
 
                 if frame.width > 34 {
-                    drawHandle(context, at: frame.minX + 3.5, in: frame, accent: accent)
-                    drawHandle(context, at: frame.maxX - 5.5, in: frame, accent: accent)
+                    if piece.startsHere { drawHandle(context, at: frame.minX + 3.5, in: frame, accent: accent) }
+                    if piece.endsHere { drawHandle(context, at: frame.maxX - 5.5, in: frame, accent: accent) }
                 }
-                drawLabel(segment, in: frame)
+                if order == widest { drawLabel(segment, in: frame) }
+                }
             }
 
             if let hoverX {

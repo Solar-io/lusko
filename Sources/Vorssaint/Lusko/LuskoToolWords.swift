@@ -82,6 +82,12 @@ enum LuskoToolWords {
         .merging(windowGerman) { first, _ in first }
 
     static let pages: [String: String] = [
+        // Clipboard: paste that fits
+        "Paste that fits": "Passend einfügen",
+        "Tables paste into cells in Numbers and Excel. Files paste as paths in a terminal. Press Option-Return to paste the original.":
+            "Tabellen werden in Numbers und Excel in Zellen eingefügt. Dateien werden in einem Terminal als Pfade eingefügt. Mit Wahltaste-Eingabe fügst du das Original ein.",
+        "Paste Original": "Original einfügen",
+
         // Filer: First Run
         "Step %d of %d": "Schritt %d von %d",
         "Choose who reads your files": "Wähle, wer deine Dateien liest",

@@ -52,6 +52,7 @@ enum LuskoAppWindowRules {
         rule("player", "Player", 960, 600, minimum: CGSize(width: 320, height: 480)),  // the mini player below 520 pt
         rule("mediaTools", "Media tools", 760, 640, minimum: CGSize(width: 560, height: 460)),
         rule("editFile", "Edit File", 560, 460, minimum: CGSize(width: 440, height: 400)),
+        rule("jotCalc", "JotCalc", 1040, 700, minimum: CGSize(width: 560, height: 440)),
         rule("cleaner", "Cleaner", 720, 680, minimum: CGSize(width: 560, height: 480)),
         rule("uninstaller", "Uninstaller", 640, 680, minimum: CGSize(width: 520, height: 460)),
         rule("homebrew", "Homebrew", 700, 680, minimum: CGSize(width: 560, height: 480)),
@@ -148,6 +149,7 @@ enum LuskoAppOpenPlan {
         "appUpdates": .ownWindow,
         "renamer": .ownWindow,
         "editFile": .ownWindow,
+        "jotCalc": .ownWindow,
         "diskUsage": .ownWindow,
         "folderRules": .existingWindow, "writer": .existingWindow, "scratchpad": .existingWindow,
         "clipboardOrganizer": .existingWindow, "clipboardHistory": .existingWindow,

@@ -1,0 +1,50 @@
+JotCalc
+Copyright (C) 2026 Solar-io
+Licensed under the GNU Affero General Public License v3.0 (see LICENSE).
+
+JotCalc includes or is built with the third-party software and assets below.
+Each is used under its own licence; the full texts ship with the packages
+(and the Apache-2.0 and OFL texts are copied into the built app under
+licenses/).
+
+Bundled into the app (runtime)
+------------------------------
+react, react-dom              MIT   Copyright (c) Meta Platforms, Inc. and affiliates.
+zustand                       MIT   Copyright (c) 2019 Paul Henschel
+@tanstack/react-query         MIT   Copyright (c) 2021-present Tanner Linsley
+clsx                          MIT   Copyright (c) Luke Edwards
+decimal.js                    MIT   Copyright (c) 2025 Michael Mclaughlin
+luxon                         MIT   Copyright 2019 JS Foundation and other contributors
+expr-eval-fork                MIT   Copyright (c) 2015 Matthew Crumley and fork contributors
+dexie                         Apache-2.0   Copyright (c) David Fahlander
+                              Licensed under the Apache License, Version 2.0
+                              (https://www.apache.org/licenses/LICENSE-2.0).
+
+Fonts (bundled, via the @fontsource packages)
+---------------------------------------------
+IBM Plex Sans and IBM Plex Mono   SIL Open Font License 1.1
+Copyright 2019 IBM Corp. All rights reserved. "Plex" is a Reserved Font Name
+of IBM Corp. The licence text is in licenses/IBM-Plex-OFL.txt.
+
+Colour palette
+--------------
+The dark theme uses the Catppuccin Mocha palette.
+MIT License, Copyright (c) 2021 Catppuccin (https://github.com/catppuccin/catppuccin).
+
+Build and test tooling (Vite, TypeScript, Tailwind CSS, Vitest, Playwright, ESLint and
+others) is used under MIT, ISC, BSD, Apache-2.0 and similar permissive licences and is
+not part of the built app.
+
+Data services
+-------------
+Exchange rates are fetched at runtime and are not bundled. Fiat rates: Source:
+European Central Bank (via Frankfurter, api.frankfurter.dev). Crypto prices:
+Powered by CoinGecko (api.coingecko.com, public API, subject to CoinGecko's terms).
+Both credits are shown in the app wherever rates are surfaced.
+
+Changes by Lusko
+----------------
+This copy was modified by Lusko on 2026-12-22, for use inside the Lusko app:
+the About notice, the Settings text about where sheets are kept, the "Back up to a folder" row
+(removed, with its browser test), and the exchange-rate row and automatic
+refresh, which follow Lusko's live-rates setting.

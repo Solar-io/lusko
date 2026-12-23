@@ -400,6 +400,7 @@ if (( TEST )); then
         Sources/Vorssaint/Core/RecentCaptureStrings.swift
         Sources/Vorssaint/Core/RecorderStrings.swift
         Sources/Vorssaint/Core/RecorderShareStrings.swift
+        Sources/Vorssaint/Core/RecorderPrompterStrings.swift  # LUSKO: teleprompter
         Sources/Vorssaint/Core/CameraPreviewStrings.swift
         Sources/Vorssaint/Core/WallpaperStrings.swift
         Sources/Vorssaint/Services/Wallpaper/WallpaperSupport.swift
@@ -442,6 +443,7 @@ if (( TEST )); then
         Sources/Vorssaint/Services/QuickTools/ScratchpadRichSupport.swift
         Sources/Vorssaint/Services/KillProcess/KillProcessSupport.swift
         Sources/Vorssaint/Services/Recorder/RecorderSupport.swift
+        Sources/Vorssaint/Services/Recorder/RecorderPrompter.swift  # LUSKO: teleprompter
         Sources/Vorssaint/Services/Recorder/RecorderSampleTiming.swift
         Sources/Vorssaint/Services/Recorder/RecorderWriter.swift
         Sources/Vorssaint/Services/Recorder/RecorderCaptureEngine.swift
@@ -464,6 +466,7 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Recorder/RecorderPointerTrack.swift
         Sources/Vorssaint/Services/Recorder/RecorderTypingTrack.swift
         Sources/Vorssaint/Services/Recorder/RecorderTimeline.swift
+        Sources/Vorssaint/Services/Recorder/RecorderTimeMap.swift
         Sources/Vorssaint/Services/Recorder/RecorderTextOverlay.swift
         Sources/Vorssaint/Services/Recorder/RecorderImageOverlay.swift
         Sources/Vorssaint/Services/Recorder/RecorderBlurRegion.swift
@@ -668,6 +671,11 @@ if (( TEST )); then
         Sources/Vorssaint/Lusko/Features/*/*.swift
         # LUSKO: the Raycast install runner (Foundation + Combine only) so its staleness check runs on real files.
         Sources/Vorssaint/Lusko/Features/Float/Live/LuskoRaycastInstaller.swift
+        # LUSKO: Share Files' integration check drives the real supervisor and rc socket (Foundation only).
+        Sources/Vorssaint/Lusko/Features/CloudMount/Live/LuskoRcloneSupervisor.swift
+        Sources/Vorssaint/Lusko/Features/CloudMount/Live/LuskoUnixSocketTransport.swift
+        Sources/Vorssaint/Lusko/Features/CloudMount/Live/LuskoProcessInspector.swift
+        Sources/Vorssaint/Lusko/Features/CloudMount/Live/LuskoCloudStateStore.swift
         Tests/*.swift
         build/generated-tests/*.swift
     )
@@ -918,6 +926,8 @@ if [[ -d Resources/Images ]]; then
     mkdir -p "$STAGE/Contents/Resources/Images"
     cp Resources/Images/* "$STAGE/Contents/Resources/Images/"
 fi
+# LUSKO: JotCalc, built from the pinned commit and committed as files (Tools/lusko-jotcalc-vendor.sh); no npm here.
+ditto --noextattr --noqtn Resources/JotCalc "$STAGE/Contents/Resources/JotCalc"
 mkdir -p "$STAGE/Contents/Resources/NetworkAnalyzer"  # LUSKO: the Network Analyzer's offline city, ASN and map tables, and their notices
 cp Resources/NetworkAnalyzer/* "$STAGE/Contents/Resources/NetworkAnalyzer/"
 xattr -c -r "$STAGE" 2>/dev/null || true

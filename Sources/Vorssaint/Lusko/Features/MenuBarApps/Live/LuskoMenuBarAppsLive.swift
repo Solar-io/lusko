@@ -258,6 +258,11 @@ final class LuskoMenuBarAppItem: NSObject, NSWindowDelegate {
             LuskoTimeZonesService.shared.adopt(statusItem)
             return
         }
+        // Share Files shows uploads there and takes dropped files.
+        if let statusItem, LuskoMenuBarApps.tool(for: identity)?.featureID == LuskoShareFilesFeature.id {
+            LuskoShareMenuBar.shared.adopt(statusItem)
+            return
+        }
         if LuskoMenuBarTools.isToolEntry(identity) {
             if let symbol = LuskoMenuBarApps.tool(for: identity)?.symbolName,
                let image = NSImage(systemSymbolName: symbol, accessibilityDescription: name) {
@@ -365,6 +370,9 @@ final class LuskoMenuBarAppItem: NSObject, NSWindowDelegate {
         case .panelSection(LuskoTimeZonesFeature.id, _):
             // Its panel is as tall as its cities and opens from a shortcut too.
             LuskoTimeZonesPanelController.shared.toggle()
+            return
+        case .panelSection(LuskoShareFilesFeature.id, _):
+            LuskoShareMenuBar.shared.toggle()
             return
         case .panelSection(let featureID, let panelSectionID):
             section = .init(featureID: featureID, panelSectionID: panelSectionID)

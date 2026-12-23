@@ -36,6 +36,8 @@ enum LuskoReleaseAliases {
         case .timeZones: return ["time zones", "world clock", "meeting finder"]
         case .nowPlaying: return ["now playing", "spotify", "apple music", "music control"]
         case .editFile: return ["edit file", "image editor", "photo editor", "picture editor"]
+        case .shareFiles: return ["share files", "share file"]
+        case .jotCalc: return ["jotcalc", "calculator", "notepad calculator"]
         case .otp: return ["otp", "2fa", "two-factor", "authenticator", "one-time code", "totp"]
         default: return []
         }

@@ -1,0 +1,46 @@
+# Paths that are never published. One glob per line: a trailing "/" is a whole directory, "*"
+# matches within one path segment, "**" across segments, and a pattern with no "/" matches that
+# name at any depth. Read by export (leaves them out) and by check-tree (fails if one is present).
+
+# maintainer-only working material
+private/
+LAST_CHAT.md
+TASKS.md
+PROJECT_STATUS.md
+BUGLOG.md
+docs/TEST_REPORTS/
+docs/SESSION_LOGS/
+docs/plans/
+docs/design_handoff_*/
+.cl?ude/
+.cl?ude-skip-*
+
+# build and test output
+logs/
+*.log
+dist/
+dist-ssr/
+dist-public/
+test-results/
+playwright-report/
+coverage/
+debug/
+node_modules/
+
+# the marker digests: kept in the private repo only (short tokens can be brute-forced from digests)
+scripts/release/private-markers.json
+
+# scanner ignore and config files (a tree must not carry its own suppressions)
+.gitleaksignore
+.betterleaksignore
+.gitleaks.toml
+.betterleaks.toml
+
+# local environment and editor files
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/
+.idea/
+

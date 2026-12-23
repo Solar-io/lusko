@@ -35,6 +35,14 @@ enum LuskoRcMethod: String, CaseIterable, Sendable {
     case serveTypes = "serve/types"
     case vfsStats = "vfs/stats"
     case vfsForget = "vfs/forget"
+    // Share Files. No purge and no recursive delete is nameable here.
+    case copyFile = "operations/copyfile"
+    case deleteFile = "operations/deletefile"
+    case removeEmptyFolder = "operations/rmdir"
+    case publicLink = "operations/publiclink"
+    case stats = "core/stats"
+    case jobList = "job/list"
+    case jobStopGroup = "job/stopgroup"
 }
 
 /// One rc call: a method and its parameters.

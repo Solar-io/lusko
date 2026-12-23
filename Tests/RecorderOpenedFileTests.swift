@@ -100,7 +100,7 @@ enum RecorderOpenedFileTests {
         suite.expect(smaller.quality != typed.quality, "the quality step changes something")
 
         // Add text, type into it, then change the quality with the cursor still in the field.
-        var history = RecorderEditHistory(landsOpenStepFirst: true)
+        var history = RecorderEditHistory()
         history.beginSeparately(empty)
         history.commit(added)
         history.begin(added)
@@ -121,7 +121,7 @@ enum RecorderOpenedFileTests {
         suite.expect(!history.canRedo, "and stops there")
 
         // Undo right after typing, with nothing landed yet.
-        var typing = RecorderEditHistory(landsOpenStepFirst: true)
+        var typing = RecorderEditHistory()
         typing.beginSeparately(empty)
         typing.commit(added)
         typing.begin(added)
@@ -130,21 +130,21 @@ enum RecorderOpenedFileTests {
         suite.expect(typing.redo(empty) == added && typing.redo(added) == typed, "both come back")
 
         // The field gets the focus and nothing is typed.
-        var untouched = RecorderEditHistory(landsOpenStepFirst: true)
+        var untouched = RecorderEditHistory()
         untouched.begin(added)
         suite.expect(!untouched.canUndo(added) && untouched.undo(added) == nil,
                      "a field that only had the focus is not a step")
 
         // A menu choice made while the words are open.
-        var menu = RecorderEditHistory(landsOpenStepFirst: true)
+        var menu = RecorderEditHistory()
         menu.begin(added)
         menu.record(typed)
         suite.expect(menu.undo(smaller) == typed && menu.undo(typed) == added,
                      "a change made all at once also comes after the words")
 
         // Dragging a trim end changes the document once per mouse move.
-        for landsFirst in [true, false] {
-            var drag = RecorderEditHistory(landsOpenStepFirst: landsFirst)
+        do {
+            var drag = RecorderEditHistory()
             var steps = [empty]
             for end in [5.0, 4.5, 4.0] {
                 var next = steps[steps.count - 1]
@@ -162,25 +162,25 @@ enum RecorderOpenedFileTests {
         }
 
         // Undo pressed with the handle still held.
-        var held = RecorderEditHistory(landsOpenStepFirst: false)
+        var held = RecorderEditHistory()
         held.beginDrag(empty)
         held.record(empty)
         suite.expect(held.undo(added) == empty && !held.isDragging, "undo ends the drag and takes it back")
     }
 
-    /// A recording's undo is left as it was: the open step swallows what happens before it lands.
+    /// A recording undoes the same way: words still in their field land before the next change.
     private static func recordingsUndo(_ suite: TestSuite) {
         let empty = RecorderEditDocument()
         var typed = empty
         typed.texts = [RecorderTextOverlay(text: "Hello", start: 0, end: 2)]
         var after = typed
         after.quality = RecorderSupport.Quality.allCases.first { $0.rawValue != typed.quality }?.rawValue ?? ""
-        var history = RecorderEditHistory(landsOpenStepFirst: false)
+        var history = RecorderEditHistory()
         history.begin(empty)
-        suite.expect(!history.canUndo(typed), "a recording's open step is not offered yet")
-        history.beginSeparately(typed)
-        history.commit(after)
-        suite.expect(history.undo(after) == empty, "and lands with the change after it, as before")
+        suite.expect(history.canUndo(typed), "words still being typed can be undone")
+        history.record(typed)
+        suite.expect(history.undo(after) == typed, "the first undo takes back the later change alone")
+        suite.expect(history.undo(typed) == empty, "and the second takes back the words")
     }
 
     // MARK: Cutting out a part

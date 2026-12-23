@@ -194,10 +194,20 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     /// LUSKO: a picture opened by Edit File. It starts plain, whatever backdrop or colours the last screenshot had, and
     /// remembers nothing for the next one (Lusko/Features/EditFile/Live/LuskoEditFileSession.swift).
     let luskoIsFile: Bool
-    /// LUSKO: Edit File shows this instead of the picture while a slider moves.
-    @Published var luskoPreview: CGImage?
+    /// LUSKO: Edit File shows this instead of the picture and its marks while a slider moves or the original is held up.
+    @Published var luskoPreview: LuskoEditFileStandIn?
     /// LUSKO: Edit File's crop keeps this shape, width over height. Nil, as for every screenshot, is any shape.
     var luskoCropRatio: CGFloat?
+    /// LUSKO: what Edit File gives the next mark beyond upstream's choices. A screenshot never changes it.
+    var luskoLook = LuskoMarkLook()
+    /// LUSKO: the run of changes (a slider, the colour window) that the newest undo step already covers.
+    var luskoUndoRun: String?
+    /// LUSKO: Edit File lays a file dropped on the picture onto it.
+    var luskoDropped: (([URL], CGPoint) -> Void)?
+    /// LUSKO: Edit File's brush, while something is being painted over to erase it. It takes the mouse from the marks.
+    @Published var luskoBrush: LuskoEditFileBrush?
+    /// LUSKO: every picture Edit File keeps for one of its undo steps, for the memory they take together.
+    var luskoHeld: (CGImage) -> [CGImage] = { [$0] }
     /// Sampled mosaics of the base image, one per blur level in use.
     private(set) var pixelated: [Int: CGImage] = [:]
     /// Small soft blurs of the base image, one per blur level in use.
@@ -323,6 +333,8 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
         blurLevel = LuskoEditFileMarkStyle.blurLevels[0]
         blurTextOnly = false
         arrowStyle = .filled
+        sticker = .check
+        spotlightDimStrength = 0.5
     }
 
     /// Pixels per point for grips and how near a press must be to one. A screenshot's is its capture scale. A file is shown
@@ -353,18 +365,24 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
         cropDraft = nil
         pruneCarriedRuns()
         ensureBlurSamplesForAnnotations()
+        refreshDirtyState()
     }
 
-    /// Crops, and measures new marks for the smaller picture when none are drawn yet.
-    func luskoApplyCrop() {
+    /// Crops, and measures new marks for the smaller picture when none are drawn yet. `redrawn` is the same area with what
+    /// belongs to a picture's edge, a vignette, drawn again for the new one.
+    func luskoApplyCrop(redrawn: CGImage? = nil) {
         let before = imageSize
         applyCrop()
         guard imageSize != before else { return }
+        if let redrawn, redrawn.width == baseImage.width, redrawn.height == baseImage.height {
+            baseImage = redrawn
+            (pixelated, softBlurred) = ([:], [:])
+        }
         if annotations.isEmpty { scale = LuskoEditFileMarks.weight(for: imageSize) }
         // A blur is as strong as the picture is large. Cropping close to one must not make what it hides readable.
         annotations = annotations.map { mark in
             var kept = mark
-            if mark.tool == .pixelate { kept.renderReferenceSize = mark.renderReferenceSize ?? before }
+            if mark.tool == .pixelate || mark.tool == .counter { kept.renderReferenceSize = mark.renderReferenceSize ?? before }
             return kept
         }
         ensureBlurSamplesForAnnotations()
@@ -722,10 +740,10 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
             undoStack.removeFirst()
         }
         if luskoIsFile {  // LUSKO: Edit File, where every step can hold a whole photo
-            undoStack.removeFirst(LuskoEditFileUndo.stepsToForget(
-                undoStack.map { (ObjectIdentifier($0.image), $0.image.bytesPerRow * $0.image.height) }))
+            undoStack.removeFirst(LuskoEditFileUndo.stepsToForget(undoStack.map { LuskoEditFileUndo.held(luskoHeld($0.image)) }))
         }
         redoStack.removeAll()
+        luskoUndoRun = nil  // LUSKO
         refreshUndoFlags()
         isDirty = true
     }
@@ -749,6 +767,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     }
 
     private func restore(_ state: (image: CGImage, annotations: [ScreenshotSupport.Annotation], scale: CGFloat)) {
+        luskoUndoRun = nil  // LUSKO
         cancelCanvasExpansion()
         scale = state.scale
         luskoPreview = nil
@@ -780,6 +799,12 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
 
     func markExported() {
         recordCleanState()
+    }
+
+    /// LUSKO: Edit File, a picture it put together itself: unsaved until a copy is made of it.
+    func luskoNeverSaved() {
+        cleanImage = nil
+        isDirty = true
     }
 
     private func recordCleanState() {
@@ -850,7 +875,8 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
                 annotations[index].text,
                 at: annotations[index].rect.origin,
                 textSize: textSize,
-                scale: scale)
+                scale: scale,
+                look: annotations[index].look)
         }
     }
 
@@ -950,14 +976,14 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
             dragRegistered = true
             let annotation = ScreenshotSupport.Annotation(
                 tool: tool, points: [point, point], color: color, stroke: stroke,
-                arrowStyle: arrowStyle)
+                arrowStyle: arrowStyle, look: luskoLook.kept(for: tool))
             annotations.append(annotation)
             draftID = annotation.id
         case .freehand:
             registerUndo()
             dragRegistered = true
             let annotation = ScreenshotSupport.Annotation(
-                tool: tool, points: [point], color: color, stroke: stroke)
+                tool: tool, points: [point], color: color, stroke: stroke, look: luskoLook.kept(for: tool))
             annotations.append(annotation)
             draftID = annotation.id
         case .rect, .ellipse, .highlight, .pixelate, .redact, .spotlight, .luskoSpotlight, .luskoShape, .luskoOverlay:  // LUSKO: WP-G G8 extras, the box kinds start as a rectangle
@@ -968,7 +994,8 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
                 tool: tool, rect: CGRect(origin: point, size: .zero),
                 color: color, stroke: stroke, blurLevel: blurLevel,
                 blurStyle: blurStyle, blurTextOnly: blurTextOnly,
-                fillColor: tool.takesFill ? fillColor : nil, fillOpacity: fillOpacity)  // LUSKO: shapes take the chosen fill
+                fillColor: tool.takesFill ? fillColor : nil, fillOpacity: fillOpacity,  // LUSKO: shapes take the chosen fill
+                look: luskoLook.kept(for: tool))
             annotations.append(annotation)
             draftID = annotation.id
         case .expandCanvas:
@@ -1088,7 +1115,9 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
                 annotations[index].points = points
             } else {
                 annotations[index].rect = annotations[index].tool == .image
-                    ? ScreenshotCanvasSupport.resizedImageRect(moveOrigin, handle: handle, point: point)
+                    ? (luskoIsFile  // LUSKO: a picture laid on top keeps its shape from every grip
+                        ? LuskoEditFileArrange.resized(moveOrigin, handle: handle, to: point)
+                        : ScreenshotCanvasSupport.resizedImageRect(moveOrigin, handle: handle, point: point))
                     : ScreenshotSupport.resizedRect(moveOrigin, dragging: handle, to: point)
             }
             return
@@ -1132,9 +1161,9 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
             if selectExistingAnnotation(at: point) { return }
             registerUndo()
             var annotation = ScreenshotSupport.Annotation(
-                tool: .text, color: color, stroke: stroke, textSize: textSize)
+                tool: .text, color: color, stroke: stroke, textSize: textSize, look: luskoLook.kept(for: .text))
             annotation.rect = ScreenshotRenderer.textBounds("", at: point, textSize: textSize,
-                                                            scale: scale)
+                                                            scale: scale, look: annotation.look)
             annotations.append(annotation)
             newTextID = annotation.id
             selectedID = annotation.id
@@ -1152,7 +1181,8 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
                                                      within: bounds),
                 text: sticker.rawValue,
                 color: color,
-                stroke: stroke)
+                stroke: stroke,
+                look: luskoLook.kept(for: .sticker))
             annotations.append(annotation)
             selectedID = annotation.id
         case .counter:
@@ -1162,7 +1192,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
             let annotation = ScreenshotSupport.Annotation(
                 tool: .counter,
                 rect: CGRect(x: point.x, y: point.y, width: 0, height: 0),
-                color: color, stroke: stroke, number: 1)
+                color: color, stroke: stroke, number: 1, look: luskoLook.kept(for: .counter))
             annotations.append(annotation)
             annotations = ScreenshotSupport.renumberingCounters(annotations)
             selectedID = annotation.id
@@ -1402,7 +1432,8 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
             trimmed,
             at: annotations[index].rect.origin,
             textSize: annotations[index].textSize,
-            scale: scale)
+            scale: scale,
+            look: annotations[index].look)
         newTextID = nil
     }
 
@@ -1997,6 +2028,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
     // MARK: NSWindowDelegate
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if let luskoFile, !luskoFile.mayLeaveBatch() { return false }  // LUSKO: Edit File, copies of other pictures being made
         guard model.isDirty else { return true }
         if let luskoFile { return luskoFile.mayClose() }  // LUSKO: Edit File
         let alert = NSAlert()

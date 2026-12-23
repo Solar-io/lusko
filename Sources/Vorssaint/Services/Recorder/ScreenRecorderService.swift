@@ -400,6 +400,7 @@ final class ScreenRecorderService: ObservableObject {
     /// what was already recorded would be worse than the delay.
     private func teardownSurfaces() {
         invalidatePendingStart()
+        RecorderPrompter.shared.hide()  // LUSKO: the teleprompter belongs to the recorder
         let recorderOwnedEditors = editors.filter {
             editorOwners[ObjectIdentifier($0)] == nil
         }
@@ -409,6 +410,7 @@ final class ScreenRecorderService: ObservableObject {
         if session != nil {
             stop()
         }
+        sweepTakes()  // LUSKO: kept videos from Edit File expire with the recorder uninstalled too
     }
 
     // MARK: - Editor
@@ -417,6 +419,10 @@ final class ScreenRecorderService: ObservableObject {
     func openEditor(with take: RecorderTakeStore.Take,
                     owner: AppFeature = .screenRecorder) -> Bool {
         guard owner.isAvailable else { return false }
+        if let open = editors.first(where: { $0.takeID == take.id }) {
+            open.bringForward()
+            return true
+        }
         WindowActivationPolicy.retain()
         let editor = RecorderEditorController(take: take)
         editors.append(editor)
@@ -430,6 +436,7 @@ final class ScreenRecorderService: ObservableObject {
         editors.removeAll { $0 === editor }
         editorOwners[ObjectIdentifier(editor)] = nil
         WindowActivationPolicy.release()
+        Task { @MainActor in LuskoKeptEditsModel.shared.reload() }  // LUSKO: sweeps to the size limit, then lists
     }
 
     func closeEditors(ownedBy owner: AppFeature) {
@@ -705,11 +712,7 @@ final class ScreenRecorderService: ObservableObject {
                   self.pendingStartIsAuthorized(generation) else { return }
             // Recording is exempt from the screenshot visibility preference,
             // so editors and pins stay out of the stream either way.
-            var chrome = Set(ScreenshotService.shared
-                .protectedWindowIDsForCapture(honoursVisibilityPreference: false)
-                .map(Int.init))
-            chrome.formUnion(indicator.excludedWindowNumbers)
-            if let number = QuickToolHUD.currentWindowNumber { chrome.insert(number) }
+            let chrome = self.captureChromeWindowNumbers(indicator: indicator)
             let failure = await session.start(frameRate: frameRate,
                                               capturesSystemAudio: capturesSystemAudio,
                                               excludedWindowNumbers: Array(chrome))
@@ -730,6 +733,17 @@ final class ScreenRecorderService: ObservableObject {
             }
             self.recordingDidStart()
         }
+    }
+
+    /// This app's windows that stay out of a recording.
+    private func captureChromeWindowNumbers(indicator: RecorderIndicator) -> Set<Int> {
+        var chrome = Set(ScreenshotService.shared
+            .protectedWindowIDsForCapture(honoursVisibilityPreference: false)
+            .map(Int.init))
+        chrome.formUnion(indicator.excludedWindowNumbers)
+        chrome.formUnion(RecorderPrompter.shared.excludedWindowNumbers)  // LUSKO: the teleprompter
+        if let number = QuickToolHUD.currentWindowNumber { chrome.insert(number) }
+        return chrome
     }
 
     private func pendingStartIsAuthorized(_ generation: Int) -> Bool {
@@ -1064,13 +1078,14 @@ final class ScreenRecorderService: ObservableObject {
 
     // MARK: - Retention
 
-    private func sweepTakes() {
+    @discardableResult
+    func sweepTakes() -> Task<Void, Never> {
         // Read on the main thread, where the editors live, and handed over as
         // a value: a recording with a window on screen is never swept.
         var owned = Set(editors.map(\.takeID))
         if let session { owned.insert(session.take.id) }
         let keep = owned
-        Task.detached(priority: .utility) {
+        return Task.detached(priority: .utility) {
             await RecorderTakeStore.shared.sweep(keeping: keep)
         }
     }

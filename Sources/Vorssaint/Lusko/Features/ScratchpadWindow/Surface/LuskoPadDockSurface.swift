@@ -61,7 +61,13 @@ struct LuskoPadDockedTop: View {
 
     private var actions: some View {
         HStack(spacing: 2) {
-            newButton
+            LuskoPadPlaceButton(padColor: padColor)
+            // At the narrowest widths, and in longer languages, the plus stands alone.
+            ViewThatFits(in: .horizontal) {
+                newButton(showsName: true)
+                newButton(showsName: false)
+            }
+            .layoutPriority(1)
             Spacer(minLength: 8)
             LuskoPadColorButton(selection: $storedPadColor, tint: padColor.chromeMuted)
             barButton(service.isPinned ? "pin.fill" : "pin",
@@ -70,20 +76,20 @@ struct LuskoPadDockedTop: View {
             barButton(side == .left ? "arrow.left.to.line" : "arrow.right.to.line",
                       LuskoToolWords.text("Hide"), tint: padColor.chromeMuted) { service.hide() }
         }
-        .padding(.leading, 14)
+        .padding(.leading, 12)  // Past the grip, which lies here on the right side of the screen.
         .padding(.trailing, 12)
         .frame(height: 46)
     }
 
-    private var newButton: some View {
+    private func newButton(showsName: Bool) -> some View {
         Button {
             service.createPad(defaultName: text.pageTitle)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
-                Text(text.newPad).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                if showsName { Text(text.newPad).font(.system(size: 12.5, weight: .medium)).lineLimit(1) }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, showsName ? 10 : 9)
             .frame(height: 28)
             .background {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -99,6 +105,7 @@ struct LuskoPadDockedTop: View {
         .help(service.canCreatePad
             ? text.newPad
             : String(format: text.padLimitFormat, ScratchpadDocument.maximumPadCount))
+        .accessibilityLabel(text.newPad)
     }
 
     private func barButton(_ symbol: String, _ label: String, tint: Color,
@@ -220,6 +227,102 @@ struct LuskoPadDockedTop: View {
     }
 }
 
+// MARK: - The icon that moves the pad
+
+/// The first thing at the pad's top left, floating and docked: opens the same
+/// three places Settings draws, and one click moves the pad there.
+struct LuskoPadPlaceButton: View {
+    let padColor: LuskoPadColor
+
+    @ObservedObject private var service = ScratchpadService.shared
+    @ObservedObject private var l10n = L10n.shared
+    @State private var isShowing = false
+    @State private var isHovered = false
+
+    private var place: LuskoPadPlace { .standing(at: service.dockSide) }
+
+    var body: some View {
+        let label = place.padIconLabel(language: l10n.language)
+        Button { isShowing.toggle() } label: {
+            Image(systemName: place.padIconName)
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 30, height: 28)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(padColor.chromeInk.opacity(isHovered || isShowing ? 0.08 : 0))
+                }
+                // The target is taller and wider than the drawing: nearly the bar's height.
+                .frame(width: 34, height: 42)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isHovered || isShowing ? padColor.chromeInk : padColor.chromeMuted)
+        .onHover { isHovered = $0 }
+        // Not over its own open menu.
+        .help(isShowing ? "" : label)
+        .accessibilityLabel(label)
+        .popover(isPresented: $isShowing, arrowEdge: .bottom) {
+            LuskoPadPlaceMenu(current: place) { choice in
+                isShowing = false
+                guard choice != place else { return }
+                // This icon goes with its bar as the pad moves, before it could say so itself.
+                service.setModalInteractionActive(false)
+                DispatchQueue.main.async { service.setPlace(choice) }
+            }
+            .presentationBackground(LuskoTheme.surface)
+        }
+        // As with the colour menu: losing focus to the popover is not a click outside.
+        .onChange(of: isShowing) { _, showing in service.setModalInteractionActive(showing) }
+    }
+}
+
+/// The places as they lie on the screen: left, floating, right.
+struct LuskoPadPlaceMenu: View {
+    let current: LuskoPadPlace
+    let onPick: (LuskoPadPlace) -> Void
+
+    @ObservedObject private var l10n = L10n.shared
+    @FocusState private var focused: LuskoPadPlace?
+    private func word(_ english: String) -> String { LuskoToolWords.text(english, language: l10n.language) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(word("Where it opens"))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(LuskoTheme.muted)
+            HStack(spacing: 10) {
+                ForEach(LuskoPadPlace.onThePad, id: \.self) { choice in
+                    LuskoPadPlaceTile(place: choice, title: choice.title(language: l10n.language),
+                                      isCurrent: choice == current) { onPick(choice) }
+                        .frame(width: 92)
+                        .focused($focused, equals: choice)
+                }
+            }
+            // With keyboard navigation on, Tab starts from where the pad is. The
+            // popover gives its first control the focus as it opens, so after that.
+            .onAppear { DispatchQueue.main.async { focused = current } }
+            if let hint {
+                Text(hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(LuskoTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 296, alignment: .leading)
+            }
+        }
+        .padding(14)
+        .fixedSize()
+        .luskoChrome()
+    }
+
+    /// How a pad put away at the edge comes back. Docking switches the shortcut
+    /// on, so it is only missing for a docked pad whose user switched it off.
+    private var hint: String? {
+        guard current.dock == .off || UserDefaults.standard.bool(forKey: DefaultsKey.scratchpadShortcutEnabled) else { return nil }
+        let shortcut = GlobalShortcut.saved(for: DefaultsKey.scratchpadShortcut, fallback: .scratchpadDefault)
+        return String(format: word("At an edge, %@ slides the pad out and puts it away."), shortcut.displayString)
+    }
+}
+
 // MARK: - Width
 
 /// The inner edge of the docked pad, dragged to set its width. The small mark
@@ -295,9 +398,9 @@ struct LuskoPadPlaceRows: View {
             Text(word("Where it opens"))
             HStack(spacing: 10) {
                 ForEach(LuskoPadPlace.choices(islandShowsPad: islandShowsPad), id: \.self) { choice in
-                    LuskoPadPlaceTile(place: choice, title: title(of: choice), isCurrent: choice == place) {
-                        choice.store(islandShowsPad: islandShowsPad, in: .standard)
-                        ScratchpadService.shared.syncWithPreferences()
+                    LuskoPadPlaceTile(place: choice, title: choice.title(language: l10n.language),
+                                      isCurrent: choice == place) {
+                        ScratchpadService.shared.setPlace(choice)
                     }
                 }
             }
@@ -334,15 +437,6 @@ struct LuskoPadPlaceRows: View {
 
     private func captionText(_ caption: String) -> some View {
         Text(caption).font(.caption).foregroundStyle(.secondary)
-    }
-
-    private func title(of place: LuskoPadPlace) -> String {
-        switch place {
-        case .island: return word("Dynamic Island")
-        case .window: return word("Window")
-        case .left: return word("Left edge")
-        case .right: return word("Right edge")
-        }
     }
 
     private var caption: String? {
@@ -385,6 +479,7 @@ private struct LuskoPadPlaceTile: View {
                     .minimumScaleFactor(0.85)
             }
             .contentShape(Rectangle())
+            .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 11, style: .continuous).inset(by: -3))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

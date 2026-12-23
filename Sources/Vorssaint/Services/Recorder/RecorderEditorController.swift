@@ -49,6 +49,38 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
     }
 
     private var history: RecorderEditHistory
+    /// The captions panel's work: reading the speech and editing the lines.
+    private(set) lazy var captionSession = RecorderCaptionsSession(model: self)
+    private(set) lazy var soundSession = RecorderSoundSession(model: self)
+    private(set) lazy var retakeSession = RecorderRetakeSession(model: self)
+    /// What the preview plays: the edit, with a retake that is being listened to and not yet kept.
+    private var previewSounded: RecorderEditDocument {
+        guard let trial = retakeSession.trial else { return document }
+        var next = document
+        next.sounds = RecorderRetake.placing(trial.clip, among: next.sounds)
+        return next
+    }
+    /// The side panel shows the captions alone, as it does for a selected text.
+    @Published private(set) var showsCaptions = false
+
+    // MARK: Timeline (RecorderPartsEditing.swift)
+
+    /// Turned on by hand; a list of parts shows the timeline whatever this says.
+    @Published var timelineOn = false
+    @Published var selectedPartID: UUID?
+    /// One shows the whole video.
+    @Published var timelineZoom = 1.0
+    /// The finished video's time at the left edge when zoomed in.
+    @Published var timelineStart = 0.0
+    private(set) lazy var timelineThumbnails = RecorderThumbnailCache()
+
+    func toggleCaptions() {
+        let shows = !showsCaptions || selectedTextID != nil || selectedImageID != nil
+            || selectedBlurID != nil || selectedZoomID != nil || selectedPartIndex != nil
+        selectedPartID = nil
+        for kind in [RecorderZoomLane.Kind.zoom, .text, .image, .blur] { selectLaneItem(kind, id: nil) }
+        showsCaptions = shows
+    }
     fileprivate var suppressUndo = false
 
     var canUndo: Bool { history.canUndo(document) }
@@ -65,6 +97,9 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
     @Published private(set) var isJoining = false
     /// Set when a join could not be written. Cleared by the next attempt.
     @Published private(set) var joinFailed = false
+    /// The first file's own length; with clips added, `duration` is the whole reel's.
+    private var baseDuration: Double = 0
+    private var baseAudioSources: Set<RecorderAudioSource> = []
     /// The file being edited: the take's own copy, or the joined master.
     private(set) var sourceAsset: AVURLAsset
     /// How long the finished video is, which is what the transport shows.
@@ -72,6 +107,8 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
     private(set) var sourceSize: CGSize = .zero
     private var sourceFrameRate = 60
     private var audioTrackIDs: [RecorderAudioSource: CMPersistentTrackID] = [:]
+    private var incomingAudioTrackIDs: [RecorderAudioSource: CMPersistentTrackID] = [:]
+    private var soundTracks = RecorderSoundTracks()
     private(set) var audioSources: Set<RecorderAudioSource> = []
     private(set) var pointerTrack = RecorderPointerTrack()
     private(set) var typingTrack = RecorderTypingTrack()
@@ -92,7 +129,7 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         isImported = take.isImported
         originalName = take.originalName
         originalFolder = take.originalFolder
-        history = RecorderEditHistory(landsOpenStepFirst: take.isImported)
+        history = RecorderEditHistory()
         // A recording opened for the first time starts from the person's own
         // preferences; after that the edit next to the master wins, so
         // reopening finds exactly what was left behind.
@@ -147,7 +184,8 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
                   let seconds = try? await self.sourceAsset.load(.duration),
                   !Task.isCancelled
             else { return }
-            self.duration = max(0, CMTimeGetSeconds(seconds))
+            self.baseDuration = max(0, CMTimeGetSeconds(seconds))
+            self.duration = self.document.reelDuration(base: self.baseDuration)
             if let track = try? await self.sourceAsset.loadTracks(withMediaType: .video).first {
                 let naturalSize = (try? await track.load(.naturalSize)) ?? .zero
                 let preferredTransform = (try? await track.load(.preferredTransform)) ?? .identity
@@ -159,8 +197,9 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
             }
             let audioTracks = await RecorderAudioSource.tracks(in: self.sourceAsset)
             guard !Task.isCancelled else { return }
-            self.audioSources = Set(audioTracks.keys)
-            self.loadAudioWaveforms(audioTracks)
+            self.baseAudioSources = Set(audioTracks.keys)
+            self.audioSources = self.baseAudioSources
+            self.loadAudioWaveforms()
             let sanitized = self.document.sanitized(duration: self.duration)
             if quietly || self.isImported { self.suppressUndo = true }
             self.document = sanitized
@@ -185,52 +224,100 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
     /// What the player actually plays: the kept stretches, joined. Building it
     /// is what makes a piece cut out of the middle genuinely absent while
     /// scrubbing instead of skipped over by a player pretending.
-    func rebuildComposition() {
+    func rebuildComposition(keepingPlayhead: Bool = false, then: (() -> Void)? = nil) {
         compositionTask?.cancel()
+        // Before anything reads the clock: a clip added, or taken back by undo, changes its length.
+        if baseDuration > 0, duration != document.reelDuration(base: baseDuration) {
+            duration = document.reelDuration(base: baseDuration)
+            loadAudioWaveforms()
+        }
         guard duration > 0 else { return }
-        let ranges = document.keptRanges(duration: duration)
+        let map = timeMap
         let asset = sourceAsset
+        let sounds = previewSounded.sounds, folder = take.folder
+        let edit = document
+        // Parts and speed change the length, and the playhead is placed at once.
+        if !document.parts.isEmpty || document.exportTiming.speed != 1 { outputDuration = map.duration.seconds }
         compositionTask = Task { @MainActor [weak self] in
+            var reel: RecorderReel?
+            if RecorderReel.isNeeded(edit, timeMap: map) {
+                guard let loaded = await RecorderReel.load(edit, base: asset.url, folder: folder) else { return }
+                reel = loaded
+            }
             guard let result = await RecorderComposition.build(from: asset,
-                                                               ranges: ranges,
-                                                               includesAudio: true),
+                                                               timeMap: map,
+                                                               includesAudio: true,
+                                                               sounds: sounds,
+                                                               soundFolder: folder,
+                                                               reel: reel),
                   let self, !Task.isCancelled
             else { return }
             let item = AVPlayerItem(asset: result.asset)
             self.audioTrackIDs = result.audioTrackIDs
+            self.soundTracks = result.sounds
+            // Retimed parts keep the voice at its pitch, as the saved file does.
+            if result.timeMap.changesSpeed { item.audioTimePitchAlgorithm = .spectral }
+            self.incomingAudioTrackIDs = result.incomingAudioTrackIDs
             item.audioMix = RecorderComposition.audioMix(trackIDs: result.audioTrackIDs,
-                                                         document: self.document)
+                                                         incoming: result.incomingAudioTrackIDs,
+                                                         document: self.previewSounded,
+                                                         timeMap: result.timeMap,
+                                                         sounds: result.sounds)
             // A paused player keeps the shape the item had when it was put on
             // screen, so one that is cropped or turned has to arrive that way:
             // set later, the picture is stretched into the old shape.
-            if self.isImported, !self.isPickingBlurArea, !self.isAimingZoom {
-                item.videoComposition = await self.previewComposition(of: result.asset)
-                guard !Task.isCancelled else { return }
-            }
+            item.videoComposition = await self.previewComposition(
+                of: result.asset, timeMap: result.timeMap, asCaptured: self.isPickingBlurArea || self.isAimingZoom)
+            guard !Task.isCancelled else { return }
+            let playhead = self.currentTime
             self.player.replaceCurrentItem(with: item)
             self.player.isMuted = false
             self.outputDuration = CMTimeGetSeconds(result.duration)
+            // A split, a moved part or an added sound leaves the person where they were.
+            if keepingPlayhead || !self.document.parts.isEmpty { self.seekOutput(to: playhead) }
             self.rebuildPreview()
+            then?()
         }
     }
 
-    private func loadAudioWaveforms(_ tracks: [RecorderAudioSource: AVAssetTrack]) {
+    /// The sound of every file on the reel, each where it lies on it. Also notes which sources there are to switch.
+    private func loadAudioWaveforms() {
         waveformTask?.cancel()
         let duration = duration
-        let asset = sourceAsset
+        let clips = document.reel.isEmpty ? [RecorderClip(start: 0, duration: duration)]
+            : document.reel.filter { $0.kind == .movie }
+        let files = clips.map { (clip: $0, url: clipURL($0)) }
+        let count = min(12_000, max(220, Int(duration * 20)))
         waveformTask = Task.detached(priority: .utility) { [weak self] in
             var waveforms: [RecorderAudioSource: [Float]] = [:]
-            for source in RecorderAudioSource.allCases {
-                guard let track = tracks[source], !Task.isCancelled else { continue }
-                waveforms[source] = RecorderAudioWaveform.load(asset: asset,
-                                                               track: track,
-                                                               duration: duration,
-                                                               count: 220)
+            var found: Set<RecorderAudioSource> = []
+            for (clip, url) in files {
+                let asset = AVURLAsset(url: url)
+                for (source, track) in await RecorderAudioSource.tracks(in: asset) {
+                    guard !Task.isCancelled else { return }
+                    found.insert(source)
+                    let first = min(count - 1, max(0, Int(clip.start / duration * Double(count))))
+                    let width = max(1, min(count - first, Int((clip.duration / duration * Double(count)).rounded())))
+                    let peaks = RecorderAudioWaveform.load(asset: asset, track: track, duration: clip.duration,
+                                                           count: width)
+                    var line = waveforms[source] ?? Array(repeating: 0, count: count)
+                    line.replaceSubrange(first..<(first + peaks.count), with: peaks)
+                    waveforms[source] = line
+                }
             }
             guard !Task.isCancelled else { return }
-            let result = waveforms
-            await MainActor.run { [weak self] in self?.audioWaveforms = result }
+            let result = waveforms, sources = found
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.audioSources = self.baseAudioSources.union(sources)
+                self.audioWaveforms = result
+            }
         }
+    }
+
+    /// The file a clip on the reel is read from.
+    func clipURL(_ clip: RecorderClip) -> URL {
+        clip.file.map { take.folder.appendingPathComponent($0) } ?? sourceAsset.url
     }
 
     private func loadThumbnails() {
@@ -279,13 +366,15 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
 
     /// Where the playhead is in the RECORDING, which is what the timeline draws.
     var sourceTime: Double {
-        RecorderTimeline.sourceTime(forOutput: currentTime,
-                                    trim: document.trim(duration: duration),
-                                    cuts: RecorderTimeline.normalized(cuts: document.cuts,
-                                                                      duration: duration))
+        timeMap.sourceTime(atOutput: currentTime)
     }
 
-    private func seekOutput(to seconds: Double) {
+    /// The preview's clock, which is the saved file's.
+    var timeMap: RecorderTimeMap {
+        document.finishedTimeMap(duration: duration)
+    }
+
+    func seekOutput(to seconds: Double) {
         let clamped = max(0, min(seconds, max(0, outputDuration)))
         currentTime = clamped
         player.seek(to: CMTime(seconds: clamped, preferredTimescale: 600),
@@ -318,17 +407,8 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
     /// the nearest one that still exists, so the playhead can never sit in a
     /// place the video does not have.
     func seek(to seconds: Double) {
-        let trim = document.trim(duration: duration)
-        let cuts = RecorderTimeline.normalized(cuts: document.cuts, duration: duration)
-        if let output = RecorderTimeline.outputTime(forSource: seconds, trim: trim, cuts: cuts) {
-            seekOutput(to: output)
-            return
-        }
-        let ranges = RecorderTimeline.keptRanges(trim: trim, cuts: cuts)
-        guard let nearest = ranges.min(by: {
-            abs($0.lowerBound - seconds) < abs($1.lowerBound - seconds)
-        }) else { return }
-        seek(to: nearest.lowerBound)
+        guard let output = timeMap.nearestOutput(toSource: seconds, near: currentTime) else { return }
+        seekOutput(to: output)
     }
 
     // MARK: - Editing
@@ -395,7 +475,10 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
 
     private func applyAudioMix() {
         player.currentItem?.audioMix = RecorderComposition.audioMix(trackIDs: audioTrackIDs,
-                                                                    document: document)
+                                                                    incoming: incomingAudioTrackIDs,
+                                                                    document: previewSounded,
+                                                                    timeMap: timeMap,
+                                                                    sounds: soundTracks)
     }
 
     private func documentDidChange(from previous: RecorderEditDocument) {
@@ -420,9 +503,16 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         if previous.masterFile != document.masterFile {
             reloadMaster()
         } else if previous.affectsTiming(document) {
-            rebuildComposition()
+            // A new speed stretches the whole line: the playhead stays at its picture.
+            let respeeded = previous.exportSpeed != document.exportSpeed
+            if respeeded { currentTime *= previous.exportTiming.speed / document.exportTiming.speed }
+            rebuildComposition(keepingPlayhead: respeeded)
+        } else if previous.placesSoundsDifferently(document) {
+            rebuildComposition(keepingPlayhead: true)
         } else if previous.affectsAudio(document) {
             applyAudioMix()
+            // A fade from or to black changes the picture too.
+            if previous.affectsPicture(document) { rebuildPreview() }
         } else if previous.affectsPicture(document) {
             rebuildPreview()
         }
@@ -439,23 +529,48 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         previewTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 120_000_000)
             guard !Task.isCancelled, let self, let item = self.player.currentItem else { return }
-            let composition = await self.previewComposition(of: item.asset)
+            let composition = await self.previewComposition(of: item.asset, timeMap: self.timeMap)
+            guard !Task.isCancelled else { return }
+            item.videoComposition = composition
+        }
+    }
+
+    /// While an area is drawn the picture has nothing over it. Several files cannot be shown that way: they are
+    /// fitted into one frame, and no more.
+    private func fitReelAsCaptured() {
+        guard let item = player.currentItem, RecorderReel.isNeeded(document, timeMap: timeMap) else { return }
+        previewTask?.cancel()
+        previewTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let composition = await self.previewComposition(of: item.asset, timeMap: self.timeMap, asCaptured: true)
             guard !Task.isCancelled else { return }
             item.videoComposition = composition
         }
     }
 
     /// The edit as it is now, drawn over `asset`. Nil when it draws nothing.
-    private func previewComposition(of asset: AVAsset) async -> AVVideoComposition? {
-        guard sourceSize.width > 0,
-              let plan = RecorderComposer.makePlan(document: document,
-                                                   track: pointerTrack,
-                                                   sourceSize: sourceSize,
-                                                   frameRate: sourceFrameRate,
-                                                   duration: duration)
-        else { return nil }
-        let composer = RecorderComposer(plan: plan)
-        let duration = duration, frameRate = sourceFrameRate, sourceSize = sourceSize
+    private func previewComposition(of asset: AVAsset, timeMap: RecorderTimeMap,
+                                    asCaptured: Bool = false) async -> AVVideoComposition? {
+        guard sourceSize.width > 0 else { return nil }
+        var reel: RecorderReel?
+        if RecorderReel.isNeeded(document, timeMap: timeMap) {
+            reel = await RecorderReel.load(document, base: sourceAsset.url, folder: take.folder)
+            guard reel != nil else { return nil }
+        }
+        let frameRate = reel?.frameRate ?? sourceFrameRate
+        // While an area is drawn the recording is shown as captured, which with several files still needs them
+        // fitted into one frame.
+        let plan = asCaptured ? nil : RecorderComposer.makePlan(document: document,
+                                                                track: pointerTrack,
+                                                                sourceSize: sourceSize,
+                                                                frameRate: frameRate,
+                                                                duration: duration,
+                                                                timeMap: timeMap,
+                                                                transcript: .load(for: document.captions,
+                                                                                  in: take.folder))
+        let composer = plan.map { RecorderComposer(plan: $0) }
+        guard composer != nil || reel != nil else { return nil }
+        let duration = duration, sourceSize = sourceSize
         guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first else { return nil }
         return await RecorderComposer.videoComposition(
             track: videoTrack,
@@ -464,7 +579,9 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
             frameRate: frameRate,
             composer: composer,
             sourceSize: sourceSize,
-            outputSize: composer.canvasSize)
+            outputSize: composer?.canvasSize ?? reel?.frameSize ?? sourceSize,
+            timeMap: timeMap,
+            reel: reel)
     }
 
     func undo() {
@@ -487,6 +604,8 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         applyEffects(from: previous)
         // Undoing words or a crop leaves the moment being looked at on screen.
         if isImported, !previous.affectsTiming(document), previous.masterFile == document.masterFile { return }
+        // Parts have no single beginning to go back to; the rebuild keeps the playhead.
+        if !document.parts.isEmpty || previous.exportSpeed != document.exportSpeed { return }
         seek(to: trim.start)
     }
 
@@ -717,41 +836,139 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         return url
     }
 
-    /// Adds a clip to the end of this one. The result is a new file in the
-    /// take. The original copy and the clip itself are only read.
-    func joinClip(at clip: URL) {
-        guard isImported, !isJoining, duration > 0 else { return }
-        let base = sourceAsset.url
-        let output = take.folder.appendingPathComponent(
-            "joined-" + String(UUID().uuidString.prefix(8)) + ".mov")
-        let inputBytes = [clip, base].reduce(Int64(0)) { total, url in
-            total + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        }
-        guard RecorderTakeStore.canImport(
-            fileSize: inputBytes,
-            availableBytes: RecorderTakeStore.shared.freeBytes(at: take.folder)
-        ) else {
+    /// Adds a video to the take and puts it among the parts: at the end, or at the join nearest the playhead.
+    /// The file is copied as it is, so nothing is encoded, and the original is only read.
+    func addClip(at url: URL, atEnd: Bool = false) {
+        guard !isJoining, duration > 0 else { return }
+        let output = take.folder.appendingPathComponent(RecorderClip.newFileName(extension: url.pathExtension))
+        let bytes = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        guard RecorderTakeStore.canImport(fileSize: bytes,
+                                          availableBytes: RecorderTakeStore.shared.freeBytes(at: take.folder))
+        else {
             joinFailed = true
             return
         }
         joinFailed = false
         isJoining = true
         joinTask = Task { @MainActor [weak self] in
-            let failure = await RecorderClipJoin.join(base, clip, to: output)
-            guard let self else {
+            let added = await Task.detached(priority: .userInitiated) { () -> (Double, Bool)? in
+                guard (try? FileManager.default.copyItem(at: url, to: output)) != nil else { return nil }
+                let asset = AVURLAsset(url: output)
+                guard let video = try? await asset.loadTracks(withMediaType: .video).first,
+                      let range = try? await video.load(.timeRange),
+                      range.duration.seconds >= RecorderTimeline.minimumSegment else { return nil }
+                let sound = await RecorderAudioSource.tracks(in: asset)
+                return (range.duration.seconds, !sound.isEmpty)
+            }.value
+            guard let self, !Task.isCancelled else {
                 try? FileManager.default.removeItem(at: output)
                 return
             }
             self.joinTask = nil
             self.isJoining = false
-            guard failure == nil, !Task.isCancelled else {
+            guard let (length, hasSound) = added else {
                 try? FileManager.default.removeItem(at: output)
-                self.joinFailed = failure != nil && failure != .cancelled
+                self.joinFailed = true
                 return
             }
-            self.document = self.document.joined(toMaster: output.lastPathComponent,
-                                                 previousDuration: self.duration)
+            let clip = RecorderClip(file: output.lastPathComponent, start: 0, duration: length)
+            self.insert(clip, shown: length, hasSound: hasSound, atEnd: atEnd)
         }
+    }
+
+    /// A card with words on it, put at the join nearest the playhead.
+    func addCard(text: String) {
+        guard duration > 0 else { return }
+        let card = RecorderClip(kind: .card, start: 0, duration: RecorderClip.cardCapacity, text: text,
+                                background: .black)
+        insert(card, shown: RecorderClip.cardLength, hasSound: false, atEnd: false)
+    }
+
+    /// A picture that holds the screen for a while, copied into the take.
+    func addStill(at url: URL) {
+        guard duration > 0, RecorderCardRenderer.load(url, maxPixel: 16) != nil else {
+            joinFailed = true
+            return
+        }
+        let output = take.folder.appendingPathComponent(RecorderClip.newFileName(extension: url.pathExtension))
+        let bytes = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        guard RecorderTakeStore.canImport(fileSize: bytes,
+                                          availableBytes: RecorderTakeStore.shared.freeBytes(at: take.folder)),
+              (try? FileManager.default.copyItem(at: url, to: output)) != nil
+        else {
+            joinFailed = true
+            return
+        }
+        joinFailed = false
+        let still = RecorderClip(kind: .still, file: output.lastPathComponent, start: 0,
+                                 duration: RecorderClip.cardCapacity)
+        insert(still, shown: RecorderClip.cardLength, hasSound: false, atEnd: false)
+    }
+
+    func setCard(_ id: UUID, text: String? = nil, background: RecorderTextOverlay.Palette? = nil) {
+        guard let index = document.reel.firstIndex(where: { $0.id == id }) else { return }
+        var next = document
+        if let text { next.reel[index].text = String(text.prefix(200)) }
+        if let background { next.reel[index].background = background }
+        document = next
+    }
+
+    func setCardLength(_ index: Int, to seconds: Double) {
+        guard let next = document.lasting(part: index, seconds, duration: duration) else { return }
+        pause()
+        endDrag()
+        document = next
+    }
+
+    /// The card or still the `index`th part shows.
+    func drawnClip(ofPart index: Int) -> RecorderClip? {
+        let parts = timelineParts
+        guard parts.indices.contains(index), let clip = document.clip(at: parts[index].start), clip.kind != .movie
+        else { return nil }
+        return clip
+    }
+
+    /// One step of undo: the clip on the reel and the part that shows it.
+    func insert(_ clip: RecorderClip, shown: Double, hasSound: Bool, atEnd: Bool) {
+        let index: Int
+        if atEnd {
+            index = timelineParts.count
+        } else {
+            let map = document.asParts(duration: duration).finishedTimeMap(duration: duration)
+            index = map.segments.filter { ($0.outputStart.seconds + $0.outputEnd) / 2 < currentTime }.count
+        }
+        guard var next = document.inserting(clip, shown: shown, at: index, duration: duration) else {
+            joinFailed = true
+            return
+        }
+        // A clip's own sound is heard even where the take had none, whose switch was never on.
+        if hasSound, baseAudioSources.isEmpty { next.document.keepsSystemAudio = true }
+        pause()
+        endDrag()
+        document = next.document
+        selectPart(next.part)
+        // The playhead goes to what was just put in.
+        if let index = selectedPartIndex, timeMap.segments.indices.contains(index) {
+            seekOutput(to: timeMap.segments[index].outputStart.seconds)
+        }
+    }
+
+    static func choosePicture(prompt: String) -> URL? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.message = prompt
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        return url
+    }
+
+    /// How the `index`th part arrives from the one before it.
+    func setTransition(_ index: Int, to kind: RecorderTimeline.Transition.Kind?) {
+        guard let next = document.transitioning(part: index, kind, duration: duration) else { return }
+        pause()
+        endDrag()
+        document = next
     }
 
     // MARK: - Cutting
@@ -782,7 +999,8 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         selectLaneItem(.text, id: nil)
         selectLaneItem(.image, id: nil)
         selectLaneItem(.blur, id: nil)
-        setCutSelection(LuskoVideoEditPlan.firstCut(playhead: sourceTime, kept: trim.start...trim.end))
+        selectedPartID = nil
+        setCutSelection(LuskoVideoEditPlan.firstCut(playhead: sourceTime, kept: cutBounds(around: sourceTime)))
     }
 
     /// The picture follows the end being dragged, so a cut lands on the moment.
@@ -790,20 +1008,22 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         guard let cutSelection else { return }
         let moved = LuskoVideoEditPlan.moving(edge, of: cutSelection, to: seconds,
                                               shortest: max(shortest, RecorderTimeline.minimumCut),
-                                              inside: trim.start...trim.end)
+                                              inside: cutBounds(around: (cutSelection.lowerBound + cutSelection.upperBound) / 2))
         setCutSelection(moved)
         seek(to: edge == .start ? moved.lowerBound : moved.upperBound)
     }
 
     func moveCut(to start: Double) {
         guard let cutSelection else { return }
-        let moved = LuskoVideoEditPlan.sliding(cutSelection, to: start, inside: trim.start...trim.end)
+        let moved = LuskoVideoEditPlan.sliding(cutSelection, to: start,
+                                               inside: cutBounds(around: (cutSelection.lowerBound + cutSelection.upperBound) / 2))
         setCutSelection(moved)
         seek(to: moved.lowerBound)
     }
 
     var canCutSelection: Bool {
         guard let cutSelection else { return false }
+        if !document.parts.isEmpty { return document.cutting(cutSelection, duration: duration) != nil }
         // Never let a cut take the whole recording with it.
         let trim = document.trim(duration: duration)
         var proposed = document.cuts
@@ -817,6 +1037,7 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
 
     func cutSelectedRange() {
         guard let range = cutSelection, canCutSelection else { return }
+        if !document.parts.isEmpty { return cutFromParts(range) }
         beginSeparateStep()
         var next = document
         next.cuts.append(RecorderTimeline.Cut(start: range.lowerBound, end: range.upperBound))
@@ -1029,7 +1250,9 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
 
     /// True while the next click on the picture sets where the selected zoom
     /// looks, instead of playing or pausing.
-    @Published private(set) var isAimingZoom = false
+    @Published private(set) var isAimingZoom = false {
+        didSet { if isAimingZoom { fitReelAsCaptured() } }
+    }
 
     func beginAiming() {
         guard selectedZoomID != nil else { return }
@@ -1160,6 +1383,7 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         }
         if id != nil {
             cutSelection = nil
+            selectedPartID = nil
             if kind != .zoom { selectedZoomID = nil }
             if kind != .text { selectedTextID = nil }
             if kind != .image { selectedImageID = nil }
@@ -1374,7 +1598,9 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
 
     /// True while a drag on the picture draws the selected blur's area,
     /// instead of playing or pausing.
-    @Published var isPickingBlurArea = false
+    @Published var isPickingBlurArea = false {
+        didSet { if isPickingBlurArea { fitReelAsCaptured() } }
+    }
 
     /// A new blur runs to the end of the recording: a name on screen at this
     /// moment is usually still there later, and a hidden thing that comes
@@ -1383,7 +1609,7 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
         guard duration > 0 else { return }
         beginSeparateStep()
         let start = max(0, min(time, max(0, duration - 0.4)))
-        let region = RecorderBlurRegion(start: start, end: duration)
+        let region = RecorderBlurRegion(start: start, end: document.end(ofPictureAt: start, duration: duration))
         var next = document
         next.blurs.append(region)
         applyDuringInteraction(next)
@@ -1636,6 +1862,15 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
     /// again since then still has something to lose.
     private var written: RecorderEditDocument?
     private var confirmedClose = false
+    /// Set by the actions that delete the video on purpose.
+    private var deletesTake = false
+    /// Opened from the kept videos.
+    private let wasKept: Bool
+
+    private var keepsOnClose: Bool {
+        LuskoKeptEditPolicy.keepsOnClose(retention: LuskoKeptEditDefaults.retention(), wasKept: wasKept,
+                                         imported: model.isImported, edited: model.canUndo)
+    }
 
     /// The recording this window owns, so the sweep can tell a folder somebody
     /// is still working in from one a crash left behind.
@@ -1658,8 +1893,41 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
     private var copiedMessage: String { model.isImported ? videoStrings.copied : strings.copiedHUD }
 
     init(take: RecorderTakeStore.Take) {
+        RecorderTakeStore.shared.hold(take)
+        wasKept = RecorderTakeStore.shared.isKept(take)
+        // Dated again, so a crash while it is open does not leave it looking old.
+        if wasKept { RecorderTakeStore.shared.keep(take) }
         model = RecorderEditorModel(take: take)
         super.init()
+        _ = Self.asksBeforeQuittingDuringSave
+    }
+
+    /// Once, with the first editor: nothing can be saving before one exists.
+    /// The question rides the quit hook the app already asks, and the saves are
+    /// only stopped once the quit is certain.
+    private static let asksBeforeQuittingDuringSave: Void = {
+        LuskoCloudQuitHook.others.append {
+            MainActor.assumeIsolated {
+                RecorderSavesInProgress.shared.shouldCancelQuit(keepSaving: askToKeepSaving)
+            }
+        }
+        _ = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
+                                                   object: nil, queue: nil) { _ in
+            RecorderSavesInProgress.shared.abandonAll()
+        }
+    }()
+
+    @MainActor
+    private static func askToKeepSaving() -> Bool {
+        let words = LuskoVideoEditStrings.for(L10n.shared.language)
+        let alert = NSAlert()
+        alert.messageText = words.quitWhileSavingTitle
+        alert.informativeText = words.quitWhileSavingMessage
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: words.keepSaving)
+        alert.addButton(withTitle: words.quitAnyway)
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     func show() {
@@ -1687,12 +1955,34 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
 
         self.window = window
         installKeyMonitor()
+        bringForward()
+        if LuskoKeptEditDefaults.retention() == nil { askWhetherToKeep(in: window) }
+    }
+
+    func bringForward() {
         NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window?.makeKeyAndOrderFront(nil)
     }
 
     func close() {
         window?.close()
+    }
+
+    /// Asked over the first editor, before anything can be lost. No button answers to Return.
+    private func askWhetherToKeep(in window: NSWindow) {
+        let words = LuskoKeptEditStrings.for(L10n.shared.language)
+        let choices: [(String, LuskoEditRetention)] = [(words.askTwoWeeks, .twoWeeks),
+                                                       (words.askUntilDeleted, .untilDeleted),
+                                                       (words.askNever, .never)]
+        let alert = NSAlert()
+        alert.messageText = words.askTitle
+        alert.informativeText = words.askMessage
+        for (title, _) in choices { alert.addButton(withTitle: title).keyEquivalent = "" }
+        alert.beginSheetModal(for: window) { response in
+            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            guard choices.indices.contains(index) else { return }
+            LuskoKeptEditDefaults.store(choices[index].1)
+        }
     }
 
     // MARK: - Actions
@@ -1840,6 +2130,7 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
             pasteboard.declareVorssaintSource()
             QuickToolHUD.show(icon: "doc.on.doc", message: self.copiedMessage)
             if deletesRecording {
+                self.deletesTake = true
                 self.confirmedClose = true
                 self.window?.close()
             }
@@ -1927,6 +2218,7 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
     /// file, is the same act: the recording only exists here.
     func discard() {
         askBeforeLosingTheRecording { [weak self] in
+            self?.deletesTake = true
             self?.confirmedClose = true
             self?.window?.close()
         }
@@ -1975,14 +2267,13 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
 
     // MARK: - Window
 
-    /// A recording that was never saved asks before it disappears. One that
-    /// was saved closes straight away: the file it produced is what matters,
-    /// and the master behind it has no life of its own.
+    /// A video that is kept closes straight away. Otherwise one that was never
+    /// saved asks before it disappears, and one that was saved just closes.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if model.isExporting {
             model.cancelExport()
         }
-        guard !confirmedClose else { return true }
+        guard !confirmedClose, !keepsOnClose else { return true }
         if model.isImported {
             // An opened file nobody changed has nothing to lose.
             if !model.canUndo || model.document == written { return true }
@@ -2000,8 +2291,14 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
         model.pause()
         model.cancelExport()
         finishWriting()
-        // The recording lives exactly as long as its editor.
-        RecorderTakeStore.shared.delete(model.take)
+        let retention = LuskoKeptEditDefaults.retention()
+        if !deletesTake, keepsOnClose { model.persist() }
+        let kept = RecorderTakeStore.shared.finishEditing(model.take, deleting: deletesTake, wasKept: wasKept,
+                                                          imported: model.isImported, edited: model.canUndo,
+                                                          retention: retention)
+        if kept, retention != nil {
+            QuickToolHUD.show(icon: hudIcon, message: LuskoKeptEditStrings.for(L10n.shared.language).keptHUD)
+        }
         if let keyMonitor {
             NSEvent.removeMonitor(keyMonitor)
             self.keyMonitor = nil
@@ -2020,10 +2317,10 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
             else { return event }
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let editsText = window.firstResponder is NSTextView
-            // Typing is a step like any other in an opened file, so the words
+            // Typing is a step like any other, so the words
             // and what was done before them are undone by the same key. Letters
             // still being composed are the input method's own.
-            if editsText, self.model.isImported, Int(event.keyCode) == kVK_ANSI_Z,
+            if editsText, Int(event.keyCode) == kVK_ANSI_Z,
                flags == .command || flags == [.command, .shift],
                (window.firstResponder as? NSTextView)?.hasMarkedText() == false {
                 flags == .command ? self.model.undo() : self.model.redo()
@@ -2034,8 +2331,20 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
                !(flags == [.command, .shift] && Int(event.keyCode) == kVK_ANSI_S) {
                 return event
             }
+            // While a line is being said again, no key edits, saves or deletes anything; Esc gives it up.
+            if self.model.retakeSession.isBusy {
+                if flags.isEmpty {
+                    if Int(event.keyCode) == kVK_Escape { self.model.retakeSession.cancel() }
+                    return nil
+                }
+                let editing = [kVK_ANSI_B, kVK_ANSI_S, kVK_ANSI_Z, kVK_ANSI_C]
+                return editing.contains(Int(event.keyCode)) ? nil : event
+            }
             if flags == .command {
                 switch Int(event.keyCode) {
+                case kVK_ANSI_B:
+                    self.model.split()
+                    return nil
                 case kVK_ANSI_S:
                     self.saveVideo()
                     return nil
@@ -2074,6 +2383,12 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
                     self.model.cutSelectedRange()
                     return nil
                 }
+                // A selected part never falls through to throwing the recording away,
+                // not even when it is the only one and cannot go.
+                if self.model.selectedPartIndex != nil {
+                    self.model.removeSelectedPart()
+                    return nil
+                }
                 if self.model.selectedZoomID != nil {
                     self.model.removeSelectedZoom()
                     return nil
@@ -2108,6 +2423,10 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
                 }
                 if self.model.isImported, self.model.cutSelection != nil {
                     self.model.setCutSelection(nil)
+                    return nil
+                }
+                if self.model.selectedPartIndex != nil {
+                    self.model.selectedPartID = nil
                     return nil
                 }
                 if self.model.selectedZoomID != nil {

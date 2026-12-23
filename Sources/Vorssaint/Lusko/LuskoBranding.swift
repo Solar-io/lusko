@@ -31,6 +31,7 @@ enum LuskoBranding {
 
     /// Shown under upstream's own About text. GPL attribution is not optional
     /// and the About box is where a user looks for it.
+    static let jotCalcAttribution = "JotCalc is included under the GNU AGPL 3.0; its source is in Lusko's repository."
     static let aboutAttribution = "Lusko is based on Vorssaint by Pedro Gomes (vorssaint.com), "
         + "used under the GNU GPL v3. It is not an official Vorssaint build."
 

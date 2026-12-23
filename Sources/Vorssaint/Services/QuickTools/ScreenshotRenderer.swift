@@ -28,15 +28,24 @@ enum ScreenshotRenderer {
         CGFloat(textSize) * scale
     }
 
+    /// LUSKO: the mark's own colour when it has one outside the eight.
+    private static func ink(_ annotation: ScreenshotSupport.Annotation, alpha: CGFloat = 1) -> CGColor {
+        guard let custom = annotation.look?.ink else { return color(annotation.color, alpha: alpha) }
+        return custom.cgColor.copy(alpha: alpha) ?? custom.cgColor
+    }
+
     /// Measures a text annotation's box for hit-testing and the inline editor.
     static func textBounds(_ text: String,
                            at origin: CGPoint,
                            textSize: Int,
-                           scale: CGFloat) -> CGRect {
-        let font = NSFont.systemFont(ofSize: fontSize(for: textSize, scale: scale), weight: .semibold)
-        let measured = (text.isEmpty ? " " : text).size(withAttributes: [.font: font])
+                           scale: CGFloat,
+                           look: LuskoMarkLook? = nil) -> CGRect {
+        let attributes = LuskoMarkText.attributes(look, size: fontSize(for: textSize, scale: scale))  // LUSKO
+        let measured = (text.isEmpty ? " " : text).size(withAttributes: attributes)
+        // LUSKO: a slanted letter reaches past its advance.
+        let slant = look?.italic == true ? ceil(fontSize(for: textSize, scale: scale) * 0.2) : 0
         return CGRect(origin: origin,
-                      size: CGSize(width: ceil(measured.width) + 4, height: ceil(measured.height)))
+                      size: CGSize(width: ceil(measured.width) + 4 + slant, height: ceil(measured.height)))
     }
 
     // MARK: - Annotation pass
@@ -60,6 +69,18 @@ enum ScreenshotRenderer {
         let bounds = CGRect(origin: .zero, size: imageSize)
         let topSpotlight = annotations.lastIndex { litRegion($0, within: bounds) != nil }
         for (index, annotation) in annotations.enumerated() {
+            let opacity = LuskoMarkLook.layerOpacity(of: annotation)  // LUSKO: a see-through mark
+            if opacity < 1 {
+                context.saveGState()
+                context.setAlpha(opacity)
+                context.beginTransparencyLayer(auxiliaryInfo: nil)
+            }
+            defer {
+                if opacity < 1 {
+                    context.endTransparencyLayer()
+                    context.restoreGState()
+                }
+            }
             switch annotation.tool {
             case .pixelate:
                 // Every style paints what lies below the area, pasted images
@@ -80,12 +101,12 @@ enum ScreenshotRenderer {
                     context.restoreGState()
                 }
             case .redact:
-                context.setFillColor(color(annotation.color))
+                context.setFillColor(ink(annotation))
                 context.fill(annotation.rect)
             case .highlight:
                 context.saveGState()
                 context.setBlendMode(.multiply)
-                context.setFillColor(color(annotation.color, alpha: 0.42))
+                context.setFillColor(ink(annotation, alpha: 0.42 * CGFloat(annotation.look?.opacity ?? 1)))
                 context.fill(annotation.rect)
                 context.restoreGState()
             case .rect:
@@ -158,7 +179,9 @@ enum ScreenshotRenderer {
                                       dimStrength: CGFloat,
                                       imageSize: CGSize,
                                       in context: CGContext) {
-        let strength = ScreenshotSupport.sanitizedSpotlightDim(dimStrength)
+        // LUSKO: a darkness chosen for these spotlights goes with them, through undo.
+        let chosen = annotations.last { $0.tool == .spotlight && $0.look?.dim != nil }?.look?.dim
+        let strength = ScreenshotSupport.sanitizedSpotlightDim(chosen.map { CGFloat($0) } ?? dimStrength)
         let bounds = CGRect(origin: .zero, size: imageSize)
         let regions = annotations.compactMap { litRegion($0, within: bounds) }
         guard let first = regions.first, strength > 0 else { return }
@@ -184,10 +207,12 @@ enum ScreenshotRenderer {
     private static func fillShape(in context: CGContext,
                                   annotation: ScreenshotSupport.Annotation,
                                   fill: () -> Void) {
-        guard annotation.tool.takesFill, let fillColor = annotation.fillColor else { return }
+        let custom = annotation.look?.fill
+        guard annotation.tool.takesFill, custom != nil || annotation.fillColor != nil else { return }
         let opacity = ScreenshotSupport.FillOpacity.sanitized(annotation.fillOpacity)
         context.saveGState()
-        context.setFillColor(color(fillColor, alpha: CGFloat(opacity)))
+        let plain = color(annotation.fillColor ?? .white, alpha: CGFloat(opacity))
+        context.setFillColor(custom.flatMap { $0.cgColor.copy(alpha: CGFloat(opacity)) } ?? plain)
         fill()
         context.restoreGState()
     }
@@ -199,7 +224,7 @@ enum ScreenshotRenderer {
                                     stroke: () -> Void) {
         context.saveGState()
         applyShadow(context, scale: scale, enabled: shadowsEnabled)
-        context.setStrokeColor(color(annotation.color))
+        context.setStrokeColor(ink(annotation))
         context.setLineWidth(annotation.stroke.width * scale)
         context.setLineJoin(.round)
         context.setLineCap(.round)
@@ -217,7 +242,7 @@ enum ScreenshotRenderer {
         let width = annotation.stroke.width * scale
         context.saveGState()
         applyShadow(context, scale: scale, enabled: shadowsEnabled)
-        context.setStrokeColor(color(annotation.color))
+        context.setStrokeColor(ink(annotation))
         context.setLineWidth(width)
         context.setLineCap(.round)
         context.beginPath()
@@ -238,8 +263,8 @@ enum ScreenshotRenderer {
 
         context.saveGState()
         applyShadow(context, scale: scale, enabled: shadowsEnabled)
-        context.setStrokeColor(color(annotation.color))
-        context.setFillColor(color(annotation.color))
+        context.setStrokeColor(ink(annotation))
+        context.setFillColor(ink(annotation))
         context.setLineWidth(width)
         context.setLineJoin(.round)
         context.setLineCap(.round)
@@ -269,7 +294,7 @@ enum ScreenshotRenderer {
         guard annotation.points.count > 1 else { return }
         context.saveGState()
         applyShadow(context, scale: scale, enabled: shadowsEnabled)
-        context.setStrokeColor(color(annotation.color))
+        context.setStrokeColor(ink(annotation))
         context.setLineWidth(annotation.stroke.width * scale)
         context.setLineJoin(.round)
         context.setLineCap(.round)
@@ -295,12 +320,10 @@ enum ScreenshotRenderer {
                                  scale: CGFloat,
                                  shadowsEnabled: Bool) {
         guard !annotation.text.isEmpty else { return }
-        let font = NSFont.systemFont(ofSize: fontSize(for: annotation.textSize, scale: scale),
-                                     weight: .semibold)
-        var attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: nsColor(annotation.color),
-        ]
+        let size = fontSize(for: annotation.textSize, scale: scale)
+        var attributes = LuskoMarkText.attributes(annotation.look, size: size)  // LUSKO: font choices
+        let font = attributes[.font] as? NSFont ?? NSFont.systemFont(ofSize: size, weight: .semibold)
+        attributes[.foregroundColor] = annotation.look?.ink?.nsColor ?? nsColor(annotation.color)
         if shadowsEnabled {
             let shadow = NSShadow()
             shadow.shadowColor = NSColor.black.withAlphaComponent(0.55)
@@ -313,8 +336,43 @@ enum ScreenshotRenderer {
         // NSAttributedString draws in an unflipped space; flip locally.
         let previous = NSGraphicsContext.current
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-        annotation.text.draw(at: CGPoint(x: annotation.rect.minX + 2, y: annotation.rect.minY),
-                             withAttributes: attributes)
+        let origin = CGPoint(x: annotation.rect.minX + 2, y: annotation.rect.minY)
+        // LUSKO: a plate or an edge under the words, and lines set left, centred or right.
+        let backing = annotation.look?.backing ?? .none
+        let behind = LuskoMarkText.contrast(to: ink(annotation))
+        func write(_ attributes: [NSAttributedString.Key: Any]) {
+            guard let alignment = annotation.look?.alignment, alignment != .left else {
+                return annotation.text.draw(at: origin, withAttributes: attributes)
+            }
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = alignment == .center ? .center : .right
+            var aligned = attributes
+            aligned[.paragraphStyle] = paragraph
+            annotation.text.draw(in: CGRect(x: origin.x, y: origin.y, width: annotation.rect.width - 4,
+                                            height: annotation.rect.height + size),
+                                 withAttributes: aligned)
+        }
+        switch backing {
+        case .none: break
+        case .box:
+            let plate = annotation.rect.insetBy(dx: -size * 0.22, dy: -size * 0.08)
+            context.saveGState()
+            context.setFillColor(behind.withAlphaComponent(0.86).cgColor)
+            context.addPath(CGPath(roundedRect: plate, cornerWidth: size * 0.2, cornerHeight: size * 0.2, transform: nil))
+            context.fillPath()
+            context.restoreGState()
+        case .outline:
+            var edge = attributes
+            edge[.shadow] = nil
+            edge[.strokeColor] = behind
+            // A positive width, in percent of the size, draws only the edge; the letters go over its inner half.
+            edge[.strokeWidth] = 16
+            context.saveGState()
+            context.setLineJoin(.round)
+            write(edge)
+            context.restoreGState()
+        }
+        write(attributes)
         NSGraphicsContext.current = previous
         context.restoreGState()
     }
@@ -331,7 +389,7 @@ enum ScreenshotRenderer {
                           height: diameter)
         context.saveGState()
         applyShadow(context, scale: scale, enabled: shadowsEnabled)
-        context.setFillColor(color(annotation.color))
+        context.setFillColor(ink(annotation))
         context.fillEllipse(in: rect)
         context.setStrokeColor(CGColor(gray: 1, alpha: 0.9))
         context.setLineWidth(max(1.5, diameter * 0.05))
@@ -340,7 +398,9 @@ enum ScreenshotRenderer {
 
         let label = "\(annotation.number)"
         let font = NSFont.systemFont(ofSize: diameter * 0.52, weight: .bold)
-        let textColor: NSColor = annotation.color == .white
+        // LUSKO: a colour of one's own decides by how light it is.
+        let light = annotation.look?.ink.map { $0.luminance > 0.55 } ?? (annotation.color == .white)
+        let textColor: NSColor = light
             ? NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: 1) : .white
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: textColor]
         let size = label.size(withAttributes: attributes)

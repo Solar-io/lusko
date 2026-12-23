@@ -93,13 +93,14 @@ enum LuskoStrings {
 
     static let backupLuskoNote =
         "The file also carries Lusko's own settings, Filer prompts, Strike profiles, the Lusko config file, "
-        + "the scratchpad and clipboard text (not images or files). API keys and other secrets are never saved: "
+        + "the scratchpad and clipboard text (not images or files) and your JotCalc sheets. API keys and other secrets are never saved: "
         + "enter them again after importing. One-time code accounts, models, screenshots, recordings, Filer's "
         + "index and downloads stay on this Mac."
     static let backupLuskoImportNote =
         "Lusko's own settings and files in this backup replace the ones here. The files they replace "
         + "are copied to settings-import-backup in Lusko's support folder first. API keys and one-time code "
-        + "accounts are not in the file: add them again afterwards. This Mac's clipboard images and files are kept."
+        + "accounts are not in the file: add them again afterwards. This Mac's clipboard images and files are kept. "
+        + "JotCalc sheets are added to the ones here; where both have a sheet, the newer copy wins."
 
     // MARK: Nightly backup (Advanced page)
 

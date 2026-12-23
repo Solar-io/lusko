@@ -120,9 +120,9 @@ enum LuskoAdapterTests {
     // MARK: Registry wiring
 
     private static func registryWiring(_ suite: TestSuite) {
-        suite.expect(LuskoRegistry.all.count == 24,
-                     "twenty-four registered features (Organizer is part of Filer): got \(LuskoRegistry.all.count)")
-        suite.expect(LuskoRegistry.claimedIDs == ["askAI", "cameraMic", "capturePlus", "clipboardOrganizer", "cloudMount", "deskSetups", "dictation", "diskUsage", "downloader", "editFile", "flash", "float", "folderRules", "jiggler", "measure", "mixerConfig", "nowPlaying", "otp", "player", "processes", "renamer", "timeZones", "webPortal", "writer"],
+        suite.expect(LuskoRegistry.all.count == 26,
+                     "twenty-six registered features (Organizer is part of Filer): got \(LuskoRegistry.all.count)")
+        suite.expect(LuskoRegistry.claimedIDs == ["askAI", "cameraMic", "capturePlus", "clipboardOrganizer", "cloudMount", "deskSetups", "dictation", "diskUsage", "downloader", "editFile", "flash", "float", "folderRules", "jiggler", "jotCalc", "measure", "mixerConfig", "nowPlaying", "otp", "player", "processes", "renamer", "shareFiles", "timeZones", "webPortal", "writer"],
                      "claimed ids: got \(LuskoRegistry.claimedIDs.sorted())")
 
         // The mirror of upstream's own stability contract
@@ -131,11 +131,11 @@ enum LuskoAdapterTests {
         // be added to and never renamed.
         suite.expect(AppFeature.allCases.map(\.rawValue)
                         .filter { LuskoRegistry.claimedIDs.contains($0) }
-                        == ["mixerConfig", "webPortal", "cameraMic", "float", "capturePlus", "cloudMount", "flash", "downloader", "measure", "folderRules", "writer", "player", "clipboardOrganizer", "processes", "dictation", "jiggler", "deskSetups", "renamer", "diskUsage", "otp", "askAI", "timeZones", "nowPlaying", "editFile"],
+                        == ["mixerConfig", "webPortal", "cameraMic", "float", "capturePlus", "cloudMount", "flash", "downloader", "measure", "folderRules", "writer", "player", "clipboardOrganizer", "processes", "dictation", "jiggler", "deskSetups", "renamer", "diskUsage", "otp", "askAI", "timeZones", "nowPlaying", "editFile", "shareFiles", "jotCalc"],
                      "Lusko's feature ids are stable: got "
                         + "\(AppFeature.allCases.map(\.rawValue).filter { LuskoRegistry.claimedIDs.contains($0) })")
-        suite.expect(AppFeature.allCases.count == 102,
-                     "78 upstream features plus 24 Lusko features: got \(AppFeature.allCases.count)")
+        suite.expect(AppFeature.allCases.count == 104,
+                     "78 upstream features plus 26 Lusko features: got \(AppFeature.allCases.count)")
 
         // Every claimed id must be a real AppFeature case, or the feature is
         // invisible with nothing to say why.
@@ -157,10 +157,10 @@ enum LuskoAdapterTests {
         suite.expect(defaults["featureAvailable.mixerConfig"] as? Bool == true,
                      "mixerConfig ships installed: got "
                         + "\(String(describing: defaults["featureAvailable.mixerConfig"]))")
-        suite.expect(defaults.count == 24,
+        suite.expect(defaults.count == 26,
                      "one registered default per feature: got \(defaults.count)")
 
-        suite.expect(LuskoRegistry.settingsPages.map(\.pageID) == ["config", "webPortal", "cameraMic", "float", "capturePlus", "cloudMount", "flash", "renamer", "diskUsage", "downloader", "measure", "folderRules", "writer", "player", "clipboardOrganizer", "processes", "dictation", "jiggler", "otp", "deskSetups", "askAI", "timeZones", "nowPlaying", "editFile"],
+        suite.expect(LuskoRegistry.settingsPages.map(\.pageID) == ["config", "webPortal", "cameraMic", "float", "capturePlus", "cloudMount", "flash", "renamer", "diskUsage", "downloader", "measure", "folderRules", "writer", "player", "clipboardOrganizer", "processes", "dictation", "jiggler", "otp", "deskSetups", "askAI", "timeZones", "nowPlaying", "editFile", "shareFiles", "jotCalc"],
                      "one Lusko settings page per feature that claims one: got "
                         + "\(LuskoRegistry.settingsPages.map(\.pageID))")
 
@@ -318,7 +318,7 @@ enum LuskoAdapterTests {
                                                      claimed: LuskoRegistry.claimedIDs,
                                                      declaredSettingsPages: declared,
                                                      providesSettingsSurface: nil)
-        suite.expect(unchecked.count == 24
+        suite.expect(unchecked.count == 26
                         && unchecked.allSatisfy { $0.severity == .warning
                                                     && $0.detail.contains("UNCHECKED") },
                      "a caller that cannot link the bridge says so, for ALL of the features "
@@ -376,7 +376,7 @@ enum LuskoAdapterTests {
                                                 claimed: LuskoRegistry.claimedIDs,
                                                 declaredSettingsPages: declared,
                                                 providesSettingsSurface: { _ in false })
-        suite.expect(dead.count == 24
+        suite.expect(dead.count == 26
                         && dead.allSatisfy { $0.severity == .error
                                                && $0.detail.contains("returns no view") },
                      "a declared settings page with no view is an error, for each "
@@ -601,7 +601,7 @@ enum LuskoAdapterTests {
         // Spelled as raw values so reverting U1 (M-E26) is a NAMED failure,
         // not a build error in this file.
         suite.expect(Set(LuskoPresetPolicy.registeredFeatures().map(\.rawValue))
-                        == ["mixerConfig", "webPortal", "cameraMic", "float", "capturePlus", "cloudMount", "flash", "downloader", "measure", "folderRules", "writer", "player", "clipboardOrganizer", "processes", "dictation", "jiggler", "deskSetups", "renamer", "diskUsage", "otp", "askAI", "timeZones", "nowPlaying", "editFile"],
+                        == ["mixerConfig", "webPortal", "cameraMic", "float", "capturePlus", "cloudMount", "flash", "downloader", "measure", "folderRules", "writer", "player", "clipboardOrganizer", "processes", "dictation", "jiggler", "deskSetups", "renamer", "diskUsage", "otp", "askAI", "timeZones", "nowPlaying", "editFile", "shareFiles", "jotCalc"],
                      "the policy covers every registered Lusko feature: got "
                         + "\(LuskoPresetPolicy.registeredFeatures())")
     }

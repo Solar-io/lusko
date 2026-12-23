@@ -84,6 +84,36 @@
       "source": "Synthesised tones and speech-like noise from ffmpeg lavfi expressions (Tools/lusko-wpe-audio-fixtures.sh); no recorded voices.",
       "licence": "GPL-3.0-or-later",
       "status": "ok"
+    },
+    {
+      "id": "jotcalc-icons",
+      "globs": [
+        "Resources/JotCalc/*.png",
+        "Resources/JotCalc/favicon.ico",
+        "Vendor/jotcalc/source/public/*.png",
+        "Vendor/jotcalc/source/public/favicon.ico"
+      ],
+      "source": "JotCalc's own app icons, made for JotCalc by its maintainer's project.",
+      "licence": "AGPL-3.0-only (JotCalc's licence)",
+      "status": "ok"
+    },
+    {
+      "id": "jotcalc-fonts",
+      "globs": [
+        "Resources/JotCalc/assets/ibm-plex-*"
+      ],
+      "source": "IBM Plex Sans and Mono from the @fontsource/ibm-plex-* npm packages, built into JotCalc.",
+      "licence": "OFL-1.1",
+      "status": "ok"
+    },
+    {
+      "id": "jotcalc-react-logo",
+      "globs": [
+        "Vendor/jotcalc/source/src/assets/react.svg"
+      ],
+      "source": "React logo shipped with the Vite project template; not used by the built app.",
+      "licence": "MIT (Vite template)",
+      "status": "ok"
     }
   ]
 }

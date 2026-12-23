@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
         beginStartupWatch()
         LuskoReportCoordinator.shared.start()  // LUSKO: resend reports that waited offline
+        LuskoShareService.shared.start()  // LUSKO: Share Files Finder service, and shares that are due to end
         Self.boundAccessibilityWaits()
         // Pay the first AppKit process lookup before an input callback needs
         // it. Each click still resolves the current process independently.
@@ -326,7 +327,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if inputSourceRestorationPending { return .terminateLater }
-        if LuskoCloudQuitHook.shouldCancelQuit() { RunLoop.main.perform { sender.reply(toApplicationShouldTerminate: false) }; return .terminateLater }  // LUSKO: WP-H U3, uploads in progress
+        if LuskoCloudQuitHook.shouldCancelQuit() { RecorderWriter.onMainRunLoop { sender.reply(toApplicationShouldTerminate: false) }; return .terminateLater }  // LUSKO: WP-H U3, uploads in progress
         // A recording's audio must reach its file before the app goes (LUSKO: audio recorder port).
         let audioPending = ScreenRecorderService.shared.beginTermination()
         guard audioPending || CommandBarService.shared.hasBorrowedInputSource else { return .terminateNow }
@@ -1567,7 +1568,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     @objc private func showAbout() {
         NSApp.activate(ignoringOtherApps: true)
         let credits = NSAttributedString(
-            string: L10n.shared.s.aboutDescription + "\n\n" + LuskoBranding.aboutAttribution, // LUSKO: credit upstream
+            string: L10n.shared.s.aboutDescription + "\n\n" + LuskoBranding.aboutAttribution + "\n\n" + LuskoBranding.jotCalcAttribution, // LUSKO: credit upstream and the bundled JotCalc
             attributes: [.font: NSFont.systemFont(ofSize: 11)]
         )
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])

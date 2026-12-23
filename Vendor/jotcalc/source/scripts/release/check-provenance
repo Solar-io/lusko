@@ -1,0 +1,3 @@
+#!/bin/sh
+# check-provenance: see scripts/release/gate
+exec node "$(dirname "$0")/gate" provenance "$@"

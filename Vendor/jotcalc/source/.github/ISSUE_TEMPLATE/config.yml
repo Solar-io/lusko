@@ -1,0 +1,6 @@
+# Problems and ideas go through "Report a problem" in the app (see CONTRIBUTING.md), not issues.
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/security/advisories
+    about: Do not file a public issue. Use "Report a vulnerability" on this repository's Security tab.

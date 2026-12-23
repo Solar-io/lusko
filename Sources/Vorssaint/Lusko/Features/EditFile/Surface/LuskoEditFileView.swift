@@ -13,6 +13,8 @@ struct LuskoEditFileView: View {
     let controller: ScreenshotEditorController
     @ObservedObject private var l10n = L10n.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scroll = LuskoEditFileScroll()
+    @State private var shareAnchor = LuskoEditFileAnchor.Box()
 
     static let columnWidth: CGFloat = 320
     private var words: LuskoEditFileStrings { LuskoEditFileStrings(language: l10n.language) }
@@ -26,6 +28,9 @@ struct LuskoEditFileView: View {
                     ScreenshotEditorView(model: model, controller: controller, luskoCanvasOnly: true)
                         .allowsHitTesting(!session.isWorking)
                         .accessibilityLabel(session.source.lastPathComponent)
+                        .overlay { LuskoEditFileBrushSize(brush: session.brush) }
+                        .overlay { if session.isComparing, !session.showsOriginalInPlace { original } }
+                        .overlay(alignment: .top) { if session.offer != nil { offer } }
                     footLine
                         .frame(height: 48)
                 }
@@ -45,6 +50,47 @@ struct LuskoEditFileView: View {
         }
     }
 
+    /// The picture as it was opened, when it is not the size of the one being edited: whole, as large as the window lets it
+    /// be, where this one was.
+    private var original: some View {
+        GeometryReader { room in
+            let picture = CGSize(width: session.opened.width, height: session.opened.height)
+            let zoom = min(1, max(room.size.width - 28, 80) / picture.width, max(room.size.height - 28, 80) / picture.height)
+            Image(decorative: session.opened, scale: 1)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: picture.width * zoom, height: picture.height * zoom)
+                // The canvas's own, so nothing but the picture seems to change.
+                .shadow(color: LuskoTheme.cardShadow.opacity(0.30), radius: 24, y: 10)
+                .shadow(color: LuskoTheme.cardShadow.opacity(0.18), radius: 3, y: 1)
+                .position(x: room.size.width / 2, y: room.size.height / 2)
+        }
+        .background(LuskoTheme.sunk)
+        .clipped()
+        .accessibilityHidden(true)
+    }
+
+    /// Asked over the picture, when the copy opened was saved with marks that can be moved again.
+    private var offer: some View {
+        VStack(spacing: 8) {
+            Text(words.savedWithMarks)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(LuskoTheme.ink)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 8) {
+                Button(words.startFromThis) { session.startFromCopy() }
+                    .buttonStyle(LuskoEditFileButtonStyle(kind: .plain, height: 40, fills: false))
+                Button(words.keepEditing) { session.keepEditing() }
+                    .buttonStyle(LuskoEditFileButtonStyle(kind: .strong, height: 40, fills: false))
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: LuskoTheme.cardRadius, style: .continuous).fill(LuskoTheme.surface))
+        .overlay(RoundedRectangle(cornerRadius: LuskoTheme.cardRadius, style: .continuous).strokeBorder(LuskoTheme.line, lineWidth: 1))
+        .shadow(color: LuskoTheme.cardShadow.opacity(0.3), radius: 16, y: 6)
+        .padding(16)
+    }
+
     // MARK: Top bar
 
     private var topBar: some View {
@@ -61,6 +107,16 @@ struct LuskoEditFileView: View {
                 .lineLimit(1)
                 .fixedSize()
             Spacer(minLength: 12)
+            Button { session.printPicture() } label: { Image(systemName: "printer") }
+                .help(LuskoCaptureEditorStrings.withShortcut(words.printIt, "⌘P"))
+                .accessibilityLabel(words.printIt)
+            Button { if let anchor = shareAnchor.view { session.share(from: anchor) } } label: { Image(systemName: "square.and.arrow.up") }
+                .background(LuskoEditFileAnchor(box: shareAnchor))
+                .help(words.shareIt)
+                .accessibilityLabel(words.shareIt)
+            Button { session.startOver() } label: { Label(words.startOver, systemImage: "arrow.counterclockwise") }
+                .disabled(!session.isChanged)
+                .help(words.startOverHelp)
             Button { session.undo() } label: { Label(words.undo, systemImage: "arrow.uturn.backward") }
                 .disabled(!model.canUndo)
                 .help(LuskoCaptureEditorStrings.withShortcut(words.undo, "⌘Z"))
@@ -80,17 +136,45 @@ struct LuskoEditFileView: View {
     private var hint: String? {
         switch session.openTool {
         case .crop: return words.cropHint
+        case .retouch: return words.eraseHint
         case .marks:
             guard model.tool != .select else { return nil }
-            return model.tool == .text ? words.textHint : model.tool == .pixelate ? words.blurHint : words.marksHint
+            switch model.tool {
+            case .text: return words.textHint
+            case .pixelate: return words.blurHint
+            case .freehand: return words.penHint
+            case .counter: return words.numberHint
+            case .sticker: return words.stickerHint
+            case .spotlight: return words.spotlightHint
+            case .redact: return words.coverHint
+            default: return words.marksHint
+            }
         default: return nil
         }
     }
 
     private var footLine: some View {
-        ZStack {
-            Group {
-                if let notice = session.notice {
+        HStack(spacing: 8) {
+            HStack(spacing: 0) {
+                zoomButton("minus", words.zoomOut) { model.adjustZoom(by: 0.8) }
+                zoomButton("arrow.up.left.and.down.right.and.arrow.up.right.and.down.left", words.zoomFit) { model.zoomOverride = nil }
+                zoomButton("plus", words.zoomIn) { model.adjustZoom(by: 1.25) }
+            }
+            .fixedSize()
+            // The room between is shared with the button on the right, which has a shorter form for a narrow window.
+            ZStack {
+                Color.clear
+                if session.isErasing {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text(words.erasing).foregroundStyle(LuskoTheme.ink)
+                        Button(words.cancel) { session.cancelErase() }
+                            .buttonStyle(LuskoEditFileButtonStyle(kind: .plain, height: 36, fills: false))
+                            .help(LuskoCaptureEditorStrings.withShortcut(words.cancel, "Esc"))
+                    }
+                } else if session.isComparing {
+                    Text(words.originalShown).foregroundStyle(LuskoTheme.ink)
+                } else if let notice = session.notice {
                     Label(notice, systemImage: "info.circle").foregroundStyle(LuskoTheme.ink)
                 } else if let hint {
                     Text(hint).foregroundStyle(LuskoTheme.ink2)
@@ -98,18 +182,12 @@ struct LuskoEditFileView: View {
             }
             .font(.system(size: 12.5))
             .lineLimit(2)
+            .minimumScaleFactor(0.85)
             .multilineTextAlignment(.center)
-            .padding(.leading, 128)
-            .padding(.trailing, 14)
             .transition(.opacity)
-            HStack(spacing: 0) {
-                zoomButton("minus", words.zoomOut) { model.adjustZoom(by: 0.8) }
-                zoomButton("arrow.up.left.and.down.right.and.arrow.up.right.and.down.left", words.zoomFit) { model.zoomOverride = nil }
-                zoomButton("plus", words.zoomIn) { model.adjustZoom(by: 1.25) }
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, 10)
+            LuskoEditFileOriginalButton(session: session, model: model, words: words)
         }
+        .padding(.horizontal, 10)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: session.notice)
     }
 
@@ -128,14 +206,14 @@ struct LuskoEditFileView: View {
         VStack(spacing: 0) {
             ScrollViewReader { scroller in
                 ScrollView {
-                    // Tight enough that all seven fit beside the picture on a small screen.
+                    // Tight enough that all nine fit beside the picture on a small screen.
                     VStack(spacing: 2) {
                         ForEach(LuskoEditFileTool.allCases, id: \.self) { tool in
                             LuskoEditFileRow(tool: tool, title: words.name(tool), isOpen: session.openTool == tool,
                                              isRunning: session.runningTool == tool, choose: { session.choose(tool) }) {
                                 controls(for: tool)
                             }
-                            .id(tool)
+                            .luskoRevealed(as: tool)
                         }
                     }
                     .padding(.horizontal, 12)
@@ -145,15 +223,16 @@ struct LuskoEditFileView: View {
                 .scrollBounceBehavior(.basedOnSize)
                 // macOS 26 draws scrolled rows on up into the title bar.
                 .clipped()
-                .onChange(of: session.openTool) { _, tool in
-                    guard let tool else { return }
-                    // Once the controls have their height: in a small window they would open below the edge.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { scroller.scrollTo(tool) }
-                    }
-                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { scroll.room = $0 }
+                .onAppear { (scroll.scroller, scroll.animates) = (scroller, !reduceMotion) }
+                .onChange(of: session.openTool) { _, tool in if let tool { scroll.reveal(tool) } }
+                .environment(\.luskoEditFileScroll, scroll)
             }
-            LuskoEditFileCopyPanel(session: session, words: words)
+            if let phase = session.batch {
+                LuskoEditFileBatchPanel(session: session, phase: phase, words: words)
+            } else {
+                LuskoEditFileCopyPanel(session: session, words: words)
+            }
         }
     }
 
@@ -164,8 +243,11 @@ struct LuskoEditFileView: View {
         case .turn: LuskoEditFileTurnControls(session: session, words: words)
         case .resize: LuskoEditFileResizeControls(session: session, model: model, words: words)
         case .light: LuskoEditFileLightControls(session: session, words: words)
+        case .filters: LuskoEditFileFilterControls(session: session, words: words)
+        case .retouch: LuskoEditFileRetouchControls(session: session, words: words)
+        case .background: LuskoEditFileBackgroundControls(session: session, words: words, colors: FeatureStrings.screenshot(l10n.language))
         case .marks: LuskoEditFileMarkControls(session: session, model: model, words: words, colors: FeatureStrings.screenshot(l10n.language))
-        case .improve, .cutout: EmptyView()
+        case .improve: EmptyView()
         }
     }
 }
@@ -187,10 +269,12 @@ private struct LuskoEditFileRow<Controls: View>: View {
         case .crop: return "crop"
         case .turn: return "rotate.right"
         case .resize: return "arrow.up.left.and.arrow.down.right"
-        case .improve: return "camera.filters"
+        case .improve: return "wand.and.rays"
         case .light: return "sun.max"
+        case .filters: return "camera.filters"
+        case .retouch: return "bandage"
+        case .background: return "person.and.background.dotted"
         case .marks: return "arrow.up.right"
-        case .cutout: return "person.and.background.dotted"
         }
     }
 
@@ -272,6 +356,8 @@ private struct LuskoEditFileCropControls: View {
                     .foregroundStyle(LuskoTheme.muted)
                     .frame(maxWidth: .infinity)
             }
+            Rectangle().fill(LuskoTheme.hairline).frame(height: 1).padding(.vertical, 4)
+            LuskoEditFileLeanControls(session: session, words: words)
         }
     }
 }
@@ -322,7 +408,7 @@ private struct LuskoEditFileResizeControls: View {
         VStack(alignment: .leading, spacing: 10) {
             LuskoEditFileGrid(columns: 3, items: [75.0, 50, 25]) { percent in
                 let size = LuskoImageOps.resized(session.pixelSize, edit: .percent(percent), lockAspect: true)
-                Button { session.resize(to: size) } label: {
+                Button { session.resize(to: size, share: percent / 100) } label: {
                     VStack(spacing: 2) {
                         Text(words.percent(Int(percent))).font(.system(size: 13, weight: .semibold))
                         Text(verbatim: "\(size.width) × \(size.height)")
@@ -387,158 +473,16 @@ private struct LuskoEditFileResizeControls: View {
     }
 }
 
-private struct LuskoEditFileLightControls: View {
-    @ObservedObject var session: LuskoEditFileSession
-    let words: LuskoEditFileStrings
-    @State private var dragging = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            slider(words.brightness, \.brightness) { LuskoEditFileLight(brightness: $0, contrast: session.light.contrast) }
-            slider(words.contrast, \.contrast) { LuskoEditFileLight(brightness: session.light.brightness, contrast: $0) }
-            Button(words.reset) { session.resetLight() }
-                .buttonStyle(LuskoEditFileButtonStyle(kind: .plain, height: 40))
-                .disabled(session.light.isNeutral)
-        }
-    }
-
-    private func slider(_ title: String, _ value: KeyPath<LuskoEditFileLight, Double>,
-                        _ made: @escaping (Double) -> LuskoEditFileLight) -> some View {
-        let shown = Int((session.light[keyPath: value] * 100).rounded())
-        return VStack(spacing: 4) {
-            HStack {
-                Text(title).foregroundStyle(LuskoTheme.ink)
-                Spacer()
-                Text(verbatim: shown > 0 ? "+\(shown)" : "\(shown)").foregroundStyle(LuskoTheme.muted).monospacedDigit()
-            }
-            .font(.system(size: 12.5))
-            fromTheMiddle(Binding(get: { session.light[keyPath: value] * 100 }, set: {
-                // The middle is easy to come back to.
-                session.slide(made(abs($0) < 2 ? 0 : $0.rounded() / 100), dragging: dragging)
-            }))
-            .labelsHidden()
-            .accessibilityLabel(title)
-            .accessibilityValue(Text(verbatim: "\(shown)"))
-            .frame(height: 26)
-        }
-    }
-
-    /// Filled from the middle, where nothing is changed, so 0 does not look half on. Before macOS 26 it has no fill.
-    @ViewBuilder
-    private func fromTheMiddle(_ value: Binding<Double>) -> some View {
-        let edited: (Bool) -> Void = { editing in
-            dragging = editing
-            if !editing { session.settleLight() }
-        }
-        if #available(macOS 26.0, *) {
-            Slider(value: value, in: -100...100, neutralValue: 0, label: { EmptyView() }, onEditingChanged: edited)
-        } else {
-            Slider(value: value, in: -100...100, onEditingChanged: edited).tint(LuskoTheme.line)
-        }
-    }
-}
-
-private struct LuskoEditFileMarkControls: View {
-    @ObservedObject var session: LuskoEditFileSession
-    @ObservedObject var model: ScreenshotEditorModel
-    let words: LuskoEditFileStrings
-    /// The colours' names, already in every language.
-    let colors: ScreenshotFeatureStrings
-
-    private func symbol(_ tool: ScreenshotSupport.Tool) -> String {
-        switch tool {
-        case .arrow: return "arrow.up.right"
-        case .line: return "line.diagonal"
-        case .rect: return "rectangle"
-        case .ellipse: return "circle"
-        case .text: return "textformat"
-        default: return "drop.halffull"
-        }
-    }
-
-    private func title(_ tool: ScreenshotSupport.Tool) -> String {
-        switch tool {
-        case .arrow: return words.arrow
-        case .line: return words.line
-        case .rect: return words.box
-        case .ellipse: return words.circle
-        case .text: return words.text
-        default: return words.blur
-        }
-    }
-
-    var body: some View {
-        let mark = session.activeMark
-        VStack(alignment: .leading, spacing: 12) {
-            LuskoEditFileGrid(columns: 3, items: LuskoEditFileMarkStyle.tools) { tool in
-                Button { session.draw(with: tool) } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: symbol(tool)).font(.system(size: 15, weight: .medium)).frame(height: 18)
-                        Text(title(tool)).font(.system(size: 11.5, weight: .medium))
-                    }
-                }
-                .buttonStyle(LuskoEditFileButtonStyle(kind: .choice(model.tool == tool), height: 52, padding: 4))
-            }
-            if mark == .pixelate {
-                choices(words.strength, words.strengths, LuskoEditFileMarkStyle.blurLevels, $model.blurLevel)
-            } else if mark != .select {
-                palette
-                if mark == .text {
-                    choices(words.textSize, words.textSizes, LuskoEditFileMarkStyle.textSizes, $model.textSize)
-                } else {
-                    choices(words.thickness, words.thicknesses, ScreenshotSupport.StrokeID.allCases, $model.stroke)
-                }
-            }
-            if model.selectedID != nil, model.editingTextID == nil {
-                Button { model.deleteSelected() } label: { Label(words.delete, systemImage: "trash") }
-                    .buttonStyle(LuskoEditFileButtonStyle(kind: .plain, height: 40))
-            }
-        }
-    }
-
-    private var palette: some View {
-        HStack(spacing: 0) {
-            ForEach(ScreenshotSupport.ColorID.allCases, id: \.self) { color in
-                let selected = model.color == color
-                Button { model.color = color } label: {
-                    Circle()
-                        .fill(Color(nsColor: ScreenshotRenderer.nsColor(color)))
-                        .overlay(Circle().strokeBorder(LuskoTheme.line, lineWidth: 1))
-                        .frame(width: 20, height: 20)
-                        .padding(4)
-                        .overlay(Circle().strokeBorder(selected ? LuskoTheme.accent : .clear, lineWidth: 2))
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .luskoFocusRing(Circle())
-                .help(colors.watermarkColorName(color))
-                .accessibilityLabel(colors.watermarkColorName(color))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, -6)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(words.color)
-    }
-
-    private func choices<Value: Hashable>(_ title: String, _ names: [String], _ values: [Value],
-                                          _ selection: Binding<Value>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 11.5)).foregroundStyle(LuskoTheme.muted)
-            LuskoEditFileGrid(columns: values.count, items: Array(values.indices), spacing: 6) { index in
-                Button { selection.wrappedValue = values[index] } label: { Text(names[index]) }
-                    .buttonStyle(LuskoEditFileButtonStyle(kind: .choice(selection.wrappedValue == values[index]), height: 38, padding: 4))
-            }
-        }
-    }
-}
-
 // MARK: - The copy
 
 private struct LuskoEditFileCopyPanel: View {
     @ObservedObject var session: LuskoEditFileSession
     let words: LuskoEditFileStrings
+    @State private var more = false
+
+    private static let extra = LuskoEditFileFormat.more(writable: LuskoEditFileFormat.writableTypes)
+    /// What is behind More stays in sight while it is what will happen.
+    private var isHeldOpen: Bool { session.limit != .none || !LuskoEditFileFormat.common.contains(session.format) }
 
     private var size: String {
         guard let bytes = session.copyBytes else { return "" }
@@ -552,13 +496,27 @@ private struct LuskoEditFileCopyPanel: View {
                 Spacer()
                 Text(size).font(.system(size: 12).monospacedDigit()).foregroundStyle(LuskoTheme.muted)
             }
-            LuskoEditFileGrid(columns: 3, items: LuskoEditFileFormat.allCases) { format in
-                Button { session.format = format } label: { Text(verbatim: format.name) }
-                    .buttonStyle(LuskoEditFileButtonStyle(kind: .choice(session.format == format), height: 36))
+            types(LuskoEditFileFormat.common, columns: 3)
+            if more || isHeldOpen {
+                types(Self.extra, columns: max(1, Self.extra.count))
+                HStack {
+                    Text(words.sizeLimit).font(.system(size: 12.5, weight: .medium)).foregroundStyle(LuskoTheme.ink)
+                    Spacer()
+                    Picker(words.sizeLimit, selection: $session.limit) {
+                        ForEach(LuskoEditFileLimit.allCases, id: \.self) { Text(words.name($0)).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .controlSize(.large)
+                }
             }
+            if !isHeldOpen {
+                link(more ? words.fewerTypes : words.moreTypes) { more.toggle() }
+            }
+            if let fit = session.fitNote { note(fit) }
             Group {
                 if session.isSeeThrough, !session.format.keepsSeeThrough {
-                    note(words.jpegWhite)
+                    note(words.savedWhite(session.format))
                 } else if session.format.hasQuality {
                     VStack(spacing: 0) {
                         Slider(value: $session.quality, in: LuskoEditFilePicture.qualityRange)
@@ -574,7 +532,7 @@ private struct LuskoEditFileCopyPanel: View {
                         .accessibilityHidden(true)
                     }
                 } else {
-                    note(words.pngNote)
+                    note(words.note(session.format))
                 }
             }
             .frame(height: 40)
@@ -601,12 +559,21 @@ private struct LuskoEditFileCopyPanel: View {
             }
             .font(.system(size: 12))
             .frame(height: 24)
+            Button { session.chooseMore() } label: { Label(words.sameOnOthers, systemImage: "square.on.square") }
+                .buttonStyle(LuskoEditFileButtonStyle(kind: .plain, height: 36))
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 10)
         .background(LuskoTheme.surface, ignoresSafeAreaEdges: [])
         .overlay(alignment: .top) { Rectangle().fill(LuskoTheme.hairline).frame(height: 1) }
+    }
+
+    private func types(_ formats: [LuskoEditFileFormat], columns: Int) -> some View {
+        LuskoEditFileGrid(columns: columns, items: formats) { format in
+            Button { session.format = format } label: { Text(verbatim: format.name) }
+                .buttonStyle(LuskoEditFileButtonStyle(kind: .choice(session.format == format), height: 36, padding: 4))
+        }
     }
 
     private func note(_ text: String) -> some View {
@@ -633,6 +600,41 @@ private struct LuskoEditFileCopyPanel: View {
 }
 
 // MARK: - Pieces
+
+/// The eight colours, for marks and for a plain background.
+struct LuskoEditFilePalette: View {
+    let chosen: ScreenshotSupport.ColorID?
+    let words: LuskoEditFileStrings
+    /// Their names, already in every language.
+    let colors: ScreenshotFeatureStrings
+    let choose: (ScreenshotSupport.ColorID) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(ScreenshotSupport.ColorID.allCases, id: \.self) { color in
+                let selected = chosen == color
+                Button { choose(color) } label: {
+                    Circle()
+                        .fill(Color(nsColor: ScreenshotRenderer.nsColor(color)))
+                        .overlay(Circle().strokeBorder(LuskoTheme.line, lineWidth: 1))
+                        .frame(width: 20, height: 20)
+                        .padding(4)
+                        .overlay(Circle().strokeBorder(selected ? LuskoTheme.accent : .clear, lineWidth: 2))
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .luskoFocusRing(Circle())
+                .help(colors.watermarkColorName(color))
+                .accessibilityLabel(colors.watermarkColorName(color))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, -6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(words.color)
+    }
+}
 
 /// Equal columns that share the width.
 struct LuskoEditFileGrid<Item: Hashable, Cell: View>: View {

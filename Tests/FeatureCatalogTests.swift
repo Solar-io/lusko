@@ -1491,6 +1491,8 @@ enum FeatureCatalogTests {
                "WhatsApp Downloads folder access stays unused until that cleaner is turned on")
         suite.expect(activeSet(.filesAndFolders, on: [DefaultsKey.whatsAppDownloadsEnabled]) == [.cleaner],
                "the cleaner owns WhatsApp Downloads folder access")
+        suite.expect(activeSet(.filesAndFolders, on: [DefaultsKey.cleanerLooksInFiles]) == [.cleaner],
+               "looking through the person's files uses folder access")
 
         suite.expect(activeSet(.fullDiskAccess) == [.cleaner, .uninstaller],
                "cleaner and uninstaller are on-demand full disk users")

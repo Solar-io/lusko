@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// export: build the public repo's next commit from one private commit.
+//
+//   scripts/release/export [<commit>] <out dir> [--repo <dir>]
+//
+// Takes the commit's tree (git archive, so only tracked files), leaves out the paths in
+// private-paths.txt, runs scripts/release/preflight on the copy, and only if every gate passes makes
+// ONE commit in <out dir> ("Release vX.Y.Z", git init on the first run, one more commit on each
+// later run). The private history is never copied and the private sha is not written into the
+// export. After the commit it scans the export's whole history for secrets; if that fails the
+// commit is rolled back. Never adds a remote, never pushes. <out dir> must be outside the repo.
+//
+// Exit: 0 exported, 1 a gate found a violation (nothing committed), 2 usage or a check could not run.
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { matcher, parseGlobList } from './lib/globs.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const AUTHOR = { name: 'Solar-io', email: '32081177+Solar-io@users.noreply.github.com' };
+const USAGE = 'usage: export [<commit>] <out dir> [--repo <dir>]';
+
+class ExportError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
+function fail(msg, code = 2) { throw new ExportError(msg, code); }
+const inside = (p, dir) => p === dir || p.startsWith(dir + sep);
+const git = (cwd, args, env) => execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], { cwd, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
+const node = (script, args) => spawnSync(process.execPath, [join(HERE, script), ...args], { stdio: 'inherit' }).status;
+
+function parse(argv) {
+  const o = { positional: [], repo: resolve(HERE, '..', '..') };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--repo') {
+      if (i + 1 >= argv.length) fail(`--repo needs a value\n${USAGE}`);
+      o.repo = argv[++i];
+    } else if (a.startsWith('--')) fail(`unknown option ${a}\n${USAGE}`);
+    else o.positional.push(a);
+  }
+  return o;
+}
+
+// Every file under dir, as paths relative to it (symlinks are entries, not followed).
+function walk(dir, rel = '') {
+  const out = [];
+  for (const d of readdirSync(join(dir, rel), { withFileTypes: true })) {
+    const p = rel ? `${rel}/${d.name}` : d.name;
+    if (d.isDirectory()) out.push(...walk(dir, p));
+    else out.push(p);
+  }
+  return out;
+}
+
+function main() {
+  const o = parse(process.argv.slice(2));
+  if (o.positional.length < 1 || o.positional.length > 2) fail(USAGE);
+  const [commit, out] = o.positional.length === 2 ? o.positional : ['HEAD', o.positional[0]];
+  const repo = realpathSync(o.repo);
+  let sha;
+  try { sha = git(repo, ['rev-parse', '--verify', `${commit}^{commit}`]); } catch { fail(`not a commit: ${commit}`); }
+
+  // the output must not be inside the repo (or contain it); real paths, so a symlink cannot hide it
+  const dest = resolve(out);
+  mkdirSync(dest, { recursive: true });
+  const target = realpathSync(dest);
+  if (inside(target, repo) || inside(repo, target)) fail(`refusing: ${target} is inside (or contains) the repo`);
+  const isRepo = existsSync(join(target, '.git'));
+  if (!isRepo && readdirSync(target).length > 0) fail(`refusing: ${target} is not empty and is not an export repo`);
+
+  // stage in the temp dir, so a failed gate leaves the output untouched
+  const stage = mkdtempSync(join(tmpdir(), `${basename(target)}-stage-`));
+  try {
+    const tar = join(stage, '..', `${basename(stage)}.tar`);
+    execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tar, sha]);
+    execFileSync('tar', ['-xf', tar, '-C', stage]);
+    rmSync(tar, { force: true });
+    const version = JSON.parse(readFileSync(join(stage, 'package.json'), 'utf8')).version;
+
+    const isPrivate = matcher(parseGlobList(readFileSync(join(HERE, 'private-paths.txt'), 'utf8')));
+    let left = 0;
+    for (const f of walk(stage)) {
+      if (isPrivate(f)) { rmSync(join(stage, f), { force: true }); left++; }
+    }
+    const all = walk(stage).length;
+    console.log(`export ${sha.slice(0, 12)}: ${all} files, left out ${left} private paths`);
+
+    const pf = node('preflight', [stage]);
+    if (pf !== 0) fail(`preflight exited ${pf}; nothing committed`, pf === 1 ? 1 : 2);
+
+    // replace the working tree (keep .git) with the staged tree, then commit
+    const before = isRepo ? git(target, ['rev-parse', 'HEAD']) : null;
+    if (!isRepo) git(target, ['init', '-q', '-b', 'main']);
+    for (const e of readdirSync(target)) if (e !== '.git') rmSync(join(target, e), { recursive: true, force: true });
+    for (const e of readdirSync(stage)) cpSync(join(stage, e), join(target, e), { recursive: true, verbatimSymlinks: true });
+    const ident = { GIT_AUTHOR_NAME: AUTHOR.name, GIT_AUTHOR_EMAIL: AUTHOR.email, GIT_COMMITTER_NAME: AUTHOR.name, GIT_COMMITTER_EMAIL: AUTHOR.email };
+    const quiet = ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.template=', '-c', 'core.autocrlf=false'];
+    git(target, [...quiet, 'add', '-A'], ident);
+    if (isRepo && git(target, ['status', '--porcelain']) === '') { console.log('export: tree identical to the last export; no commit made'); return; }
+    execFileSync('git', ['-c', 'core.fsmonitor=false', ...quiet, 'commit', '-q', '-m', `Release v${version}`, '-m', `Signed-off-by: ${AUTHOR.name}`], { cwd: target, env: { ...process.env, ...ident } });
+
+    // the history that would be published, secret-scanned; a failure undoes the commit
+    const hs = node('gate', ['secrets', '--history', target]);
+    if (hs !== 0) {
+      if (before) git(target, ['reset', '-q', '--hard', before]);
+      else rmSync(join(target, '.git'), { recursive: true, force: true });
+      fail(`secret scan of the export history exited ${hs}; commit rolled back`, hs === 1 ? 1 : 2);
+    }
+    const exported = git(target, ['rev-parse', 'HEAD']);
+    console.log(`export: committed ${exported.slice(0, 12)} "Release v${version}" in ${target} (private ${sha.slice(0, 12)}; no remote, not pushed)`);
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+try {
+  main();
+} catch (e) {
+  if (!(e instanceof ExportError)) throw e;
+  console.error(`export: ${e.message}`);
+  process.exitCode = e.code;
+}

@@ -292,6 +292,7 @@ final class LuskoCloudMountService: ObservableObject {
     }
 
     private func terminate() {
+        LuskoShareService.shared.shutdown()  // first: a share must not start the helper again once it is stopped
         guard let paths else { return }
         let hasRecord = FileManager.default.fileExists(atPath: paths.stateFile)
         guard builtEngine != nil || hasRecord else { return }

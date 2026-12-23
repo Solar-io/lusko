@@ -59,14 +59,17 @@ enum LuskoClipSearch {
         return LuskoClipSearchPlan(match: longTokens.isEmpty ? nil : longTokens.joined(separator: " "), shortTokens: short)
     }
 
-    /// The text that goes into `items_fts`: the first 32 KB of the normalised body; file names for files; a label and the dimensions for images.
-    static func indexText(kind: LuskoClipKind, body: String?, filePaths: [String], imageWidth: Int?, imageHeight: Int?) -> String {
+    /// The text that goes into `items_fts`: the first 32 KB of the normalised body; file names for files; a label and the dimensions for images,
+    /// then on the following lines the text read in them.
+    static func indexText(kind: LuskoClipKind, body: String?, filePaths: [String], imageWidth: Int?, imageHeight: Int?, imageText: String? = nil) -> String {
         switch kind {
         case .text:
             return prefix(normalized(body ?? ""), utf8Bytes: LuskoClipSchema.indexedBytes)
         case .image:
             let size = imageWidth.flatMap { width in imageHeight.map { "\(width)x\($0)" } } ?? ""
-            return normalized("image png \(size)")
+            // Folded line by line: the line breaks tell the label from the text read, and one line of it from the next.
+            let lines = ["image png \(size)"] + (imageText ?? "").split(separator: "\n").map(String.init)
+            return prefix(lines.map(normalized).joined(separator: "\n"), utf8Bytes: LuskoClipSchema.indexedBytes)
         case .files:
             return prefix(normalized(filePaths.map { ($0 as NSString).lastPathComponent }.joined(separator: " ")), utf8Bytes: LuskoClipSchema.indexedBytes)
         }

@@ -72,10 +72,10 @@ enum LuskoEditFileTests {
 
     // MARK: Fixtures
 
-    private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+    static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
     /// Red, green over blue, yellow: turning or flipping it any way gives a different picture.
-    private static func quarters(_ width: Int = 80, _ height: Int = 40, alpha: Bool = false) -> CGImage {
+    static func quarters(_ width: Int = 80, _ height: Int = 40, alpha: Bool = false) -> CGImage {
         picture(width, height, alpha: alpha) { context in
             let w = CGFloat(width) / 2, h = CGFloat(height) / 2
             for (x, y, color) in [(0, 1, (1, 0, 0)), (1, 1, (0, 1, 0)), (0, 0, (0, 0, 1)), (1, 0, (1, 1, 0))] as [(CGFloat, CGFloat, (CGFloat, CGFloat, CGFloat))] {
@@ -85,7 +85,7 @@ enum LuskoEditFileTests {
         }
     }
 
-    private static func picture(_ width: Int, _ height: Int, alpha: Bool = false, _ draw: (CGContext) -> Void) -> CGImage {
+    static func picture(_ width: Int, _ height: Int, alpha: Bool = false, _ draw: (CGContext) -> Void) -> CGImage {
         let info: CGImageAlphaInfo = alpha ? .premultipliedLast : .noneSkipLast
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: sRGB,
                                 bitmapInfo: info.rawValue)!
@@ -93,25 +93,27 @@ enum LuskoEditFileTests {
         return context.makeImage()!
     }
 
-    private static func grey(_ level: CGFloat, _ width: Int = 40, _ height: Int = 40) -> CGImage {
+    static func grey(_ level: CGFloat, _ width: Int = 40, _ height: Int = 40) -> CGImage {
         picture(width, height) {
             $0.setFillColor(CGColor(srgbRed: level, green: level, blue: level, alpha: 1))
             $0.fill(CGRect(x: 0, y: 0, width: width, height: height))
         }
     }
 
-    /// Every pixel as red, green, blue, alpha from the top left, in the picture's own values.
-    private struct Pixels {
+    /// Every pixel as red, green, blue, alpha from the top left, as sRGB unless another space is asked for.
+    struct Pixels {
         let width: Int, height: Int
         private var bytes: [UInt8]
 
-        init(_ image: CGImage) {
+        init(_ image: CGImage) { self.init(image, in: sRGB) }
+
+        init(_ image: CGImage, in space: CGColorSpace) {
             width = image.width
             height = image.height
             bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
             let (w, h) = (image.width, image.height)
             bytes.withUnsafeMutableBytes { raw in
-                CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: sRGB,
+                CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
                     .draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
             }
@@ -145,7 +147,7 @@ enum LuskoEditFileTests {
             .map { letter(pixels[$0.0, $0.1]) }.joined()
     }
 
-    private static func folder() -> URL {
+    static func folder() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lusko-edit-file-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
@@ -153,18 +155,18 @@ enum LuskoEditFileTests {
 
     /// A file as another app would have made it: straight through ImageIO, none of the code under test.
     @discardableResult
-    private static func file(_ image: CGImage, _ type: String, at url: URL, _ properties: [CFString: Any] = [:]) -> URL {
+    static func file(_ image: CGImage, _ type: String, at url: URL, _ properties: [CFString: Any] = [:]) -> URL {
         let destination = CGImageDestinationCreateWithURL(url as CFURL, type as CFString, 1, nil)!
         CGImageDestinationAddImage(destination, image, properties as CFDictionary)
         precondition(CGImageDestinationFinalize(destination))
         return url
     }
 
-    private static func sha(_ url: URL) -> String {
+    static func sha(_ url: URL) -> String {
         SHA256.hash(data: (try? Data(contentsOf: url)) ?? Data()).map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func reopened(_ data: Data) -> (image: CGImage, properties: [CFString: Any], type: String)? {
+    static func reopened(_ data: Data) -> (image: CGImage, properties: [CFString: Any], type: String)? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -434,7 +436,7 @@ enum LuskoEditFileTests {
         guard case .success(let read) = LuskoEditFilePicture.read(url) else { return s.skip("no parrot picture on this Mac") }
         switch LuskoEditFilePicture.withoutBackground(read.image) {
         case .failure(.failed): s.skip("Vision cannot separate a subject on this Mac")
-        case .failure(.noSubject): s.expect(false, "the parrot is found")
+        case .failure: s.expect(false, "the parrot is found")
         case .success(let cut):
             let pixels = Pixels(cut)
             let points = stride(from: 0, to: cut.height, by: 8).flatMap { y in stride(from: 0, to: cut.width, by: 8).map { ($0, y) } }
@@ -529,7 +531,7 @@ enum LuskoEditFileTests {
         s.expect(start("public.tiff") == .png && start("com.compuserve.gif") == .png, "types that keep every pixel become a PNG")
         s.expect(start("public.png", false, .jpeg) == .jpeg && start("public.jpeg", false, .heic) == .heic, "the chosen type")
         s.expect(start("public.png", true, .jpeg) == .png && start("public.png", true, .heic) == .heic, "but never one that fills it in")
-        s.expect(LuskoEditFileFormat.allCases.map(\.fileExtension) == ["jpg", "png", "heic"], "the names people know")
+        s.expect(LuskoEditFileFormat.allCases.map(\.fileExtension) == ["jpg", "png", "heic", "pdf", "tiff", "gif", "avif"], "the names people know")
     }
 
     // MARK: Marks
@@ -723,14 +725,19 @@ enum LuskoEditFileTests {
     private static func undo(_ s: TestSuite) {
         final class Picture {}
         let pictures = (0..<100).map { _ in Picture() }
-        func steps(_ count: Int, bytes: Int, shared: Bool = false) -> [(picture: ObjectIdentifier, bytes: Int)] {
-            (0..<count).map { (ObjectIdentifier(pictures[shared ? 0 : $0]), bytes) }
+        func steps(_ count: Int, bytes: Int, shared: Bool = false, layers: Int = 0) -> [[LuskoEditFileUndo.Held]] {
+            (0..<count).map { step in
+                [(ObjectIdentifier(pictures[shared ? 0 : step]), bytes)] + (0..<layers).map { (ObjectIdentifier(pictures[60 + (shared ? 0 : step) + $0 * 20]), bytes) }
+            }
         }
         s.expect(LuskoEditFileUndo.stepsToForget(steps(60, bytes: 10_000_000)) == 0, "60 steps of a phone photo's size are kept")
         s.expect(LuskoEditFileUndo.stepsToForget(steps(61, bytes: 1)) == 1, "the 61st forgets the first")
         s.expect(LuskoEditFileUndo.stepsToForget(steps(20, bytes: 200_000_000)) == 13, "a very large picture keeps what fits in 1.5 GB")
         s.expect(LuskoEditFileUndo.stepsToForget(steps(20, bytes: 500_000_000)) == 15, "and never fewer than five")
         s.expect(LuskoEditFileUndo.stepsToForget(steps(50, bytes: 500_000_000, shared: true)) == 0, "steps that only moved a mark cost nothing")
+        // 100 MB a picture: 15 fit. With another kept beside each of 20, seven steps of two do.
+        s.expect(LuskoEditFileUndo.stepsToForget(steps(20, bytes: 100_000_000)) == 5, "what a step keeps to work from counts too")
+        s.expect(LuskoEditFileUndo.stepsToForget(steps(20, bytes: 100_000_000, layers: 1)) == 13, "for as much as the picture itself")
     }
 
     // MARK: Words
@@ -742,16 +749,26 @@ enum LuskoEditFileTests {
              t.refusal(.unsupported, name: "a.txt"), t.refusal(.missing, name: "a.png"), t.refusal(.tooBig, name: "a.png"), t.unreadable("a.png"),
              t.tooLarge("a.png", LuskoPixelSize(width: 1, height: 2)), t.notAVideo("a.mp4"), t.openedFirst(8), t.notAdded,
              t.cropHint, t.cropApply, t.cancel, t.exactSize, t.width, t.height, t.resizeApply, t.brightness, t.contrast, t.reset,
+             t.straighten, t.tiltUpDown, t.tiltSideways, t.saturation, t.warmth, t.highlights, t.shadows, t.tint, t.sharpness, t.smoothing,
+             t.more, t.less, t.startOver, t.startOverHelp, t.holdOriginal, t.showOriginal, t.originalShown,
              t.arrow, t.line, t.box, t.circle, t.blur, t.marksHint, t.textHint, t.blurHint, t.color, t.thickness, t.textSize, t.strength,
-             t.delete, t.nothingToImprove, t.noSubject, t.cutoutFailed, t.editFailed, t.copied, t.saveCopy, t.saveFailed, t.isOriginal,
+             t.delete, t.nothingToImprove, t.noSubject, t.cutoutFailed, t.alreadyClear, t.nothingToBlur, t.editFailed,
+             t.erase, t.eraseNote, t.eraseHint, t.brushSize, t.erasing, t.eraseFailed, t.redEyes, t.noRedEyes, t.otherColor, t.otherPicture,
+             t.backdropMessage, t.useBackdrop, t.copied, t.saveCopy, t.saveFailed, t.isOriginal,
              t.closeTitle, t.closeMessage, t.closeAnyway, t.editedWord]
-                + [.crop, .turn, .resize, .improve, .light, .marks, .cutout].map { t.name($0) } + LuskoEditFileTurn.allCases.map { t.name($0) }
+                + LuskoEditFileTool.allCases.map { t.name($0) } + LuskoEditFileBackground.Kind.allCases.map { t.name($0) } + LuskoEditFileTurn.allCases.map { t.name($0) }
                 + [t.name(.free), t.name(.square)]
+                + [LuskoEditFileLook.none, .vivid, .cool, .faded, .mono, .boldMono].map { t.name($0) }
         }
         let pairs = Array(zip(words(en), words(de)))
-        s.expect(pairs.count == 66, "every sentence is looked at: \(pairs.count)")
+        s.expect(pairs.count == 109, "every sentence is looked at: \(pairs.count)")
         for (english, german) in pairs { s.expect(!german.isEmpty && english != german, "“\(english)” has a German of its own") }
         s.expect(de.title == "Datei bearbeiten" && de.saveCopy == "Kopie sichern", "the two that matter most")
+        s.expect(de.name(.crop) == "Zuschneiden und begradigen" && de.name(.light) == "Licht und Farbe" && de.name(.filters) == "Filter", "and the rows")
+        s.expect(de.name(.retouch) == "Retuschieren" && de.name(LuskoEditFileTool.background) == "Hintergrund" && de.name(.blur) == "Unscharf", "and the new ones")
+        s.expect(LuskoEditFileTool.allCases.filter(\.isOneClick) == [.improve], "only Improve is done with one click")
+        s.expect(en.unchanged(.alreadyClear, .removed) == en.alreadyClear && en.unchanged(.alreadyClear, .blurred(1)) == en.nothingToBlur
+                 && en.unchanged(.noSubject, .removed) == en.noSubject && en.unchanged(.failed, .kept) == en.editFailed, "each reason has its sentence")
         let refused = en.refusal(.unsupported, name: "notes.txt")
         s.expect(refused.contains("notes.txt") && refused.contains("JPG"), "a refusal names the file and what does work")
         let all = (words(en) + words(de)).joined(separator: " ").lowercased()

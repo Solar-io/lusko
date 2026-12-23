@@ -21,13 +21,14 @@ enum LuskoClipRichPaste {
     /// Upstream's copy call for these entries, with the formatted write armed for the single-entry case when the store had formatting for it.
     /// Arming and the call are one synchronous run on the main thread: `plannedWrite` runs inside the call (Q46), takes the arm, and whatever
     /// it did not take is removed straight after, so no later paste can find it (S5: upstream's own surfaces never get formatting).
-    static func copy(_ entries: [ClipboardHistoryEntry], payload: LuskoClipRichPayload?, copyOnly: Bool, history: ClipboardHistoryService) {
+    static func copy(_ entries: [ClipboardHistoryEntry], payload: LuskoClipRichPayload?, copyOnly: Bool, original: Bool = false,
+                     history: ClipboardHistoryService) {
         let armed = LuskoClipRichPlan.arm(payload: payload, entries: entries)
         defer { if armed { LuskoClipBridge.disarm() } }
         switch (entries.count == 1, copyOnly) {
-        case (true, false): history.copyQuickEntry(entries[0])
+        case (true, false): history.copyQuickEntry(entries[0], original: original, formatted: armed)
         case (true, true): history.copyOnlyQuickEntry(entries[0])
-        case (false, false): history.copyQuickEntries(entries)
+        case (false, false): history.copyQuickEntries(entries, original: original, formatted: armed)
         case (false, true): history.copyOnlyQuickEntries(entries)
         }
     }

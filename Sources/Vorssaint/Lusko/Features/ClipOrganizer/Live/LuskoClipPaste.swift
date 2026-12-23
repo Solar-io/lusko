@@ -9,6 +9,8 @@
 //
 // The target app must be remembered BEFORE the window shows (`rememberPasteTarget`), which `LuskoClipPanelController.show` does.
 //
+// With paste that fits on, `original` (⌥Return, Paste Original) skips the fit.
+//
 // `plain` is ⌥Return. A single text row captured with formatting pastes formatted on Return (`LuskoClipRichPlan`, armed for upstream's own write
 // path by `LuskoClipRichPaste`); ⌥Return, a multi-selection and copy-only paste as plain text, exactly as upstream's surfaces do (S5).
 
@@ -17,12 +19,13 @@ import AppKit
 @MainActor
 enum LuskoClipPaste {
     /// Pastes one row into the app that was in front when the window opened.
-    static func paste(rowID: String, service: LuskoClipService) {
-        paste(rowIDs: [rowID], plain: false, copyOnly: false, service: service)
+    static func paste(rowID: String, original: Bool = false, service: LuskoClipService) {
+        paste(rowIDs: [rowID], plain: false, copyOnly: false, original: original, service: service)
     }
 
     /// Pastes (or, with `copyOnly`, only copies) these rows, in order. The window is already gone when this is called.
-    static func paste(rowIDs: [String], plain: Bool, copyOnly: Bool, text override: String? = nil, service: LuskoClipService) {
+    static func paste(rowIDs: [String], plain: Bool, copyOnly: Bool, text override: String? = nil, original: Bool = false,
+                      service: LuskoClipService) {
         guard !rowIDs.isEmpty, let engine = service.engine, let store = engine.store else { return }
         // Link cleaning (R1, G51): the setting and the URL Cleaner's rules as they are when the key is pressed. Option-Return, which is `plain`, sends the
         // version the setting did not choose; a copy only (no paste) sends the chosen one.
@@ -47,7 +50,7 @@ enum LuskoClipPaste {
                     }
                     guard entries.count == items.count else { NSSound.beep(); return }
                     let upstreamBefore = history.entries
-                    LuskoClipRichPaste.copy(entries, payload: payload, copyOnly: copyOnly, history: history)
+                    LuskoClipRichPaste.copy(entries, payload: payload, copyOnly: copyOnly, original: original || plain, history: history)
                     LuskoClipReseat.release(entries, upstreamEntries: upstreamBefore, upstreamImages: engine.paths.upstreamImages)
                     if !copyOnly {
                         let ids = items.map(\.row.id)

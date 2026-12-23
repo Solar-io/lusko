@@ -24,6 +24,10 @@ struct RecentCaptureEntry: Codable, Equatable, Identifiable {
 
     var audioOnly: Bool? = nil
     var screenshotDigest: Data?
+    /// LUSKO: the text read in the picture (LuskoImageText). nil: not read yet; empty: read, nothing kept.
+    var imageText: String?
+    /// LUSKO: the app in front when it was taken, so an ignored app's capture is never read. nil: not known.
+    var sourceBundleID: String?
 
     func screenshotURL(in root: URL?) -> URL? {
         guard kind == .screenshot, let screenshotName,
@@ -116,6 +120,14 @@ final class RecentCaptureStore {
         } catch {
             return false
         }
+    }
+
+    /// LUSKO: keeps what was read in a screenshot. False when it has gone while it was being read.
+    @discardableResult
+    func setImageText(_ text: String, for id: UUID) -> Bool {
+        guard loaded, let index = entries.firstIndex(where: { $0.id == id && $0.kind == .screenshot }) else { return false }
+        entries[index].imageText = text
+        return persist()
     }
 
     @discardableResult

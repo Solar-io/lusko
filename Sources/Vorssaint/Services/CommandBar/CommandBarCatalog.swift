@@ -197,6 +197,7 @@ enum CommandBarCatalog {
         entries.append(contentsOf: linkEntries(
             CommandBarLinks.decode(UserDefaults.standard.data(forKey: DefaultsKey.commandBarLinks)),
             bar: bar))
+        entries.append(contentsOf: LuskoAppleShortcutsCommandBar.entries())  // LUSKO: Apple Shortcuts
         return entries
     }
 
@@ -1775,29 +1776,12 @@ enum CommandBarCatalog {
 
     // MARK: - Clipboard history
 
-    /// Rows for history items matching the query, capped so pasted text never
-    /// crowds out actions. Never offered on an empty query and never counted
+    /// A history item found by what was typed (LuskoBarInsideSources). Never offered on an empty query and never counted
     /// as usage; the items come and go with the clipboard.
-    static func clipboardEntries(matching query: String,
-                                 bar: CommandBarFeatureStrings,
-                                 limit: Int = 4,
-                                 paste: @escaping (ClipboardHistoryEntry) -> Void) -> [CommandBarEntry] {
-        guard AppFeature.clipboardHistory.isAvailable,
-              !query.isEmpty else { return [] }
-        let history = ClipboardHistoryService.shared
-        guard CommandBarClipboardAccess.canUseHistory(
-            captureEnabled: UserDefaults.standard.bool(forKey: DefaultsKey.clipboardHistoryEnabled),
-            hasSavedItems: !history.entries.isEmpty) else { return [] }
-        let imageLabel = FeatureStrings.clipboard(L10n.shared.language).imageEntryLabel
-        return history.filteredEntries(matching: query)
-            .prefix(limit)
-            .map { clipboardRow($0, imageLabel: imageLabel, bar: bar, paste: paste) }
-    }
-
-    private static func clipboardRow(_ entry: ClipboardHistoryEntry,
-                                     imageLabel: String,
-                                     bar: CommandBarFeatureStrings,
-                                     paste: @escaping (ClipboardHistoryEntry) -> Void)
+    static func clipboardRow(_ entry: ClipboardHistoryEntry,
+                             imageLabel: String,
+                             bar: CommandBarFeatureStrings,
+                             paste: @escaping (ClipboardHistoryEntry) -> Void)
         -> CommandBarEntry {
         let icon: CommandBarEntry.Icon
         switch entry.kind {
@@ -1808,7 +1792,7 @@ enum CommandBarCatalog {
         return CommandBarEntry(
             id: "clipboard.\(entry.id.uuidString)",
             title: entry.kind == .image
-                ? entry.searchableText(imageLabel: imageLabel)
+                ? entry.imageTitle(imageLabel: imageLabel)  // LUSKO: not the text read in it
                 : entry.preview,
             subtitle: bar.kindClipboard,
             icon: icon,

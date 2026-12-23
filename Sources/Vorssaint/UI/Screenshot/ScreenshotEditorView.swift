@@ -200,6 +200,8 @@ struct ScreenshotEditorView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: outerRadius, style: .continuous))
+        // LUSKO: a file dropped on Edit File's picture is laid on it. One dropped beside it is opened, as before.
+        .modifier(LuskoEditFileCanvasDrop(dropped: luskoCanvasOnly ? model.luskoDropped : nil, zoom: zoom))
         .overlay(
             RoundedRectangle(cornerRadius: outerRadius, style: .continuous)
                 .strokeBorder(LuskoTheme.line, lineWidth: 1)  // LUSKO: warm line, not grey
@@ -243,6 +245,7 @@ struct ScreenshotEditorView: View {
         .gesture(canvasGesture(zoom: zoom, available: available))
         .onContinuousHover { phase in
             switch phase {
+            case _ where model.luskoBrush != nil: break  // LUSKO: the brush has a cursor of its own
             case .active(let location):
                 updateHoverCursor(at: imagePoint(from: location, zoom: zoom))
             case .ended:
@@ -254,6 +257,9 @@ struct ScreenshotEditorView: View {
         }
         .overlay(alignment: .topLeading) {
             cropLoupeOverlay(zoom: zoom, canvasSize: canvasSize)
+        }
+        .overlay {  // LUSKO: Edit File's brush, over everything else that takes the mouse
+            if let brush = model.luskoBrush { LuskoEditFileBrushLayer(brush: brush, zoom: zoom) }
         }
     }
 
@@ -355,11 +361,13 @@ struct ScreenshotEditorView: View {
         }
         cg.saveGState()
         enterImageSpace()
-        ScreenshotRenderer.drawAnnotations(model.annotations,
+        let standIn = model.luskoPreview  // LUSKO: Edit File's sliders, drawn at a stand-in's own size with its own marks
+        if let standIn { cg.scaleBy(x: model.imageSize.width / standIn.size.width, y: model.imageSize.height / standIn.size.height) }
+        ScreenshotRenderer.drawAnnotations(standIn?.marks ?? model.annotations,
                                            in: cg,
-                                           blurSources: model.blurSources,
-                                           imageSize: model.imageSize,
-                                           scale: model.scale,
+                                           blurSources: standIn?.blurs ?? model.blurSources,
+                                           imageSize: standIn?.size ?? model.imageSize,
+                                           scale: standIn?.scale ?? model.scale,
                                            annotationShadowsEnabled: model.annotationShadowsEnabled,
                                            skippingText: model.editingTextID,
                                            spotlightDimStrength: model.spotlightDimStrength)
@@ -375,9 +383,11 @@ struct ScreenshotEditorView: View {
                                          scale: model.scale,
                                          shadowsEnabled: model.annotationShadowsEnabled,
                                          cornerRadius: model.cardCornerPixels)
-        drawTextSelection(cg)
-        drawSelectionChrome(cg)
-        drawCropChrome(cg, canvasSize: size, zoom: zoom)
+        if model.luskoPreview?.crop != .hidden {  // LUSKO: Edit File's original is shown bare
+            drawTextSelection(cg)
+            drawSelectionChrome(cg)
+            drawCropChrome(cg, canvasSize: size, zoom: zoom)
+        }
         cg.restoreGState()
     }
 
@@ -404,7 +414,7 @@ struct ScreenshotEditorView: View {
                              y: canvasHeight - rect.maxY,
                              width: rect.width,
                              height: rect.height)
-        cg.draw(model.luskoPreview ?? model.baseImage, in: flipped)  // LUSKO: Edit File's sliders
+        cg.draw(model.luskoPreview?.image ?? model.baseImage, in: flipped)  // LUSKO: Edit File's sliders
         cg.restoreGState()
     }
 
@@ -607,7 +617,8 @@ struct ScreenshotEditorView: View {
     private func drawCropChrome(_ cg: CGContext, canvasSize: CGSize, zoom: CGFloat) {
         guard model.tool == .crop, let draft = model.cropDraft else { return }
         if luskoCanvasOnly {  // LUSKO: Edit File's larger grips and guide lines
-            LuskoEditFileCropChrome.draw(draft, picture: model.imageSize, unit: model.luskoGripScale, in: cg)
+            LuskoEditFileCropChrome.draw(draft, picture: model.imageSize, unit: model.luskoGripScale,
+                                         fine: model.luskoPreview?.crop == .fineGrid, in: cg)
             return
         }
         let scale = model.scale
@@ -642,8 +653,8 @@ struct ScreenshotEditorView: View {
             let fontSize = max(11, ScreenshotRenderer.fontSize(for: annotation.textSize,
                                                                scale: model.scale) * zoom)
             let pad = model.backdropPaddingPixels
-            let textColor = ScreenshotRenderer.nsColor(annotation.color)
-            let textFont = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
+            let textColor = annotation.look?.ink?.nsColor ?? ScreenshotRenderer.nsColor(annotation.color)  // LUSKO
+            let textFont = LuskoMarkText.font(annotation.look, size: fontSize)  // LUSKO
             let placeholderWidth = ceil((strings.textPlaceholder as NSString)
                 .size(withAttributes: [.font: textFont]).width) + 2
             // LUSKO: a text view, not a one-line field: Return still finishes the text and
@@ -655,13 +666,14 @@ struct ScreenshotEditorView: View {
                                   initialText: annotation.text,
                                   font: textFont,
                                   textColor: textColor,
+                                  alignment: annotation.look?.alignment ?? .left,
                                   onFinish: { model.commitText(editingID, text: $0) })
                 .id(editingID)
                 .frame(width: box.width, height: box.height, alignment: .topLeading)
                 .overlay(alignment: .topLeading) {
                     if editingText.isEmpty {
                         Text(strings.textPlaceholder)
-                            .font(.system(size: fontSize, weight: .semibold))
+                            .font(Font(textFont))
                             .foregroundStyle(Color(nsColor: textColor).opacity(0.45))
                             .lineLimit(1)
                             .fixedSize()

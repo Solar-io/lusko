@@ -112,6 +112,8 @@ final class LuskoOpenController {
         guard let tool = LuskoMenuBarTools.catalog().first(where: { $0.id == id }) else { return }
         // Processes is a window (a table of a thousand rows does not fit a small panel); its address opens that.
         if id == LuskoProcessesFeature.descriptor.id { LuskoProcessesFeatureWindow.open(); return }
+        // Share Files has one popover, under its icon.
+        if id == LuskoShareFilesFeature.id { LuskoShareMenuBar.shared.open(); return }
         switch tool.behavior {
         case .scratchpad:
             ScratchpadService.shared.show()

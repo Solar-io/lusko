@@ -24,6 +24,26 @@ enum LuskoPadWindowSizing {
         return NSSize(width: min(width, max(minimumSize.width, visibleFrame.width - screenMargin)),
                       height: min(height, max(minimumSize.height, visibleFrame.height - screenMargin)))
     }
+
+    /// The frame an undocked pad goes back to: the one it floated at. Nil when
+    /// it has not floated since launch, or no screen shows that spot any more;
+    /// it then opens at its saved size in the middle.
+    static func returnFrame(floatedAt frame: NSRect?, visibleFrames: [NSRect]) -> NSRect? {
+        frame.flatMap { frame in visibleFrames.contains { $0.intersects(frame) } ? frame : nil }
+    }
+}
+
+/// A floating pad's tab when the tabs scroll. At the pad's narrowest there is
+/// room for about one name, so the open note keeps its name and its close
+/// button gives way: Command-W, the tab's menu and "…" close it too.
+enum LuskoPadTabFit {
+    static let widest: CGFloat = 140
+    private static let roomForClose: CGFloat = 120
+
+    /// No tab is wider than the strip, or its name would run under a button.
+    /// Zero is a strip not measured yet.
+    static func width(room: CGFloat) -> CGFloat { room > 0 ? min(widest, max(46, room)) : widest }
+    static func showsClose(room: CGFloat) -> Bool { room <= 0 || room >= roomForClose }
 }
 
 /// The pin is the opposite of "Close when I click outside", which every

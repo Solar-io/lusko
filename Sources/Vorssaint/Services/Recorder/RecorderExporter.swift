@@ -4,6 +4,39 @@
 import AVFoundation
 import CoreGraphics
 
+/// The saves still on their way to disk, so a quit can ask before it stops them.
+final class RecorderSavesInProgress {
+    static let shared = RecorderSavesInProgress()
+
+    private let lock = NSLock()
+    private var running: [ObjectIdentifier: (exporter: RecorderExporter, partial: URL)] = [:]
+
+    var isEmpty: Bool { lock.withLock { running.isEmpty } }
+
+    func began(_ exporter: RecorderExporter, writing partial: URL) {
+        lock.withLock { running[ObjectIdentifier(exporter)] = (exporter, partial) }
+    }
+
+    func ended(_ exporter: RecorderExporter) {
+        lock.withLock { running[ObjectIdentifier(exporter)] = nil }
+    }
+
+    /// True when a save is running and the person chose to let it finish.
+    func shouldCancelQuit(keepSaving: () -> Bool) -> Bool {
+        !isEmpty && keepSaving()
+    }
+
+    /// For a quit that goes ahead: stops every save and removes what it had
+    /// written so far, which the process would not live to clean up. A file
+    /// already at the destination is left as it was.
+    func abandonAll() {
+        for save in lock.withLock({ Array(running.values) }) {
+            save.exporter.cancel()
+            try? FileManager.default.removeItem(at: save.partial)
+        }
+    }
+}
+
 /// Writes the finished file: reads the master, applies the edit and encodes.
 ///
 /// Deliberately AVAssetReader into AVAssetWriter rather than an export
@@ -75,6 +108,8 @@ final class RecorderExporter {
         // recording where it is instead of taking it down with the attempt.
         let staged = RecorderSupport.stagingURL(for: destination)
         defer { try? FileManager.default.removeItem(at: staged) }
+        RecorderSavesInProgress.shared.began(self, writing: staged)
+        defer { RecorderSavesInProgress.shared.ended(self) }
         let failure: Failure?
         switch output {
         case .video:
@@ -187,18 +222,40 @@ final class RecorderExporter {
                              sharingBitRateScale: Double? = nil,
                              to destination: URL,
                              progress: @escaping (Double) -> Void) async -> Failure? {
-        let duration = CMTimeGetSeconds((try? await asset.load(.duration)) ?? .zero)
+        let duration = document.reelDuration(base: CMTimeGetSeconds((try? await asset.load(.duration)) ?? .zero))
+        let folder = pointerURL.deletingLastPathComponent()
         let track = RecorderPointerTrack.decoded(try? Data(contentsOf: pointerURL))
-        // The trim and the cuts become one continuous asset first, so the
-        // reader never has to know that a piece was taken out of the middle.
-        let ranges = document.keptRanges(duration: duration)
-        let keepsAnyAudio = document.keepsSystemAudio || document.keepsMicrophone
+        // The parts shown become one continuous asset first, so the reader
+        // never has to know that a piece was taken out of the middle.
+        let map = document.finishedTimeMap(duration: duration)
+        // Asked of the sources the file really has: the switch for one it lacks
+        // stays on, and would write a silent track after the other was muted.
+        var reel: RecorderReel?
+        if RecorderReel.isNeeded(document, timeMap: map) {
+            guard let loaded = await RecorderReel.load(document, base: asset.url, folder: folder) else {
+                return .readFailed
+            }
+            reel = loaded
+        }
+        let frameRate = reel.map(\.frameRate) ?? frameRate
+        var sources = reel?.audioSources ?? []
+        if reel == nil { sources = Set(await RecorderAudioSource.tracks(in: asset).keys) }
+        let keepsSourceAudio = sources
+            .contains { RecorderComposition.volume(of: $0, in: document) > 0 }
+        // A retake is the voice: with all of the take's sound off it goes too.
+        let sounds = document.sounds.filter { $0.gain > 0 && ($0.kind != .retake || keepsSourceAudio) }
+        let keepsAnyAudio = keepsSourceAudio || !sounds.isEmpty
         guard let result = await RecorderComposition.build(from: asset,
-                                                           ranges: ranges,
-                                                           includesAudio: keepsAnyAudio,
-                                                           playbackSpeed: document.exportTiming.speed),
-              let timelineVideo = try? await result.asset.loadTracks(withMediaType: .video).first
+                                                           timeMap: map,
+                                                           includesAudio: keepsSourceAudio,
+                                                           sounds: sounds,
+                                                           soundFolder: folder,
+                                                           reel: reel),
+              let timelineVideos = try? await result.asset.loadTracks(withMediaType: .video),
+              let timelineVideo = timelineVideos.first
         else { return .readFailed }
+        // Never saved without a sound the person added.
+        guard result.sounds.missing.isEmpty else { return .readFailed }
         let timeline = result.asset
         let timelineDuration = (try? await timeline.load(.duration)) ?? .zero
         let audioTracks = (try? await timeline.loadTracks(withMediaType: .audio)) ?? []
@@ -240,7 +297,10 @@ final class RecorderExporter {
                                              sourceSize: sourceSize,
                                              frameRate: outputFrameRate,
                                              duration: duration,
-                                             outputScale: outputScale)
+                                             outputScale: outputScale,
+                                             timeMap: result.timeMap,
+                                             transcript: .load(for: document.captions,
+                                                               in: pointerURL.deletingLastPathComponent()))
         let composer = plan.map { RecorderComposer(plan: $0) }
         let outputSize = composer?.canvasSize
             ?? sharingPlan?.size
@@ -254,7 +314,8 @@ final class RecorderExporter {
             composer: composer,
             sourceSize: sourceSize,
             outputSize: outputSize,
-            playbackSpeed: document.exportTiming.speed)
+            timeMap: result.timeMap,
+            reel: reel)
         else { return .readFailed }
 
         guard let reader = try? AVAssetReader(asset: timeline),
@@ -263,13 +324,14 @@ final class RecorderExporter {
         writer.shouldOptimizeForNetworkUse = sharingPlan != nil
 
         let videoOutput = AVAssetReaderVideoCompositionOutput(
-            videoTracks: [timelineVideo],
+            videoTracks: timelineVideos,
             videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
         videoOutput.videoComposition = composition
         videoOutput.alwaysCopiesSampleData = false
         guard reader.canAdd(videoOutput) else { return .readFailed }
         reader.add(videoOutput)
 
+        let fade = RecorderFade(document, result.timeMap)
         var audioOutput: AVAssetReaderAudioMixOutput?
         if keepsAnyAudio, !audioTracks.isEmpty {
             let output = AVAssetReaderAudioMixOutput(
@@ -282,13 +344,18 @@ final class RecorderExporter {
                     AVLinearPCMIsBigEndianKey: false,
                 ])
             output.audioMix = RecorderComposition.audioMix(trackIDs: result.audioTrackIDs,
-                                                           document: document)
-            if document.exportTiming.speed != 1 {
+                                                           incoming: result.incomingAudioTrackIDs,
+                                                           document: document,
+                                                           timeMap: result.timeMap,
+                                                           sounds: result.sounds,
+                                                           fades: false)
+            if result.timeMap.changesSpeed {
                 // Decode scaled audio edits at their new duration while
                 // preserving speech pitch, rather than relabeling PCM times.
                 output.audioTimePitchAlgorithm = .spectral
             }
-            output.alwaysCopiesSampleData = false
+            // The fades change the samples, which then have to be this reader's own.
+            output.alwaysCopiesSampleData = !fade.isNone
             if reader.canAdd(output) {
                 reader.add(output)
                 audioOutput = output
@@ -363,7 +430,9 @@ final class RecorderExporter {
                     await Self.pump(input: audioInput,
                                     label: "recorder.export.audio",
                                     cancelled: cancelled) {
-                        audioOutput.copyNextSampleBuffer()
+                        let sample = audioOutput.copyNextSampleBuffer()
+                        if let sample { fade.apply(to: sample) }
+                        return sample
                     } onAppended: {}
                 }
             }
@@ -383,6 +452,10 @@ final class RecorderExporter {
             return readerStatus == .failed ? .readFailed : .writeFailed
         }
         progress(0.95)
+        // Retimed sound can come out a little longer than the picture, and so can added sound.
+        if result.timeMap.changesSpeed || !result.sounds.placed.isEmpty || reel != nil {
+            writer.endSession(atSourceTime: result.duration)
+        }
         await writer.finishWriting()
         guard writer.status == .completed else {
             try? FileManager.default.removeItem(at: destination)
@@ -557,16 +630,24 @@ final class RecorderExporter {
                            to destination: URL,
                            progress: @escaping (Double) -> Void) async -> Failure? {
         let fps = document.resolvedGIFFrameRate
-        let duration = CMTimeGetSeconds((try? await asset.load(.duration)) ?? .zero)
-        // The GIF is the same finished video, sampled: the trim and the cuts
-        // become one continuous asset first, exactly as the video export does,
+        let duration = document.reelDuration(base: CMTimeGetSeconds((try? await asset.load(.duration)) ?? .zero))
+        // The GIF is the same finished video, sampled: the parts shown become
+        // one continuous asset first, exactly as the video export does,
         // so a piece taken out of the middle is genuinely absent here too and
         // the composer is asked for frames on the clock it draws in.
-        let ranges = document.keptRanges(duration: duration)
+        let map = document.finishedTimeMap(duration: duration)
+        var reel: RecorderReel?
+        if RecorderReel.isNeeded(document, timeMap: map) {
+            guard let loaded = await RecorderReel.load(document, base: asset.url,
+                                                       folder: pointerURL.deletingLastPathComponent()) else {
+                return .readFailed
+            }
+            reel = loaded
+        }
         guard let result = await RecorderComposition.build(from: asset,
-                                                           ranges: ranges,
+                                                           timeMap: map,
                                                            includesAudio: false,
-                                                           playbackSpeed: document.exportTiming.speed),
+                                                           reel: reel),
               let timelineVideo = try? await result.asset.loadTracks(withMediaType: .video).first
         else { return .readFailed }
         let timeline = result.asset
@@ -576,13 +657,17 @@ final class RecorderExporter {
 
         // Rendered through the same composer as the video, so a background and
         // a smoothed pointer are in it too.
-        let frameRate = Int(((try? await videoTrack.load(.nominalFrameRate)) ?? 60).rounded())
+        var frameRate = Int(((try? await videoTrack.load(.nominalFrameRate)) ?? 60).rounded())
+        if let reel { frameRate = reel.frameRate }
         let track = RecorderPointerTrack.decoded(try? Data(contentsOf: pointerURL))
         let plan = RecorderComposer.makePlan(document: document,
                                              track: track,
                                              sourceSize: sourceSize,
                                              frameRate: RecorderSupport.sanitizedFrameRate(frameRate),
-                                             duration: duration)
+                                             duration: duration,
+                                             timeMap: result.timeMap,
+                                             transcript: .load(for: document.captions,
+                                                               in: pointerURL.deletingLastPathComponent()))
         let composer = plan.map { RecorderComposer(plan: $0) }
         let canvas = composer?.canvasSize
             ?? RecorderSupport.evenSize(document.orientation.outputSize(for: sourceSize))
@@ -594,7 +679,7 @@ final class RecorderExporter {
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         generator.maximumSize = size
-        if let composer {
+        if composer != nil || reel != nil {
             guard let composition = await RecorderComposer.videoComposition(
                 track: timelineVideo,
                 asset: timeline,
@@ -603,7 +688,8 @@ final class RecorderExporter {
                 composer: composer,
                 sourceSize: sourceSize,
                 outputSize: canvas,
-                playbackSpeed: document.exportTiming.speed)
+                timeMap: result.timeMap,
+                reel: reel)
             else { return .readFailed }
             generator.videoComposition = composition
         }
@@ -622,7 +708,13 @@ final class RecorderExporter {
             var missing = 0
             for index in 0..<frameCount {
                 if cancelled.isCancelled { return .cancelled }
-                let seconds = min(outputDuration, Double(index) / Double(fps))
+                var seconds = min(outputDuration, Double(index) / Double(fps))
+                // The last picture of a GIF that fades out is the video's last,
+                // which its own slower clock would stop short of.
+                if document.closingFade > 0, index == frameCount - 1, index > 0 {
+                    seconds = max(seconds, outputDuration
+                        - 0.5 / Double(RecorderSupport.sanitizedFrameRate(frameRate)))
+                }
                 let time = CMTime(seconds: seconds, preferredTimescale: 600)
                 let decoded = try? await generator.image(at: time).image
                 if cancelled.isCancelled { return .cancelled }

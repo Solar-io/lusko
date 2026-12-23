@@ -73,7 +73,8 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 - **Web Portal.** Pins web apps in their own windows, each environment with its own separate login. Adding one is an edit to Lusko's config file.
 - **Measure.** Press a shortcut and measure anything on screen: hover for the size of the space under the pointer, or drag a box that snaps to the object inside it.
 - **Float.** Pins any window as a small always-on-top view that keeps updating while you work in something else. Needs Screen Recording; protected streaming video appears black. A Raycast extension for it lives in [integrations/raycast-lusko-float](integrations/raycast-lusko-float).
-- **Edit File.** Drop a picture to crop, rotate, resize, brighten or mark it up, or to remove its background, all on your Mac. Drop a video to trim, crop, turn or flip it, cut out a part, add text, or join another clip. It always saves a copy and never changes the original file.
+- **Edit File.** Drop a picture to crop, straighten, rotate or resize it, adjust its light and color, add a filter, paint over something to erase it, fix red eyes, draw and write on it, lay another picture or your signature on top, or remove, blur or replace its background, all on your Mac. Camera RAW files open too. Print or share the result, save it as JPEG, PNG, HEIC, PDF, TIFF, GIF or AVIF (where your macOS can write it), and have a copy made to fit a size such as under 2 MB. Give other pictures the same turns, size, light and filter in one go, or put several pictures into one, side by side, stacked or in a grid. Drop a video to trim, crop, turn or flip it, cut out a part, add text, or join another clip. It always saves a copy and never changes the original file.
+- **JotCalc.** A calculator notepad: write sums in plain lines, with units and currencies, and keep your sheets. Works offline; live exchange rates can be switched off. It is [JotCalc](Vendor/jotcalc), bundled under the AGPL-3.0.
 - **Capture+.** Extends screenshots with annotation tools and sends a capture straight to a folder you choose or to your MEGA account. Nothing is sent anywhere until you pick a destination.
 - **Desk setups** (pre-release builds). Saves which windows go where across your monitors and brings it all back with one shortcut.
 
@@ -173,7 +174,7 @@ Everything below comes from Vorssaint and is part of Lusko.
 ### App management
 
 - **App updates.** Check store apps, package-managed apps and supported developer feeds in one list.
-- **Cleaner.** Remove caches, logs and app leftovers, manually or on a schedule.
+- **Cleaner.** Remove caches, logs and app leftovers, manually or on a schedule. A manual scan can also list duplicate files, similar photos and large and old files in your folders; nothing is ticked for you and the move to the Trash asks first. Undo puts back what you cleaned.
 - **Uninstaller.** Remove apps and review their related caches, preferences and helpers before moving them to the Trash.
 - **Homebrew manager.** Search, install and remove formulae and casks without opening a terminal.
 - **Port manager.** Find processes listening on network ports and stop them.

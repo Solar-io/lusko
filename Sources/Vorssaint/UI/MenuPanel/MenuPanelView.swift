@@ -765,6 +765,12 @@ struct UtilitiesSection: View {
                                     : FeatureStrings.recentCaptures(l10n.language).title,
                                 accessorySystemImage: "clock.arrow.circlepath",
                                 accessoryAction: recorder.isRecording ? nil : showRecentCaptures,
+                                secondAccessoryTitle: FeatureStrings.recorderPrompter(l10n.language).title,
+                                secondAccessorySystemImage: "text.viewfinder",
+                                secondAccessoryAction: {  // LUSKO: the teleprompter
+                                    appDelegate()?.closePopover()
+                                    RecorderPrompter.shared.toggle()
+                                },
                                 action: {
                                     appDelegate()?.closePopover()
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
@@ -1898,6 +1904,9 @@ struct UtilityActionButton: View {
     var accessoryTitle: String? = nil
     var accessorySystemImage: String? = nil
     var accessoryAction: (() -> Void)? = nil
+    var secondAccessoryTitle: String? = nil
+    var secondAccessorySystemImage: String? = nil
+    var secondAccessoryAction: (() -> Void)? = nil
     let action: () -> Void
     @State private var hovering = false
 
@@ -1906,7 +1915,7 @@ struct UtilityActionButton: View {
             if isEditing {
                 rowContent(showChevron: false)
                     .panelRowInsets()
-            } else if permissionAction != nil || accessoryAction != nil {
+            } else if permissionAction != nil || accessoryAction != nil || secondAccessoryAction != nil {
                 VStack(alignment: .leading, spacing: 7) {
                     if permissionAction != nil {
                         rowContent(showChevron: false)
@@ -1917,7 +1926,10 @@ struct UtilityActionButton: View {
                         if permissionAction != nil {
                             permissionButton
                         }
-                        accessoryButton
+                        HStack(spacing: 7) {
+                            accessoryButton
+                            secondAccessoryButton
+                        }
                     }
                     .padding(.leading, 31)
                 }
@@ -1957,6 +1969,18 @@ struct UtilityActionButton: View {
         if let accessoryTitle, let accessoryAction {
             Button(action: accessoryAction) {
                 Label(accessoryTitle, systemImage: accessorySystemImage ?? "clock")
+                    .font(.system(size: 9.5, weight: .semibold))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+        }
+    }
+
+    @ViewBuilder
+    private var secondAccessoryButton: some View {
+        if let secondAccessoryTitle, let secondAccessoryAction {
+            Button(action: secondAccessoryAction) {
+                Label(secondAccessoryTitle, systemImage: secondAccessorySystemImage ?? "clock")
                     .font(.system(size: 9.5, weight: .semibold))
             }
             .buttonStyle(.bordered)

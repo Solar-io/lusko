@@ -1,0 +1,57 @@
+# Build output
+dist
+dist-ssr
+dist-public/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+node_modules
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.code-workspace
+
+debug/
+
+# Playwright
+playwright-report/
+test-results/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Maintainer-only working material. This repo is public: handoff notes, plans,
+# test reports and design handoffs live outside the tree and are linked in as
+# `private/`. Nothing below may be committed.
+/private
+LAST_CHAT.md
+TASKS.md
+PROJECT_STATUS.md
+BUGLOG.md
+docs/TEST_REPORTS/
+docs/SESSION_LOGS/
+docs/plans/
+docs/design_handoff_*/
+# Hidden tool directories and marker files, except the ones the repo uses
+/.*/
+!/.github/
+/.*-skip-*
+# Nested assistant-context files (the root CLAUDE.md symlink to AGENTS.md is the exception)
+**/CLAUDE.md
+!/CLAUDE.md

@@ -55,9 +55,26 @@ enum ClipboardFeatureTests {
         var events: [String] = []
         var trusted = true
         var promptedForAccessibility = false
+        var pasteFails = false
+        var luskoPasteSent: (() -> Void)?
         init() { Self.host = self }
         func AXIsProcessTrusted() -> Bool { trusted }
-        static func postPasteShortcut() { host?.events.append("paste") }
+        enum Paste {
+            static func postPasteShortcut(completion: @escaping (Bool) -> Void) {
+                host?.events.append("paste")
+                completion(host?.pasteFails != true)
+            }
+            /// The fitted paste: the text on the clipboard for the keystroke only.
+            static let shared = Fitted()
+        }
+        final class Fitted {
+            func paste(_ text: String, didPostShortcut: (() -> Void)?, didFail: (() -> Void)?) -> Bool {
+                host?.events.append("fitted \(text)")
+                if host?.pasteFails == true { didFail?() } else { didPostShortcut?() }
+                return true
+            }
+        }
+        typealias TransientPaste = Paste
     }
 
     /// Runs the production source check against the apps that came to the
@@ -1617,6 +1634,28 @@ enum ClipboardFeatureTests {
             if !trusted { host.pasteIntoPreviousApp(app) }
             suite.expect(host.events == expected,
                    "quick paste beeps or asks for Accessibility when it cannot paste, found \(host.events)")
+        }
+        do {
+            let host = QuickPasteHost()
+            host.pasteFails = true
+            host.pasteIntoPreviousApp(QuickPasteHost.App(isTerminated: false))
+            suite.expect(host.events == ["activate", "paste", "beep"],
+                         "quick paste beeps when the keystroke cannot be sent, found \(host.events)")
+        }
+        for fails in [false, true] {
+            let host = QuickPasteHost()
+            host.pasteFails = fails
+            host.pasteIntoPreviousApp(QuickPasteHost.App(isTerminated: false), fitted: "a\tb")
+            suite.expect(host.events == ["activate", "fitted a\tb"] + (fails ? ["beep"] : []),
+                         "a fitted paste goes through the temporary paste, which restores the clip, found \(host.events)")
+        }
+        for (fitted, keystroke) in [(String?.none, "paste"), ("a\tb", "fitted a\tb")] {
+            let host = QuickPasteHost()
+            host.luskoPasteSent = { [weak host] in host?.events.append("sent") }
+            host.pasteIntoPreviousApp(QuickPasteHost.App(isTerminated: false), fitted: fitted)
+            suite.expect(host.events == ["activate", keystroke, "sent"],
+                         "a kept Organizer hears of the paste after the keystroke, found \(host.events)")
+            suite.expect(host.luskoPasteSent == nil, "and hears of that one paste only")
         }
         for trusted in [true, false] {
             let host = QuickPasteHost()

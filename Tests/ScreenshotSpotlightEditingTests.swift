@@ -35,6 +35,7 @@ enum ScreenshotSpotlightEditingTests {
         var draftID: UUID?
         let scale: CGFloat = 1
         var luskoGripScale: CGFloat { scale }  // LUSKO: Edit File
+        var luskoIsFile = false, luskoLook = LuskoMarkLook()  // LUSKO: Edit File
         let imageSize = CGSize(width: 200, height: 100)
         var dragStart: CGPoint = .zero
         var dragRegistered = false

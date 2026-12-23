@@ -58,10 +58,24 @@ struct RecorderInspector: View {
                 selectedBlurSection
             } else if let selected = model.selectedZoom {
                 selectedZoomSection(selected)
+            } else if let index = model.selectedPartIndex {
+                selectedPartSection(index)
+            } else if model.showsCaptions {
+                captionsSection
             } else if model.isImported {
                 // One list, with nothing about the pointer: a file has none.
                 cropSection
                 videoSection
+                Divider().opacity(0.35)
+                RecorderColorPanel(model: model)
+                Divider().opacity(0.35)
+                RecorderFadePanel(model: model)
+                Divider().opacity(0.35)
+                captionsSection
+                Divider().opacity(0.35)
+                soundSection
+                Divider().opacity(0.35)
+                retakeSection
                 Divider().opacity(0.35)
                 backgroundSection
             } else {
@@ -69,6 +83,16 @@ struct RecorderInspector: View {
                 switch tab {
                 case .look:
                     lookSection
+                    Divider().opacity(0.35)
+                    RecorderColorPanel(model: model)
+                    Divider().opacity(0.35)
+                    RecorderFadePanel(model: model)
+                    Divider().opacity(0.35)
+                    captionsSection
+                    Divider().opacity(0.35)
+                    soundSection
+                    Divider().opacity(0.35)
+                    retakeSection
                     Divider().opacity(0.35)
                     backgroundSection
                 case .pointer:
@@ -87,6 +111,18 @@ struct RecorderInspector: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
+    }
+
+    private var captionsSection: some View {
+        RecorderCaptionsPanel(model: model, session: model.captionSession)
+    }
+
+    private var soundSection: some View {
+        RecorderSoundPanel(model: model, session: model.soundSession)
+    }
+
+    private var retakeSection: some View {
+        RecorderRetakePanel(model: model, session: model.retakeSession, captions: model.captionSession)
     }
 
     private var tabPicker: some View {
@@ -352,7 +388,7 @@ struct RecorderInspector: View {
                 guard let url = RecorderEditorModel.chooseClip(prompt: videoStrings.joinPrompt) else {
                     return
                 }
-                model.joinClip(at: url)
+                model.addClip(at: url, atEnd: true)
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "plus.rectangle.on.rectangle")
@@ -616,9 +652,9 @@ struct RecorderInspector: View {
     }
 
     /// Words typed before another change to the same text are a step of their
-    /// own in an opened file.
+    /// own.
     private func landTyping() {
-        if model.isImported { model.commitZoomEdit() }
+        model.commitZoomEdit()
     }
 
     // MARK: - One picture
@@ -960,6 +996,58 @@ struct RecorderInspector: View {
                     .controlSize(.small)
             }
         }
+    }
+
+    // MARK: - Part
+
+    private func selectedPartSection(_ index: Int) -> some View {
+        let words = LuskoTimelineStrings.for(l10n.language)
+        let parts = model.timelineParts
+        // As long as it lasts in the finished video.
+        let segments = model.document.asParts(duration: model.duration).finishedTimeMap(duration: model.duration).segments
+        let length = segments.indices.contains(index) ? segments[index].outputLength.seconds : 0
+        return VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("\(words.partTitle) \(index + 1) / \(parts.count)")
+            Text(RecorderSupport.elapsedLabel(seconds: Int(length.rounded())))
+                .font(.system(size: 13, weight: .medium))
+                .monospacedDigit()
+            Text(words.partHint)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(words.speed).font(.system(size: 11))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                ForEach(RecorderExportTiming.presets, id: \.self) { speed in
+                    Button { model.setPartSpeed(index, to: speed) } label: {
+                        Text(RecorderExportSpeedControl.label(speed, l10n.language))
+                            .font(.system(size: 11, weight: parts[index].speed == speed ? .bold : .regular))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.large)
+                    .tint(parts[index].speed == speed ? Color.accentColor : nil)
+                    .buttonStyle(.bordered)
+                    .accessibilityAddTraits(parts[index].speed == speed ? .isSelected : [])
+                }
+            }
+            if let clip = model.drawnClip(ofPart: index) {
+                RecorderCardPanel(model: model, index: index, clip: clip)
+            }
+            partButton(words.moveEarlier, icon: "arrow.left") { model.movePart(index, to: index - 1) }
+                .disabled(index == 0)
+            partButton(words.moveLater, icon: "arrow.right") { model.movePart(index, to: index + 1) }
+                .disabled(index == parts.count - 1)
+            partButton(words.split, icon: "square.split.2x1", action: model.split)
+                .disabled(!model.canSplit)
+            partButton(words.deletePart, icon: "trash", action: model.removeSelectedPart)
+                .disabled(parts.count < 2)
+        }
+    }
+
+    private func partButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).frame(maxWidth: .infinity)
+        }
+        .controlSize(.large)
     }
 
     private func sectionTitle(_ text: String) -> some View {

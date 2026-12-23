@@ -1,0 +1,3 @@
+#!/bin/sh
+# check-private: see scripts/release/gate
+exec node "$(dirname "$0")/gate" private "$@"

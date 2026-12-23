@@ -12,7 +12,6 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
 import ImageIO
-import Vision
 
 /// What a picture file says about itself, read without decoding it.
 struct LuskoEditFileHeader: Equatable, Sendable {
@@ -57,6 +56,7 @@ enum LuskoEditFilePicture {
     /// Reads the file: its header first, and its pixels only when their number is one this tool takes. The picture comes
     /// back upright, already decoded, and with nothing left open on the file.
     static func read(_ url: URL) -> Result<(image: CGImage, header: LuskoEditFileHeader), ReadError> {
+        if LuskoEditFilePlan.rawExtensions.contains(url.pathExtension.lowercased()) { return readRaw(url) }
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options) else { return .failure(.unreadable) }
         switch header(of: source) {
@@ -70,6 +70,35 @@ enum LuskoEditFilePicture {
                   let image = upright(raw, orientation: header.orientation) else { return .failure(.unreadable) }
             return .success((image, header))
         }
+    }
+
+    /// Whether a size read from a RAW file is one to work on. The numbers are whatever the file says, so they are held to
+    /// the limits while still Doubles: turning a huge one into an Int would stop the app.
+    static func rawSize(_ size: CGSize) -> Result<LuskoPixelSize, ReadError> {
+        let width = Double(size.width), height = Double(size.height)
+        guard width.isFinite, height.isFinite, width >= 1, height >= 1 else { return .failure(.unreadable) }
+        let side = Double(LuskoImageOps.maxSide)
+        guard width <= side, height <= side, width.rounded(.down) * height.rounded(.down) <= Double(LuskoImageOps.maxPixels) else {
+            // Only said in a sentence, so anything past the clamp is as good as the clamp.
+            let most = 1_000_000.0
+            return .failure(.tooLarge(LuskoPixelSize(width: Int(min(width, most)), height: Int(min(height, most)))))
+        }
+        return .success(LuskoPixelSize(width: Int(width), height: Int(height)))
+    }
+
+    /// A camera's RAW file, developed by macOS with the camera's own settings. It is read and never written.
+    private static func readRaw(_ url: URL) -> Result<(image: CGImage, header: LuskoEditFileHeader), ReadError> {
+        guard let raw = CIRAWFilter(imageURL: url) else { return .failure(.unreadable) }
+        if case .failure(let error) = rawSize(raw.nativeSize) { return .failure(error) }
+        guard let output = raw.outputImage, !output.extent.isInfinite else { return .failure(.unreadable) }
+        // What is developed can differ from what the file said, so it is held to the same limits.
+        if case .failure(let error) = rawSize(output.extent.integral.size) { return .failure(error) }
+        guard let space = CGColorSpace(name: CGColorSpace.displayP3),
+              let developed = managedContext.createCGImage(output, from: output.extent.integral, format: .RGBA8, colorSpace: space),
+              let image = overWhite(developed) else { return .failure(.unreadable) }
+        let header = LuskoEditFileHeader(size: LuskoPixelSize(width: image.width, height: image.height), orientation: 1,
+                                         typeIdentifier: "public.camera-raw-image", frames: 1, dpi: nil)
+        return .success((image, header))
     }
 
     // MARK: Canvases
@@ -159,30 +188,9 @@ enum LuskoEditFilePicture {
 
     /// Works on the stored values as they are, so the middle of the contrast slider is the middle grey people see, and
     /// nothing is converted on the way in or out.
-    private static let plainContext = CIContext(options: [.workingColorSpace: NSNull(), .cacheIntermediates: false])
+    static let plainContext = CIContext(options: [.workingColorSpace: NSNull(), .cacheIntermediates: false])
     /// Core Image's own analysis expects its own working space.
     private static let managedContext = CIContext(options: [.cacheIntermediates: false])
-
-    static func lit(_ image: CGImage, _ light: LuskoEditFileLight) -> CGImage? {
-        guard !light.isNeutral else { return image }
-        var output = CIImage(cgImage: image, options: [.colorSpace: NSNull()])
-        if light.brightness != 0 {
-            // A curve through black and white, so brightening never washes out a black or burns a white.
-            let filter = CIFilter.gammaAdjust()
-            filter.inputImage = output
-            filter.power = Float(pow(2, -light.brightness * 1.1))
-            output = filter.outputImage ?? output
-        }
-        if light.contrast != 0 {
-            let filter = CIFilter.colorControls()
-            filter.inputImage = output
-            filter.brightness = 0
-            filter.saturation = 1
-            filter.contrast = Float(light.contrast > 0 ? 1 + light.contrast * 0.8 : 1 + light.contrast * 0.6)
-            output = filter.outputImage ?? output
-        }
-        return rendered(output, like: image, plainContext)
-    }
 
     /// macOS's own correction for one picture: levels, shadows and colour, worked out from what is in it. Nil when it finds
     /// nothing to change.
@@ -198,63 +206,26 @@ enum LuskoEditFilePicture {
         return rendered(output, like: image, managedContext)
     }
 
-    private static func rendered(_ output: CIImage, like image: CGImage, _ context: CIContext) -> CGImage? {
-        let extent = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+    static func rendered(_ output: CIImage, like image: CGImage, size: LuskoPixelSize? = nil, _ context: CIContext) -> CGImage? {
+        let size = size ?? LuskoPixelSize(width: image.width, height: image.height)
+        let extent = CGRect(x: 0, y: 0, width: size.width, height: size.height)
         guard let result = context.createCGImage(output.cropped(to: extent), from: extent, format: .RGBA8,
                                                  colorSpace: space(for: image)) else { return nil }
         // Core Image hands back a transparency channel whatever went in. A photo stays a photo.
-        guard !hasAlpha(image), let canvas = canvas(image.width, image.height, like: image) else { return result }
+        guard !hasAlpha(image), let canvas = canvas(size.width, size.height, like: image) else { return result }
         canvas.interpolationQuality = .none
         canvas.draw(result, in: extent)
         return canvas.makeImage() ?? result
     }
 
     /// A smaller stand-in for showing a slider's effect while it moves.
-    static func preview(of image: CGImage, longestSide: Int = 1600) -> CGImage {
+    static func preview(of image: CGImage, longestSide: Int = previewSide) -> CGImage {
         let longest = max(image.width, image.height)
         guard longest > longestSide else { return image }
         let factor = Double(longestSide) / Double(longest)
         let size = LuskoPixelSize(width: max(1, Int((Double(image.width) * factor).rounded())),
                                   height: max(1, Int((Double(image.height) * factor).rounded())))
         return resized(image, to: size) ?? image
-    }
-
-    // MARK: Background
-
-    enum CutoutError: Error, Equatable {
-        /// Vision found nothing that stands out from its background.
-        case noSubject
-        case failed
-    }
-
-    /// The subject on a see-through ground. Vision's model is part of macOS and runs on this Mac.
-    static func withoutBackground(_ image: CGImage) -> Result<CGImage, CutoutError> {
-        let request = VNGenerateForegroundInstanceMaskRequest()
-        let handler = VNImageRequestHandler(cgImage: image, options: [:])
-        do {
-            try handler.perform([request])
-            guard let observation = request.results?.first, !observation.allInstances.isEmpty else { return .failure(.noSubject) }
-            let mask = try observation.generateScaledMaskForImage(forInstances: observation.allInstances, from: handler)
-            return cutOut(image, mask: CIImage(cvPixelBuffer: mask, options: [.colorSpace: NSNull()]))
-                .map { .success($0) } ?? .failure(.failed)
-        } catch {
-            return .failure(.failed)
-        }
-    }
-
-    /// `image` where `mask` is white, see-through where it is black.
-    static func cutOut(_ image: CGImage, mask: CIImage) -> CGImage? {
-        let extent = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        guard mask.extent.width > 0, mask.extent.height > 0 else { return nil }
-        let fitted = mask
-            .transformed(by: CGAffineTransform(translationX: -mask.extent.minX, y: -mask.extent.minY))
-            .transformed(by: CGAffineTransform(scaleX: extent.width / mask.extent.width, y: extent.height / mask.extent.height))
-        let filter = CIFilter.blendWithRedMask()
-        filter.inputImage = CIImage(cgImage: image, options: [.colorSpace: NSNull()])
-        filter.backgroundImage = CIImage(color: .clear).cropped(to: extent)
-        filter.maskImage = fitted
-        guard let output = filter.outputImage else { return nil }
-        return plainContext.createCGImage(output.cropped(to: extent), from: extent, format: .RGBA8, colorSpace: space(for: image))
     }
 
     // MARK: The copy's bytes
@@ -270,19 +241,45 @@ enum LuskoEditFilePicture {
             guard let flat = overWhite(image) else { return nil }
             source = flat
         }
+        if format == .pdf { return pdf(source, quality: quality, dpi: dpi) }
         var properties: [CFString: Any] = [:]
         if let dpi {
             properties[kCGImagePropertyDPIWidth] = dpi
             properties[kCGImagePropertyDPIHeight] = dpi
         }
-        if format.hasQuality {
-            properties[kCGImageDestinationLossyCompressionQuality] =
-                min(max(quality.isFinite ? quality : startingQuality, qualityRange.lowerBound), qualityRange.upperBound)
-        }
+        if format.hasQuality { properties[kCGImageDestinationLossyCompressionQuality] = clamped(quality) }
+        // LZW, which loses nothing and every TIFF reader knows.
+        if format == .tiff { properties[kCGImagePropertyTIFFDictionary] = [kCGImagePropertyTIFFCompression: 5] }
+        return encoded(source, format.typeIdentifier, properties)
+    }
+
+    static func clamped(_ quality: Double) -> Double {
+        min(max(quality.isFinite ? quality : startingQuality, qualityRange.lowerBound), qualityRange.upperBound)
+    }
+
+    private static func encoded(_ image: CGImage, _ type: String, _ properties: [CFString: Any]) -> Data? {
         let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, format.typeIdentifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, source, properties as CFDictionary)
+        guard let destination = CGImageDestinationCreateWithData(data, type as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
         return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    /// One page that is the picture and nothing else: no text, layers or anything under it, so what was covered or blurred
+    /// is gone. The picture goes in as a JPEG, which Quartz keeps as it is.
+    private static func pdf(_ image: CGImage, quality: Double, dpi: Double?) -> Data? {
+        guard let jpeg = encoded(image, "public.jpeg", [kCGImageDestinationLossyCompressionQuality: clamped(quality)]),
+              let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+              let page = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        // PDF pages stop at 200 inches.
+        let points = min(72 / (dpi ?? 72), 14_400 / Double(max(image.width, image.height)))
+        var box = CGRect(x: 0, y: 0, width: Double(image.width) * points, height: Double(image.height) * points)
+        let data = NSMutableData()
+        guard let consumer = CGDataConsumer(data: data), let context = CGContext(consumer: consumer, mediaBox: &box, nil) else { return nil }
+        context.beginPDFPage(nil)
+        context.draw(page, in: box)
+        context.endPDFPage()
+        context.closePDF()
+        return data as Data
     }
 
     static func overWhite(_ image: CGImage) -> CGImage? {
@@ -299,18 +296,4 @@ enum LuskoEditFilePicture {
 /// The four buttons under Rotate and flip.
 enum LuskoEditFileTurn: CaseIterable, Equatable, Sendable {
     case left, right, flipSideways, flipUpDown
-}
-
-/// The two sliders, -1 to 1, both 0 when nothing is changed.
-struct LuskoEditFileLight: Equatable, Sendable {
-    var brightness: Double = 0
-    var contrast: Double = 0
-
-    var isNeutral: Bool { brightness == 0 && contrast == 0 }
-
-    init(brightness: Double = 0, contrast: Double = 0) {
-        func kept(_ value: Double) -> Double { value.isFinite ? min(max(value, -1), 1) : 0 }
-        self.brightness = kept(brightness)
-        self.contrast = kept(contrast)
-    }
 }

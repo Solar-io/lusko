@@ -14,7 +14,7 @@
 //
 // Format versions: 1 carried the Lusko preferences and the config, profile and
 // prompt files. 2 adds the clipboard history (text entries only) and the
-// scratchpad. `migrations` brings any older payload up to the current version
+// scratchpad; JotCalc's sheets ride in it too (LuskoJotCalcBackup). `migrations` brings any older payload up to the current version
 // before it is read, so an old export still imports.
 //
 // NEVER in the file: Keychain secrets (they are not read at all), one-time code
@@ -65,12 +65,14 @@ enum LuskoSettingsBundle {
     private static let sanitizers: [String: (Data) -> Data?] = [
         "ClipboardHistory.json": LuskoBackupData.portableClipboardHistory,
         "desk-setups.json": LuskoDeskSetupsStore.portable,
+        LuskoJotCalcBackup.mirrorPath: LuskoJotCalcBackup.portable,
     ]
 
     /// Restores that combine the file in the backup with this Mac's copy of it.
     private static let restoreMergers: [String: (_ restored: Data, _ local: Data?) -> Data] = [
         "ClipboardHistory.json": LuskoBackupData.restoredClipboardHistory,
         "desk-setups.json": LuskoDeskSetupsStore.restored,
+        LuskoJotCalcBackup.mirrorPath: LuskoJotCalcBackup.restoredMirror,
     ]
 
     private static func sanitize(_ relative: String, _ data: Data) -> Data? {
@@ -137,6 +139,7 @@ enum LuskoSettingsBundle {
         "config.json", "agent-prices.json", "writer/profile-bindings.json", "writer/dictionary.json",
         "ClipboardHistory.json", "Scratchpad.json",  // version 2: sanitized by `sanitizers`
         "desk-setups.json",
+        LuskoJotCalcBackup.mirrorPath,  // JotCalc's sheets, as a JotCalc backup file
     ]
     private static let filePrefixes = ["filer/prompts/", "writer/profiles/"]
 
@@ -274,6 +277,11 @@ enum LuskoSettingsBundle {
             }
             let restored = restoreMergers[relative]?(data, local) ?? data
             try restored.write(to: target, options: .atomic)
+        }
+        // JotCalc's sheets also have to reach its own storage, the next time it is shown.
+        if let sheets = extras.files[LuskoJotCalcBackup.mirrorPath] {
+            try LuskoJotCalcBackup.queueRestore(sheets, container: container)
+            NotificationCenter.default.post(name: LuskoJotCalcBackup.didQueueRestore, object: nil)
         }
         if !extras.defaults.isEmpty {
             let current = domainName.flatMap { defaults.persistentDomain(forName: $0) } ?? [:]

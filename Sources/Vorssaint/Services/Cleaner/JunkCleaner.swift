@@ -76,6 +76,10 @@ final class JunkCleaner: ObservableObject {
 
     private init() {}
 
+    // LUSKO: Undo for a person's clean (Lusko/Features/Cleanup/LuskoCleanupTrash.swift).
+    @Published private(set) var lastPass = LuskoCleanupCleanerNote()
+    var undoRecord = LuskoCleanupRecord.standard
+
     /// Serializes scans so a re-scan started while one runs is ignored.
     private var scanToken = UUID()
     /// Lets the running scan's background loop see a cancel; the token only
@@ -176,6 +180,8 @@ final class JunkCleaner: ObservableObject {
         let chosen = items.filter(\.include)
         guard !chosen.isEmpty else { return }
         phase = .cleaning
+        // LUSKO: a scheduled clean has no Undo and must leave the record of the person's last pass alone.
+        let record = escalate ? undoRecord : nil
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let fm = FileManager.default
@@ -191,13 +197,15 @@ final class JunkCleaner: ObservableObject {
             var freed: Int64 = 0
             var failed = 0
             var stubborn: [Item] = []
+            var undo = record.map { LuskoCleanupCleanerPass(record: $0) }  // LUSKO
+            var emptiedTrash = false  // LUSKO
 
             // Emptying the Trash MUST come first: the row means the Trash as
             // it was scanned. Running it after the moves would silently wipe
             // the very items this clean just made recoverable, which reads
             // as "nothing ever went to the Trash".
             for item in chosen where item.category == .trash {
-                if Self.emptyTrash() { freed += item.size } else { failed += 1 }
+                if Self.emptyTrash() { freed += item.size; emptiedTrash = true } else { failed += 1 }
             }
 
             for item in chosen where item.category != .trash {
@@ -214,8 +222,11 @@ final class JunkCleaner: ObservableObject {
                         continue
                     }
                 }
+                let place = LuskoCleanupCleanerPass.place(item.url)  // LUSKO
                 do {
-                    try fm.trashItem(at: item.url, resultingItemURL: nil)
+                    var landed: NSURL?
+                    try fm.trashItem(at: item.url, resultingItemURL: &landed)
+                    undo?.moved(place, to: landed as URL?, bytes: item.size)  // LUSKO
                     freed += item.size
                 } catch {
                     stubborn.append(item)
@@ -239,12 +250,17 @@ final class JunkCleaner: ObservableObject {
                         failed += 1
                     } else {
                         freed += item.size
+                        undo?.movedByAdministrator()  // LUSKO
                     }
                 }
             }
 
+            undo?.finish(emptiedTrash: emptiedTrash)  // LUSKO
+            let note = undo?.note ?? LuskoCleanupCleanerNote()  // LUSKO
+
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.phase == .cleaning else { return }
+                self.lastPass = note  // LUSKO: before the phase, whose observers read it
                 self.items = []
                 self.phase = .done(freed: freed, failed: failed)
             }

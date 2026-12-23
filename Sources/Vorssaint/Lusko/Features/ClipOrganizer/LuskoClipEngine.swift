@@ -349,6 +349,7 @@ enum LuskoClipCommitted: Equatable, Sendable {
             switch change {
             case .capture(let entry): if let all = place(entry.id) { return all }
             case .edited(let entry): if let all = place(entry.id) { return all }
+            case .imageText(let id, _): if let all = place(id) { return all }
             case .pinChanged(let id, _): if let all = place(id) { return all }
             case .touched(let id, _): if let all = place(id) { return all }
             case .leftUpstream, .removed, .clear: return .all
