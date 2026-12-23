@@ -1,0 +1,9 @@
+name=JotCalc
+version=1.5.8
+commit=272a0b105f471aeda64cdf9c250608cafa914be0
+licence=AGPL-3.0-only
+patch=Vendor/jotcalc/lusko.patch
+app=Resources/JotCalc
+source=Vendor/jotcalc/source
+checksums=Vendor/jotcalc/CHECKSUMS
+checksums_sha256=2178d60293e9fcee7621f36c31e44692daeebfd205d39a259603e64864321705

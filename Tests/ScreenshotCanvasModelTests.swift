@@ -13,8 +13,10 @@ enum ScreenshotCanvasModelTests {
         var newTextID: UUID?
         var cropDraft: CGRect?
         var scale: CGFloat = 1  // LUSKO: a resized file changes it (Edit File)
-        var luskoIsFile = false, luskoPreview: CGImage?  // LUSKO: Edit File
+        var luskoIsFile = false, luskoPreview: LuskoEditFileStandIn?  // LUSKO: Edit File
+        var luskoLook = LuskoMarkLook(), luskoUndoRun: String?  // LUSKO: Edit File drawing and text
         var luskoGripScale: CGFloat { scale }  // LUSKO: Edit File
+        var luskoHeld: (CGImage) -> [CGImage] = { [$0] }  // LUSKO: Edit File
         var tool: ScreenshotSupport.Tool = .select
         var expansionFill = ScreenshotCanvasSupport.Fill.white
         var expansionDraft: CGRect?

@@ -28,6 +28,8 @@ enum CleanerLayoutTests {
         var body: some View { resultsState }
         var resultsHeader: some View { Text("Cleaner").padding(12) }
         var resultsFooter: some View { Button("Clean 1.92 GB") {}.padding(12) }
+        let showsFiles = false
+        var fileGroups: some View { EmptyView() }
         func items(for group: DisplayGroup) -> [Int] { cleaner.items }
         func groupRow(_ group: DisplayGroup) -> some View {
             DisclosureGroup(isExpanded: .constant(expanded)) {

@@ -27,6 +27,7 @@ enum LuskoPadDockTests {
         sliding(suite)
         tabs(suite)
         places(suite)
+        padIcon(suite)
         header(suite)
         preferences(suite)
         notesAreUntouched(suite)
@@ -293,6 +294,51 @@ enum LuskoPadDockTests {
         suite.expect(stored() == "left true false", "pad place: changing sides leaves a shortcut the user switched off")
         P.island.store(islandShowsPad: true, in: defaults)
         suite.expect(stored() == "off false false", "pad place: back to the island undocks it")
+    }
+
+    // MARK: The icon on the pad
+
+    private static func padIcon(_ suite: TestSuite) {
+        typealias P = LuskoPadPlace
+        suite.expect(P.onThePad == [.left, .window, .right],
+                     "pad icon: the choices lie as the places do on the screen")
+        suite.expect(P.onThePad.map { $0.title(language: .enUS) } == ["Left edge", "Window", "Right edge"]
+                        && P.onThePad.map { $0.title(language: .de) } == ["Linker Rand", "Fenster", "Rechter Rand"],
+                     "pad icon: each choice has the name Settings gives it")
+        suite.expect([P.window, .left, .right].map(\.padIconName) == ["sidebar.left", "sidebar.left", "sidebar.right"],
+                     "pad icon: docked, the drawing is on the pad's own side")
+        suite.expect(P.window.padIconLabel(language: .enUS) == "Dock at the side of the screen"
+                        && P.left.padIconLabel(language: .enUS) == "Undock or change sides"
+                        && P.right.padIconLabel(language: .enUS) == "Undock or change sides"
+                        && P.window.padIconLabel(language: .de) == "Am Bildschirmrand andocken"
+                        && P.right.padIconLabel(language: .de) == "Lösen oder Seite wechseln",
+                     "pad icon: the tooltip says what the click leads to, in both languages")
+
+        let name = "com.vorssaint.tests.lusko-pad-icon"
+        guard let defaults = UserDefaults(suiteName: name) else {
+            suite.expect(false, "pad icon: a test defaults suite opens")
+            return
+        }
+        // Floating, left, right and back, for a pad that opens in the island
+        // and for one that has none: after each click the pad stands where it
+        // was sent and Settings marks that same place.
+        for islandShowsPad in [true, false] {
+            defaults.removePersistentDomain(forName: name)
+            var seen: [String] = []
+            for choice in [P.left, .right, .window] {
+                choice.store(islandShowsPad: islandShowsPad, in: defaults)
+                let dock = LuskoPadDock.current(in: defaults)
+                let settings = P.current(dock: dock, standalone: defaults.bool(forKey: "mixerScratchpadStandalone"),
+                                         islandShowsPad: islandShowsPad)
+                seen.append("\(dock.rawValue) \(P.standing(at: dock)) \(settings)")
+            }
+            suite.expect(seen == ["left left left", "right right right", "off window window"],
+                         "pad icon: Settings follows every switch, island \(islandShowsPad) (got \(seen))")
+        }
+        defaults.removePersistentDomain(forName: name)
+        suite.expect(P.current(dock: .off, standalone: false, islandShowsPad: true) == .island
+                        && P.standing(at: .off) == .window,
+                     "pad icon: a pad moved out of the island is standing in a window")
     }
 
     private static func preferences(_ suite: TestSuite) {

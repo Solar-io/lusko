@@ -25,7 +25,9 @@ extension RecorderComposer {
                          sourceSize inputSize: CGSize,
                          frameRate: Int,
                          duration: Double,
-                         outputScale: CGFloat = 1) -> Plan? {
+                         outputScale: CGFloat = 1,
+                         timeMap: RecorderTimeMap? = nil,
+                         transcript: RecorderTranscript? = nil) -> Plan? {
         guard inputSize.width > 0, inputSize.height > 0, duration > 0 else { return nil }
         let orientation = document.orientation
         let sourceSize = orientation.outputSize(for: inputSize)
@@ -53,21 +55,26 @@ extension RecorderComposer {
         let showsPointer = document.showsPointer && !track.samples.isEmpty
         let segments = document.activeZoomSegments(duration: duration)
         let needsCanvas = hasBackdrop || fullCanvas != RecorderSupport.evenSize(sourceSize)
-        let hasCuts = !document.cuts.isEmpty
+        let hasCuts = !document.cuts.isEmpty || !document.parts.isEmpty
         let texts = RecorderTextOverlay.normalized(document.texts, duration: duration)
         let images = RecorderImageOverlay.normalized(document.images, duration: duration)
         let blurs = RecorderBlurRegion.normalized(document.blurs, duration: duration)
-        guard showsPointer || !segments.isEmpty || needsCanvas || hasCuts || !texts.isEmpty
-            || !images.isEmpty || !blurs.isEmpty || !orientation.isIdentity
+        let captionCues = document.captions.shown
+            ? RecorderCaptionCue.cues(for: document.captions, transcript: transcript,
+                                      kept: document.keptRanges(duration: duration))
+            : []
+        guard showsPointer || !segments.isEmpty || needsCanvas || hasCuts || !texts.isEmpty || !captionCues.isEmpty
+            || !images.isEmpty || !blurs.isEmpty || !orientation.isIdentity || !document.color.isNeutral
+            || document.openingFade > 0 || document.closingFade > 0
         else { return nil }
 
         // Everything the pointer track knows is in the RECORDING's own time,
-        // and every frame drawn is in the FINISHED video's time. The path is
-        // solved once over the recording, and each output frame then reaches
-        // back through the trim and the cuts to the moment it came from.
-        let trim = document.trim(duration: duration)
-        let cuts = RecorderTimeline.normalized(cuts: document.cuts, duration: duration)
-        let outputDuration = RecorderTimeline.outputDuration(trim: trim, cuts: cuts)
+        // and frames are solved on the edited clock: the parts that are shown,
+        // end to end. The path is solved once over the recording, and each
+        // frame then reaches back through the time map to the moment it came
+        // from.
+        let map = timeMap ?? document.timeMap(duration: duration)
+        let outputDuration = map.editedDuration
         guard outputDuration > 0 else { return nil }
         let frames = max(1, Int((outputDuration * Double(max(1, frameRate))).rounded()))
         let step = 1.0 / Double(max(1, frameRate))
@@ -99,13 +106,9 @@ extension RecorderComposer {
                                                     zoom: RecorderSupport.sanitizedZoomAmount(
                                                         document.zoomAmount))
 
-        // The moment of the recording each finished frame shows.
-        var sourceTimes = [Double](repeating: 0, count: frames)
-        for index in 0..<frames {
-            sourceTimes[index] = RecorderTimeline.sourceTime(forOutput: Double(index) * step,
-                                                             trim: trim,
-                                                             cuts: cuts)
-        }
+        // The moment of the recording each frame shows.
+        let moments = (0..<frames).map { map.moment(atEdited: Double($0) * step) }
+        let sourceTimes = moments.map(\.source)
         func sourceIndex(_ time: Double) -> Int {
             min(max(0, Int((time * Double(frameRate)).rounded())), max(0, sourcePositions.count - 1))
         }
@@ -116,12 +119,15 @@ extension RecorderComposer {
         var positions = [CGPoint](repeating: .zero, count: frames)
         var shapeIndex = [Int](repeating: 0, count: frames)
         var visible = [Bool](repeating: true, count: frames)
+        // The pointer belongs to the recording: an added clip has none.
+        let recorded = document.reel.first?.duration ?? .greatestFiniteMagnitude
         for index in 0..<frames {
             let source = sourceIndex(sourceTimes[index])
             positions[index] = sourcePositions.indices.contains(source)
                 ? sourcePositions[source] : .zero
             shapeIndex[index] = sourceShapes.indices.contains(source) ? sourceShapes[source] : 0
-            visible[index] = sourceVisible.indices.contains(source) ? sourceVisible[source] : true
+            visible[index] = sourceTimes[index] <= recorded + 0.001
+                && (sourceVisible.indices.contains(source) ? sourceVisible[source] : true)
         }
 
         var zoom = [Double](repeating: 1, count: frames)
@@ -130,11 +136,12 @@ extension RecorderComposer {
             var amountTargets = [Double](repeating: 1, count: frames)
             var travelX = [Double](repeating: 0.5, count: frames)
             var travelY = [Double](repeating: 0.5, count: frames)
-            // `sourceTimes` is ascending, so each lookup walks its list once
-            // across the loop instead of once per frame.
+            // `sourceTimes` ascends within a part, so each lookup walks its
+            // list once per part instead of once per frame.
             var focusCursor = 0
             for index in 0..<frames {
                 let time = sourceTimes[index]
+                if index > 0, time < sourceTimes[index - 1] { focusCursor = 0 }
                 let state = RecorderTimeline.zoomState(at: time, segments: segments)
                 amountTargets[index] = 1 + (state.amount - 1) * state.progress
                 // A zoom that was aimed by hand lands exactly where it was
@@ -182,6 +189,10 @@ extension RecorderComposer {
             var ringCursor = 0
             for index in 0..<frames {
                 let time = sourceTimes[index]
+                if index > 0, time < sourceTimes[index - 1] {
+                    punchCursor = 0
+                    ringCursor = 0
+                }
                 pressScale[index] = RecorderMotion.pressScale(at: time,
                                                               clicks: track.clicks,
                                                               cursor: &punchCursor)
@@ -201,6 +212,10 @@ extension RecorderComposer {
             }
         }
 
+        let captionIndex = captionCues.isEmpty ? [] : (0..<frames).map {
+            RecorderCaptionCue.index(at: sourceTimes[$0], in: captionCues) ?? -1
+        }
+
         var imageOpacity: [[Double]] = []
         var imageSprites: [CGImage?] = []
         if !images.isEmpty {
@@ -214,7 +229,9 @@ extension RecorderComposer {
         var blurCovers: [[Bool]] = []
         if !blurs.isEmpty {
             blurCovers = blurs.map { region in
-                (0..<frames).map { region.covers(sourceTimes[$0]) }
+                moments.map { moment in
+                    region.covers(moment.source) || moment.other.map { region.covers($0) } == true
+                }
             }
         }
 
@@ -265,7 +282,12 @@ extension RecorderComposer {
                     imageSprites: imageSprites,
                     imageOpacity: imageOpacity,
                     blurs: blurs,
-                    blurCovers: blurCovers)
+                    blurCovers: blurCovers,
+                    captionCues: captionCues,
+                    captionIndex: captionIndex,
+                    captionStyle: document.captions,
+                    color: document.color,
+                    fade: RecorderFade(document, map))
     }
 
     // MARK: - Plate

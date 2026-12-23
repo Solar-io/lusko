@@ -12,17 +12,22 @@ import AppKit
 @MainActor
 final class LuskoPopoverDismissal {
     private var monitors: [Any] = []
+    /// Waits for the button to come up after a click in another app (`keepsOpenForDrags`).
+    private var release: Any?
     private var spaceObserver: NSObjectProtocol?
 
     /// Call right after showing the popover. A click on `button` is left to the button's own action.
-    func begin(_ popover: NSPopover, button: NSStatusBarButton?) {
+    ///
+    /// `keepsOpenForDrags` is for a popover that takes files: a press in another app that turns out to be the start of
+    /// a drag leaves it open to be dropped on. A plain click closes it, when the button comes up.
+    func begin(_ popover: NSPopover, button: NSStatusBarButton?, keepsOpenForDrags: Bool = false) {
         end()
-        let close = { [weak popover] in popover?.performClose(nil) }
+        let close: () -> Void = { [weak popover] in popover?.performClose(nil) }
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        let global = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak button] _ in
+        let global = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self, weak button] event in
             MainActor.assumeIsolated {
                 if let frame = button?.window?.frame, frame.contains(NSEvent.mouseLocation) { return }
-                close()
+                if keepsOpenForDrags, event.type == .leftMouseDown { self?.closeUnlessDragged(close) } else { close() }
             }
         }
         let local = NSEvent.addLocalMonitorForEvents(matching: clicks.union(.keyDown)) { [weak popover, weak button] event in
@@ -48,10 +53,27 @@ final class LuskoPopoverDismissal {
         }
     }
 
+    private func closeUnlessDragged(_ close: @escaping () -> Void) {
+        release.map(NSEvent.removeMonitor)
+        // Starting a drag writes the drag pasteboard, so a count that has not moved means it was a click.
+        let before = NSPasteboard(name: .drag).changeCount
+        // A tap or a very quick click is already over by the time this runs, and its release would never be seen.
+        guard NSEvent.pressedMouseButtons & 1 == 1 else { return close() }
+        release = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.release.map(NSEvent.removeMonitor)
+                self?.release = nil
+                if NSPasteboard(name: .drag).changeCount == before { close() }
+            }
+        }
+    }
+
     /// Call when the popover has closed.
     func end() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
+        release.map(NSEvent.removeMonitor)
+        release = nil
         if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
         spaceObserver = nil
     }

@@ -86,6 +86,7 @@ enum LuskoClipImport {
                         try store.replaceBody(upstreamID: upstreamID, with: item)
                     }
                 }
+                if let read = entry.imageText, !read.isEmpty { try store.setImageText(upstreamID: upstreamID, text: read) }
                 try store.adopt(rowID: rowID, entry: entry)
                 report.updated += 1
                 return

@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+// preflight: run every release gate over one tree.
+//
+//   scripts/release/preflight <dir>
+//
+// Runs check-tree, check-private, check-secrets, check-licences and check-provenance, prints each
+// result, and exits non-zero if any check finds a violation or cannot run. When <dir> is itself a
+// git repository (an export that has been committed), check-secrets also scans its history, so the
+// commits about to be published are covered, not only the files.
+//
+// Run it on an export, never on a checkout with node_modules or build output.
+// Exit: 0 every check passed, 1 at least one violation, 2 at least one check could not run.
+
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { checkTree } from './lib/tree.mjs';
+import { checkPrivate } from './lib/private.mjs';
+import { checkSecretsDir, checkSecretsHistory } from './lib/secrets.mjs';
+import { checkLicences } from './lib/licences.mjs';
+import { checkProvenance } from './lib/provenance.mjs';
+import { parseArgs } from './lib/args.mjs';
+import { errorResult, exitCodeFor, guard, printResult } from './lib/report.mjs';
+
+const USAGE = 'usage: preflight <dir>';
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help || opts.positional.length !== 1) {
+    process.stdout.write(`${USAGE}\n`);
+    return opts.help ? 0 : 2;
+  }
+  const dir = opts.positional[0];
+  const results = [];
+  results.push(await guard('tree', () => checkTree(dir)));
+  results.push(await guard('private', () => checkPrivate(dir)));
+  results.push(await guard('secrets', () => checkSecretsDir(dir)));
+  if (existsSync(join(dir, '.git'))) {
+    const h = await guard('secrets-history', async () => ({ ...(await checkSecretsHistory(dir)), name: 'secrets-history' }));
+    results.push(h);
+  }
+  results.push(await guard('licences', () => checkLicences(dir)));
+  results.push(await guard('provenance', () => checkProvenance(dir)));
+  for (const r of results) printResult(r);
+  const code = exitCodeFor(results);
+  process.stdout.write(`\npreflight ${dir}: ${results.map((r) => `${r.name}=${r.status}`).join(' ')} -> exit ${code}\n`);
+  return code;
+}
+
+main().then(
+  (code) => { process.exitCode = code; },
+  (err) => {
+    printResult(errorResult('preflight', err));
+    process.exitCode = 2;
+  },
+);

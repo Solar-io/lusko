@@ -2,6 +2,22 @@
   "_about": "Every third-party component Lusko ships, bundles, builds from a pinned source or downloads on request. scripts/release/check-licences reads this file: each component needs an SPDX licence allowed for its kind (linked = in the app, program = a separate process), its licence text in the tree, and a mention in NOTICE.",
   "components": [
     {
+      "id": "jotcalc",
+      "name": "JotCalc",
+      "kind": "program",
+      "licence": "AGPL-3.0-only",
+      "paths": [
+        "Resources/JotCalc/",
+        "Vendor/jotcalc/"
+      ],
+      "licenceFiles": [
+        "LICENSES/AGPL-3.0.txt",
+        "Resources/JotCalc/NOTICE.txt"
+      ],
+      "source": "Vendor/jotcalc/source in this repository, pinned in Vendor/jotcalc/PIN",
+      "sourceOffer": "the complete source, in Vendor/jotcalc/source of this repository"
+    },
+    {
       "id": "vorssaint",
       "name": "Vorssaint",
       "kind": "linked",

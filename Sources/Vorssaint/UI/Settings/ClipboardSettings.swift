@@ -11,6 +11,7 @@ struct ClipboardSettings: View {
     @ObservedObject private var permissions = Permissions.shared
     @State private var clearingIDs: [UUID: Date]?
     @AppStorage(DefaultsKey.pastePlainEnabled) private var pastePlainEnabled = false
+    @AppStorage(DefaultsKey.clipboardPasteFits) private var pasteFits = false  // LUSKO
     @AppStorage(DefaultsKey.clipboardHistoryEnabled) private var enabled = false
     @AppStorage(DefaultsKey.clipboardHistoryLimit) private var limit = 50
     @AppStorage(DefaultsKey.clipboardHistoryRetentionDays) private var retentionDays = 0
@@ -124,6 +125,16 @@ struct ClipboardSettings: View {
                     if pasteImageAsFile, !permissions.accessibility {
                         PermissionRow(kind: .accessibility)
                     }
+                }
+            }
+
+            // LUSKO: covers every clipboard list, the Organizer's and the command bar's too.
+            if focus != .pastePlain {
+                Section {
+                    Toggle(LuskoToolWords.text("Paste that fits"), isOn: $pasteFits)
+                    Text(LuskoToolWords.text("Tables paste into cells in Numbers and Excel. Files paste as paths in a terminal. Press Option-Return to paste the original."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 

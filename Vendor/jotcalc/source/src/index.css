@@ -1,0 +1,3811 @@
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-sans/latin-ext-400.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-ext-400.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * Colour tokens: ten palettes, five light and five dark. src/state/themeStore.ts
+ * sets two attributes on <html> from the user's choices:
+ *   - data-theme="light|dark": the mode painted (Light, Dark, or what Auto
+ *     resolved to). Mode-level rules further down key on it.
+ *   - data-palette="<id>": which light or dark palette (src/lib/themes.ts
+ *     lists them, with their names and editor grounds).
+ * The two original palettes are the plain [data-theme] blocks, so they are
+ * also what paints when data-palette is absent: Honey (light: warm, honey
+ * accent) and Dusk (dark: Catppuccin Mocha, lavender accent). Every other
+ * palette is a [data-theme][data-palette="<id>"] block that sets every token;
+ * its extra attribute outranks the plain block. The Settings theme cards set
+ * the same two attributes on each preview, so a card paints its own palette.
+ * Layout never differs between palettes.
+ *
+ * How to pick a token:
+ *   - Text on any surface: --ink, --ink-soft, --muted. All three clear 4.5:1
+ *     on every --bg-* surface in every palette.
+ *   - --faint is for line numbers, comments and ghost text on the editor
+ *     ground only (4.4:1 in Dusk, at least 4.5:1 in the rest there). It drops
+ *     to about 3.4:1 on a dark popover and 4.0:1 on a light sidebar, so never
+ *     use it on a panel, popover or tinted surface.
+ *   - --accent is for marks: the active bar, the caret, the current-row
+ *     marker. Accent-coloured TEXT and focus borders use --accent-text; the
+ *     Honey accent is only 2.1:1 on the editor ground.
+ *   - --variable, --unit, --section, --error and --accent-text are text too:
+ *     at least 4.5:1 on the editor ground and on the panels they appear on.
+ *   - Lines on --bg-popover use --border. In dark --divider is the same
+ *     colour as that surface.
+ *
+ * Structure every palette of a mode keeps (rules below rely on it):
+ *   - Light: the editor is the lightest ground; popover and selected row are
+ *     white; --bg-pressed is the sidebar colour; the primary button is ink.
+ *   - Dark: panels are a step darker than the editor; --bg-popover,
+ *     --bg-selected-row, --bg-pressed and --divider are one colour; the
+ *     primary button is the accent; --border-strong is a line that still
+ *     reads on that pressed colour.
+ * tests/unit/themePalettes.spec.ts checks all of the above for every palette.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-shell: #11111B;
+  --bg-editor: #1E1E2E;
+  --bg-panel: #181825;
+  --bg-summary: #181825;
+  --bg-dialog: #181825;
+  --bg-popover: #313244;
+  --bg-selected-row: #313244;
+  --bg-pressed: #313244;
+
+  /* Lines */
+  --divider: #313244;
+  --border: #45475A;
+  --border-strong: #585B70;
+
+  /* Text */
+  --ink: #CDD6F4;
+  --ink-soft: #BAC2DE;
+  --muted: #A6ADC8;
+  --faint: #7F849C;
+
+  /* Accent */
+  --accent: #B4BEFE;
+  --accent-text: #B4BEFE;
+  --accent-tint: rgba(180, 190, 254, 0.10);
+  --accent-border: rgba(180, 190, 254, 0.35);
+  --row-current: rgba(180, 190, 254, 0.07);
+  --selection: rgba(180, 190, 254, 0.24);
+
+  /* Syntax */
+  --variable: #F5C2E7;
+  --unit: #94E2D5;
+  --section: #74C7EC;
+  --error: #F38BA8;
+
+  /* Status */
+  --status-ok: #A6E3A1;
+
+  /* Primary button, phone keys */
+  --btn-primary-bg: #B4BEFE;
+  --btn-primary-fg: #11111B;
+  --key-num: #313244;
+  --key-op: #45475A;
+
+  /* Overlays */
+  --scrim: rgba(17, 17, 27, 0.66);
+  --shadow: rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-shell: #E8E5DD;
+  --bg-editor: #FDFCF9;
+  --bg-panel: #F2EFE8;
+  --bg-summary: #F7F5F0;
+  --bg-dialog: #FDFCF9;
+  --bg-popover: #FFFFFF;
+  --bg-selected-row: #FFFFFF;
+  --bg-pressed: #F2EFE8;
+
+  /* Lines */
+  --divider: #E6E2D8;
+  --border: #D6D1C5;
+  --border-strong: #D6D1C5;
+
+  /* Text */
+  --ink: #1B1A16;
+  --ink-soft: #45423B;
+  --muted: #6A655B;
+  --faint: #7A7469;
+
+  /* Accent */
+  --accent: #EBA21A;
+  --accent-text: #7F5200;
+  --accent-tint: #FCF0D2;
+  --accent-border: #F0DDA6;
+  --row-current: rgba(235, 162, 26, 0.10);
+  --selection: rgba(235, 162, 26, 0.26);
+
+  /* Syntax */
+  --variable: #1F4E8C;
+  --unit: #1C6644;
+  --section: #7F5200;
+  --error: #A2301A;
+
+  /* Status */
+  --status-ok: #2E9A68;
+
+  /* Primary button, phone keys */
+  --btn-primary-bg: #1B1A16;
+  --btn-primary-fg: #FDFCF9;
+  --key-num: #FFFFFF;
+  --key-op: #D6D1C5;
+
+  /* Overlays */
+  --scrim: rgba(27, 26, 22, 0.32);
+  --shadow: rgba(27, 26, 22, 0.18);
+}
+
+/* ── More light palettes ────────────────────────────────────────────────────
+ * Same token order as Honey: surfaces, lines, text, accent, syntax, status,
+ * button and keys, overlays. */
+
+/* Sage: green-grey paper, forest accent; blue variables, ochre units. */
+[data-theme][data-palette="sage"] {
+  color-scheme: light;
+  --bg-shell: #DFE5DA;
+  --bg-editor: #F8FAF5;
+  --bg-panel: #EDF1E8;
+  --bg-summary: #F3F6EF;
+  --bg-dialog: #F8FAF5;
+  --bg-popover: #FFFFFF;
+  --bg-selected-row: #FFFFFF;
+  --bg-pressed: #EDF1E8;
+  --divider: #DDE4D6;
+  --border: #C8D2C0;
+  --border-strong: #C8D2C0;
+  --ink: #18211A;
+  --ink-soft: #3B473E;
+  --muted: #5A685D;
+  --faint: #66756A;
+  --accent: #3E7E52;
+  --accent-text: #2E6A3F;
+  --accent-tint: #E2EEDF;
+  --accent-border: #BBD5BC;
+  --row-current: rgba(62, 126, 82, 0.08);
+  --selection: rgba(62, 126, 82, 0.2);
+  --variable: #22548C;
+  --unit: #8A5410;
+  --section: #2E6A3F;
+  --error: #A6311F;
+  --status-ok: #2F8A55;
+  --btn-primary-bg: #18211A;
+  --btn-primary-fg: #F8FAF5;
+  --key-num: #FFFFFF;
+  --key-op: #C8D2C0;
+  --scrim: rgba(24, 33, 26, 0.32);
+  --shadow: rgba(24, 33, 26, 0.18);
+}
+
+/* Harbor: crisp cool white, cobalt accent; ochre variables, green units. */
+[data-theme][data-palette="harbor"] {
+  color-scheme: light;
+  --bg-shell: #E0E6EC;
+  --bg-editor: #FAFBFC;
+  --bg-panel: #EEF2F5;
+  --bg-summary: #F4F6F9;
+  --bg-dialog: #FAFBFC;
+  --bg-popover: #FFFFFF;
+  --bg-selected-row: #FFFFFF;
+  --bg-pressed: #EEF2F5;
+  --divider: #DEE4EA;
+  --border: #C9D2DB;
+  --border-strong: #C9D2DB;
+  --ink: #131A22;
+  --ink-soft: #384350;
+  --muted: #55616E;
+  --faint: #636F7C;
+  --accent: #2C6BC9;
+  --accent-text: #1F58A8;
+  --accent-tint: #E3ECF8;
+  --accent-border: #BACDEB;
+  --row-current: rgba(44, 107, 201, 0.07);
+  --selection: rgba(44, 107, 201, 0.2);
+  --variable: #8A5208;
+  --unit: #1B6A4C;
+  --section: #1F58A8;
+  --error: #B0262C;
+  --status-ok: #2B8A5A;
+  --btn-primary-bg: #131A22;
+  --btn-primary-fg: #FAFBFC;
+  --key-num: #FFFFFF;
+  --key-op: #C9D2DB;
+  --scrim: rgba(19, 26, 34, 0.32);
+  --shadow: rgba(19, 26, 34, 0.18);
+}
+
+/* Clay: blush paper, terracotta accent; slate variables, olive units. */
+[data-theme][data-palette="clay"] {
+  color-scheme: light;
+  --bg-shell: #ECE0D8;
+  --bg-editor: #FDF9F6;
+  --bg-panel: #F6EDE7;
+  --bg-summary: #FAF3EF;
+  --bg-dialog: #FDF9F6;
+  --bg-popover: #FFFFFF;
+  --bg-selected-row: #FFFFFF;
+  --bg-pressed: #F6EDE7;
+  --divider: #EDDFD6;
+  --border: #DDCABE;
+  --border-strong: #DDCABE;
+  --ink: #241813;
+  --ink-soft: #4D3B32;
+  --muted: #6E594F;
+  --faint: #7B665B;
+  --accent: #C25B32;
+  --accent-text: #A0431F;
+  --accent-tint: #F9E5DB;
+  --accent-border: #EEC7B4;
+  --row-current: rgba(194, 91, 50, 0.08);
+  --selection: rgba(194, 91, 50, 0.2);
+  --variable: #2A5A82;
+  --unit: #3F6A2F;
+  --section: #A0431F;
+  --error: #A31D3F;
+  --status-ok: #3A8550;
+  --btn-primary-bg: #241813;
+  --btn-primary-fg: #FDF9F6;
+  --key-num: #FFFFFF;
+  --key-op: #DDCABE;
+  --scrim: rgba(36, 24, 19, 0.32);
+  --shadow: rgba(36, 24, 19, 0.18);
+}
+
+/* Plum: lilac-grey paper, plum accent; blue variables, green units. */
+[data-theme][data-palette="plum"] {
+  color-scheme: light;
+  --bg-shell: #E6DEE6;
+  --bg-editor: #FBF9FB;
+  --bg-panel: #F2EDF2;
+  --bg-summary: #F7F3F7;
+  --bg-dialog: #FBF9FB;
+  --bg-popover: #FFFFFF;
+  --bg-selected-row: #FFFFFF;
+  --bg-pressed: #F2EDF2;
+  --divider: #E7DFE7;
+  --border: #D5C8D5;
+  --border-strong: #D5C8D5;
+  --ink: #1F1720;
+  --ink-soft: #463A48;
+  --muted: #655868;
+  --faint: #726575;
+  --accent: #904280;
+  --accent-text: #7C336E;
+  --accent-tint: #F4E4F0;
+  --accent-border: #DEBDD7;
+  --row-current: rgba(144, 66, 128, 0.07);
+  --selection: rgba(144, 66, 128, 0.2);
+  --variable: #1F5A8A;
+  --unit: #2E6B48;
+  --section: #7C336E;
+  --error: #AE2A22;
+  --status-ok: #2E8A58;
+  --btn-primary-bg: #1F1720;
+  --btn-primary-fg: #FBF9FB;
+  --key-num: #FFFFFF;
+  --key-op: #D5C8D5;
+  --scrim: rgba(31, 23, 32, 0.32);
+  --shadow: rgba(31, 23, 32, 0.18);
+}
+
+/* ── More dark palettes ─────────────────────────────────────────────────────
+ * Same structure as Dusk: panels a step below the editor, one colour for
+ * popover / selected row / pressed / divider, the accent as the button. */
+
+/* Ember: espresso brown, amber accent; rose variables, sage units. */
+[data-theme][data-palette="ember"] {
+  color-scheme: dark;
+  --bg-shell: #120F0C;
+  --bg-editor: #1F1B17;
+  --bg-panel: #191612;
+  --bg-summary: #191612;
+  --bg-dialog: #191612;
+  --bg-popover: #302A24;
+  --bg-selected-row: #302A24;
+  --bg-pressed: #302A24;
+  --divider: #302A24;
+  --border: #463E36;
+  --border-strong: #5B5148;
+  --ink: #EDE4D8;
+  --ink-soft: #D7CBBC;
+  --muted: #B7AA9A;
+  --faint: #938676;
+  --accent: #EDB25E;
+  --accent-text: #EDB25E;
+  --accent-tint: rgba(237, 178, 94, 0.1);
+  --accent-border: rgba(237, 178, 94, 0.35);
+  --row-current: rgba(237, 178, 94, 0.07);
+  --selection: rgba(237, 178, 94, 0.24);
+  --variable: #E5A8BD;
+  --unit: #A4D0A0;
+  --section: #93C0E0;
+  --error: #F48F84;
+  --status-ok: #A4D0A0;
+  --btn-primary-bg: #EDB25E;
+  --btn-primary-fg: #120F0C;
+  --key-num: #302A24;
+  --key-op: #463E36;
+  --scrim: rgba(18, 15, 12, 0.66);
+  --shadow: rgba(0, 0, 0, 0.5);
+}
+
+/* Moss: deep green-black, sage accent; apricot variables, sky units. */
+[data-theme][data-palette="moss"] {
+  color-scheme: dark;
+  --bg-shell: #0D1210;
+  --bg-editor: #18201C;
+  --bg-panel: #131A17;
+  --bg-summary: #131A17;
+  --bg-dialog: #131A17;
+  --bg-popover: #26312C;
+  --bg-selected-row: #26312C;
+  --bg-pressed: #26312C;
+  --divider: #26312C;
+  --border: #39463F;
+  --border-strong: #4D5C54;
+  --ink: #DDE8E1;
+  --ink-soft: #C4D3CA;
+  --muted: #A5B6AC;
+  --faint: #829389;
+  --accent: #95CDA6;
+  --accent-text: #95CDA6;
+  --accent-tint: rgba(149, 205, 166, 0.1);
+  --accent-border: rgba(149, 205, 166, 0.35);
+  --row-current: rgba(149, 205, 166, 0.07);
+  --selection: rgba(149, 205, 166, 0.24);
+  --variable: #EBBB8C;
+  --unit: #8FC7D9;
+  --section: #D8C77F;
+  --error: #F2938B;
+  --status-ok: #95CDA6;
+  --btn-primary-bg: #95CDA6;
+  --btn-primary-fg: #0D1210;
+  --key-num: #26312C;
+  --key-op: #39463F;
+  --scrim: rgba(13, 18, 16, 0.66);
+  --shadow: rgba(0, 0, 0, 0.5);
+}
+
+/* Fjord: blue-slate night, glacier accent; sand variables, green units. */
+[data-theme][data-palette="fjord"] {
+  color-scheme: dark;
+  --bg-shell: #0C141A;
+  --bg-editor: #152029;
+  --bg-panel: #111A22;
+  --bg-summary: #111A22;
+  --bg-dialog: #111A22;
+  --bg-popover: #22313D;
+  --bg-selected-row: #22313D;
+  --bg-pressed: #22313D;
+  --divider: #22313D;
+  --border: #354655;
+  --border-strong: #495B6B;
+  --ink: #D9E5EE;
+  --ink-soft: #BECCD8;
+  --muted: #9FB0BE;
+  --faint: #7D8F9D;
+  --accent: #82C6DB;
+  --accent-text: #82C6DB;
+  --accent-tint: rgba(130, 198, 219, 0.1);
+  --accent-border: rgba(130, 198, 219, 0.35);
+  --row-current: rgba(130, 198, 219, 0.07);
+  --selection: rgba(130, 198, 219, 0.24);
+  --variable: #EDB585;
+  --unit: #A3D4A4;
+  --section: #C3B4EA;
+  --error: #F3949B;
+  --status-ok: #A3D4A4;
+  --btn-primary-bg: #82C6DB;
+  --btn-primary-fg: #0C141A;
+  --key-num: #22313D;
+  --key-op: #354655;
+  --scrim: rgba(12, 20, 26, 0.66);
+  --shadow: rgba(0, 0, 0, 0.5);
+}
+
+/* Graphite: neutral charcoal, rose accent; blue variables, teal units. */
+[data-theme][data-palette="graphite"] {
+  color-scheme: dark;
+  --bg-shell: #121212;
+  --bg-editor: #1E1E1D;
+  --bg-panel: #181817;
+  --bg-summary: #181817;
+  --bg-dialog: #181817;
+  --bg-popover: #2E2E2C;
+  --bg-selected-row: #2E2E2C;
+  --bg-pressed: #2E2E2C;
+  --divider: #2E2E2C;
+  --border: #434341;
+  --border-strong: #585855;
+  --ink: #E7E6E3;
+  --ink-soft: #CFCDC9;
+  --muted: #B1AEA9;
+  --faint: #8E8B86;
+  --accent: #E9A2B3;
+  --accent-text: #E9A2B3;
+  --accent-tint: rgba(233, 162, 179, 0.1);
+  --accent-border: rgba(233, 162, 179, 0.35);
+  --row-current: rgba(233, 162, 179, 0.07);
+  --selection: rgba(233, 162, 179, 0.24);
+  --variable: #A9C3EC;
+  --unit: #93CFBF;
+  --section: #E2C68A;
+  --error: #F28C7E;
+  --status-ok: #93CFBF;
+  --btn-primary-bg: #E9A2B3;
+  --btn-primary-fg: #121212;
+  --key-num: #2E2E2C;
+  --key-op: #434341;
+  --scrim: rgba(18, 18, 18, 0.66);
+  --shadow: rgba(0, 0, 0, 0.5);
+}
+
+/* Editor typography (Solar-io, 2026-09-06): typeface + text size persist in
+ * editorPrefsStore ('jotcalc-editor-prefs') and apply these vars inline on
+ * <html>. Defaults here = the store defaults (mono / 15px / 28px rows) so
+ * the pre-JS paint already matches. Row height scales with size:
+ * round(size * 28 / 15) — 12→22, 15→28, 17→32, 20→37. On a phone the text is
+ * one size smaller on the 32-at-14 rhythm (build plan 2.6): 15→14px / 32px. */
+:root {
+  --editor-font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --editor-font-size: 15px;
+  --editor-row-height: 28px;
+  --editor-font-size-phone: 14px;
+  --editor-row-height-phone: 32px;
+}
+
+body {
+  @apply font-sans antialiased;
+  background: var(--bg-shell);
+  color: var(--ink);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* Text selection */
+::selection {
+  background: var(--selection);
+}
+
+textarea::selection {
+  background: var(--selection);
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Where a vertical and a horizontal scrollbar meet (the ledger with a long
+ * line). The default is an opaque white square. */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* Cursor blink animation (ledger caret, Phase 3) */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Shell: sidebar | header over ledger (Main, NewSheet and Focus artboards).
+ * Layout constants from the artboards: sidebar 268, header 48.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+.app-shell {
+  position: relative;
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg-shell);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.workspace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-editor);
+}
+
+.workspace > .ledger {
+  min-height: 0;
+}
+
+/* Behind the phone's full-screen sheet list (App.tsx keeps it mounted). */
+.workspace[hidden] {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.app-logo {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 5px;
+}
+
+.kbd-hint {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* Square, borderless icon buttons: sidebar hide, header show / pin / More. */
+.icon-button {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-button:hover,
+.icon-button[aria-expanded='true'] {
+  background: var(--bg-pressed);
+  color: var(--ink);
+}
+
+/* Keyboard focus, everywhere in the shell chrome. */
+.sidebar :focus-visible,
+.sheet-header :focus-visible,
+.empty-state :focus-visible,
+.menu-list :focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+
+/* ── Sidebar ────────────────────────────────────────────────────────────── */
+
+.sidebar {
+  width: 268px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--divider);
+}
+
+.sidebar-head {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 16px;
+}
+
+.sidebar-app-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px 12px;
+}
+
+.new-sheet-button {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 4px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.new-sheet-button:hover {
+  border-color: var(--accent-text);
+}
+
+.new-sheet-label {
+  flex: 1;
+}
+
+.sidebar-filter {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-editor);
+  color: var(--muted);
+  cursor: text;
+}
+
+.sidebar-filter:focus-within {
+  border-color: var(--accent-text);
+}
+
+.sidebar-filter-icon {
+  flex-shrink: 0;
+}
+
+/* The field's own border shows focus (:focus-within above), not a ring inside it. */
+.sidebar .sidebar-filter-input:focus-visible {
+  outline: none;
+}
+
+.sidebar-filter-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  caret-color: var(--accent);
+}
+
+.sidebar-filter-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.sidebar-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+.sidebar-group-label {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 16px 16px 6px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sidebar-group:first-child .sidebar-group-label {
+  padding-top: 6px;
+}
+
+.sheet-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 9px 14px 9px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sheet-row:hover,
+.sheet-row.active {
+  background: var(--bg-selected-row);
+}
+
+/* The ↑↓ highlight while filtering: the row fill plus a hairline, so it
+ * still reads when it lands on the open sheet. */
+.sheet-row.highlighted {
+  background: var(--bg-selected-row);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.sheet-row-bar {
+  width: 3px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.sheet-row.active .sheet-row-bar {
+  background: var(--accent);
+}
+
+.sheet-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sheet-row-name,
+.sheet-row-preview {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-row-name {
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.sheet-row.active .sheet-row-name {
+  color: var(--ink);
+}
+
+.sheet-row-preview {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.sheet-row-preview.empty {
+  font-family: inherit;
+}
+
+.sheet-row-time {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.sheet-row.active .sheet-row-time {
+  color: var(--accent-text);
+}
+
+/* Filter matches: the matched run in the accent text colour, no fill. */
+mark.match {
+  background: none;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.sidebar-empty {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sidebar-foot {
+  flex-shrink: 0;
+  display: flex;
+  padding: 8px 12px;
+  border-top: 1px solid var(--divider);
+}
+
+.settings-row {
+  flex: 1;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-row:hover,
+.settings-row[aria-expanded='true'] {
+  background: var(--bg-selected-row);
+  color: var(--ink);
+}
+
+.settings-row-label {
+  flex: 1;
+}
+
+/* ── Sheet header ───────────────────────────────────────────────────────── */
+
+.sheet-header {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--bg-editor);
+}
+
+/* Sidebar hidden: show-sidebar button and logo lead (Focus artboard). */
+.sheet-header.with-logo {
+  padding-left: 10px;
+}
+
+.header-icon-button {
+  width: 30px;
+  height: 30px;
+}
+
+.header-logo {
+  margin-left: 2px;
+}
+
+.sheet-header.with-logo .sheet-title {
+  margin-left: 6px;
+}
+
+.sheet-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+
+.sheet-title.untitled {
+  color: var(--muted);
+}
+
+.pin-button.pinned {
+  color: var(--accent-text);
+}
+
+.sheet-header-spacer {
+  flex: 1;
+}
+
+/* Bordered text buttons: Export, Import. */
+.header-button {
+  height: 30px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.header-button:hover,
+.header-button[aria-expanded='true'] {
+  background: var(--bg-pressed);
+}
+
+/* ── Menu (Export, More) ────────────────────────────────────────────────── */
+
+.menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 212px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-popover);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+
+/* A divider above an item. Lines on the popover surface use --border. */
+.menu-separated {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.menu-option {
+  width: 100%;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-option:focus {
+  outline: none;
+  background: var(--bg-pressed);
+}
+
+.menu-option-icon {
+  display: flex;
+  color: var(--muted);
+}
+
+.menu-option-label {
+  flex: 1;
+}
+
+.menu-option-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.menu-option.danger,
+.menu-option.danger .menu-option-icon {
+  color: var(--error);
+}
+
+/* In light the popover and the pressed fill differ; in dark the popover IS
+ * the pressed colour, so the focused row steps down to the editor ground. */
+[data-theme='dark'] .menu-option:focus {
+  background: var(--bg-editor);
+}
+
+/* ── Empty sheet (NewSheet artboard: 520 wide, 64 below line 1, text inset) ── */
+
+.empty-state {
+  position: absolute;
+  top: calc(var(--row) + 64px);
+  left: calc(var(--lg-gutter) + var(--lg-pad));
+  width: 520px;
+  max-width: calc(100% - var(--lg-gutter) - var(--lg-pad) - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+  /* Clicks between the controls fall through to the editor. */
+  pointer-events: none;
+}
+
+.empty-state button {
+  pointer-events: auto;
+}
+
+.empty-state-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.empty-state-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.empty-state-lead,
+.empty-state-hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.example-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--divider);
+}
+
+.example-row {
+  width: 100%;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 2px;
+  border: none;
+  border-bottom: 1px solid var(--divider);
+  background: none;
+  color: var(--ink);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.example-row:hover {
+  background: var(--row-current);
+}
+
+.example-line {
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+/* The example rows are always mono, so their headings keep the weight. */
+.example-line .tok-section,
+.example-line .tok-heading {
+  font-weight: 600;
+}
+
+.example-result {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.example-note {
+  flex-shrink: 0;
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ── Dialog ─────────────────────────────────────────────────────────────── */
+
+/* Modal dialogs on <dialog> (Dialog.tsx): Settings and the command palette.
+ * They hang from a fixed top instead of the UA's vertical centring (artboards:
+ * Settings 92px and the palette 132px from the top of a 900px window) and move
+ * up in proportion on shorter windows. The surface is --bg-dialog, so its
+ * lines use --divider. Radius 10, as the handoff gives for dialogs. */
+.app-dialog {
+  --dialog-top: min(92px, 10.3vh);
+  position: fixed;
+  inset: 0;
+  width: 680px;
+  max-width: calc(100vw - 32px);
+  height: fit-content;
+  /* --app-height: what is left above a phone's keyboard (useAppHeight). */
+  max-height: calc(var(--app-height, 100dvh) - var(--dialog-top) - 24px);
+  margin: var(--dialog-top) auto 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-dialog);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.app-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The dialog element takes focus when it opens (so Tab starts at its first
+ * control); only its controls show a ring. */
+.app-dialog:focus {
+  outline: none;
+}
+
+.app-dialog :focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* Shadow and scrim per mode. The scrim is each palette's --scrim where
+ * ::backdrop inherits custom properties from its dialog (current browsers);
+ * older ones do not pass them through (build plan 1.9) and get the original
+ * mode's value instead. Values: the handoff's scrim row, and the artboards'
+ * dialog shadows. */
+[data-theme='dark'] .app-dialog {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme='dark'] .app-dialog::backdrop {
+  background: var(--scrim, rgba(17, 17, 27, 0.66));
+}
+
+[data-theme='light'] .app-dialog {
+  box-shadow: 0 24px 64px rgba(27, 26, 22, 0.28);
+}
+
+[data-theme='light'] .app-dialog::backdrop {
+  background: var(--scrim, rgba(27, 26, 22, 0.32));
+}
+
+/* Square icon button in a dialog header (Settings: close). */
+.dialog-close {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.dialog-close:hover {
+  background: var(--bg-pressed);
+  color: var(--ink);
+}
+
+/* Bordered text buttons in a dialog: Import…, Export all…, Refresh now. */
+.dialog-button {
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dialog-button:hover:not(:disabled) {
+  background: var(--bg-pressed);
+}
+
+.dialog-button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* The primary button (Done): the handoff's primary-button fill. */
+.primary-button {
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0 18px;
+  border: none;
+  border-radius: 4px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-button:hover {
+  background: color-mix(in srgb, var(--btn-primary-bg) 88%, var(--bg-dialog));
+}
+
+/* ── Settings ───────────────────────────────────────────────────────────── */
+
+/* Settings artboard: 680 wide. Header 56; each section 20/24 padding under a
+ * divider; rows are a 150px label column and the control; footer 60. */
+.settings-dialog {
+  --dialog-top: min(92px, 10.3vh);
+  width: 680px;
+}
+
+.settings-head {
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 24px;
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Header and footer stay put; the sections scroll between them. */
+.settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px;
+  border-top: 1px solid var(--divider);
+}
+
+.settings-section-label {
+  margin: 0;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-field {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-field.top {
+  align-items: start;
+}
+
+.settings-field-label {
+  font-weight: 500;
+}
+
+.settings-field-label.muted {
+  padding-top: 8px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Auto says what it resolved to. */
+.theme-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Pressed-toggle pills: Theme (Light / Dark / Auto, in place of the
+ * artboard's theme cards) and Typeface. Each typeface name is set in its own
+ * face (inline fontFamily from SettingsDialog.tsx). */
+.pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pill svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.pill:hover {
+  background: var(--bg-pressed);
+}
+
+.pill[aria-pressed='true'] {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.pill[aria-pressed='true'] svg {
+  color: var(--accent-text);
+}
+
+/* The artboard's pressed border is the accent at 55%, a step above
+ * --accent-border, in every palette. */
+.pill[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* Theme cards: Light theme and Dark theme rows (SettingsDialog ThemeCards).
+ * The frame and the name use the dialog's own tokens; the swatch inside
+ * carries its palette's data-theme / data-palette, so everything in it reads
+ * that palette's tokens. Five across in the control column, three on a phone. */
+.theme-cards-label {
+  padding-top: 16px;
+}
+
+.theme-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px 8px;
+}
+
+.theme-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-card-frame {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.theme-card:hover .theme-card-frame {
+  border-color: var(--muted);
+}
+
+.theme-card[aria-pressed='true'] .theme-card-frame {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent-text);
+}
+
+.theme-card-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.theme-card[aria-pressed='true'] .theme-card-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.theme-card-name svg {
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+
+.theme-swatch {
+  height: 54px;
+  display: flex;
+  background: var(--bg-editor);
+  color: var(--ink);
+  font-family: var(--editor-font-family);
+  font-size: 10px;
+  line-height: 17px;
+}
+
+.theme-swatch-rail {
+  width: 16px;
+  flex-shrink: 0;
+  padding-top: 9px;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--divider);
+}
+
+/* The open sheet's row in the sidebar: selected fill, accent bar. */
+.theme-swatch-sheet-tab {
+  display: block;
+  height: 9px;
+  background: var(--bg-selected-row);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.theme-swatch-sheet {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.theme-swatch-row {
+  display: block;
+  padding-left: 7px;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.theme-swatch-row.current {
+  background: var(--row-current);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.theme-swatch-caret {
+  display: inline-block;
+  width: 1px;
+  height: 11px;
+  margin-left: 1px;
+  vertical-align: -2px;
+  background: var(--accent);
+}
+
+/* Text size: A− 15 px A+ */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepper-button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.stepper-button.smaller {
+  font-size: 12px;
+}
+
+.stepper-button.larger {
+  font-size: 15px;
+}
+
+.stepper-button:hover:not(:disabled) {
+  background: var(--bg-pressed);
+}
+
+.stepper-button:disabled {
+  border-color: var(--divider);
+  color: var(--muted);
+  cursor: default;
+}
+
+.stepper-value {
+  width: 56px;
+  text-align: center;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Live preview: two ledger lines in the editor's own face, size and row
+ * height (the editorPrefsStore vars), so every change shows at once. */
+.settings-preview {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  background: var(--bg-editor);
+  font-family: var(--editor-font-family);
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-row-height);
+}
+
+.preview-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 56px;
+  height: var(--editor-row-height);
+  padding-left: 14px;
+}
+
+.preview-expression {
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+.preview-number,
+.preview-unit {
+  overflow: hidden;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-number {
+  text-align: right;
+  color: var(--ink);
+}
+
+.preview-unit {
+  padding-left: 8px;
+  color: var(--muted);
+}
+
+/* Data: text on the left, its buttons on the right. */
+.settings-data-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-data-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.settings-data-title {
+  font-weight: 500;
+}
+
+.settings-data-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Back up to a folder (FolderBackup.tsx). The title says where it writes; an
+ * outline tag follows it only when the backup needs the user (Paused,
+ * Failed), so a working backup reads as one calm line. Without the folder
+ * picker the row stays, greyed, its button off. */
+.folder-backup-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.folder-backup-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-tag {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.settings-tag.error {
+  color: var(--error);
+}
+
+.folder-backup.unavailable .settings-data-title {
+  color: var(--muted);
+}
+
+.folder-backup.unavailable .dialog-button {
+  border-color: var(--divider);
+  cursor: not-allowed;
+}
+
+/* Keyboard shortcuts: shown from the footer, or on opening with ⌘/. */
+.settings-shortcuts {
+  gap: 16px;
+}
+
+.shortcut-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shortcut-group-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.shortcut-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shortcut-row {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.shortcut-action {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-soft);
+}
+
+.shortcut-keys {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ink);
+}
+
+.settings-foot {
+  height: 60px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 24px;
+  border-top: 1px solid var(--divider);
+}
+
+.shortcuts-toggle {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.shortcuts-toggle:hover > span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+  .settings-dialog {
+    --dialog-top: calc(env(safe-area-inset-top, 0px) + 12px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .settings-head {
+    padding-left: 16px;
+  }
+
+  .settings-section {
+    padding: 16px;
+  }
+
+  .settings-foot {
+    padding: 0 16px;
+  }
+
+  .settings-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .settings-field-label.muted,
+  .theme-cards-label {
+    padding-top: 0;
+  }
+
+  .settings-data-row {
+    flex-wrap: wrap;
+  }
+
+  .settings-data-text {
+    flex-basis: 100%;
+  }
+
+  .shortcut-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── What's new ─────────────────────────────────────────────────────────── */
+
+/* Release notes (ReleaseNotes.tsx) in Settings > About > What's new and in
+ * the launch popup. Each release is a section under a divider, like the
+ * Settings sections: version and date, then "New features" and "Bug fixes"
+ * as a label column beside ruled rows. Dates are sans with tabular figures;
+ * only the outline tag is mono. */
+
+/* Settings header while it shows the release notes: Back, then the title.
+ * The negative margin puts the chevron on the 24px content edge. */
+.settings-head-start {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -14px;
+}
+
+.release-notes {
+  display: flex;
+  flex-direction: column;
+}
+
+.release {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px 22px;
+  border-top: 1px solid var(--divider);
+}
+
+.release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.release-version {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* Outline tag on the running build's release. */
+.release-tag {
+  align-self: center;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.release-date {
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.release-group {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+/* Same top padding and line height as a row, so the label sits on the
+ * first row's line. */
+.release-group-label {
+  margin: 0;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.release-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-item {
+  padding: 6px 0;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.release-item + .release-item {
+  border-top: 1px solid var(--divider);
+}
+
+.release-empty {
+  margin: 0;
+  padding: 20px 24px;
+  border-top: 1px solid var(--divider);
+  color: var(--muted);
+}
+
+/* Launch popup: the Settings chrome, a little narrower, with one plain
+ * sentence under the title. */
+.whats-new-dialog {
+  --dialog-top: min(92px, 10.3vh);
+  width: 600px;
+}
+
+.whats-new-head {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 16px 24px;
+}
+
+.whats-new-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.whats-new-lead {
+  margin: 0;
+  padding-right: 10px;
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .whats-new-dialog {
+    --dialog-top: calc(env(safe-area-inset-top, 0px) + 12px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .whats-new-head {
+    padding-left: 16px;
+  }
+
+  .release,
+  .release-empty {
+    padding: 16px;
+  }
+
+  .release-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .release-group-label {
+    padding: 0;
+  }
+}
+
+/* ── Command palette ────────────────────────────────────────────────────── */
+
+/* The header's way in (Main artboard): 264 wide, muted, shrinking before the
+ * title does on a narrow window. */
+.command-button {
+  flex: 0 1 264px;
+  min-width: 0;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 400;
+  text-align: left;
+}
+
+.command-button svg {
+  flex-shrink: 0;
+}
+
+.command-button-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Palette and PaletteLight artboards: 640 wide, 132 from the top. Search row
+ * 54, rows 40 with a 6px radius, footer 36. */
+.palette-dialog {
+  --dialog-top: min(132px, 14.7vh);
+  width: 640px;
+}
+
+.palette-search {
+  height: 54px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--divider);
+  color: var(--muted);
+  cursor: text;
+}
+
+.palette-search svg {
+  flex-shrink: 0;
+}
+
+.palette-input {
+  flex-grow: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  caret-color: var(--accent);
+}
+
+.palette-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* The field is the whole search row; it needs no ring of its own. */
+.app-dialog .palette-input:focus-visible {
+  outline: none;
+}
+
+.palette-esc,
+.palette-enter {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  line-height: 13px;
+}
+
+/* It sits on the pressed fill, where a dark --border all but vanishes; the
+ * artboard steps up to Mocha surface2, which is Dusk's --border-strong. Light
+ * palettes set --border-strong to their --border, which already reads. */
+.palette-enter {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.palette-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 440px;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.palette-results:empty {
+  display: none;
+}
+
+.palette-group-label {
+  padding: 14px 10px 6px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.palette-group:first-child .palette-group-label {
+  padding-top: 8px;
+}
+
+.palette-row {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.palette-row.selected {
+  background: var(--bg-pressed);
+}
+
+.palette-row-icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.palette-row.selected .palette-row-icon {
+  color: var(--accent-text);
+}
+
+.palette-row-title,
+.palette-row-snippet,
+.palette-row-hint,
+.palette-row-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.palette-row-title {
+  flex: 1 1 auto;
+}
+
+/* A body match: the name keeps its width, the matching line takes the rest. */
+.palette-row-title.with-snippet {
+  flex: 0 1 auto;
+  max-width: 45%;
+}
+
+.palette-row-snippet {
+  flex: 1 1 auto;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.palette-row-hint {
+  flex: 0 1 auto;
+  max-width: 40%;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.palette-row-code {
+  flex-shrink: 0;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.palette-row-note {
+  flex: 1 1 auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.palette-empty {
+  margin: 0;
+  padding: 18px;
+  color: var(--muted);
+}
+
+.palette-foot {
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 18px;
+  border-top: 1px solid var(--divider);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .palette-dialog {
+    --dialog-top: calc(env(safe-area-inset-top, 0px) + 12px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .palette-row-hint {
+    display: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Ledger: rendered rows under a transparent textarea (see Ledger.tsx).
+ *
+ * The two layers stay together only while every row has the same glyph
+ * advances as the textarea's text. So in this section: a token rule may set
+ * colour and text-decoration, never letter-spacing or size; weight only under
+ * [data-editor-font="mono"]; and tabular-nums only on the gutter and the value
+ * cell, never on the expression or the textarea.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+.ledger {
+  /* Geometry. These are the only copies of these numbers: rows, the textarea,
+   * the value rule and the popups all read them, and no TypeScript repeats
+   * them, so a media query can re-lay the ledger out by overriding them here.
+   *   gutter | pad + expression | num | unit */
+  --lg-gutter: 48px;
+  --lg-pad: 10px;
+  --lg-num: 158px;
+  --lg-unit: 72px;
+  /* Width of the scroller's vertical scrollbar, measured by Ledger.tsx */
+  --lg-sbw: 0px;
+  /* Row rhythm: rows, textarea lines and the caret all read --row. Text size
+   * and row height come from editorPrefsStore (28px rows at the 15px default). */
+  --row: var(--editor-row-height);
+
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: 10px;
+  overflow: hidden;
+  background: var(--bg-editor);
+  color: var(--ink);
+  font-family: var(--editor-font-family);
+  font-size: var(--editor-font-size);
+  line-height: var(--row);
+}
+
+/* The sheet column: capped and centred when the pane is wider. It is the
+ * positioning box for the value rule. */
+.ledger-column {
+  position: relative;
+  width: 100%;
+  max-width: 1040px;
+  min-width: 0;
+  height: 100%;
+}
+
+/* The scroller. The vertical scrollbar's space is always taken, so the value
+ * column does not jump sideways when a sheet grows past the window. It is
+ * `overflow-y: scroll`, not `scrollbar-gutter: stable`: over an empty stable
+ * gutter Chrome sticks the `right: 0` value cells 8px too far right, off the
+ * value rule. The track is transparent, so an idle scrollbar paints nothing.
+ *
+ * The sticky gutter and value cells cover the edges of the scrollport. The
+ * scroll padding keeps the caret out from under them when a long line scrolls
+ * sideways (Ledger.tsx scrolls the caret into view). */
+.ledger-scroll {
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: scroll;
+  scroll-padding-left: calc(var(--lg-gutter) + var(--lg-pad));
+  scroll-padding-right: calc(var(--lg-num) + var(--lg-unit) + 24px);
+}
+
+/* At least the scrollport (so a click below the last line still lands on the
+ * textarea), and as wide as the longest line. */
+.ledger-canvas {
+  position: relative;
+  min-width: 100%;
+  width: max-content;
+  min-height: 100%;
+}
+
+/* Every row is exactly --row tall and never wraps. The expression track is
+ * plain 1fr: a long line widens the canvas and the ledger scrolls sideways. */
+.ledger-row {
+  display: grid;
+  grid-template-columns: var(--lg-gutter) 1fr var(--lg-num) var(--lg-unit);
+  align-items: start;
+  height: var(--row);
+  line-height: var(--row);
+}
+
+/* ── Gutter ─────────────────────────────────────────────────────────────── */
+
+.row-number {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  height: 100%;
+  padding-right: 14px;
+  text-align: right;
+  /* Line numbers stay in the mono face whatever the editor typeface is
+   * (Main artboard); only the expression takes the chosen one. */
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+  background: var(--bg-editor);
+}
+
+.row-number-handle {
+  height: 100%;
+  cursor: grab;
+  user-select: none;
+}
+
+.ledger-row.error .row-number {
+  color: var(--error);
+}
+
+/* ── Current row: accent tint, 2px accent marker, accent line number ────── */
+
+.ledger-row.current {
+  background: var(--row-current);
+}
+
+/* The tint is translucent and the two sticky cells must stay opaque, so text
+ * scrolling under them never shows through: they paint the same tint over the
+ * editor ground. */
+.ledger-row.current .row-number,
+.ledger-row.current .value-cell {
+  background: linear-gradient(var(--row-current), var(--row-current)), var(--bg-editor);
+}
+
+/* The marker is a shadow on the gutter cell. On the row itself it would be
+ * covered by that same sticky, opaque cell. */
+.ledger-row.current .row-number {
+  color: var(--accent-text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* ── Expression ─────────────────────────────────────────────────────────── */
+
+/* Kerning and ligatures are off here and on the textarea: with both off a
+ * glyph's advance never depends on its neighbour, so splitting a line into
+ * token spans cannot move anything, and the caret mirror is exact at every
+ * column in a proportional face. The right padding keeps the end of a long
+ * line clear of the value rule. */
+.row-expression {
+  position: relative;
+  min-width: 0;
+  padding-left: var(--lg-pad);
+  padding-right: 24px;
+  white-space: pre;
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+
+.row-ghost {
+  color: var(--faint);
+  user-select: none;
+}
+
+/* Syntax tokens (lib/tokenize.ts kinds). */
+.tok-number,
+.tok-heading {
+  color: var(--ink);
+}
+
+.tok-variable {
+  color: var(--variable);
+}
+
+.tok-operator,
+.tok-mark {
+  color: var(--muted);
+}
+
+.tok-unit {
+  color: var(--unit);
+}
+
+.tok-section {
+  color: var(--section);
+}
+
+.tok-comment {
+  color: var(--faint);
+}
+
+/* lineN chip. The negative margins cancel the padding, so the chip takes
+ * exactly the width of its bare text. */
+.tok-line-ref {
+  margin: 0 -3px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+/* Weight only where it is advance-neutral: IBM Plex Mono is the same width at
+ * every weight. In Serif, Sans and System a heading differs by colour alone. */
+[data-editor-font="mono"] .tok-heading,
+[data-editor-font="mono"] .tok-mark,
+[data-editor-font="mono"] .tok-section {
+  font-weight: 600;
+}
+
+[data-editor-font="mono"] .tok-line-ref {
+  font-weight: 500;
+}
+
+/* Error underline: decoration only, so the text does not move. */
+.tok-error {
+  text-decoration: underline wavy var(--error);
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
+}
+
+.tok-error-word {
+  color: var(--error);
+}
+
+/* Caret mirror (LedgerRow.tsx): the text before the caret, invisible and at
+ * the textarea's weight, then the caret itself as the next inline box. */
+.caret-track {
+  position: absolute;
+  left: var(--lg-pad);
+  top: 0;
+  white-space: pre;
+  color: transparent;
+  font-weight: 400;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 2px x 18px at the 28px default row; scales with the row height. The
+ * negative margins centre it on the insertion point and give it no width in
+ * the line, so it sits in the gap between two glyphs instead of on one. */
+.ledger-caret {
+  display: inline-block;
+  width: 2px;
+  margin: 0 -1px;
+  height: calc(var(--row) * 18 / 28);
+  vertical-align: -0.2em;
+  background: var(--accent);
+  animation: blink 1s step-end infinite;
+  /* Scrolling the caret into view shows its whole row (Ledger.tsx). */
+  scroll-margin-block: calc(var(--row) * 6 / 28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledger-caret {
+    animation: none;
+  }
+}
+
+/* ── Value column ───────────────────────────────────────────────────────── */
+
+/* One sticky cell over both value tracks, with the same two tracks inside.
+ * Track widths do not scale with the text size. */
+.value-cell {
+  grid-column: 3 / span 2;
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--lg-num) var(--lg-unit);
+  height: 100%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-editor);
+}
+
+/* Numbers end on the track boundary; units start 8px after it. */
+.value-number {
+  padding-left: 12px;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.value-unit {
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.value-cell .ink {
+  color: var(--ink);
+}
+
+.value-cell .unit,
+.value-muted {
+  color: var(--muted);
+}
+
+/* A `##` heading's section total. The value column is not under the textarea,
+ * so weight is free here in every typeface. */
+.value-section {
+  color: var(--section);
+  font-weight: 600;
+}
+
+/* An error takes both tracks for its plain-language reason. */
+.value-error {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-left: 14px;
+  color: var(--error);
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+}
+
+.value-error-icon {
+  flex-shrink: 0;
+}
+
+.value-error-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Click to copy. The hover fill and the copy flash are the cell's own
+ * background (not an overlay): the light accent tint is opaque and an overlay
+ * would hide the number. Layered over the ground so the sticky cell stays
+ * opaque in dark, where the tint is translucent. */
+.value-cell.copyable {
+  cursor: pointer;
+}
+
+.ledger-row .value-cell.copyable:hover {
+  background: var(--bg-pressed);
+}
+
+.ledger-row .value-cell.copyable.copied {
+  background: linear-gradient(var(--accent-tint), var(--accent-tint)), var(--bg-editor);
+}
+
+.value-copied {
+  color: var(--accent-text);
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* ── Textarea overlay ───────────────────────────────────────────────────── */
+
+/* Covers the gutter and the expression, never the value tracks, so the value
+ * cells stay directly clickable. Its text starts where the row text starts
+ * (gutter + pad). Its text and caret are transparent: what you see is the
+ * rendered row and the row's caret. Kerning and ligatures come after the
+ * `font` shorthand because the shorthand resets them. */
+.ledger-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: calc(100% - var(--lg-num) - var(--lg-unit));
+  padding: 0 0 0 calc(var(--lg-gutter) + var(--lg-pad));
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  overflow: hidden;
+  white-space: pre;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: inherit;
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+
+/* ── Value rule ─────────────────────────────────────────────────────────── */
+
+/* ONE full-height 1px rule on the left edge of the number track. It lives in
+ * the column, outside the scroller, so it never scrolls; the sticky value
+ * cells stop at the scrollport edge, so it steps in by the scrollbar width.
+ * top: -10px carries it through the pane's top padding. */
+.value-rule {
+  position: absolute;
+  top: -10px;
+  bottom: 0;
+  right: calc(var(--lg-num) + var(--lg-unit) + var(--lg-sbw));
+  width: 1px;
+  background: var(--border);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ── Popups inside the canvas ───────────────────────────────────────────── */
+
+.ledger-popup {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-popover);
+  box-shadow: 0 12px 32px var(--shadow);
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.ledger-popup-label {
+  padding: 6px 8px 4px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+/* Number scrub: beside the value rule, just under the scrubbed row (the top
+ * is set inline from the row index). */
+.ledger-scrub {
+  right: calc(var(--lg-num) + var(--lg-unit) + 8px);
+  width: 220px;
+  padding: 6px 12px 10px;
+}
+
+.ledger-scrub .ledger-popup-label {
+  padding-left: 0;
+}
+
+.ledger-scrub-range {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.ledger-scrub-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+.ledger-scrub-value {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-scrub-close {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ledger-scrub-close:hover {
+  color: var(--ink);
+}
+
+/* ── Summary panel ──────────────────────────────────────────────────────────
+ * Main artboard, right: 300 wide beside the ledger, under the header. A thin
+ * renderer over lib/summary.ts (SummaryPanel.tsx). Below 1100px it overlays
+ * the ledger's right edge instead of taking width (build plan 1.6): sidebar
+ * 268 + summary 300 would leave the ledger no room.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+/* Ledger | summary, side by side between the header and the status bar. */
+.workspace-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.summary-panel {
+  width: 300px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 18px 18px 14px;
+  overflow-y: auto;
+  background: var(--bg-summary);
+  border-left: 1px solid var(--divider);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+@media (max-width: 1099px) {
+  .summary-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 6;
+    box-shadow: -12px 0 32px var(--shadow);
+  }
+}
+
+.summary-panel :focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.summary-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary-label {
+  margin: 0;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Total: 28px mono, unit muted beside it; one row per unit when units differ. */
+.summary-total-block {
+  gap: 6px;
+}
+
+.summary-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-total-number {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.summary-totals.mixed .summary-total-number {
+  font-size: 20px;
+}
+
+.summary-total-number.empty,
+.summary-total-unit,
+.summary-total-more,
+.summary-caption {
+  color: var(--muted);
+}
+
+.summary-total-unit {
+  font-size: 13px;
+}
+
+.summary-total-more,
+.summary-caption {
+  margin: 0;
+  font-size: 12px;
+}
+
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A summary figure that copies itself (the TOTAL, a section subtotal). */
+.copy-figure {
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: copy;
+}
+
+.copy-figure-done {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  color: var(--accent-text);
+}
+
+/*
+ * Sections: name and share (a button to the section's line), the subtotal
+ * (a button that copies it) on one line, the share bar under both.
+ */
+.summary-section {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 6px;
+}
+
+.summary-section-go {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.summary-section .summary-bar {
+  grid-column: 1 / -1;
+}
+
+.summary-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.summary-section-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+
+.summary-section-go:hover .summary-section-name {
+  color: var(--accent-text);
+}
+
+.summary-section-total,
+.summary-section-share,
+.summary-section-mixed {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-section-total {
+  color: var(--ink);
+}
+
+.summary-section-share,
+.summary-section-unit,
+.summary-section-mixed {
+  color: var(--muted);
+}
+
+.summary-bar {
+  display: flex;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--divider);
+}
+
+.summary-bar-fill {
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* Issues: a bordered card per line that could not be worked out. */
+.summary-issue {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.summary-issue:hover {
+  border-color: var(--muted);
+}
+
+.summary-issue-reason {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+  color: var(--error);
+}
+
+.summary-issue-icon {
+  flex-shrink: 0;
+}
+
+.summary-issue-detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.summary-hint {
+  margin: auto 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Header toggle (between Export and More): pressed while the panel is open. */
+.summary-toggle[aria-pressed='true'],
+.summary-toggle[aria-pressed='true']:hover {
+  background: var(--bg-pressed);
+  color: var(--accent-text);
+}
+
+/* An empty sheet has nothing to summarise: the toggle is off and inert. */
+.summary-toggle[aria-disabled='true'],
+.summary-toggle[aria-disabled='true']:hover {
+  background: transparent;
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ── Status bar ─────────────────────────────────────────────────────────────
+ * Main / Focus / NewSheet artboards, bottom: 28 tall under the ledger and the
+ * summary, mono 11px on the sidebar surface (StatusBar.tsx).
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+.status-bar {
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px 0 20px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--divider);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.status-item {
+  flex-shrink: 0;
+}
+
+.status-spacer {
+  flex: 1;
+}
+
+.status-value {
+  color: var(--ink);
+}
+
+/* The rates age gives way first when the bar runs out of room. */
+.rates-attribution a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rates-attribution a:hover {
+  color: var(--ink);
+}
+
+.status-rates {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-save {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--status-ok);
+}
+
+.status-save-pending .status-dot {
+  background: var(--muted);
+}
+
+/* Saved, but offline: the same colour as an ordinary save, hollow. */
+.status-save-offline .status-dot {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--status-ok);
+}
+
+.status-save-error .status-dot {
+  background: var(--error);
+}
+
+.status-save-error .status-save-label {
+  color: var(--error);
+}
+
+/* ── Autocomplete ───────────────────────────────────────────────────────────
+ * Focus artboard: 320 wide, 4px under the caret's row, the option text
+ * starting at the caret (Autocomplete.tsx places it). Variables first with
+ * their values, then functions with a description. A popover surface.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+/* z-index 7: above the value cells (1), the value rule (2) and the summary
+ * panel where it overlays the ledger below 1100px (6). */
+.autocomplete {
+  position: absolute;
+  z-index: 7;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-popover);
+  box-shadow: 0 12px 32px var(--shadow);
+  color: var(--ink);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* About eight options, then the list scrolls inside the popup. */
+.autocomplete-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.autocomplete-label {
+  padding: 6px 8px 4px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.autocomplete-list > * + * > .autocomplete-label {
+  padding-top: 10px;
+}
+
+.autocomplete-option {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.autocomplete-option.active {
+  background: var(--bg-pressed);
+}
+
+/* In dark the popover IS the pressed colour (as in the menus). */
+[data-theme='dark'] .autocomplete-option.active {
+  background: var(--bg-editor);
+}
+
+.autocomplete-name {
+  flex-shrink: 0;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.autocomplete-match {
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.autocomplete-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.autocomplete-detail.prose {
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+.autocomplete-foot {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+  padding: 8px 8px 2px;
+  border-top: 1px solid var(--divider);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* The dark divider is the popover colour itself; lines there use --border. */
+[data-theme='dark'] .autocomplete-foot {
+  border-top-color: var(--border);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Phone (M1-M7): below 768px. MobileEditor and MobileSheets artboards, 390x844.
+ *
+ * useIsPhone (src/hooks/useIsPhone.ts) decides what mounts at the same width:
+ * the app bar, total bar, token strip and keypad in place of the header and
+ * the status bar, and the full-screen sheet list in place of the sidebar. The
+ * phone components below are styled by their own classes; the `@media` block
+ * at the end re-lays out what the two layouts share (the shell, the ledger,
+ * dialogs and menus).
+ *
+ * Artboard constants: app bar 52, total bar 44, token strip 44, keypad five
+ * columns of 46px rows with 6px gaps, list rows at least 64. Every control is
+ * at least 44px in both axes (M7).
+ *
+ * Safe areas: each edge element pads itself by its inset, in its own colour
+ * (the app bar and the list header at the top; the keypad, or the token strip
+ * with the system keyboard, and the list footer at the bottom). While the
+ * system keyboard is up, useAppHeight sets --app-height to the height above
+ * it and data-keyboard="up" on <html>, which drops the bottom inset it covers.
+ * No :hover here: on a touch screen it sticks after the tap. :active instead.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+.app-bar :focus-visible,
+.total-bar:focus-visible,
+.token-strip :focus-visible,
+.keypad :focus-visible,
+.summary-sheet-dialog :focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+
+/* ── App bar (M2) ───────────────────────────────────────────────────────── */
+
+.app-bar {
+  flex-shrink: 0;
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  display: flex;
+  align-items: center;
+  padding: env(safe-area-inset-top, 0px) 4px 0;
+  border-bottom: 1px solid var(--divider);
+  background: var(--bg-editor);
+}
+
+/* 44 x 44 icon buttons: app bar, and Settings in the sheet list header. */
+.app-bar-button {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.app-bar-button:active,
+.app-bar-button[aria-expanded='true'] {
+  background: var(--bg-pressed);
+  color: var(--ink);
+}
+
+.app-bar-sheets {
+  color: var(--ink);
+}
+
+.app-bar-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0 4px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+
+.app-bar-title.untitled {
+  color: var(--muted);
+}
+
+/* ── Total bar (M3) ─────────────────────────────────────────────────────── */
+
+.total-bar {
+  position: relative;
+  flex-shrink: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 16px;
+  border: none;
+  border-top: 1px solid var(--divider);
+  background: var(--bg-panel);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.total-bar:active {
+  background: var(--bg-pressed);
+}
+
+.total-bar-label {
+  flex-grow: 1;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.total-bar-figure {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.total-bar-figure.empty,
+.total-bar-unit {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.total-bar-mixed {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.total-bar-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+/* ── Token strip (M4) ───────────────────────────────────────────────────── */
+
+/* 44px chips under a 1px rule; scrolls sideways, without a scrollbar, when
+ * the sheet has more names than fit. */
+.token-strip {
+  flex-shrink: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-top: 1px solid var(--divider);
+  background: var(--bg-shell);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 13px;
+}
+
+.token-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* With the system keyboard in use the strip is the bottom edge. */
+.token-strip:last-child {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-keyboard='up'] .token-strip:last-child {
+  padding-bottom: 0;
+}
+
+.token-chip {
+  flex-shrink: 0;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: none;
+  border-right: 1px solid var(--divider);
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  white-space: pre;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.token-chip:last-child {
+  border-right: none;
+}
+
+.token-chip.unit {
+  color: var(--unit);
+}
+
+.token-chip:active {
+  background: var(--bg-pressed);
+}
+
+/* `123`: back to the keypad. Stays put while the names scroll under it. */
+.token-chip.keypad-switch {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg-shell);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+}
+
+.token-strip-hint {
+  padding: 0 16px;
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 44px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* ── Keypad (M5) ────────────────────────────────────────────────────────── */
+
+/* The artboard's bottom band is the home-indicator inset; with none, the
+ * keys keep one gap below them. */
+.keypad {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 46px;
+  gap: 6px;
+  padding: 6px 6px max(6px, env(safe-area-inset-bottom, 0px));
+  background: var(--bg-shell);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 20px;
+  font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.key {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: var(--key-num);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+.key-op,
+.key-abc,
+.key-delete {
+  background: var(--key-op);
+}
+
+.key-abc {
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.key-enter {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+}
+
+.key-tall {
+  grid-row: span 2;
+}
+
+.key-wide {
+  grid-column: span 2;
+}
+
+.key-num:active {
+  background: color-mix(in srgb, var(--key-num) 78%, var(--ink));
+}
+
+.key-op:active,
+.key-abc:active,
+.key-delete:active {
+  background: color-mix(in srgb, var(--key-op) 78%, var(--ink));
+}
+
+.key-enter:active {
+  background: color-mix(in srgb, var(--btn-primary-bg) 80%, var(--bg-shell));
+}
+
+/* ── Sheet list (M6) ────────────────────────────────────────────────────── */
+
+.sidebar-phone {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  border-right: none;
+  background: var(--bg-panel);
+  font-size: 14px;
+}
+
+.sheets-head {
+  flex-shrink: 0;
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: env(safe-area-inset-top, 0px) 4px 0 16px;
+}
+
+.sheets-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.sheets-title {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 16px text: iOS zooms into any smaller field it focuses. */
+.sheets-search {
+  height: 44px;
+  flex-shrink: 0;
+  gap: 10px;
+  margin: 4px 16px 10px;
+  padding: 0 12px;
+  border-radius: 8px;
+}
+
+.sheets-search .sidebar-filter-input {
+  font-size: 16px;
+}
+
+.sheets-search .sidebar-filter-input::placeholder {
+  color: var(--faint);
+}
+
+.sidebar-phone .sidebar-list {
+  overscroll-behavior: contain;
+}
+
+.sidebar-phone .sidebar-group-label {
+  padding: 16px 16px 6px;
+  font-size: 11px;
+}
+
+.sidebar-phone .sidebar-group:first-child .sidebar-group-label {
+  padding-top: 8px;
+}
+
+.sidebar-phone .sheet-row {
+  min-height: 64px;
+  padding: 10px 16px 10px 0;
+  touch-action: manipulation;
+}
+
+.sidebar-phone .sheet-row:hover:not(.active):not(.highlighted) {
+  background: none;
+}
+
+.sidebar-phone .sheet-row:active {
+  background: var(--bg-selected-row);
+}
+
+.sidebar-phone .sheet-row-bar {
+  height: 40px;
+}
+
+.sidebar-phone .sheet-row-main {
+  gap: 4px;
+}
+
+.sidebar-phone .sheet-row-name {
+  font-size: 15px;
+}
+
+.sidebar-phone .sheet-row-preview,
+.sidebar-phone .sheet-row-time {
+  font-size: 12px;
+}
+
+.sidebar-phone .sidebar-empty {
+  font-size: 13px;
+}
+
+.sheets-foot {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--divider);
+}
+
+[data-keyboard='up'] .sheets-foot {
+  padding-bottom: 12px;
+}
+
+/* More specific than the phone .primary-button height below. */
+.sheets-foot .sheets-new {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  font-size: 15px;
+  touch-action: manipulation;
+}
+
+.sheets-saved {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ── Summary sheet (M3): the summary in a full-height dialog ────────────── */
+
+.summary-sheet-dialog {
+  --dialog-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  width: 100%;
+  max-width: 100%;
+  height: calc(var(--app-height, 100dvh) - var(--dialog-top));
+  max-height: none;
+  margin: var(--dialog-top) 0 0;
+  border-width: 1px 0 0;
+  border-radius: 10px 10px 0 0;
+}
+
+.summary-sheet-head {
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 18px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.summary-sheet-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.summary-sheet-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-summary);
+  font-size: 14px;
+}
+
+.summary-sheet-body .summary-list {
+  gap: 4px;
+}
+
+.summary-sheet-body .summary-issues {
+  gap: 10px;
+}
+
+/* A section's name and its subtotal are each a 44px target to tap. */
+.summary-sheet-body .summary-section {
+  align-items: center;
+}
+
+.summary-sheet-body .summary-section-go,
+.summary-sheet-body .copy-figure {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 767px) {
+  /* The document is exactly the app: nothing under it for a keyboard to
+   * scroll into view. */
+  #root {
+    min-height: 0;
+  }
+
+  /* --app-top: how far iOS has panned the visual viewport (keyboard up). */
+  [data-keyboard='up'] .app-shell {
+    transform: translateY(var(--app-top, 0px));
+  }
+
+  .app-shell {
+    height: var(--app-height, 100dvh);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    font-size: 14px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Ledger rows (M2, build plan 2.6): the same DOM, re-laid by the variables.
+   * No line numbers: the gutter is just the 2px current-row marker. Values sit
+   * right-aligned with their unit beside them, 16px in from the edge, over the
+   * textarea (the sticky cells paint above it, so they stay tappable). Rows
+   * and textarea lines both read --row, from editorPrefsStore. */
+  .ledger {
+    --lg-gutter: 2px;
+    --lg-pad: 14px;
+    --row: var(--editor-row-height-phone);
+    padding-top: 8px;
+    font-size: var(--editor-font-size-phone);
+  }
+
+  .ledger-scroll {
+    overscroll-behavior: contain;
+    /* The current row's own value covers the right of the line. */
+    scroll-padding-right: 40%;
+  }
+
+  /* Touch scrolling needs no track, and a phone draws its own indicator:
+   * without this the desktop's 8px scrollbars would take room from the rows
+   * and the lists. */
+  .ledger-scroll,
+  .sidebar-list,
+  .summary-sheet-body,
+  .palette-results,
+  .settings-body,
+  .autocomplete-list {
+    scrollbar-width: none;
+  }
+
+  .ledger-row {
+    grid-template-columns: var(--lg-gutter) 1fr max-content;
+  }
+
+  .row-number {
+    padding-right: 0;
+  }
+
+  .row-number-handle {
+    display: none;
+  }
+
+  .value-cell {
+    grid-column: 3;
+    display: block;
+    padding: 0 16px 0 12px;
+  }
+
+  .value-number {
+    padding-left: 0;
+  }
+
+  .value-unit {
+    padding-left: 1ch;
+  }
+
+  /* At most half the width, so a long reason cannot bury its own line; the
+   * whole reason is in the title, and in the summary's issues. */
+  .value-error {
+    display: inline-flex;
+    max-width: 50vw;
+    height: 100%;
+    padding-left: 0;
+    vertical-align: top;
+  }
+
+  .value-error-text {
+    min-width: 0;
+  }
+
+  .value-rule {
+    display: none;
+  }
+
+  .ledger-input {
+    width: 100%;
+  }
+
+  /* 2 x 19 on a 32px row, as drawn. */
+  .ledger-caret {
+    height: calc(var(--row) * 19 / 32);
+  }
+
+  .ledger-scrub {
+    right: 16px;
+  }
+
+  .empty-state {
+    max-width: calc(100% - 2 * (var(--lg-gutter) + var(--lg-pad)));
+  }
+
+  .example-row,
+  .autocomplete-option {
+    height: 44px;
+  }
+
+  /* Keyboard hints, where there is no keyboard. */
+  .autocomplete-foot,
+  .palette-foot,
+  .palette-esc,
+  .palette-enter {
+    display: none;
+  }
+
+  /* Dialogs and menus: touch sizes (M7). */
+  .dialog-close,
+  .stepper-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dialog-button,
+  .primary-button,
+  .pill,
+  .shortcuts-toggle,
+  .palette-row,
+  .menu-option {
+    height: 44px;
+  }
+
+  .menu-list {
+    min-width: 232px;
+  }
+
+  /* The settings preview shows the text as the phone's ledger draws it. */
+  .settings-preview {
+    font-size: var(--editor-font-size-phone);
+    line-height: var(--editor-row-height-phone);
+  }
+
+  .preview-row {
+    height: var(--editor-row-height-phone);
+  }
+}
+
+/* ── Update notice ──────────────────────────────────────────────────────────
+ * One quiet line above the status bar (UpdateNotice.tsx): the status bar's
+ * mono 11px on its surface, with an outlined Update button.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+.update-notice {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 28px;
+  padding: 0 14px 0 20px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--divider);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.update-notice-button {
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.update-notice-button:hover {
+  background: var(--bg-pressed);
+}
+
+.update-notice-button:focus-visible {
+  outline: 2px solid var(--ink-soft);
+  outline-offset: 1px;
+}
+
+/* The folder backup's notice: Allow, then a borderless Not now. On a narrow
+ * screen the sentence wraps and the buttons keep their one line. */
+.folder-backup-notice {
+  padding-block: 4px;
+}
+
+.folder-backup-notice > span {
+  min-width: 0;
+}
+
+.folder-backup-notice .update-notice-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.update-notice-button.quiet {
+  margin-left: -6px;
+  border-color: transparent;
+  color: var(--ink-soft);
+}
+
+@media (pointer: coarse) {
+  .update-notice {
+    min-height: 44px;
+  }
+  .update-notice-button {
+    min-height: 32px;
+  }
+}
+
+/* "About using JotCalc": the terms, one short block per section. */
+.disclaimer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 24px 20px;
+  line-height: 1.5;
+}
+
+.disclaimer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.disclaimer-term,
+.disclaimer-light {
+  margin: 0;
+}
+
+.disclaimer-light {
+  color: var(--muted);
+  font-style: italic;
+}
+
+@media (max-width: 767px) {
+  .disclaimer-body {
+    padding: 4px 16px 16px;
+  }
+}

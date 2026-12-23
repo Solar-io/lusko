@@ -341,14 +341,12 @@ final class LuskoClipPanelController: NSObject, LuskoClipBrowserHost, NSWindowDe
     /// The panel with its pin glyph on (R7, §4.8).
     private var staysOpenAfterPaste: Bool { keepOpen && panel?.isVisible == true }
 
-    /// How long the panel stays out of the way of one pinned paste. Upstream copies, activates the target and posts ⌘V 0.12 s after that (`pasteIntoPreviousApp`).
-    /// R9 measured it in the VM with Accessibility on: the ordering OUT is what gives the target its key window back, and ⌘V landed twice in a row at every gap from
-    /// 0.2 s down to none, panel key or not (6 of 6 at none, 3 of 3 at each of 0.2, 0.1, 0.03 and 0). With the system's own order-in and order-out animation off, the panel is
-    /// off the screen for the gap plus about 0.03 s while the copy lands: 228 ms at 0.2, 60 ms at 0.03, and none at all when it is put back in the same turn. So the default
-    /// is -1, the same turn: no blink. A positive value is a gap in seconds, -2 is the next turn; `mixer.clip.pasteGap` sets one for measuring.
+    /// How long after its ⌘V has gone out the panel comes back. The panel is ordered out so the target's own window is key when the keystroke arrives. Coming back
+    /// in the same turn as the paste (measured good against the sender this once used) put the text in the panel's own search field. `mixer.clip.pasteGap` sets
+    /// another wait for measuring.
     static var pasteGap: TimeInterval {
         let set = UserDefaults.standard.object(forKey: LuskoClipDefaults.pasteGapKey) as? Double
-        return set ?? -1
+        return max(set ?? 0.15, 0)
     }
 
     /// R0's method A: the panel is ordered out so the target's own window is key again when ⌘V arrives, then ordered back WITHOUT becoming key. Making it key would hand the
@@ -356,33 +354,26 @@ final class LuskoClipPanelController: NSObject, LuskoClipBrowserHost, NSWindowDe
     private func pasteKeepingOpen(rows ids: [String], plain: Bool, text: String? = nil, service: LuskoClipService) {
         guard let panel else { return }
         ClipboardHistoryService.shared.rememberPasteTarget()
-        let before = NSPasteboard.general.changeCount
         panel.orderOut(nil)
+        pinnedPastes += 1
+        let paste = pinnedPastes
+        let comeBack = { [weak self, weak panel] (wait: TimeInterval) in
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                MainActor.assumeIsolated {
+                    // A later paste owns the return; a panel closed meanwhile (Esc, the pin turned off and an outside click) stays closed.
+                    guard let self, let panel, paste == self.pinnedPastes, self.panel === panel, self.keepOpen, self.pasteBringsBack else { return }
+                    panel.orderFrontRegardless()
+                }
+            }
+        }
+        ClipboardHistoryService.shared.luskoPasteSent = { comeBack(Self.pasteGap) }
+        // A paste that never goes out (nothing to paste, no Accessibility) still gives the panel back.
+        comeBack(3)
         LuskoClipPaste.paste(rowIDs: ids, plain: plain, copyOnly: false, text: text, service: service)
-        // -1 puts the panel back in the same turn (the default), -2 on the next one.
-        let gap = Self.pasteGap
-        if gap == -1 { panel.orderFrontRegardless(); return }
-        if gap == -2 { DispatchQueue.main.async { [weak panel] in MainActor.assumeIsolated { panel?.orderFrontRegardless() } }; return }
-        returnPanel(panel, after: before, deadline: Date().addingTimeInterval(2))
     }
 
-    private func returnPanel(_ panel: NSPanel, after changeCount: Int, deadline: Date) {
-        // The copy lands asynchronously on the store queue and then the pasteboard lane; the pasteboard changing says it has.
-        let landed = NSPasteboard.general.changeCount != changeCount
-        guard landed || Date() >= deadline else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self, weak panel] in
-                MainActor.assumeIsolated { if let self, let panel { self.returnPanel(panel, after: changeCount, deadline: deadline) } }
-            }
-            return
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pasteGap) { [weak self, weak panel] in
-            MainActor.assumeIsolated {
-                // Closed meanwhile (Esc, the pin turned off and an outside click): it stays closed.
-                guard let self, let panel, self.panel === panel, self.keepOpen, self.pasteBringsBack else { return }
-                panel.orderFrontRegardless()
-            }
-        }
-    }
+    /// Which pinned paste the panel is stepping aside for.
+    private var pinnedPastes = 0
 
     /// False once something closed the panel while it was stepping aside; `hide()` clears it, `show()` sets it.
     private var pasteBringsBack = true

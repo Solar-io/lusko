@@ -1,0 +1,19 @@
+{
+  "_about": "Where every binary asset in the published tree came from. check-provenance fails a binary with no entry, an entry with status open or private, or malformed entries. Status: ok (cleared), pending (passes with a warning), open (unresolved, blocks), private (must not ship).",
+  "entries": [
+    {
+      "id": "app-icons",
+      "paths": ["public/*.png", "public/favicon.ico"],
+      "source": "Drawn by the maintainer for this app (the solve icon set)",
+      "licence": "AGPL-3.0-only",
+      "status": "ok"
+    },
+    {
+      "id": "vite-template-logo",
+      "paths": ["src/assets/react.svg"],
+      "source": "React logo from the Vite react-ts project template",
+      "licence": "MIT",
+      "status": "ok"
+    }
+  ]
+}

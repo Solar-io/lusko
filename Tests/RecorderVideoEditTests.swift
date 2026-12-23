@@ -106,17 +106,6 @@ enum RecorderVideoEditTests {
                      "a blur area turns with the picture, so it still covers the same part")
         suite.expect(turned.applyingOrientationStep(.flipHorizontal).orientation.flipsHorizontally,
                      "a flip step adds a flip to the picture")
-
-        var toEnd = RecorderEditDocument()
-        let joinedToEnd = toEnd.joined(toMaster: "joined-aaaaaaaa.mov", previousDuration: 1.0)
-        suite.expect(joinedToEnd.masterFile == "joined-aaaaaaaa.mov" && joinedToEnd.trimEnd == 0,
-                     "joining keeps an end that was to the end")
-        toEnd.trimEnd = 1.0
-        suite.expect(toEnd.joined(toMaster: "joined-aaaaaaaa.mov", previousDuration: 1.0).trimEnd == 0,
-                     "an end at the old duration counts as the end")
-        toEnd.trimEnd = 0.6
-        suite.expectClose(toEnd.joined(toMaster: "joined-aaaaaaaa.mov", previousDuration: 1.0).trimEnd,
-                          0.6, "an end set earlier survives a join", tol: 0)
     }
 
     // MARK: - Crop position
@@ -524,7 +513,7 @@ enum RecorderVideoEditTests {
 
     // MARK: - Fixtures
 
-    private struct Spec {
+    struct Spec {
         var name: String
         var fileType: AVFileType
         var width: Int
@@ -538,7 +527,7 @@ enum RecorderVideoEditTests {
         var pattern: Pattern = .quarter
     }
 
-    private enum Pattern {
+    enum Pattern {
         /// Top-left quarter red, the rest blue.
         case quarter
         /// Left third red, middle third green, right third blue.
@@ -559,7 +548,7 @@ enum RecorderVideoEditTests {
         }
     }
 
-    private static func makeMovie(_ spec: Spec, in folder: URL) async throws -> URL {
+    static func makeMovie(_ spec: Spec, in folder: URL) async throws -> URL {
         let url = folder.appendingPathComponent(spec.name)
         let writer = try AVAssetWriter(outputURL: url, fileType: spec.fileType)
         let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -752,7 +741,7 @@ enum RecorderVideoEditTests {
 
     /// Takes a copy of a clip the way the recorder does for a file opened from
     /// outside, so the editor sees an imported take.
-    private static func importedTake(of source: URL, in folder: URL) throws -> RecorderTakeStore.Take {
+    static func importedTake(of source: URL, in folder: URL) throws -> RecorderTakeStore.Take {
         let takeFolder = folder.appendingPathComponent("take-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: takeFolder, withIntermediateDirectories: true)
         let take = RecorderTakeStore.Take(id: UUID(), folder: takeFolder)
@@ -762,13 +751,13 @@ enum RecorderVideoEditTests {
         return take
     }
 
-    private static func export(_ take: RecorderTakeStore.Take, _ document: RecorderEditDocument,
+    static func export(_ take: RecorderTakeStore.Take, _ document: RecorderEditDocument,
                                to destination: URL) async -> RecorderExporter.Failure? {
         await RecorderExporter().export(take: take, document: document, output: .video,
                                         to: destination, progress: { _ in })
     }
 
-    private struct Probe {
+    struct Probe {
         let duration: Double
         let size: CGSize
         let frameRate: Double
@@ -776,7 +765,7 @@ enum RecorderVideoEditTests {
         let audioSeconds: Double
     }
 
-    private static func probe(_ url: URL) async throws -> Probe {
+    static func probe(_ url: URL) async throws -> Probe {
         let asset = AVURLAsset(url: url)
         let duration = try await asset.load(.duration).seconds
         guard let video = try await asset.loadTracks(withMediaType: .video).first else {

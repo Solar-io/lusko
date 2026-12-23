@@ -4,18 +4,29 @@
 // Edit File's decisions about files: what may be opened, what a copy is called, and that nothing is ever written over the
 // file it came from. TEST-LINKED and PURE except `write`, which the tests run in a folder of their own.
 
+import CoreGraphics
 import Foundation
+import ImageIO
 
-/// The file types a copy can be saved as. WebP, GIF, TIFF and BMP open but are not offered: macOS cannot write WebP, and
-/// the other three are not what somebody saving a picture to send wants.
+/// The file types a copy can be saved as. WebP and BMP open but are not offered: macOS cannot write WebP, and BMP is not
+/// what somebody saving a picture to send wants.
 enum LuskoEditFileFormat: String, CaseIterable, Equatable, Sendable {
-    case jpeg, png, heic
+    case jpeg, png, heic, pdf, tiff, gif, avif
+
+    /// The ones shown at once. The rest are behind More.
+    static let common: [LuskoEditFileFormat] = [.jpeg, .png, .heic]
+    /// The rest, those this Mac can write. Which ImageIO writes differs between versions of macOS (AVIF most of all).
+    static func more(writable: Set<String>) -> [LuskoEditFileFormat] {
+        allCases.filter { !common.contains($0) && ($0 == .pdf || writable.contains($0.typeIdentifier)) }
+    }
+
+    static let writableTypes = Set(CGImageDestinationCopyTypeIdentifiers() as? [String] ?? [])
 
     var fileExtension: String {
         switch self {
         case .jpeg: return "jpg"
-        case .png: return "png"
-        case .heic: return "heic"
+        case .tiff: return "tiff"
+        default: return rawValue
         }
     }
 
@@ -24,16 +35,20 @@ enum LuskoEditFileFormat: String, CaseIterable, Equatable, Sendable {
         case .jpeg: return "public.jpeg"
         case .png: return "public.png"
         case .heic: return "public.heic"
+        case .pdf: return "com.adobe.pdf"
+        case .tiff: return "public.tiff"
+        case .gif: return "com.compuserve.gif"
+        case .avif: return "public.avif"
         }
     }
 
     /// The same word in every language.
     var name: String { rawValue.uppercased() }
 
-    /// PNG keeps every pixel, so it has no quality to choose.
-    var hasQuality: Bool { self != .png }
-    /// JPEG cannot be see-through: those parts are saved white.
-    var keepsSeeThrough: Bool { self != .jpeg }
+    /// PNG and TIFF keep every pixel and GIF has its own way, so they have no quality to choose.
+    var hasQuality: Bool { [.jpeg, .heic, .avif, .pdf].contains(self) }
+    /// JPEG cannot be see-through, and a PDF page is paper: those parts are saved white.
+    var keepsSeeThrough: Bool { self != .jpeg && self != .pdf }
 
     /// The type a copy of a file starts on: its own when it is one of these, else PNG when it is see-through or was a type
     /// that keeps every pixel, else JPEG. A see-through picture never starts on a type that would fill it in.
@@ -60,7 +75,10 @@ enum LuskoEditFilePlan {
     static let maxFilesAtOnce = 8
     static let maxPictureBytes: Int64 = LuskoOpenImage.maxBytes
 
-    static let pictureExtensions: Set<String> = LuskoOpenImage.allowedExtensions.union(["heif", "avif"])
+    static let pictureExtensions: Set<String> = LuskoOpenImage.allowedExtensions.union(["heif", "avif"]).union(rawExtensions)
+    /// Camera RAW files. They open and are developed by macOS; what is saved is always an ordinary copy.
+    static let rawExtensions: Set<String> = ["3fr", "arw", "cr2", "cr3", "crw", "dng", "erf", "fff", "iiq", "mef", "mos", "mrw",
+                                             "nef", "nrw", "orf", "pef", "raf", "raw", "rw2", "rwl", "sr2", "srf", "srw", "x3f"]
     /// What the recorder's editor reads.
     static let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
 
@@ -148,27 +166,31 @@ enum LuskoEditFilePlan {
 
     /// Writes to the exact place a save panel gave, whose own question already covered replacing another file. Never the
     /// original, whatever name it was reached by.
-    static func write(_ data: Data, of source: URL, to target: URL) throws {
-        guard !isSameFile(source, target) else { throw WriteError.original }
+    static func write(_ data: Data, of source: URL, to target: URL, alsoKeeping originals: [URL] = []) throws {
+        guard !([source] + originals).contains(where: { isSameFile($0, target) }) else { throw WriteError.original }
         do { try data.write(to: target, options: .atomic) } catch { throw WriteError.failed }
     }
 }
 
-/// How many undo steps of a large picture are kept. Each step holds a whole picture; a step that only moved a mark shares
-/// its picture with the one before and costs nothing.
+/// How many undo steps of a large picture are kept. Each step holds a whole picture, and what its sliders and background are
+/// worked out from (`LuskoEditFileRecipe.layers`). What a step shares with the one before costs nothing.
 enum LuskoEditFileUndo {
     static let limit = 60
     static let budget = 1_500_000_000
     /// Always kept, however large the picture is.
     static let leastSteps = 5
 
-    /// How many of the oldest steps to forget. `steps` are the pictures in the undo list, oldest first.
-    static func stepsToForget(_ steps: [(picture: ObjectIdentifier, bytes: Int)],
+    typealias Held = (picture: ObjectIdentifier, bytes: Int)
+
+    static func held(_ pictures: [CGImage]) -> [Held] { pictures.map { (ObjectIdentifier($0), $0.bytesPerRow * $0.height) } }
+
+    /// How many of the oldest steps to forget. `steps` are the pictures each step in the undo list holds, oldest first.
+    static func stepsToForget(_ steps: [[Held]],
                               limit: Int = limit, budget: Int = budget) -> Int {
         var forget = max(0, steps.count - limit)
         while steps.count - forget > leastSteps {
             var seen: Set<ObjectIdentifier> = []
-            let total = steps.dropFirst(forget).reduce(0) { seen.insert($1.picture).inserted ? $0 + $1.bytes : $0 }
+            let total = steps.dropFirst(forget).joined().reduce(0) { seen.insert($1.picture).inserted ? $0 + $1.bytes : $0 }
             if total <= budget { break }
             forget += 1
         }

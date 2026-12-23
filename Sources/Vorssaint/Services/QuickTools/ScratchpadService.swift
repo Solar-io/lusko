@@ -77,6 +77,8 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
     private let edgeMonitor = LuskoPadEdgeMonitor()
     private var dockScreenID: CGDirectDisplayID = 0
     private var screenObserver: NSObjectProtocol?
+    /// Where the pad floated before it was docked, for the way back.
+    private var floatingFrame: NSRect?
     /// The pad is on its way out: still on screen, no longer open.
     private var isSlidingAway = false
     private var slideGeneration = 0
@@ -195,9 +197,13 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
             center(panel)
         }
+        fadeIn(panel)
+        focusText(requiresKeyWindow: false)
+    }
+
+    private func fadeIn(_ panel: NSPanel) {
         panel.alphaValue = 0
         panel.orderFrontRegardless()
-        focusText(requiresKeyWindow: false)
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.13
             panel.animator().alphaValue = 1
@@ -648,13 +654,15 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
 
     /// Document actions keep focus in their host. Only an explicit show may
     /// bring the floating pad forward while the island or another app is key.
-    private func focusText(requiresKeyWindow: Bool = true) {
+    /// LUSKO: `keepsCaret` leaves the selection alone, for a pad that only moved.
+    private func focusText(requiresKeyWindow: Bool = true, keepsCaret: Bool = false) {
         guard let panel, panel.isVisible, !requiresKeyWindow || panel.isKeyWindow else { return }
         panel.makeKey()
         DispatchQueue.main.async { [weak self] in
             guard let self, let panel = self.panel, panel.isVisible, panel.isKeyWindow,
                   let textView = self.textView else { return }
             panel.makeFirstResponder(textView)
+            guard !keepsCaret else { return }
             let end = NSRange(location: (textView.string as NSString).length, length: 0)
             textView.setSelectedRange(end)
             textView.scrollRangeToVisible(end)
@@ -671,15 +679,13 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
 
     private func ensurePanel() -> NSPanel {
         if let panel { return panel }
-        // LUSKO: a docked pad only changes width, by its own grip, so the system's edge resizing stays off it.
-        let style: NSWindow.StyleMask = dockSide == .off
-            ? [.borderless, .nonactivatingPanel, .resizable] : [.borderless, .nonactivatingPanel]
         let panel = KeyableScratchpadPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 300),
-                                           styleMask: style,
+                                           styleMask: [.borderless, .nonactivatingPanel, .resizable],
                                            backing: .buffered,
                                            defer: false)
         panel.title = AppInfo.name // LUSKO: rename, docs/lusko/BRANDING.md
-        panel.acceptsMouseMovedEvents = dockSide != .off // LUSKO: the pad lies over the edge the pointer is watched at
+        fitToPlace(panel) // LUSKO: docked placement
+        panel.allowsToolTipsWhenApplicationIsInactive = true // LUSKO: typing in the pad never activates the app
         panel.isReleasedWhenClosed = false
         // Dragging inside the pad must select text, never move the window;
         // the header strip is the handle.
@@ -737,16 +743,21 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
 
     // MARK: LUSKO: docked at the side of the screen (rules in LuskoPadDock.swift)
 
+    /// "Where it opens", from the icon on the pad and from Settings alike.
+    func setPlace(_ place: LuskoPadPlace) {
+        place.store(islandShowsPad: NotchSupport.routesScratchpad(), in: .standard)
+        syncWithPreferences()
+    }
+
     /// Called with every preference sync: reads the side, moves an open pad
     /// there and starts or stops watching the pointer.
     private func syncDock(available: Bool) {
         let side = available ? LuskoPadDock.current() : .off
         edgeMonitor.sync(side: side, opening: LuskoPadEdgeOpening.current())
         guard side != dockSide else { return }
-        let reopens = isVisible && available
-        hide(animated: false)
-        // A floating and a docked pad differ in style, so each is built anew.
-        panel = nil
+        let staysOpen = isVisible && available
+        if staysOpen { flushSave() } else { hide(animated: false) }
+        if dockSide == .off { floatingFrame = panel?.frame }
         dockSide = side
         if side == .off {
             screenObserver.map(NotificationCenter.default.removeObserver)
@@ -757,7 +768,42 @@ final class ScratchpadService: NSObject, ObservableObject, NSWindowDelegate {
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
             ) { [weak self] _ in self?.placeDockedPanel() }
         }
-        if reopens { show() }
+        // The same window in both places: a switch is a move, not a closing and
+        // an opening, so the caret, undo and the formatted preview come along
+        // and "Clear after" does not run on notes that never left the screen.
+        guard let panel else { return }
+        // A popover hangs on the window and takes half a second to fade: gone
+        // now, or the move would wait for it or carry it along.
+        for child in panel.childWindows ?? [] {
+            panel.removeChildWindow(child)
+            child.animationBehavior = .none
+            child.orderOut(nil)
+        }
+        // Out of sight while it takes its new shape: the docked layout would
+        // show for a moment where the pad floated. A dialog on it stays put.
+        if staysOpen, panel.attachedSheet == nil { panel.orderOut(nil) }
+        fitToPlace(panel)
+        if side == .off { putBackFloating(panel) }
+        guard staysOpen else { return }
+        if side == .off { fadeIn(panel) } else { slideIn(panel, on: nil, takesKeyboard: false) }
+        if isPreviewing { panel.makeKey() } else { focusText(requiresKeyWindow: false, keepsCaret: true) }
+    }
+
+    /// A docked pad only changes width, by its own grip, so the system's edge
+    /// resizing stays off it; and it lies over the edge the pointer is watched at.
+    private func fitToPlace(_ panel: NSPanel) {
+        if dockSide == .off { panel.styleMask.insert(.resizable) } else { panel.styleMask.remove(.resizable) }
+        panel.acceptsMouseMovedEvents = dockSide != .off
+    }
+
+    private func putBackFloating(_ panel: NSPanel) {
+        if let frame = LuskoPadWindowSizing.returnFrame(floatedAt: floatingFrame,
+                                                        visibleFrames: NSScreen.screens.map(\.visibleFrame)) {
+            panel.setFrame(frame, display: true)
+        } else {
+            panel.setContentSize(savedPanelSize)
+            center(panel)
+        }
     }
 
     /// With Command the edge is a toggle, like the shortcut. A bare pointer

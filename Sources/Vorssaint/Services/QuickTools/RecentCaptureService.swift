@@ -163,7 +163,9 @@ final class RecentCaptureService: ObservableObject {
         }
         panelLocalClickMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]) { [weak self, weak panel] event in
-                if event.window !== panel { self?.hideHistoryWindow() }
+                // LUSKO: a confirmation is a sheet in a window of its own; closing here would
+                // take it away before its button is pressed.
+                if event.window !== panel, panel?.attachedSheet == nil { self?.hideHistoryWindow() }
                 return event
             }
         panelGlobalClickMonitor = NSEvent.addGlobalMonitorForEvents(
@@ -219,7 +221,7 @@ final class RecentCaptureService: ObservableObject {
         let id = UUID()
         let screenshotName = "\(id.uuidString).png"
         let thumbnailName = "\(id.uuidString)-thumbnail.png"
-        let entry = RecentCaptureEntry(
+        var entry = RecentCaptureEntry(
             id: id,
             kind: .screenshot,
             createdAt: Date(),
@@ -231,6 +233,8 @@ final class RecentCaptureService: ObservableObject {
             anchorY: Double(capture.anchorRect.origin.y),
             anchorWidth: Double(capture.anchorRect.width),
             anchorHeight: Double(capture.anchorRect.height))
+        // LUSKO: asked now, while the app that was captured is still in front; the capture panels never take the front.
+        entry.sourceBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let image = capture.image
         let scale = capture.scale
 
@@ -311,6 +315,23 @@ final class RecentCaptureService: ObservableObject {
                 anchorHeight: nil,
                 audioOnly: audioOnly)
             self.prepend(entry)
+        }
+    }
+
+    /// LUSKO: a screenshot's bytes, for reading its text. Calls back on the main thread.
+    func imageData(for entry: RecentCaptureEntry, completion: @escaping (Data?) -> Void) {
+        queue.async { [weak self] in
+            let url = self.flatMap { entry.screenshotURL(in: $0.root) }
+            let data = url.flatMap { RecentCaptureFileVersion.at($0)?.read($0) }
+            DispatchQueue.main.async { completion(data) }
+        }
+    }
+
+    /// LUSKO: keeps what was read in a screenshot, unless it has gone meanwhile.
+    func setImageText(_ text: String, for id: UUID) {
+        queue.async { [weak self] in
+            guard let self, self.store.loadIfNeeded(), self.store.setImageText(text, for: id) else { return }
+            self.publish()
         }
     }
 
@@ -430,7 +451,7 @@ final class RecentCaptureService: ObservableObject {
 
     private func copy(_ entry: RecentCaptureEntry, startingAt count: Int) {
         guard AppFeature.screenshot.isAvailable,
-              entry.kind == .screenshot, entries.contains(entry) else { return }
+              entry.kind == .screenshot, entries.contains(where: { $0.id == entry.id }) else { return }  // LUSKO: by id, its text may arrive meanwhile
         let request = CopyRequest(entryID: entry.id)
         pendingCopy = request
         let strings = FeatureStrings.screenshot(L10n.shared.language)
@@ -444,7 +465,7 @@ final class RecentCaptureService: ObservableObject {
             let source = entry.screenshotURL(in: self.root)
             let version = source.flatMap(RecentCaptureFileVersion.at)
             let output: CopyOutput? = autoreleasepool {
-                guard self.store.entries.contains(entry), let version,
+                guard self.store.entries.contains(where: { $0.id == entry.id }), let version,
                       let capture = self.loadScreenshot(entry, matching: version),
                       request != nil,
                       let export = ScreenshotService.flatten(capture, downscaleTo1x: downscale),
@@ -453,7 +474,7 @@ final class RecentCaptureService: ObservableObject {
             }
             DispatchQueue.main.async { [weak request] in
                 guard let request, self.pendingCopy === request else { return }
-                guard let output, let source, let version, self.entries.contains(entry),
+                guard let output, let source, let version, self.entries.contains(where: { $0.id == entry.id }),
                       DispatchTime.now() < request.deadline else {
                     self.finishCopy(false, message: strings.copiedHUD)
                     return

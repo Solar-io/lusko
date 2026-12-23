@@ -59,6 +59,10 @@ def main():
           + "}\n}\nextension RecorderPreparationTests.RecorderWriter {\n"
           + declaration("Sources/Vorssaint/Services/Recorder/RecorderWriter.swift", "    static func onMainRunLoop(")
           + "}\n")
+    write("RecorderPrompterChrome.swift", "import AppKit\n"
+          + "extension RecorderPrompterTests {\nfinal class Service: Fixture {\n"
+          + declaration(recorder, "    private func captureChromeWindowNumbers(").replace("private func", "func", 1)
+          + "}\n}\n")
     write("SwitcherFullscreenScope.swift", "import AppKit\nimport ApplicationServices\nimport CoreGraphics\n"
           + "extension SwitcherFullscreenScopeTests.Enumerator {\n"
           + "".join(declaration("Sources/Vorssaint/Services/Switcher/WindowEnumerator.swift", prefix)
@@ -179,6 +183,7 @@ def main():
           + "".join(declaration(editor, prefix) for prefix in [
               "    func pasteImage(", "    func commitCanvasExpansion(",
               "    func registerUndo()", "    func undo()", "    func redo()",  # LUSKO: registerUndo is not private in this fork (ruler imprint)
+              "    func luskoReplace(",  # LUSKO: Edit File
               "    private func restore(", "    private func refreshUndoFlags()",
               "    func cancelCanvasExpansion()", "    func leaveCanvasExpansion()", "    func hitTest("])
           + declaration(editor, "    private func continueSelectDrag(").replace("private func", "func", 1)
@@ -499,6 +504,14 @@ def main():
               + "".join(declaration(path, prefix).replace("private ", "", 1)
                         for prefix in ["    private var result:", "    private func copy("])
               + "}\n")
+    write("CommandBarPaste.swift", "import Foundation\nimport CoreGraphics\n"
+          + "extension CommandBarFeatureTests.PasteHost {\n"
+          + declaration(bar, "    private static func pasteWhenModifiersReleased(").replace("private static", "static", 1)
+          + "}\n")
+    write("CommandBarActionsGate.swift", "import Foundation\n"
+          + "extension CommandBarFeatureTests.ActionsGateHost {\n"
+          + declaration(bar, "    var canOpenActions:")
+          + "}\n")
     write("QuickPaste.swift", "import Foundation\n"
           + "extension ClipboardFeatureTests.QuickPasteHost {\n"
           + declaration("Sources/Vorssaint/Services/Clipboard/ClipboardHistoryService.swift",
@@ -859,6 +872,18 @@ def main():
           + declaration(cleaner, "    enum Phase:")
           + "final class Scanner: ScannerState {\nstatic let shared = Scanner()\n"
           + "".join(declaration(cleaner, prefix) for prefix in ["    func reset()", "    func scan("])
+          + "}\n}\n")
+    # LUSKO: the Cleaner's real clean, for its Undo record.
+    write("CleanerCleanFlow.swift", "import Foundation\nextension LuskoCleanupTests {\n"
+          + "final class Cleaner: CleanerState {\n"
+          + declaration(cleaner, "    func cleanSelected(")
+          + "}\n}\n")
+    # LUSKO: the page's real order, the Cleaner first and then the person's files.
+    cleanup = "Sources/Vorssaint/Lusko/Features/Cleanup/Live/LuskoCleanupModel.swift"
+    write("CleanupStages.swift", "import Combine\nimport Foundation\nextension LuskoCleanupTests {\n"
+          + "final class Stages: StagesState {\n"
+          + declaration(cleanup, "    func clean(")
+          + declaration(cleanup, "    private func move(").replace("private func", "func", 1)
           + "}\n}\n")
 
     super_key = "Sources/Vorssaint/Services/SuperKey/SuperKeyService.swift"

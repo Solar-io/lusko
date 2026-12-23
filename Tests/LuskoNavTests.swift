@@ -11,8 +11,8 @@ import Foundation
 
 enum LuskoNavTests {
     static func run(_ suite: TestSuite) {
-        suite.expect(LuskoNavCategory.navigable.count == 10 && LuskoNavCatalog.items(in: .system).count == 7,
-                     "nav: ten categories, seven items under System")
+        suite.expect(LuskoNavCategory.navigable.count == 10 && LuskoNavCatalog.items(in: .system).count == 8,
+                     "nav: ten categories, eight items under System")
         sections(suite)
         available(suite)
         addOnsAndInstall(suite)
@@ -35,7 +35,7 @@ enum LuskoNavTests {
     // MARK: Installed, by category
 
     private static func sections(_ suite: TestSuite) {
-        suite.expect(navigableIDs.count == 79, "nav: 79 items outside the gear (got \(navigableIDs.count))")
+        suite.expect(navigableIDs.count == 81, "nav: 81 items outside the gear (got \(navigableIDs.count))")
 
         let some = on(["downloader", "player", "shelf", "scrollInverter", "monitorGPU"])
         let listed = LuskoNavModel.installedSections(isAvailable: some).map { ($0.category, $0.items.map(\.id)) }
@@ -49,7 +49,7 @@ enum LuskoNavTests {
         let all = LuskoNavModel.installedSections(isAvailable: { _ in true })
         let ids = all.flatMap { $0.items.map(\.id) }
         suite.expect(all.count == 10, "nav: all ten categories show when everything is installed")
-        suite.expect(ids.count == 79 && Set(ids).count == 79 && Set(ids) == Set(navigableIDs),
+        suite.expect(ids.count == 81 && Set(ids).count == 81 && Set(ids) == Set(navigableIDs),
                      "nav: every installed item appears exactly once (got \(ids.count), \(Set(ids).count) distinct)")
         suite.expect(all.allSatisfy { section in section.items.allSatisfy { $0.category == section.category } },
                      "nav: each item sits under its own category")
@@ -73,13 +73,13 @@ enum LuskoNavTests {
         let expected = navigableIDs.filter { !["downloader", "player", "shelf", "scrollInverter", "systemMonitor"]
             .contains($0) }
         suite.expect(offered == expected, "nav: Available lists exactly the uninstalled items, catalog order")
-        suite.expect(offered.count == 74 && LuskoNavModel.availableCount(isAvailable: some) == 74,
-                     "nav: 79 items, 5 installed, 74 available (got \(offered.count))")
+        suite.expect(offered.count == 76 && LuskoNavModel.availableCount(isAvailable: some) == 76,
+                     "nav: 81 items, 5 installed, 76 available (got \(offered.count))")
         suite.expect(Set(offered).isDisjoint(with: shown) && Set(offered).union(shown) == Set(navigableIDs),
                      "nav: installed and Available split the catalog with no overlap and no gap")
 
-        suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in false }) == 79,
-                     "nav: nothing installed, all 79 available")
+        suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in false }) == 81,
+                     "nav: nothing installed, all 80 available")
         suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in true }) == 0,
                      "nav: everything installed, Available is empty")
 
@@ -100,13 +100,13 @@ enum LuskoNavTests {
             LuskoNavModel.availableSections(isAvailable: installed, keeping: keeping).first { $0.category == .system }?.items.map(\.id)
         }
         let withOTP = on(["otp"])
-        suite.expect(system(on([]), []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "otp", "timeZones"],
-                     "nav: before +, System offers seven (got \(String(describing: system(on([]), []))))")
-        suite.expect(system(withOTP, []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "timeZones"],
+        suite.expect(system(on([]), []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "jotCalc", "otp", "timeZones"],
+                     "nav: before +, System offers eight (got \(String(describing: system(on([]), []))))")
+        suite.expect(system(withOTP, []) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "jotCalc", "timeZones"],
                      "nav: on the next visit an installed item is gone")
-        suite.expect(system(withOTP, ["otp"]) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "otp", "timeZones"],
+        suite.expect(system(withOTP, ["otp"]) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "jotCalc", "otp", "timeZones"],
                      "nav: just added, it stays in its place on this visit (got \(String(describing: system(withOTP, ["otp"]))))")
-        suite.expect(LuskoNavModel.availableCount(isAvailable: withOTP) == 78,
+        suite.expect(LuskoNavModel.availableCount(isAvailable: withOTP) == 80,
                      "nav: the count says what is left to add, not the kept row")
         suite.expect(LuskoNavModel.sidebarSectionID(for: .system) == 209 && LuskoNavModel.sidebarSectionID(for: .clipboardText) == 200
                      && LuskoNavModel.sidebarSectionID(for: .gear) == nil,

@@ -15,8 +15,10 @@ struct RecorderExportSpeedControl: View {
         FeatureStrings.recorderExport(l10n.language)
     }
 
-    private func label(_ speed: Double) -> String {
-        speed.formatted(.number.locale(Locale(identifier: l10n.language.rawValue))
+    private func label(_ speed: Double) -> String { Self.label(speed, l10n.language) }
+
+    static func label(_ speed: Double, _ language: AppLanguage) -> String {
+        speed.formatted(.number.locale(Locale(identifier: language.rawValue))
             .precision(.fractionLength(0...2))) + "×"
     }
 
@@ -77,7 +79,8 @@ struct RecorderExportSpeedControl: View {
                     Spacer()
                     Text(RecorderSupport.elapsedLabel(seconds: Int(
                         RecorderExportTiming(speed: draftSpeed)
-                            .outputTime(forSourceTime: model.outputDuration).rounded())))
+                            .outputTime(forSourceTime: model.document.outputDuration(duration: model.duration))
+                            .rounded())))
                         .monospacedDigit()
                 }
                 Text(strings.previewNote)

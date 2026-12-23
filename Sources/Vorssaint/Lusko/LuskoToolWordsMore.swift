@@ -211,6 +211,11 @@ extension LuskoToolWords {
         "Window": "Fenster",
         "Left edge": "Linker Rand",
         "Right edge": "Rechter Rand",
+        // The icon on the pad itself, and the line under its choices
+        "Dock at the side of the screen": "Am Bildschirmrand andocken",
+        "Undock or change sides": "Lösen oder Seite wechseln",
+        "At an edge, %@ slides the pad out and puts it away.":
+            "Am Rand holt %@ den Schmierzettel hervor und räumt ihn wieder weg.",
         "Opens in the Dynamic Island. Double-click it in the sidebar.":
             "Öffnet sich in der Dynamic Island. Doppelklicke es in der Seitenleiste, um es zu öffnen.",
         "Opens at the left edge. Double-click it in the sidebar to open it.":

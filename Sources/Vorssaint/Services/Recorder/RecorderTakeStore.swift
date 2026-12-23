@@ -10,9 +10,8 @@ import Foundation
 /// A recording is a small folder holding the untouched master, so the editor
 /// can always start over from the original pixels instead of from an already
 /// rendered result. The person never sees the folder: they see a recording,
-/// and then a video file wherever they chose to save it. The folder lives
-/// exactly as long as the editor that owns it, so there is never a pile of
-/// intermediates nobody asked for.
+/// and then a video file wherever they chose to save it. Whether the folder
+/// outlives its editor is the person's choice (`LuskoEditRetention`).
 final class RecorderTakeStore: @unchecked Sendable {
     static let shared = RecorderTakeStore()
 
@@ -86,6 +85,9 @@ final class RecorderTakeStore: @unchecked Sendable {
     private let root: URL?
     private let lock = NSLock()
     private var audioLeases: [UUID: Int32] = [:]
+    /// Takes an editor is working on, or is about to. Never expired and never listed as kept.
+    private var held: Set<UUID> = []
+    private static let keptName = "kept"
 
     init(root: URL? = PrivateFileStore.containerURL?
         .appendingPathComponent("Recordings", isDirectory: true)) {
@@ -128,12 +130,15 @@ final class RecorderTakeStore: @unchecked Sendable {
                 }
                 audioLeases[id] = descriptor
             }
+            // In use until deleted or its editor closes: a recording being written is never listed or expired.
+            held.insert(id)
             return take
         }
     }
 
     func finishAudioCapture(_ take: Take, written: Bool) {
         lock.withLock {
+            held.remove(take.id)
             guard let descriptor = audioLeases.removeValue(forKey: take.id) else { return }
             defer { close(descriptor) }
             if written, owns(take) {
@@ -271,6 +276,7 @@ final class RecorderTakeStore: @unchecked Sendable {
     func delete(_ take: Take) {
         lock.withLock {
             try? manager.removeItem(at: take.folder)
+            held.remove(take.id)
             if let descriptor = audioLeases.removeValue(forKey: take.id) { close(descriptor) }
         }
     }
@@ -418,20 +424,141 @@ final class RecorderTakeStore: @unchecked Sendable {
         }
     }
 
+    // MARK: - Kept after the editor closed
+
+    struct KeptTake: Equatable, Sendable {
+        let take: Take
+        /// When its editor last closed it.
+        let lastUsed: Date
+        let bytes: Int64
+    }
+
+    func hold(_ take: Take) {
+        lock.withLock { _ = held.insert(take.id) }
+    }
+
+    func isKept(_ take: Take) -> Bool {
+        keptDate(take) != nil
+    }
+
+    /// Marks a take as one to keep, dated from now.
+    func keep(_ take: Take, now: Date = Date()) {
+        lock.withLock {
+            guard ownsFolder(take) else { return }
+            PrivateFileStore.write(Data(String(now.timeIntervalSince1970).utf8),
+                                   to: take.folder.appendingPathComponent(Self.keptName))
+        }
+    }
+
+    /// The editor is gone: the take is kept, or deleted with everything in it. Only the private copy is ever
+    /// deleted, never the file that was opened or one that was saved.
+    @discardableResult
+    func finishEditing(_ take: Take, deleting: Bool, wasKept: Bool, imported: Bool, edited: Bool,
+                       retention: LuskoEditRetention?, now: Date = Date()) -> Bool {
+        guard !deleting, LuskoKeptEditPolicy.keepsOnClose(retention: retention, wasKept: wasKept,
+                                                         imported: imported, edited: edited) else {
+            delete(take)
+            return false
+        }
+        keep(take, now: now)
+        lock.withLock { _ = held.remove(take.id) }
+        return true
+    }
+
+    /// Every video no editor has open, newest first. An unmarked one was left by a crash or a quit.
+    func keptTakes(excluding owned: Set<UUID> = []) async -> [KeptTake] {
+        let open = lock.withLock { held.union(owned) }
+        var result: [KeptTake] = []
+        for take in takes() where take.audioContainer == nil && !open.contains(take.id) && owns(take) {
+            if !isKept(take) {
+                let tracks = try? await AVURLAsset(url: take.videoURL).loadTracks(withMediaType: .video)
+                guard tracks?.isEmpty == false else { continue }
+            }
+            result.append(KeptTake(take: take, lastUsed: lastUsed(take), bytes: size(of: take)))
+        }
+        return result.sorted { $0.lastUsed > $1.lastUsed }
+    }
+
+    private func keptDate(_ take: Take) -> Date? {
+        guard let data = try? Data(contentsOf: take.folder.appendingPathComponent(Self.keptName)),
+              let seconds = Double(String(decoding: data, as: UTF8.self)), seconds.isFinite
+        else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
+
+    /// The last close, or a later edit that a crash or quit never closed. Without a mark, the newest of what
+    /// the folder can say: an opened file's copy carries the original's date, so that alone is not enough.
+    /// URLs are rebuilt because a URL remembers the dates it has already read.
+    private func lastUsed(_ take: Take) -> Date {
+        func modified(_ url: URL) -> Date? {
+            try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+        }
+        let edited = modified(take.editURL)
+        if let kept = keptDate(take) { return max(kept, edited ?? kept) }
+        let created = try? URL(fileURLWithPath: take.folder.path).resourceValues(forKeys: [.creationDateKey])
+            .creationDate
+        return [modified(take.videoURL), edited, created].compactMap { $0 }.max() ?? .distantPast
+    }
+
+    private func size(of take: Take) -> Int64 {
+        let files = manager.enumerator(at: take.folder, includingPropertiesForKeys: [.fileSizeKey])
+        var total: Int64 = 0
+        while let file = files?.nextObject() as? URL {
+            total += Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        return total
+    }
+
+    /// Looks and deletes under one lock, so a take an editor has just opened stays.
+    private func expire(_ take: Take, if stillDue: () -> Bool = { true }) {
+        lock.withLock {
+            guard !held.contains(take.id), ownsFolder(take), stillDue() else { return }
+            try? manager.removeItem(at: take.folder)
+        }
+    }
+
     // MARK: - Sweep
 
     /// Eligible abandoned and incomplete takes expire. Recoverable audio runs
-    /// through the same filesystem discovery the settings view uses.
-    func sweep(keeping owned: Set<UUID> = [], now: Date = Date()) async {
-        for take in takes() where !owned.contains(take.id) {
+    /// through the same filesystem discovery the settings view uses. A video
+    /// follows the person's choice, and is left alone until they have made one.
+    func sweep(keeping owned: Set<UUID> = [], now: Date = Date(),
+               retention: LuskoEditRetention? = LuskoKeptEditDefaults.retention(),
+               limit: Int64? = LuskoKeptEditDefaults.limitBytes()) async {
+        let open = lock.withLock { held.union(owned) }
+        for take in takes() where !open.contains(take.id) {
             let finished = finishedAt(take)
             let created = try? take.folder.resourceValues(forKeys: [.creationDateKey]).creationDate
-            guard !RecorderSupport.orphanTakeIDs([(take.id, finished, created)], now: now).isEmpty,
+            let isVideo = take.audioContainer == nil && owns(take)
+            let orphaned = !RecorderSupport.orphanTakeIDs([(take.id, finished, created)], now: now).isEmpty
+            guard orphaned || (isVideo && isKept(take)),
                   let descriptor = try? lease(take) else { continue }
             defer { close(descriptor) }
             guard finishedAt(take) == finished, await audioStatus(take) == .other,
                   ownsFolder(take), finishedAt(take) == finished else { continue }
-            try? manager.removeItem(at: take.folder)
+            let marked = isKept(take)
+            guard isVideo, marked || retention != .never else {
+                expire(take)
+                continue
+            }
+            guard retention != nil else { continue }
+            let used = lastUsed(take)
+            if LuskoKeptEditPolicy.isExpired(lastUsed: used, retention: retention, now: now) {
+                expire(take) {
+                    LuskoKeptEditPolicy.isExpired(lastUsed: lastUsed(take), retention: retention, now: now)
+                }
+            } else if !marked {
+                keep(take, now: used)
+            }
+        }
+        guard retention != nil, retention != .never, limit != nil else { return }
+        let kept = await keptTakes(excluding: owned).filter { isKept($0.take) }
+        let over = Set(LuskoKeptEditPolicy.overLimit(
+            kept.map { (id: $0.take.id, lastUsed: $0.lastUsed, bytes: $0.bytes) },
+            retention: retention, limit: limit))
+        for item in kept where over.contains(item.take.id) {
+            expire(item.take) { lastUsed(item.take) == item.lastUsed }
         }
     }
 }

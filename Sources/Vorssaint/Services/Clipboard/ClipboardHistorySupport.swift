@@ -167,6 +167,8 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
     /// a history written before it existed still decodes, and an older
     /// version reading this file skips the key.
     var sourceBundleID: String?
+    /// LUSKO: the text read in an image entry's picture (LuskoImageText). nil: not read yet; empty: read, nothing kept.
+    var imageText: String?
 
     init(id: UUID = UUID(),
          text: String,
@@ -177,7 +179,8 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
          imageFile: String? = nil,
          imageHash: String? = nil,
          imageWidth: Int? = nil,
-         imageHeight: Int? = nil) {
+         imageHeight: Int? = nil,
+         imageText: String? = nil) {
         self.id = id
         self.text = text
         self.copiedAt = copiedAt
@@ -188,6 +191,7 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         self.imageHash = imageHash
         self.imageWidth = imageWidth
         self.imageHeight = imageHeight
+        self.imageText = imageText
     }
 
     var isPinned: Bool {
@@ -272,7 +276,10 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
     func searchableText(imageLabel: String) -> String {
         switch kind {
         case .text: return text
-        case .image: return "\(imageLabel) png \(imageDimensionsLabel)"
+        case .image:
+            // LUSKO: what was read in the picture can be searched too.
+            guard let imageText, !imageText.isEmpty else { return imageTitle(imageLabel: imageLabel) }
+            return "\(imageTitle(imageLabel: imageLabel))\n\(imageText)"
         case .files:
             let names = fileNames.joined(separator: " ")
             let hasImage = filePaths.contains { ClipboardHistoryImageSupport.isImageFileName($0) }
@@ -280,9 +287,14 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         }
     }
 
+    /// LUSKO: what an image row is called, without the text read in it.
+    func imageTitle(imageLabel: String) -> String {
+        "\(imageLabel) png \(imageDimensionsLabel)"
+    }
+
     private enum CodingKeys: String, CodingKey {
         case id, text, copiedAt, pinnedAt, kind, filePaths, imageFile, imageHash, imageWidth, imageHeight
-        case sourceBundleID
+        case sourceBundleID, imageText
     }
 
     init(from decoder: Decoder) throws {
@@ -299,6 +311,7 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         imageWidth = try container.decodeIfPresent(Int.self, forKey: .imageWidth)
         imageHeight = try container.decodeIfPresent(Int.self, forKey: .imageHeight)
         sourceBundleID = try container.decodeIfPresent(String.self, forKey: .sourceBundleID)
+        imageText = try container.decodeIfPresent(String.self, forKey: .imageText)  // LUSKO
     }
 }
 
@@ -398,7 +411,7 @@ enum ClipboardHistoryEditing {
         // other fields stay well under 512 bytes, so a small pinned set is
         // never encoded on the main thread just to be measured.
         let rawBound = pinned.reduce(0) { total, entry in
-            total + 512 + entry.text.utf8.count + (entry.imageFile?.utf8.count ?? 0)
+            total + 512 + entry.text.utf8.count + (entry.imageFile?.utf8.count ?? 0) + (entry.imageText?.utf8.count ?? 0)  // LUSKO
                 + entry.filePaths.reduce(0) { $0 + $1.utf8.count + 3 }
         }
         guard rawBound > (byteLimit - 2) / 6 else { return true }

@@ -46,6 +46,7 @@ struct RecentCapturesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if notchSize == nil { header }
+            if notchSize == nil { LuskoKeptEditsRecentGroup() }  // LUSKO: videos kept after their editor closed
             content
         }
         .onAppear { history.reload() }

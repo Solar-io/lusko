@@ -33,6 +33,12 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
     /// is the one source that has to go and look.
     case files
     case killProcess
+    /// LUSKO: the person's Apple Shortcuts (LuskoAppleShortcuts).
+    case shortcuts
+    /// LUSKO: Scratchpad notes, by name and by what is written in them (LuskoBarInsideSearch).
+    case notes
+    /// LUSKO: Lusko's recent screenshots, by the text read in them (LuskoImageText).
+    case screenshots
 
     var id: String { rawValue }
 
@@ -60,6 +66,9 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .links: return "bookmark"
         case .files: return "doc.text.magnifyingglass"
         case .killProcess: return "xmark.octagon"
+        case .shortcuts: return "square.2.layers.3d"  // LUSKO
+        case .notes: return "note.text"  // LUSKO
+        case .screenshots: return "camera.viewfinder"  // LUSKO
         }
     }
 
@@ -84,6 +93,9 @@ enum CommandBarSource: String, CaseIterable, Identifiable {
         case .links: return "link."
         case .files: return "file."
         case .killProcess: return "kill."
+        case .shortcuts: return LuskoAppleShortcuts.rowIDPrefix  // LUSKO
+        case .notes: return "note."  // LUSKO
+        case .screenshots: return "capture."  // LUSKO
         }
     }
 }
@@ -176,8 +188,8 @@ enum CommandBarPreferences {
     /// the bar's own commands, and the deep or borrowed lists (the Settings
     /// pages, files, the menus of the app in front) come last.
     static let defaultSourcePriority: [CommandBarSource] = [
-        .apps, .actions, .windows, .quitApps, .links, .snippets, .clipboard,
-        .selection, .answers, .calculator, .folders, .emoji, .macSettings,
+        .apps, .actions, .windows, .quitApps, .links, .shortcuts, .snippets, .clipboard,
+        .notes, .screenshots, .selection, .answers, .calculator, .folders, .emoji, .macSettings,
         .settingsPages, .files, .menus, .killProcess, .uninstallApps,
     ]
 
@@ -257,9 +269,9 @@ enum CommandBarPreferences {
     /// pinned to one would silently point somewhere else tomorrow.
     static func acceptsAlias(rowID: String) -> Bool {
         switch source(ofRowID: rowID) {
-        case .menus, .windows, .clipboard, .selection, .files, .killProcess, .uninstallApps: return false
+        case .menus, .windows, .clipboard, .notes, .screenshots, .selection, .files, .killProcess, .uninstallApps: return false
         case .actions, .apps, .quitApps, .settingsPages, .macSettings, .snippets, .emoji,
-             .folders, .answers, .calculator, .links:
+             .folders, .answers, .calculator, .links, .shortcuts:
             return true
         }
     }
@@ -335,10 +347,10 @@ enum CommandBarPreferences {
     /// again, which reads as the pin being broken.
     static func acceptsPin(rowID: String) -> Bool {
         switch source(ofRowID: rowID) {
-        case .menus, .quitApps, .uninstallApps, .clipboard, .emoji, .selection, .files, .killProcess:
+        case .menus, .quitApps, .uninstallApps, .clipboard, .notes, .screenshots, .emoji, .selection, .files, .killProcess:
             return false
         case .actions, .apps, .windows, .settingsPages, .macSettings, .snippets, .folders,
-             .links, .answers, .calculator:
+             .links, .answers, .calculator, .shortcuts:
             return true
         }
     }
@@ -396,7 +408,7 @@ enum CommandBarPreferences {
         switch source(ofRowID: rowID) {
         case .actions, .settingsPages, .snippets: return true
         case .apps, .uninstallApps, .menus, .windows, .quitApps, .macSettings, .clipboard, .emoji,
-             .folders, .answers, .calculator, .selection, .links, .files, .killProcess:
+             .folders, .answers, .calculator, .selection, .links, .files, .killProcess, .shortcuts, .notes, .screenshots:
             return false
         }
     }

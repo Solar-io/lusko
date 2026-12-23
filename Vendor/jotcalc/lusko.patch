@@ -1,0 +1,466 @@
+diff --git a/DISCLAIMER.md b/DISCLAIMER.md
+index c55f12b..c4bc365 100644
+--- a/DISCLAIMER.md
++++ b/DISCLAIMER.md
+@@ -6,15 +6,15 @@ This is the same notice JotCalc shows on first run and under Settings > About. E
+ 
+ *In other words: it's a side project we're sharing because it might be useful to you too.*
+ 
+-**No support.** No support, maintenance or updates are promised. You can report a problem or suggest an idea through the in-app "Report a problem" option (Settings > About); reports are read, but there is no commitment to reply, fix or respond within any timeframe.
++**No support.** No support, maintenance or updates are promised. You can report a problem or suggest an idea with "Report a Problem or Idea" in the Lusko menu; reports are read, but there is no commitment to reply, fix or respond within any timeframe.
+ 
+ *We do read them, though. Good ideas have a way of showing up in the next version.*
+ 
+-**Your data and backups.** Your sheets are stored in your own browser, on your own device, and you are solely responsible for backing them up. Software can fail, and an update, a bug, clearing your browser's site data or a mistake could damage or delete them. We do not keep copies of your data and cannot recover it.
++**Your data and backups.** Your sheets are stored on this Mac, and you are solely responsible for backing them up. Software can fail, and an update, a bug or a mistake could damage or delete them. We do not keep copies of your data and cannot recover it.
+ 
+-*Use Export all (Settings > Data) now and then. In browsers that allow it, you can also pick a backup folder and JotCalc rewrites one backup file there after your sheets change. Keep a copy somewhere safe and you are covered.*
++*The Lusko settings backup includes your sheets, and Export all (Settings > Data) saves them on their own. Keep a copy somewhere safe and you are covered.*
+ 
+-**Privacy.** JotCalc has no account and no sync: your sheets never leave your browser, and we cannot see what you write. It does fetch public exchange and crypto rates, which see your network address as any website would. If you choose to send a problem report, you see everything in it first.
++**Privacy.** JotCalc has no account and no sync: your sheets never leave this Mac unless you export or back them up, and we cannot see what you write. It does fetch public exchange and crypto rates, which see your network address as any website would; you can turn that off in the Lusko settings. If you choose to send a problem report, you see everything in it first.
+ 
+ *Your stuff is your stuff.*
+ 
+diff --git a/NOTICE b/NOTICE
+index 5b810cc..dee19df 100644
+--- a/NOTICE
++++ b/NOTICE
+@@ -41,3 +41,10 @@ Exchange rates are fetched at runtime and are not bundled. Fiat rates: Source:
+ European Central Bank (via Frankfurter, api.frankfurter.dev). Crypto prices:
+ Powered by CoinGecko (api.coingecko.com, public API, subject to CoinGecko's terms).
+ Both credits are shown in the app wherever rates are surfaced.
++
++Changes by Lusko
++----------------
++This copy was modified by Lusko on 2026-12-22, for use inside the Lusko app:
++the About notice, the Settings text about where sheets are kept, the "Back up to a folder" row
++(removed, with its browser test), and the exchange-rate row and automatic
++refresh, which follow Lusko's live-rates setting.
+diff --git a/src/components/SettingsDialog.tsx b/src/components/SettingsDialog.tsx
+index 2649710..eda9b1e 100644
+--- a/src/components/SettingsDialog.tsx
++++ b/src/components/SettingsDialog.tsx
+@@ -1,3 +1,4 @@
++// Modified by Lusko on 2026-12-22: the data and exchange-rate rows (see the NOTICE file).
+ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+ import type { ReactNode } from 'react'
+ import { flushSync } from 'react-dom'
+@@ -28,7 +29,7 @@ import type { ThemeId, ThemeInfo } from '../lib/themes'
+ import { useUiStore } from '../state/uiStore'
+ import { useNow } from '../hooks/useNow'
+ import { Dialog } from './Dialog'
+-import { FolderBackupRow } from './FolderBackup'
++import { useLiveRatesOn } from '../lib/luskoLiveRates'
+ import { RatesAttribution } from './RatesAttribution'
+ import { ReleaseNotes } from './ReleaseNotes'
+ import { SyntaxTokens } from './SyntaxTokens'
+@@ -230,6 +231,7 @@ function SettingsPanel({ actions, onClose }: Omit<SettingsDialogProps, 'open'>)
+   const setSize = useEditorPrefsStore((state) => state.setSize)
+   const sheetCount = useSheetsStore((state) => state.sheets.length)
+   const rates = useRatesStore()
++  const liveRates = useLiveRatesOn()
+ 
+   const locale = typeof navigator === 'undefined' ? undefined : navigator.language
+   const preview = useMemo(() => previewRows(locale), [locale])
+@@ -415,7 +417,7 @@ function SettingsPanel({ actions, onClose }: Omit<SettingsDialogProps, 'open'>)
+             <div className="settings-data-text">
+               <div className="settings-data-title">{sheetCountLabel(sheetCount)}</div>
+               <div className="settings-data-note">
+-                Sheets live in this browser and work offline. Export a backup before clearing site data.
++                Sheets are saved on this Mac and included in Lusko's settings backup.
+               </div>
+             </div>
+             <button type="button" className="dialog-button" onClick={importFile}>
+@@ -425,15 +427,16 @@ function SettingsPanel({ actions, onClose }: Omit<SettingsDialogProps, 'open'>)
+               Export all…
+             </button>
+           </div>
+-          <FolderBackupRow now={now} />
+           <div className="settings-data-row">
+             <div className="settings-data-text">
+               <div className="settings-data-title">Exchange rates</div>
+               <div className="settings-data-note rates-line" aria-live="polite">
+-                {ratesLine(
+-                  { updatedAt: rates.updatedAt, stale: rates.stale, refreshing: rates.refreshing, failed: refreshFailed },
+-                  now,
+-                )}
++                {liveRates
++                  ? ratesLine(
++                      { updatedAt: rates.updatedAt, stale: rates.stale, refreshing: rates.refreshing, failed: refreshFailed },
++                      now,
++                    )
++                  : "Live rates are turned off in Lusko's settings."}
+               </div>
+               <div className="settings-data-note">
+                 <RatesAttribution full />
+@@ -442,7 +445,7 @@ function SettingsPanel({ actions, onClose }: Omit<SettingsDialogProps, 'open'>)
+             <button
+               type="button"
+               className="dialog-button"
+-              disabled={rates.refreshing}
++              disabled={!liveRates || rates.refreshing}
+               onClick={() => void refreshRates()}
+             >
+               Refresh now
+diff --git a/src/hooks/useRates.ts b/src/hooks/useRates.ts
+index 289aa08..ba066b8 100644
+--- a/src/hooks/useRates.ts
++++ b/src/hooks/useRates.ts
+@@ -1,4 +1,6 @@
++// Modified by Lusko on 2026-12-22: no automatic refresh while Lusko has live rates off.
+ import { useEffect } from 'react'
++import { liveRatesOn } from '../lib/luskoLiveRates'
+ import { useRatesStore } from '../state/ratesStore'
+ 
+ const HOURLY = 60 * 60 * 1000
+@@ -13,8 +15,11 @@ const HOURLY = 60 * 60 * 1000
+ export function useRates(): void {
+   useEffect(() => {
+     const { init, refresh } = useRatesStore.getState()
+-    void init().then(() => refresh({ force: false }))
+-    const interval = window.setInterval(() => void refresh({ force: false }), HOURLY)
++    const refreshIfOn = () => {
++      if (liveRatesOn()) void refresh({ force: false })
++    }
++    void init().then(refreshIfOn)
++    const interval = window.setInterval(refreshIfOn, HOURLY)
+     return () => window.clearInterval(interval)
+   }, [])
+ }
+diff --git a/src/lib/disclaimer.ts b/src/lib/disclaimer.ts
+index 39a087a..d477467 100644
+--- a/src/lib/disclaimer.ts
++++ b/src/lib/disclaimer.ts
+@@ -38,22 +38,22 @@ export function disclaimerSections(usageBeaconConfigured: boolean): DisclaimerSe
+       id: 'support',
+       heading: 'No support.',
+       term:
+-        'No support, maintenance or updates are promised. You can report a problem or suggest an idea through the in-app "Report a problem" option (Settings > About); reports are read, but there is no commitment to reply, fix or respond within any timeframe.',
++        'No support, maintenance or updates are promised. You can report a problem or suggest an idea with "Report a Problem or Idea" in the Lusko menu; reports are read, but there is no commitment to reply, fix or respond within any timeframe.',
+       light: 'We do read them, though. Good ideas have a way of showing up in the next version.',
+     },
+     {
+       id: 'data',
+       heading: 'Your data and backups.',
+       term:
+-        "Your sheets are stored in your own browser, on your own device, and you are solely responsible for backing them up. Software can fail, and an update, a bug, clearing your browser's site data or a mistake could damage or delete them. We do not keep copies of your data and cannot recover it.",
++        "Your sheets are stored on this Mac, and you are solely responsible for backing them up. Software can fail, and an update, a bug or a mistake could damage or delete them. We do not keep copies of your data and cannot recover it.",
+       light:
+-        'Use Export all (Settings > Data) now and then. In browsers that allow it, you can also pick a backup folder and JotCalc rewrites one backup file there after your sheets change. Keep a copy somewhere safe and you are covered.',
++        'The Lusko settings backup includes your sheets, and Export all (Settings > Data) saves them on their own. Keep a copy somewhere safe and you are covered.',
+     },
+     {
+       id: 'privacy',
+       heading: 'Privacy.',
+       term:
+-        'JotCalc has no account and no sync: your sheets never leave your browser, and we cannot see what you write. It does fetch public exchange and crypto rates, which see your network address as any website would. If you choose to send a problem report, you see everything in it first.',
++        'JotCalc has no account and no sync: your sheets never leave this Mac unless you export or back them up, and we cannot see what you write. It does fetch public exchange and crypto rates, which see your network address as any website would; you can turn that off in the Lusko settings. If you choose to send a problem report, you see everything in it first.',
+       light: 'Your stuff is your stuff.',
+     },
+     usageBeaconConfigured
+diff --git a/src/lib/luskoLiveRates.ts b/src/lib/luskoLiveRates.ts
+new file mode 100644
+index 0000000..24e75ad
+--- /dev/null
++++ b/src/lib/luskoLiveRates.ts
+@@ -0,0 +1,25 @@
++// Added by Lusko on 2026-12-22 (AGPL-3.0-only), for the copy of JotCalc that Lusko carries.
++import { useSyncExternalStore } from 'react'
++
++/** Lusko sets `window.__luskoLiveRates` from its own setting and fires this when the setting changes. */
++export const LIVE_RATES_EVENT = 'lusko:live-rates'
++
++declare global {
++  interface Window {
++    __luskoLiveRates?: boolean
++  }
++}
++
++/** False only when Lusko says live rates are turned off. Lusko blocks the requests itself either way. */
++export function liveRatesOn(): boolean {
++  return window.__luskoLiveRates !== false
++}
++
++function subscribe(changed: () => void): () => void {
++  window.addEventListener(LIVE_RATES_EVENT, changed)
++  return () => window.removeEventListener(LIVE_RATES_EVENT, changed)
++}
++
++export function useLiveRatesOn(): boolean {
++  return useSyncExternalStore(subscribe, liveRatesOn)
++}
+diff --git a/tests/e2e/folder-backup.spec.ts b/tests/e2e/folder-backup.spec.ts
+deleted file mode 100644
+index 2e391b4..0000000
+--- a/tests/e2e/folder-backup.spec.ts
++++ /dev/null
+@@ -1,232 +0,0 @@
+-import type { Browser, Page } from '@playwright/test'
+-import { expect, test, newReturningContext } from './fixtures'
+-
+-/**
+- * Settings > Data > Back up to a folder, against the built app in Chromium.
+- *
+- * The browser's folder picker is native UI a test cannot drive, so it is
+- * replaced with one that hands back a folder in the page's origin-private file
+- * system (OPFS). Everything after the pick is the real thing: the handle is
+- * stored in IndexedDB, the permission calls are Chromium's own, and the file
+- * is written with createWritable. A later visit where the browser wants to ask
+- * again is staged by making queryPermission answer "prompt" until
+- * requestPermission is called (Chromium's own answer for an OPFS folder is
+- * always "granted").
+- */
+-
+-const FOLDER = 'JotCalc Backups'
+-
+-async function stubBrowser(page: Page) {
+-  await page.addInitScript((folderName) => {
+-    if (localStorage.getItem('e2e-no-picker') === '1') {
+-      // A browser without the API (Safari, Firefox, phones).
+-      Object.defineProperty(window, 'showDirectoryPicker', { value: undefined, configurable: true })
+-      return
+-    }
+-    ;(window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker =
+-      async () => (await navigator.storage.getDirectory()).getDirectoryHandle(folderName, { create: true })
+-    if (localStorage.getItem('e2e-permission') === 'prompt') {
+-      let allowed = false
+-      const handle = FileSystemHandle.prototype as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>
+-      const query = handle.queryPermission
+-      handle.queryPermission = function (...args) {
+-        return allowed ? query.apply(this, args) : Promise.resolve('prompt')
+-      }
+-      handle.requestPermission = () => {
+-        allowed = true
+-        return Promise.resolve('granted')
+-      }
+-      const file = FileSystemFileHandle.prototype as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>
+-      const createWritable = file.createWritable
+-      file.createWritable = function (...args) {
+-        return allowed ? createWritable.apply(this, args) : Promise.reject(new DOMException('Not allowed', 'NotAllowedError'))
+-      }
+-    }
+-  }, FOLDER)
+-}
+-
+-/** The backup file's text, or null while there is none. */
+-function backupFile(page: Page): Promise<string | null> {
+-  return page.evaluate(async (folderName) => {
+-    try {
+-      const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle(folderName)
+-      return await (await (await folder.getFileHandle('jotcalc-backup.json')).getFile()).text()
+-    } catch {
+-      return null
+-    }
+-  }, FOLDER)
+-}
+-
+-const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings' })
+-const row = (page: Page) => settings(page).locator('.folder-backup')
+-const notice = (page: Page) => page.locator('.folder-backup-notice')
+-
+-async function openSettings(page: Page) {
+-  await page.locator('aside.sidebar').getByRole('button', { name: /^Settings/ }).click()
+-  await expect(settings(page)).toBeVisible()
+-}
+-
+-async function typeLines(page: Page, lines: string[]) {
+-  await page.locator('.ledger-input').click({ position: { x: 100, y: 14 } })
+-  for (let i = 0; i < lines.length; i += 1) {
+-    if (i > 0) await page.keyboard.press('Enter')
+-    await page.keyboard.type(lines[i])
+-  }
+-}
+-
+-async function addLine(page: Page, line: string) {
+-  await page.locator('.ledger-input').click()
+-  await page.keyboard.press('Control+End')
+-  await page.keyboard.press('Enter')
+-  await page.keyboard.type(line)
+-}
+-
+-async function freshPage(browser: Browser, alerts: string[] = []): Promise<Page> {
+-  const page = await (await newReturningContext(browser)).newPage()
+-  page.on('dialog', (dialog) => {
+-    alerts.push(dialog.message())
+-    void dialog.accept()
+-  })
+-  await stubBrowser(page)
+-  await page.goto('/')
+-  await expect(page.locator('.ledger-input')).toBeVisible()
+-  return page
+-}
+-
+-/** A sheet, then Settings > Choose folder…: the first backup is written straight away. */
+-async function backUpKitchen(page: Page) {
+-  await typeLines(page, ['# Kitchen remodel', 'cabinets = $8,400', 'counters = $3,150'])
+-  await openSettings(page)
+-  await expect(row(page)).toContainText('Back up to a folder')
+-  await row(page).getByRole('button', { name: 'Choose folder…' }).click()
+-  await expect(row(page)).toContainText('Backing up to “JotCalc Backups”')
+-  await expect(row(page)).toContainText('Last backup just now, in jotcalc-backup.json.')
+-  await expect.poll(() => backupFile(page)).toContain('counters = $3,150')
+-  await page.keyboard.press('Escape')
+-}
+-
+-test.describe('Back up to a folder', () => {
+-  test('edits land in the folder as you work, and Import… in a fresh browser restores the file', async ({ browser }) => {
+-    const page = await freshPage(browser)
+-    await backUpKitchen(page)
+-
+-    await addLine(page, 'labour = 42 h * $65')
+-    await expect.poll(() => backupFile(page), { timeout: 8000 }).toContain('labour = 42 h × $65')
+-    const text = (await backupFile(page)) as string
+-    expect(JSON.parse(text)).toMatchObject({ app: 'jotcalc', kind: 'backup', version: 1 })
+-
+-    const alerts: string[] = []
+-    const target = await freshPage(browser, alerts)
+-    await openSettings(target)
+-    const chooser = target.waitForEvent('filechooser')
+-    await settings(target).getByRole('button', { name: 'Import…' }).click()
+-    await (await chooser).setFiles({ name: 'jotcalc-backup.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+-    await expect.poll(() => alerts).toEqual(['Restored 1 sheet.'])
+-    await expect(target.locator('.ledger-input')).toHaveValue(
+-      '# Kitchen remodel\ncabinets = $8,400\ncounters = $3,150\nlabour = 42 h × $65',
+-    )
+-  })
+-
+-  test('a later visit carries on; when the browser asks again, Allow in the notice resumes it', async ({ browser }) => {
+-    const page = await freshPage(browser)
+-    await backUpKitchen(page)
+-
+-    // Allowed on every visit: nothing to do.
+-    await page.reload()
+-    await expect(page.locator('.ledger-input')).toBeVisible()
+-    await expect(notice(page)).toHaveCount(0)
+-    await openSettings(page)
+-    await expect(row(page)).toContainText('Backing up to “JotCalc Backups”')
+-    await page.keyboard.press('Escape')
+-
+-    // Allowed this time only: the next visit is paused, and says so outside Settings.
+-    await page.evaluate(() => localStorage.setItem('e2e-permission', 'prompt'))
+-    await page.reload()
+-    await expect(notice(page)).toHaveText('Backup to “JotCalc Backups” is paused.AllowNot now')
+-    await openSettings(page)
+-    await expect(row(page).locator('.settings-tag')).toHaveText('Paused')
+-    await expect(row(page)).toContainText(
+-      'Your browser wants your OK again on this visit. Choose “Allow on every visit” and it stops asking.',
+-    )
+-    await page.keyboard.press('Escape')
+-
+-    const before = await backupFile(page)
+-    await addLine(page, 'tiles = $1,240')
+-    await page.waitForTimeout(2500)
+-    expect(await backupFile(page)).toBe(before)
+-
+-    await notice(page).getByRole('button', { name: 'Allow' }).click()
+-    await expect(notice(page)).toHaveCount(0)
+-    await expect.poll(() => backupFile(page)).toContain('tiles = $1,240')
+-  })
+-
+-  test('Not now puts the notice away for the visit; Allow in Settings still resumes', async ({ browser }) => {
+-    const page = await freshPage(browser)
+-    await backUpKitchen(page)
+-    await page.evaluate(() => localStorage.setItem('e2e-permission', 'prompt'))
+-    await page.reload()
+-    await notice(page).getByRole('button', { name: 'Not now' }).click()
+-    await expect(notice(page)).toHaveCount(0)
+-
+-    await addLine(page, 'tiles = $1,240')
+-    await openSettings(page)
+-    await row(page).getByRole('button', { name: 'Allow' }).click()
+-    await expect(row(page).locator('.settings-tag')).toHaveCount(0)
+-    await expect.poll(() => backupFile(page)).toContain('tiles = $1,240')
+-  })
+-
+-  test('a folder that disappears shows Failed, and choosing it again recovers', async ({ browser }) => {
+-    const page = await freshPage(browser)
+-    await backUpKitchen(page)
+-    await page.evaluate(async (folderName) => {
+-      await (await navigator.storage.getDirectory()).removeEntry(folderName, { recursive: true })
+-    }, FOLDER)
+-
+-    await addLine(page, 'tiles = $1,240')
+-    await expect(notice(page)).toHaveText('Couldn\'t back up to “JotCalc Backups”.Choose folder…Not now', { timeout: 8000 })
+-    await openSettings(page)
+-    await expect(row(page).locator('.settings-tag')).toHaveText('Failed')
+-    await page.keyboard.press('Escape')
+-
+-    await notice(page).getByRole('button', { name: 'Choose folder…' }).click()
+-    await expect(notice(page)).toHaveCount(0)
+-    await expect.poll(() => backupFile(page)).toContain('tiles = $1,240')
+-  })
+-
+-  test('Turn off stops writing, and the next visit starts off', async ({ browser }) => {
+-    const page = await freshPage(browser)
+-    await backUpKitchen(page)
+-    await openSettings(page)
+-    await row(page).getByRole('button', { name: 'Turn off' }).click()
+-    await expect(row(page)).toContainText('Back up to a folder')
+-    await expect(row(page).getByRole('button', { name: 'Choose folder…' })).toBeEnabled()
+-    await page.keyboard.press('Escape')
+-
+-    const before = await backupFile(page)
+-    await addLine(page, 'tiles = $1,240')
+-    await page.waitForTimeout(2500)
+-    expect(await backupFile(page)).toBe(before)
+-
+-    await page.reload()
+-    await openSettings(page)
+-    await expect(row(page)).toContainText('Back up to a folder')
+-  })
+-
+-  test('a browser without the folder picker shows the option turned off, and says why', async ({ browser }) => {
+-    const page = await (await newReturningContext(browser)).newPage()
+-    await page.addInitScript(() => localStorage.setItem('e2e-no-picker', '1'))
+-    await stubBrowser(page)
+-    await page.goto('/')
+-    await openSettings(page)
+-    await expect(row(page).locator('.settings-data-title')).toHaveText('Back up to a folder')
+-    await expect(row(page)).toContainText(
+-      'Not available in this browser. Chrome and Edge on a computer can do this; Export all… works everywhere.',
+-    )
+-    const button = row(page).getByRole('button', { name: 'Choose folder…' })
+-    await expect(button).toBeDisabled()
+-    await expect(button).toHaveAccessibleDescription(
+-      'Not available in this browser. Chrome and Edge on a computer can do this; Export all… works everywhere.',
+-    )
+-    await expect(notice(page)).toHaveCount(0)
+-  })
+-})
+diff --git a/tests/unit/disclaimer.spec.tsx b/tests/unit/disclaimer.spec.tsx
+index 7f3a73e..c8bb392 100644
+--- a/tests/unit/disclaimer.spec.tsx
++++ b/tests/unit/disclaimer.spec.tsx
+@@ -47,7 +47,7 @@ describe('disclaimer sections', () => {
+   })
+ 
+   it('points to the in-app reporter, not GitHub', () => {
+-    expect(disclaimerSections(false).find((s) => s.id === 'support')!.term).toContain('"Report a problem"')
++    expect(disclaimerSections(false).find((s) => s.id === 'support')!.term).toContain('"Report a Problem or Idea"')
+     expect(JSON.stringify(disclaimerSections(false))).not.toMatch(/github/i)
+   })
+ 
+diff --git a/tests/unit/luskoLiveRates.spec.ts b/tests/unit/luskoLiveRates.spec.ts
+new file mode 100644
+index 0000000..618c510
+--- /dev/null
++++ b/tests/unit/luskoLiveRates.spec.ts
+@@ -0,0 +1,17 @@
++// Added by Lusko on 2026-12-22.
++import { afterEach, describe, expect, it } from 'vitest'
++import { liveRatesOn } from '../../src/lib/luskoLiveRates'
++
++describe('liveRatesOn', () => {
++  afterEach(() => {
++    delete window.__luskoLiveRates
++  })
++
++  it('is on unless Lusko says off', () => {
++    expect(liveRatesOn()).toBe(true)
++    window.__luskoLiveRates = false
++    expect(liveRatesOn()).toBe(false)
++    window.__luskoLiveRates = true
++    expect(liveRatesOn()).toBe(true)
++  })
++})

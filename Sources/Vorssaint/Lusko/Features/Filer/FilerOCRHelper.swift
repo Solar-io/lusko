@@ -90,6 +90,7 @@ enum FilerOCRHelperLoop {
                 guard let source = CGImageSourceCreateWithData(frame.body as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
                 switch frame.header["op"] as? String {
                 case "text": reply = ["ok": true, "text": vision.recognizeText(in: image)]
+                case "lines": reply = ["ok": true, "text": vision.recognizeLines(in: image).joined(separator: "\n")]
                 case "classify": reply = ["ok": true, "labels": vision.classify(image, limit: frame.header["limit"] as? Int ?? 5)]
                 default: break
                 }
@@ -144,12 +145,19 @@ final class FilerOCRClient: LuskoVisionPerforming, FilerRendering, FilerTranscri
     }
 
     func recognizeText(in image: CGImage) -> String {
-        guard let reply = ask(["op": "text"], image: image) else { return ranLocally { fallback.recognizeText(in: image) } ?? "" }
+        guard let reply = ask(["op": "text"], body: { Self.png(image) }) else { return ranLocally { fallback.recognizeText(in: image) } ?? "" }
         return reply["text"] as? String ?? ""
     }
 
+    /// The lines in a picture file's bytes, read in the child only: nil when no child can be started, so this process never loads Vision for it.
+    /// Empty when there is no text, or the child failed on this picture.
+    func readLines(of picture: Data) -> [String]? {
+        guard let reply = ask(["op": "lines"], body: { picture }) else { return nil }
+        return (reply["text"] as? String ?? "").split(separator: "\n").map(String.init)
+    }
+
     func classify(_ image: CGImage, limit: Int) -> [String] {
-        guard let reply = ask(["op": "classify", "limit": limit], image: image) else { return ranLocally { fallback.classify(image, limit: limit) } ?? [] }
+        guard let reply = ask(["op": "classify", "limit": limit], body: { Self.png(image) }) else { return ranLocally { fallback.classify(image, limit: limit) } ?? [] }
         return reply["labels"] as? [String] ?? []
     }
 
@@ -234,10 +242,10 @@ final class FilerOCRClient: LuskoVisionPerforming, FilerRendering, FilerTranscri
 
     /// nil when there is no child to ask AND it could not be started (the caller then works in this process); an empty dictionary when a
     /// child was asked and failed.
-    private func ask(_ header: [String: Any], image: CGImage) -> [String: Any]? {
+    private func ask(_ header: [String: Any], body: () -> Data?) -> [String: Any]? {
         callLock.lock(); defer { callLock.unlock() }
         guard let channel = ensureChannel() else { return nil }
-        guard let png = Self.png(image) else { return [:] }
+        guard let png = body() else { return [:] }
         let id = armWatchdog()
         let sent = FilerOCRFrames.write(header, body: png, to: channel.input)
         let frame = sent ? FilerOCRFrames.read(from: channel.output) : nil

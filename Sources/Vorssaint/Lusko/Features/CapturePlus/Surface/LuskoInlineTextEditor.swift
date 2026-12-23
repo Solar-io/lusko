@@ -20,6 +20,7 @@ struct LuskoInlineTextEditor: NSViewRepresentable {
     let initialText: String
     let font: NSFont
     let textColor: NSColor
+    var alignment = LuskoMarkLook.Alignment.left
     /// Called with the text as typed when Return or Escape finishes it.
     let onFinish: (String) -> Void
 
@@ -43,6 +44,8 @@ struct LuskoInlineTextEditor: NSViewRepresentable {
             container.lineFragmentPadding = 0
             container.widthTracksTextView = false
             container.heightTracksTextView = false
+            // Lines set centred or right need the box's own width to be set in.
+            container.widthTracksTextView = alignment != .left
             container.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude,
                                              height: CGFloat.greatestFiniteMagnitude)
         }
@@ -72,6 +75,8 @@ struct LuskoInlineTextEditor: NSViewRepresentable {
     private func style(_ view: LuskoInlineTextView) {
         if view.font != font { view.font = font }
         if view.textColor != textColor { view.textColor = textColor }
+        let set: NSTextAlignment = alignment == .center ? .center : alignment == .right ? .right : .left
+        if view.alignment != set { view.alignment = set }
         view.insertionPointColor = textColor
         view.typingAttributes = [.font: font, .foregroundColor: textColor]
     }

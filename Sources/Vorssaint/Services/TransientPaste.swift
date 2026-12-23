@@ -186,8 +186,10 @@ final class TransientPaste {
         }
     }
 
-    private static func postPasteShortcut(willPost: (() -> Void)?,
-                                          completion: @escaping (Bool) -> Void) {
+    /// The one place a paste is sent from. The clipboard panel calls it directly: picking several items
+    /// with ⌘ held must paste each one, so it cannot wait for the modifiers.
+    static func postPasteShortcut(willPost: (() -> Void)? = nil,
+                                  completion: @escaping (Bool) -> Void) {
         guard let keyDown = CGEvent(keyboardEventSource: nil,
                                     virtualKey: CGKeyCode(kVK_ANSI_V),
                                     keyDown: true),

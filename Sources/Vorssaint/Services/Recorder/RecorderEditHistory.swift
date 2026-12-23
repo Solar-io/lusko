@@ -14,18 +14,12 @@ struct RecorderEditHistory {
     private(set) var redoStack: [RecorderEditDocument] = []
     /// The document as it was when the step still being made began.
     private(set) var open: RecorderEditDocument?
-    /// Words stay an open step for as long as their field has the focus, and
-    /// other changes can be made meanwhile. True lands the open step first, so
-    /// every step is undone on its own and in the order it was made. Files
-    /// opened from outside only: a recording's undo is left as it was.
-    let landsOpenStepFirst: Bool
-
-    init(landsOpenStepFirst: Bool) {
-        self.landsOpenStepFirst = landsOpenStepFirst
-    }
+    // Words stay an open step for as long as their field has the focus, and
+    // other changes can be made meanwhile. The open step lands first, so
+    // every step is undone on its own and in the order it was made.
 
     func canUndo(_ document: RecorderEditDocument) -> Bool {
-        !undoStack.isEmpty || (landsOpenStepFirst && open != nil && open != document)
+        !undoStack.isEmpty || (open != nil && open != document)
     }
 
     var canRedo: Bool { !redoStack.isEmpty }
@@ -36,7 +30,7 @@ struct RecorderEditHistory {
 
     /// Before a change that is a step of its own, whatever was open.
     mutating func beginSeparately(_ document: RecorderEditDocument) {
-        if landsOpenStepFirst { commit(document) }
+        commit(document)
         begin(document)
     }
 
@@ -71,14 +65,14 @@ struct RecorderEditHistory {
     /// A change made all at once. `previous` is the document it replaced.
     mutating func record(_ previous: RecorderEditDocument) {
         if isDragging { return }
-        if landsOpenStepFirst { commit(previous) }
+        commit(previous)
         undoStack.append(previous)
         redoStack.removeAll()
     }
 
     mutating func undo(_ document: RecorderEditDocument) -> RecorderEditDocument? {
         endDrag(document)
-        if landsOpenStepFirst { commit(document) }
+        commit(document)
         guard let previous = undoStack.popLast() else { return nil }
         redoStack.append(document)
         return previous
@@ -86,7 +80,7 @@ struct RecorderEditHistory {
 
     mutating func redo(_ document: RecorderEditDocument) -> RecorderEditDocument? {
         endDrag(document)
-        if landsOpenStepFirst { commit(document) }
+        commit(document)
         guard let next = redoStack.popLast() else { return nil }
         undoStack.append(document)
         return next

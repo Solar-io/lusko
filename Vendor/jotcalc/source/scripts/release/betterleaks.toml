@@ -1,0 +1,16 @@
+# Release secret gate (scripts/release/check-secrets). Passed to betterleaks with --config,
+# so a scanned tree cannot supply its own rules or allowlists.
+#
+# Default rules, with the default path prefilter replaced. The default skips whole paths: images
+# including .svg, fonts, lockfiles, node_modules, vendor folders, so a token pasted into an .svg or
+# package-lock.json would pass. Here only git metadata is skipped; every other file is scanned.
+# There are no allowlists: if a rule flags a harmless value, change the value in the source before
+# adding an allowlist, and scope any allowlist to one rule and the secret value.
+prefilter = '''
+matchesAny(attributes["path"], [
+  `(?:^|/)\.git$`
+])
+'''
+
+[extend]
+useDefault = true

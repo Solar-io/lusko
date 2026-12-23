@@ -28,6 +28,10 @@ struct LuskoVideoEditStrings {
     let moreBelow: String
     let copied: String
     let exportFailed: String
+    let quitWhileSavingTitle: String
+    let quitWhileSavingMessage: String
+    let keepSaving: String
+    let quitAnyway: String
 
     static func `for`(_ language: AppLanguage) -> LuskoVideoEditStrings {
         language == .de ? .de : .en
@@ -41,10 +45,10 @@ struct LuskoVideoEditStrings {
         flipVertical: "Flip vertical",
         cropLabel: "Crop",
         joinButton: "Add a clip to the end",
-        joining: "Joining clips…",
+        joining: "Adding the clip…",
         joinFailed: "That clip could not be added. Check that it is a video with a picture.",
-        joinPrompt: "Choose the video to add to the end",
-        joinNote: "The original file is not changed. Joined clips are saved as a new copy.",
+        joinPrompt: "Choose the video to add",
+        joinNote: "The original files are not changed. A clip is copied in as it is, without re-encoding.",
         cropFourFive: "4:5",
         cropPositionHint: "Drag the picture to choose the part that is kept.",
         cropCentre: "Center",
@@ -53,7 +57,11 @@ struct LuskoVideoEditStrings {
         cutAdjustHint: "Drag the red ends over the part to remove.",
         moreBelow: "More options below",
         copied: "Video copied",
-        exportFailed: "The video could not be saved"
+        exportFailed: "The video could not be saved",
+        quitWhileSavingTitle: "A video is still being saved",
+        quitWhileSavingMessage: "If you quit Lusko now, the save stops and the file is not written.",
+        keepSaving: "Keep Saving",
+        quitAnyway: "Quit Anyway"
     )
 
     static let de = LuskoVideoEditStrings(
@@ -64,10 +72,10 @@ struct LuskoVideoEditStrings {
         flipVertical: "Vertikal spiegeln",
         cropLabel: "Zuschneiden",
         joinButton: "Am Ende einen Clip anhängen",
-        joining: "Clips werden verbunden …",
+        joining: "Clip wird hinzugefügt…",
         joinFailed: "Der Clip konnte nicht angehängt werden. Prüfe, ob es ein Video mit Bild ist.",
-        joinPrompt: "Wähle das Video, das am Ende angehängt wird",
-        joinNote: "Die Originaldatei bleibt unverändert. Verbundene Clips werden als neue Kopie gespeichert.",
+        joinPrompt: "Video zum Hinzufügen wählen",
+        joinNote: "Die Originaldateien bleiben unverändert. Ein Clip wird so kopiert, wie er ist, ohne neu zu kodieren.",
         cropFourFive: "4:5",
         cropPositionHint: "Ziehe das Bild, um den sichtbaren Teil zu wählen.",
         cropCentre: "Mitte",
@@ -76,6 +84,10 @@ struct LuskoVideoEditStrings {
         cutAdjustHint: "Ziehe die roten Enden über den Teil, der wegfallen soll.",
         moreBelow: "Weitere Optionen unten",
         copied: "Video kopiert",
-        exportFailed: "Das Video konnte nicht gesichert werden"
+        exportFailed: "Das Video konnte nicht gesichert werden",
+        quitWhileSavingTitle: "Ein Video wird noch gesichert",
+        quitWhileSavingMessage: "Wenn du Lusko jetzt beendest, wird das Sichern abgebrochen und die Datei nicht geschrieben.",
+        keepSaving: "Weiter sichern",
+        quitAnyway: "Trotzdem beenden"
     )
 }

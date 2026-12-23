@@ -627,7 +627,7 @@ enum RecorderSupport {
 
     static let pointerSizeRange: ClosedRange<Double> = 0.5...2.0
     static let zoomAmountRange: ClosedRange<Double> = 1.2...3.0
-    static let audioGainRange: ClosedRange<Double> = 0...1
+    static let audioGainRange: ClosedRange<Double> = 0...2
 
     static func sanitizedPointerSize(_ raw: Double) -> Double {
         guard raw.isFinite else { return 1 }
@@ -724,10 +724,8 @@ enum RecorderSupport {
         return UUID(uuidString: String(name.dropFirst(takeFolderPrefix.count)))
     }
 
-    /// A recording only lives in its folder while its editor is open: closing
-    /// the editor takes it with it, saved or not, so nothing invisible ever
-    /// piles up. The only thing this sweep ever finds is a folder left behind
-    /// by a crash or a quit. Age alone cannot tell the two apart, so the
+    /// A folder nobody kept (`LuskoEditRetention`) goes with its editor, so
+    /// what the age rule finds is a folder left behind by a crash or a quit. Age alone cannot tell the two apart, so the
     /// recordings that still have an editor are filtered out before this is
     /// asked anything; what reaches here is only what nobody owns.
     static let orphanMaxAge: TimeInterval = 24 * 3600

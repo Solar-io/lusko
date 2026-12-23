@@ -224,11 +224,15 @@ struct CommandBarSettings: View {
                             .controlSize(.mini)
                     }
                 }
-                Button {
-                    addFileScope()
-                } label: {
-                    Label(text.filesAddFolder, systemImage: "plus")
+                HStack(spacing: 10) {
+                    Button {
+                        addFileScope()
+                    } label: {
+                        Label(text.filesAddFolder, systemImage: "plus")
+                    }
+                    LuskoAddDownloadsButton()  // LUSKO
                 }
+                LuskoScreenshotFilesToggle()  // LUSKO
                 DisclosureHeaderRow(isExpanded: $showsFileOptions) {
                     Text(FeatureStrings.recorder(l10n.language).moreOptions)
                     Spacer()
@@ -539,7 +543,10 @@ struct CommandBarSettings: View {
         case .calculator: return text.sourceCalculator
         case .selection: return text.sourceSelection
         case .links: return text.linksTitle
+        case .shortcuts: return LuskoAppleShortcutsStrings.current(l10n.language).category  // LUSKO
         case .files: return text.sourceFiles
+        case .notes: return FeatureStrings.scratchpad(l10n.language).pageTitle  // LUSKO
+        case .screenshots: return FeatureStrings.recentCaptures(l10n.language).title  // LUSKO
         case .killProcess: return FeatureStrings.killProcess(l10n.language).pageTitle
         }
     }

@@ -27,6 +27,7 @@
 				<string>com.compuserve.gif</string>
 				<string>com.microsoft.bmp</string>
 				<string>org.webmproject.webp</string>
+				<string>public.camera-raw-image</string><!-- LUSKO: Edit File develops camera RAW files and saves copies -->
 			</array>
 		</dict>
 		<!-- LUSKO: Edit File opens videos too. public.movie, as QuickTime Player declares it: naming MP4 and MOV themselves is more specific and would make Lusko the default for them -->
@@ -116,9 +117,9 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Lusko uses Bluetooth only to read the battery level of connected peripherals. Nothing leaves your Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Lusko records your microphone when you turn it on for a screen recording, and while Camera &amp; Mic's level meter or 10-second mic check runs, or while Dictation listens. The audio stays on your Mac unless you choose to create a temporary link for a recording.</string><!-- LUSKO: WP-E Q1, the meter and mic check use the mic too. -->
+	<string>Lusko records your microphone when you turn it on for a screen recording or record a voice-over in the video editor, and while Camera &amp; Mic's level meter or 10-second mic check runs, or while Dictation listens. The audio stays on your Mac unless you choose to create a temporary link for a recording.</string><!-- LUSKO: WP-E Q1, the meter and mic check use the mic too. -->
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Lusko Dictation turns what you say into text. Before macOS 26 it uses Apple's speech recognition on this Mac, and the audio is not sent anywhere.</string><!-- LUSKO: Dictation, macOS before 26 only -->
+	<string>Lusko turns speech into text for Dictation and video captions. Before macOS 26 it uses Apple's speech recognition on this Mac, and the audio is not sent anywhere.</string><!-- LUSKO: Dictation and captions, macOS before 26 only -->
 	<key>NSLocationUsageDescription</key>
 	<string>The Network Analyzer asks once, at city level, where this Mac is so it can draw "Your Mac" and a line to each place your connections go. The position stays in memory and is never saved or sent by Lusko.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -128,11 +129,11 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Lusko shows your camera in the preview window you open, so you can check how you look before a call, and Camera &amp; Mic's Fix my color briefly reads a few frames to correct the white balance. Nothing is recorded or leaves your Mac.</string><!-- LUSKO: WP-E Q1, Fix my color reads frames. -->
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Lusko checks local metadata in Downloads to review, organize or trash only confirmed WhatsApp files you choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<string>Lusko checks local metadata in Downloads to review, organize or trash only confirmed WhatsApp files you choose. The Cleaner also looks for forgotten screenshots when you save screenshots here. When you scan, it lists duplicates, similar photos, and large and old files here too. The Command Bar finds files here when you turn that on.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here. When you scan, it lists duplicates, similar photos, and large and old files here too. The Command Bar finds files here when you turn that on.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here. When you scan, it lists duplicates, similar photos, and large and old files here too.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Lusko organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
@@ -141,6 +142,26 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Vorssaint</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Share a Link with Lusko</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>luskoShareFiles</string>
+			<key>NSPortName</key>
+			<string>Lusko</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.item</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

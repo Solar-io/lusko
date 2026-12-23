@@ -1,0 +1,7 @@
+{
+  "_about": "SPDX licences allowed for packages shipped in the app (runtime dependencies). Read by scripts/check-licenses.mjs (installed packages) and by scripts/release/check-licences (the lockfile of an export). All of these are compatible with AGPL-3.0. Dev-only packages (build and test tooling) are not shipped and are not checked.",
+  "allowedSpdx": [
+    "MIT", "MIT-0", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "0BSD",
+    "BlueOak-1.0.0", "OFL-1.1", "CC0-1.0", "Unlicense"
+  ]
+}

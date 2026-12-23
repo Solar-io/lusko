@@ -592,6 +592,7 @@ final class ShelfTileView: NSView, NSDraggingSource {
         }
 
         menu.addItem(sharePresenter.shareMenuItem(for: urls, title: strings.shelfActionShare))
+        LuskoShareShelf.addItem(to: menu, for: urls)  // LUSKO: Share Files
         menu.addItem(.separator())
 
         let reveal = NSMenuItem(title: strings.cleanerRevealInFinder,

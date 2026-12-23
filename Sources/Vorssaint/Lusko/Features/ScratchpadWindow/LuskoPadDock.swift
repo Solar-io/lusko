@@ -52,6 +52,39 @@ enum LuskoPadPlace: Hashable {
         islandShowsPad ? [.island, .window, .left, .right] : [.window, .left, .right]
     }
 
+    /// The choices behind the icon on the pad itself, in the order they lie on
+    /// the screen. The island has a pad of its own and stays a Settings choice.
+    static let onThePad: [LuskoPadPlace] = [.left, .window, .right]
+
+    /// Where a pad that is up is standing. A pad moved out of the island floats
+    /// while Settings still says island, so this asks the dock side alone.
+    static func standing(at dock: LuskoPadDock) -> LuskoPadPlace {
+        switch dock {
+        case .left: return .left
+        case .right: return .right
+        case .off: return .window
+        }
+    }
+
+    func title(language: AppLanguage) -> String {
+        switch self {
+        case .island: return LuskoToolWords.text("Dynamic Island", language: language)
+        case .window: return LuskoToolWords.text("Window", language: language)
+        case .left: return LuskoToolWords.text("Left edge", language: language)
+        case .right: return LuskoToolWords.text("Right edge", language: language)
+        }
+    }
+
+    /// The icon on a pad standing here: a sidebar, on the pad's own side once
+    /// it has one.
+    var padIconName: String { self == .right ? "sidebar.right" : "sidebar.left" }
+
+    /// The icon's tooltip and its name for VoiceOver.
+    func padIconLabel(language: AppLanguage) -> String {
+        LuskoToolWords.text(dock == .off ? "Dock at the side of the screen" : "Undock or change sides",
+                            language: language)
+    }
+
     static func current(dock: LuskoPadDock, standalone: Bool, islandShowsPad: Bool) -> LuskoPadPlace {
         switch dock {
         case .left: return .left

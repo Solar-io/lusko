@@ -23,6 +23,21 @@ struct LuskoEditFileDropView: View {
     private var words: LuskoEditFileStrings { LuskoEditFileStrings(language: l10n.language) }
 
     var body: some View {
+        Group {
+            if let choice = service.combining {
+                LuskoEditFileCombineView(choice: choice, words: words)
+            } else {
+                start
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onDisappear {
+            service.forgetRefusal()
+            service.forgetCombining()
+        }
+    }
+
+    private var start: some View {
         VStack(spacing: 14) {
             dropArea
             VStack(alignment: .leading, spacing: 8) {
@@ -40,7 +55,6 @@ struct LuskoEditFileDropView: View {
             service.open(urls)
             return true
         } isTargeted: { targeted = $0 }
-        .onDisappear { service.forgetRefusal() }
     }
 
     private var dropArea: some View {
@@ -61,6 +75,9 @@ struct LuskoEditFileDropView: View {
             }
             Button(service.opening > 0 ? words.opening : words.chooseFile) { service.chooseFiles() }
                 .buttonStyle(LuskoEditFileButtonStyle(kind: .primary, height: 44, fills: false, padding: 24))
+                .disabled(service.opening > 0)
+            Button { service.chooseToCombine() } label: { Label(words.combine, systemImage: "square.grid.2x2") }
+                .buttonStyle(LuskoEditFileButtonStyle(kind: .plain, height: 40, fills: false, padding: 18))
                 .disabled(service.opening > 0)
             if let refusal = service.refusal {
                 Label(refusal, systemImage: "exclamationmark.triangle")
@@ -100,6 +117,7 @@ struct LuskoEditFileDropView: View {
 struct LuskoEditFileSettingsPage: View {
     @ObservedObject private var l10n = L10n.shared
     @State private var options = LuskoEditFileDefaults.load()
+    @State private var forgotten = false
 
     private var words: LuskoEditFileStrings { LuskoEditFileStrings(language: l10n.language) }
 
@@ -135,6 +153,21 @@ struct LuskoEditFileSettingsPage: View {
             } footer: {
                 Text(words.copiesNote)
             }
+            LuskoKeptEditsSettingsSections()
+            Section {
+                // Turning it off forgets what is kept: nobody who says no expects old pictures to stay.
+                Toggle(words.rememberEdits, isOn: Binding(get: { options.remember }, set: { on in
+                    update { $0.remember = on }
+                    if !on { forget() }
+                }))
+                LabeledContent(words.savedEdits) {
+                    Button(forgotten ? words.forgotten : words.forgetEdits, action: forget).disabled(forgotten)
+                }
+            } header: {
+                Text(words.continueSection)
+            } footer: {
+                Text(words.rememberNote)
+            }
             Section(words.finderSection) {
                 Text(words.finderNote).foregroundStyle(LuskoTheme.ink2)
             }
@@ -146,6 +179,11 @@ struct LuskoEditFileSettingsPage: View {
     private func update(_ change: (inout LuskoEditFileOptions) -> Void) {
         change(&options)
         LuskoEditFileDefaults.save(options)
+    }
+
+    private func forget() {
+        LuskoEditFileHistory.standard.forgetAll()
+        forgotten = true
     }
 
     private func chooseFolder() {

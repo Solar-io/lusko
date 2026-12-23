@@ -13,7 +13,7 @@ You can review or change every grant in System Settings, under Privacy and Secur
 | Camera | Yes | The camera preview mirror, floating or inside the notch |
 | Calendars | Yes | Upcoming appointments in the notch |
 | Bluetooth | Yes | Accessory battery levels in Monitor, optional accessory alerts in the notch and Bluetooth on sleep |
-| Files and Folders | Yes | Monitoring downloads in a folder you choose |
+| Files and Folders | Yes | Monitoring downloads in a folder you choose, and the Cleaner's lists of duplicate files, similar photos and large and old files |
 | Notifications | Yes | Keep awake, battery, Monitor and update alerts |
 | Full Disk Access | Yes | A deeper uninstaller scan and the optional cleanup offer for apps moved to the Trash |
 | Administrator (one time) | Yes | Password free closed lid toggling |
@@ -113,6 +113,8 @@ The optional notch calendar asks for access when you press its permission button
 ## Files and Folders
 
 Download monitoring watches only the folder you choose in the system picker. Folder access is stored as a local bookmark and does not travel in a settings backup. If the folder becomes unavailable or access is revoked, the notch asks you to choose it again. It does not scan other folders or need Full Disk Access for this feature.
+
+With **Also look through my files** turned on (on the Cleaner's start screen), a scan you start yourself reads the names, sizes and dates of files in the visible folders of your home folder, so macOS may ask about Desktop, Documents and Downloads. It skips Library, Applications, hidden items, the Trash, apps, photo libraries and code projects, does not open files, and does not download cloud-only files. Scheduled cleanups never do this. If you say no, the folder is named and the rest is still listed.
 
 ## Notifications
 

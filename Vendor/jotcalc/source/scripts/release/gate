@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+// gate: run one release gate over a directory tree.
+//
+//   scripts/release/gate <tree|private|licences|provenance|secrets> <dir>
+//   scripts/release/gate secrets --history <repo> [--rev <range>]     (default range: --all)
+//
+// The check-* files next to this one are one-line wrappers around it. Exit: 0 clean, 1 a finding,
+// 2 could not run.
+
+import { checkTree } from './lib/tree.mjs';
+import { checkPrivate } from './lib/private.mjs';
+import { checkLicences } from './lib/licences.mjs';
+import { checkProvenance } from './lib/provenance.mjs';
+import { checkSecretsDir, checkSecretsHistory } from './lib/secrets.mjs';
+import { parseArgs } from './lib/args.mjs';
+import { errorResult, exitCodeFor, printResult } from './lib/report.mjs';
+
+const GATES = { tree: checkTree, private: checkPrivate, licences: checkLicences, provenance: checkProvenance, secrets: checkSecretsDir };
+const USAGE = `usage: gate <${Object.keys(GATES).join('|')}> <dir> | gate secrets --history <repo> [--rev <range>]`;
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const name = argv.shift();
+  const history = argv.indexOf('--history');
+  if (history >= 0) argv.splice(history, 1);
+  const opts = parseArgs(argv);
+  if (opts.help || !GATES[name] || opts.positional.length !== 1 || (history >= 0 && name !== 'secrets')) {
+    process.stdout.write(`${USAGE}\n`);
+    return opts.help ? 0 : 2;
+  }
+  const result = history >= 0
+    ? await checkSecretsHistory(opts.positional[0], opts.rev ?? '--all')
+    : await GATES[name](opts.positional[0]);
+  printResult(result);
+  return exitCodeFor([result]);
+}
+
+main().then(
+  (code) => { process.exitCode = code; },
+  (err) => {
+    printResult(errorResult('gate', err));
+    process.exitCode = 2;
+  },
+);

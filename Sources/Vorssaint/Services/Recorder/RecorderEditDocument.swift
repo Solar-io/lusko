@@ -62,6 +62,20 @@ struct RecorderEditDocument: Codable, Equatable {
     /// 0.5 keeps the middle. Only a crop that cuts the picture uses it.
     var cropFocusX: Double
     var cropFocusY: Double
+    /// Captions; their words live in a transcript file in the take.
+    var captions = RecorderCaptions()
+    /// The colour sliders, for the whole video.
+    var color = RecorderColorLook()
+    /// Music and voice-over; their sound is a file of its own in the take.
+    var sounds: [RecorderSoundClip] = []
+    /// Seconds up from black at the start of the finished video, and down to it at the end.
+    var openingFade = 0.0
+    var closingFade = 0.0
+    /// The finished video as a list of stretches of the recording. Empty, the
+    /// trim and the cuts decide; otherwise they are not read.
+    var parts: [RecorderTimeline.Part]
+    /// The files the video is made of, end to end. Empty, it is the one file alone.
+    var reel: [RecorderClip] = []
 
     init(trimStart: Double = 0,
          trimEnd: Double = 0,
@@ -91,7 +105,8 @@ struct RecorderEditDocument: Codable, Equatable {
          orientation: RecorderOrientation = .identity,
          masterFile: String? = nil,
          cropFocusX: Double = 0.5,
-         cropFocusY: Double = 0.5) {
+         cropFocusY: Double = 0.5,
+         parts: [RecorderTimeline.Part] = []) {
         self.trimStart = trimStart
         self.trimEnd = trimEnd
         self.quality = quality
@@ -121,6 +136,7 @@ struct RecorderEditDocument: Codable, Equatable {
         self.masterFile = masterFile
         self.cropFocusX = cropFocusX
         self.cropFocusY = cropFocusY
+        self.parts = parts
     }
 
     /// A document written before these fields existed still opens: every one
@@ -162,6 +178,13 @@ struct RecorderEditDocument: Codable, Equatable {
         masterFile = try container.decodeIfPresent(String.self, forKey: .masterFile)
         cropFocusX = try container.decodeIfPresent(Double.self, forKey: .cropFocusX) ?? 0.5
         cropFocusY = try container.decodeIfPresent(Double.self, forKey: .cropFocusY) ?? 0.5
+        captions = try container.decodeIfPresent(RecorderCaptions.self, forKey: .captions) ?? RecorderCaptions()
+        color = try container.decodeIfPresent(RecorderColorLook.self, forKey: .color) ?? RecorderColorLook()
+        sounds = try container.decodeIfPresent([RecorderSoundClip].self, forKey: .sounds) ?? []
+        parts = try container.decodeIfPresent([RecorderTimeline.Part].self, forKey: .parts) ?? []
+        openingFade = try container.decodeIfPresent(Double.self, forKey: .openingFade) ?? 0
+        closingFade = try container.decodeIfPresent(Double.self, forKey: .closingFade) ?? 0
+        reel = try container.decodeIfPresent([RecorderClip].self, forKey: .reel) ?? []
     }
 
     // MARK: - Timeline
@@ -170,24 +193,54 @@ struct RecorderEditDocument: Codable, Equatable {
         trim(duration: duration)
     }
 
+    /// The stretches of the recording shown, in the order they are shown.
     func keptRanges(duration: Double) -> [ClosedRange<Double>] {
-        RecorderTimeline.keptRanges(trim: trim(duration: duration),
-                                    cuts: RecorderTimeline.normalized(cuts: cuts,
-                                                                      duration: duration))
+        guard parts.isEmpty else {
+            return RecorderTimeline.normalized(parts: parts, duration: duration)
+                .compactMap { $0.range(duration: duration) }
+        }
+        return RecorderTimeline.keptRanges(trim: trim(duration: duration),
+                                           cuts: RecorderTimeline.normalized(cuts: cuts,
+                                                                             duration: duration))
     }
 
+    /// `speed` is for the whole video, on top of each part's own.
+    func timeMap(duration: Double, speed: Double = 1) -> RecorderTimeMap {
+        let pieces: [RecorderTimeMap.Piece]
+        if parts.isEmpty {
+            pieces = keptRanges(duration: duration).map {
+                RecorderTimeMap.piece(keeping: $0, speed: speed)
+            }
+        } else {
+            pieces = RecorderTimeline.normalized(parts: parts, duration: duration)
+                .compactMap { part in
+                    part.range(duration: duration).map {
+                        RecorderTimeMap.piece(part: $0, speed: speed * part.speed, transition: part.transition)
+                    }
+                }
+        }
+        return RecorderTimeMap(pieces: pieces)
+    }
+
+    /// The clock of the finished video, at the whole video's speed: the save writes it and the preview plays it.
+    func finishedTimeMap(duration: Double) -> RecorderTimeMap {
+        timeMap(duration: duration, speed: exportTiming.speed)
+    }
+
+    /// The length before the whole video's speed; each part's own speed counts.
     func outputDuration(duration: Double) -> Double {
-        RecorderTimeline.outputDuration(trim: trim(duration: duration),
-                                        cuts: RecorderTimeline.normalized(cuts: cuts,
-                                                                          duration: duration))
+        guard parts.isEmpty else { return timeMap(duration: duration).duration.seconds }
+        return RecorderTimeline.outputDuration(trim: trim(duration: duration),
+                                               cuts: RecorderTimeline.normalized(cuts: cuts,
+                                                                                 duration: duration))
     }
 
     var exportTiming: RecorderExportTiming {
         RecorderExportTiming(speed: exportSpeed)
     }
 
-    /// Separate from the editor's duration so seeking and undo retain their
-    /// source-time meaning. Speed is applied after trimming and cutting.
+    /// Seeking and undo keep their source-time meaning: speed is applied after
+    /// trimming and cutting.
     func exportDuration(duration: Double) -> Double {
         exportTiming.outputTime(forSourceTime: outputDuration(duration: duration))
     }
@@ -315,15 +368,6 @@ struct RecorderEditDocument: Codable, Equatable {
         return next
     }
 
-    /// The document once a joined file replaces the master. An end that was
-    /// "to the end" stays so; an end set earlier is kept, trimming the new clip.
-    func joined(toMaster name: String, previousDuration: Double) -> RecorderEditDocument {
-        var next = self
-        next.masterFile = name
-        if trimEnd == 0 || trimEnd >= previousDuration - 0.01 { next.trimEnd = 0 }
-        return next
-    }
-
     /// Whether two documents would draw a different picture. Trim and audio
     /// do not, so dragging a handle never rebuilds the preview pipeline.
     func affectsPicture(_ other: RecorderEditDocument) -> Bool {
@@ -343,13 +387,20 @@ struct RecorderEditDocument: Codable, Equatable {
             || texts != other.texts
             || images != other.images
             || blurs != other.blurs
+            || captions != other.captions
+            || color != other.color
+            || parts != other.parts
+            || openingFade != other.openingFade || closingFade != other.closingFade
+            || reel != other.reel
     }
 
     /// Whether the finished video would run differently, which is what forces
     /// the preview to be rebuilt from a new composition rather than just
-    /// redrawn. Export speed deliberately does not change preview timing.
+    /// redrawn.
     func affectsTiming(_ other: RecorderEditDocument) -> Bool {
         cuts != other.cuts || trimStart != other.trimStart || trimEnd != other.trimEnd
+            || parts != other.parts || exportSpeed != other.exportSpeed
+            || reel.map(\.placement) != other.reel.map(\.placement)
     }
 
     func affectsAudio(_ other: RecorderEditDocument) -> Bool {
@@ -357,6 +408,14 @@ struct RecorderEditDocument: Codable, Equatable {
             || keepsMicrophone != other.keepsMicrophone
             || systemAudioGain != other.systemAudioGain
             || microphoneGain != other.microphoneGain
+            || sounds != other.sounds
+            || openingFade != other.openingFade
+            || closingFade != other.closingFade
+    }
+
+    /// Added, removed or moved sounds need a new composition; their volume and fades only a new mix.
+    func placesSoundsDifferently(_ other: RecorderEditDocument) -> Bool {
+        sounds.map(\.placement) != other.sounds.map(\.placement)
     }
 
     /// True once the person has actually changed something worth warning about
@@ -367,7 +426,8 @@ struct RecorderEditDocument: Codable, Equatable {
             || !keepsMicrophone || systemAudioGain != 1 || microphoneGain != 1
             || !cuts.isEmpty || !zoomSegments.isEmpty || !texts.isEmpty || !blurs.isEmpty
             || !images.isEmpty || exportTiming.speed != 1 || !orientation.isIdentity
-            || masterFile != nil
+            || masterFile != nil || !captions.lines.isEmpty || !parts.isEmpty || !reel.isEmpty
+            || !color.isNeutral || !sounds.isEmpty || openingFade > 0 || closingFade > 0
     }
 
     /// A damaged or hand-edited document can never wedge the editor: every
@@ -392,12 +452,18 @@ struct RecorderEditDocument: Codable, Equatable {
         document.cuts = RecorderTimeline.normalized(cuts: cuts, duration: duration)
         document.zoomSegments = RecorderTimeline.normalized(segments: zoomSegments,
                                                             duration: duration)
+        document.parts = RecorderTimeline.normalized(parts: parts, duration: duration)
         document.texts = RecorderTextOverlay.normalized(texts, duration: duration)
         document.images = RecorderImageOverlay.normalized(images, duration: duration)
         document.blurs = RecorderBlurRegion.normalized(blurs, duration: duration)
         if let masterFile, !Self.isJoinedMasterName(masterFile) { document.masterFile = nil }
         document.cropFocusX = RecorderSupport.clampedFocus(cropFocusX)
         document.cropFocusY = RecorderSupport.clampedFocus(cropFocusY)
+        document.captions = captions.sanitized(duration: duration)
+        document.sounds = RecorderSoundClip.sanitized(sounds)
+        document.openingFade = RecorderFade.clamped(openingFade)
+        document.closingFade = RecorderFade.clamped(closingFade)
+        document.reel = RecorderClip.sanitized(reel)
         return document
     }
 

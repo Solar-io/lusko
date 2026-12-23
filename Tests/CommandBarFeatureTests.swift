@@ -36,6 +36,58 @@ enum CommandBarFeatureTests {
         typealias QuickToolHUD = HUD
     }
 
+    /// Runs the production `pasteWhenModifiersReleased` with the held keys,
+    /// the password field and the paste all stood in for.
+    enum PasteHost {
+        static var heldPolls = 0
+        static var secure = false
+        static var events: [String] = []
+        enum Source {
+            static func flagsState(_ state: CGEventSourceStateID) -> CGEventFlags {
+                guard heldPolls > 0 else { return [] }
+                heldPolls -= 1
+                return .maskCommand
+            }
+        }
+        typealias CGEventSource = Source
+        static func IsSecureEventInputEnabled() -> Bool { secure }
+        enum Sound {
+            static func beep() { events.append("beep") }
+        }
+        typealias NSSound = Sound
+        final class Queue {
+            static let main = Queue()
+            func asyncAfter(deadline: DispatchTime, execute work: @escaping () -> Void) { work() }
+        }
+        typealias DispatchQueue = Queue
+        final class Paste {
+            static let shared = Paste()
+            func paste(_ text: String, didFail: (() -> Void)? = nil) -> Bool {
+                events.append("fitted \(text)")
+                return true
+            }
+            func pasteCurrentContents(didFail: (() -> Void)? = nil) -> Bool {
+                events.append("paste")
+                return true
+            }
+        }
+        typealias TransientPaste = Paste
+    }
+
+    /// Runs the production `canOpenActions` over a selected row and the
+    /// actions it offers.
+    struct ActionsGateHost {
+        struct Row {
+            let id: String
+            var isAnswer = false
+        }
+        enum Mode { case search, naming }
+        var mode = Mode.search
+        var selectedEntry: Row?
+        var offered: [String]
+        func actions(for entry: Row) -> [String] { offered }
+    }
+
     /// Runs the production `runScript` and script runner against a bar that
     /// keeps only what a script row touches: the field, the mode, the open
     /// category, the saved links, and the part of its refresh that runs
@@ -141,6 +193,30 @@ enum CommandBarFeatureTests {
     }
 
     static func run(_ suite: TestSuite) {
+        for (polls, secure, expected) in [
+            (0, false, ["paste"]), (3, false, ["paste"]), (0, true, ["beep"]), (1000, false, ["beep"]),
+        ] {
+            PasteHost.heldPolls = polls
+            PasteHost.secure = secure
+            PasteHost.events = []
+            PasteHost.pasteWhenModifiersReleased(attempt: 0)
+            suite.expect(PasteHost.events == expected,
+                         "command bar paste waits for the keys and leaves password fields alone, found \(PasteHost.events)")
+        }
+        for (secure, expected) in [(false, ["fitted a\tb"]), (true, ["beep"])] {
+            PasteHost.heldPolls = 1
+            PasteHost.secure = secure
+            PasteHost.events = []
+            PasteHost.pasteWhenModifiersReleased(attempt: 0, fitted: "a\tb")
+            suite.expect(PasteHost.events == expected,
+                         "a fitted command bar paste leaves password fields alone, found \(PasteHost.events)")
+        }
+        // A clip is not in the index, and still opens its one action.
+        let clip = ActionsGateHost.Row(id: "clipboard.1")
+        suite.expect(ActionsGateHost(selectedEntry: clip, offered: ["pasteOriginal"]).canOpenActions,
+                     "a clip that pastes changed offers its actions")
+        suite.expect(!ActionsGateHost(selectedEntry: clip, offered: []).canOpenActions,
+                     "a clip with nothing to offer opens no empty panel")
         CommandBarInputSourceContract.run(suite)
         CommandBarTerminationContract.run(suite)
         CommandBarAppSortContract.run(suite)
@@ -359,7 +435,7 @@ enum CommandBarFeatureTests {
         suite.expect(CommandBarSource.allCases.map(\.rawValue) == [
             "actions", "apps", "menus", "windows", "quitApps", "uninstallApps", "settingsPages",
             "macSettings", "snippets", "clipboard", "emoji", "folders", "answers", "calculator",
-            "selection", "links", "files", "killProcess",
+            "selection", "links", "files", "killProcess", "shortcuts", "notes", "screenshots",
         ], "source ids are stable (they persist inside the disabled list)")
         // The four rows that open another category are built as the app's
         // own actions, but they carry that category's prefix, so a filter on
@@ -3166,6 +3242,18 @@ enum CommandBarTerminationContract {
         suite.expect(idle.applicationShouldTerminate(idleApp) == .terminateNow
                      && idleApp.replies.isEmpty,
                      "termination without a borrowed layout does not create an asynchronous reply")
+        // "Keep saving", or any other quit question answered with keep running. AppKit
+        // waits for that answer in the modal mode, so the refusal has to arrive there,
+        // or the app can never be quit again.
+        let (keptHost, keptApp) = reset(borrowed: false)
+        let questions = LuskoCloudQuitHook.others
+        LuskoCloudQuitHook.others = [{ true }]
+        suite.expect(keptHost.applicationShouldTerminate(keptApp) == .terminateLater,
+                     "a refused quit is answered after AppKit starts waiting")
+        awaitReply(keptApp, mode: .modalPanel)
+        suite.expect(keptApp.replies == [false], "the refusal reaches AppKit while it waits, got \(keptApp.replies)")
+        LuskoCloudQuitHook.others = questions
+        awaitReply(keptApp)
         // Audio still being written: quit waits, stops an active recording once, and
         // replies only after the file is finished. Finished audio alone releases it.
         for phase in [Recorder.Phase.recording, .finishing] {

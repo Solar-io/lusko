@@ -34,6 +34,54 @@ enum RecorderTimeline {
         var duration: Double { max(0, end - start) }
     }
 
+    /// A stretch of the recording shown as one piece. The list of them is the
+    /// finished video, in order: a stretch can be moved, repeated or retimed.
+    /// How a part arrives from the one before it.
+    struct Transition: Codable, Equatable, Sendable {
+        enum Kind: String, Codable, Sendable { case dissolve, fadeThroughBlack }
+        var kind: Kind
+        var duration = Transition.length
+        static let length = 0.5
+    }
+
+    struct Part: Codable, Equatable, Identifiable {
+        var id: UUID
+        var start: Double
+        /// Zero means "to the end", as the trim's end does.
+        var end: Double
+        var speed: Double
+        /// Not used by the first part, and kept for when it is no longer first.
+        var transition: Transition?
+
+        init(id: UUID = UUID(), start: Double, end: Double, speed: Double = 1, transition: Transition? = nil) {
+            self.id = id
+            self.start = start
+            self.end = end
+            self.speed = speed
+            self.transition = transition
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+            start = try container.decode(Double.self, forKey: .start)
+            end = try container.decode(Double.self, forKey: .end)
+            speed = try container.decodeIfPresent(Double.self, forKey: .speed) ?? 1
+            transition = try container.decodeIfPresent(Transition.self, forKey: .transition)
+        }
+
+        /// The stretch of a recording of this length that the part shows.
+        func range(duration: Double) -> ClosedRange<Double>? {
+            guard start.isFinite, end.isFinite, duration > 0 else { return nil }
+            let lower = max(0, min(start, duration))
+            let upper = end <= 0 ? duration : min(end, duration)
+            // Never shorter than several frames: the composer solves its frames
+            // on a grid, and a part between two of them could not be blurred.
+            guard upper - lower >= minimumCut - 0.000_001 else { return nil }
+            return lower...upper
+        }
+    }
+
     /// One lean-in. Generated from a click to begin with, then owned by
     /// whoever touches it: the recorder never quietly regenerates these,
     /// because that is how an editor loses somebody's work.
@@ -130,6 +178,19 @@ enum RecorderTimeline {
             result.append(segment)
         }
         return result
+    }
+
+    /// Parts inside the recording, in the order given. Two that touch stay two:
+    /// that is what a split is.
+    static func normalized(parts: [Part], duration: Double) -> [Part] {
+        parts.compactMap { part in
+            guard let range = part.range(duration: duration) else { return nil }
+            var copy = part
+            copy.start = range.lowerBound
+            if part.end > 0 { copy.end = range.upperBound }
+            copy.speed = RecorderExportTiming(speed: part.speed).speed
+            return copy
+        }
     }
 
     // MARK: - What is kept

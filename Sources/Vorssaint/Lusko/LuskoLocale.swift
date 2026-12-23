@@ -146,6 +146,8 @@ enum LuskoGerman {
         "otp": ("One-time codes", "Einmalcodes"),
         "timeZones": ("Time Zones", "Zeitzonen"),
         "editFile": ("Edit File", "Datei bearbeiten"),
+        "shareFiles": ("Share Files", "Dateien teilen"),
+        "jotCalc": ("JotCalc", "JotCalc"),
         "mixerConfig": ("Lusko Config", "Lusko-Konfiguration"),
         // A Lusko feature that is a tab of System Monitor rather than an item.
         "processes": ("Processes", "Prozesse"),
@@ -225,6 +227,8 @@ enum LuskoGerman {
                            + "Kurzbefehl zurück.",
         "timeZones": LuskoTimeZonesStrings.de.summary,
         "editFile": LuskoEditFileStrings(language: .de).summary,
+        "shareFiles": LuskoShareStrings(language: .de).summary,
+        "jotCalc": LuskoJotCalcStrings(language: .de).summary,
         "otp": "Hält deine Codes für die Anmeldung in zwei Schritten in der Menüleiste bereit. Klicke auf einen Code, "
                     + "um ihn zu kopieren. Die Schlüssel bleiben in deinem Anmelde-Schlüsselbund, und Touch ID oder "
                     + "dein Passwort entsperrt sie.",

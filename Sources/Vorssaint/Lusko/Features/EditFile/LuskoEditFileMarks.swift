@@ -6,6 +6,7 @@
 
 import CoreGraphics
 import Foundation
+import simd
 
 enum LuskoEditFileMarks {
     /// Pixels per point for marks and text. A photo is shown shrunk to fit, so a 4 point line drawn 4 pixels wide would be
@@ -37,7 +38,8 @@ enum LuskoEditFileMarks {
         return marks.map { mark in
             var moved = mark
             moved.points = mark.points.map { point($0, in: size, after: turn) }
-            if mark.tool == .text || mark.tool == .sticker {
+            // Pictures and signatures stay upright too.
+            if mark.tool == .text || mark.tool == .sticker || mark.tool == .image {
                 let centre = point(CGPoint(x: mark.rect.midX, y: mark.rect.midY), in: size, after: turn)
                 moved.rect.origin = CGPoint(
                     x: kept(centre.x - mark.rect.width / 2, within: turned.width - mark.rect.width),
@@ -67,12 +69,57 @@ enum LuskoEditFileMarks {
             return scaled
         }
     }
+
+    /// A mark drawn on a picture leaned one way, moved to where it belongs when it leans another.
+    static func mark(_ mark: ScreenshotSupport.Annotation, from: LuskoEditFileLeaning, to: LuskoEditFileLeaning) -> ScreenshotSupport.Annotation {
+        guard from != to else { return mark }
+        let across = to.matrix * from.matrix.inverse
+        func move(_ point: CGPoint) -> CGPoint { LuskoEditFileLeaning.through(across, point) }
+        var moved = mark
+        moved.points = mark.points.map(move)
+        let rect = mark.rect
+        switch mark.tool {
+        case .counter:
+            moved.rect.origin = move(rect.origin)
+            moved.renderReferenceSize = mark.renderReferenceSize ?? CGSize(width: from.size.width, height: from.size.height)
+        case .text, .sticker, .image:
+            // Words stay upright and as large as they were, inside the picture as long as their spot is.
+            let centre = move(CGPoint(x: rect.midX, y: rect.midY))
+            moved.rect.origin = CGPoint(x: centre.x - rect.width / 2, y: centre.y - rect.height / 2)
+            if CGRect(x: 0, y: 0, width: to.size.width, height: to.size.height).contains(centre) {
+                moved.rect.origin = CGPoint(x: kept(moved.rect.minX, within: CGFloat(to.size.width) - rect.width),
+                                            y: kept(moved.rect.minY, within: CGFloat(to.size.height) - rect.height))
+            }
+        case .ellipse:
+            // A circle stays one: only its own outline has to fit, not the box around it.
+            moved.rect = box(around: (0..<32).map { step in
+                let angle = CGFloat(step) / 16 * .pi
+                return move(CGPoint(x: rect.midX + rect.width / 2 * cos(angle), y: rect.midY + rect.height / 2 * sin(angle)))
+            })
+        default:
+            // Everything that was inside still is, which a blur has to promise.
+            guard rect.width > 0 || rect.height > 0 else { break }
+            moved.rect = box(around: [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                                      CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY)].map(move))
+            // And is hidden as well as before, though the trimmed picture is smaller.
+            if mark.tool == .pixelate { moved.renderReferenceSize = mark.renderReferenceSize ?? CGSize(width: from.size.width, height: from.size.height) }
+        }
+        return moved
+    }
+
+    private static func box(around points: [CGPoint]) -> CGRect {
+        let xs = points.map(\.x), ys = points.map(\.y)
+        guard let left = xs.min(), let right = xs.max(), let top = ys.min(), let bottom = ys.max() else { return .zero }
+        return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+    }
 }
 
 /// The few choices each mark has. The screenshot editor has more of all three.
 enum LuskoEditFileMarkStyle {
     /// Arrow, line, box, circle, text and blur, in that order.
     static let tools: [ScreenshotSupport.Tool] = [.arrow, .line, .rect, .ellipse, .text, .pixelate]
+    /// Behind More.
+    static let moreTools: [ScreenshotSupport.Tool] = [.freehand, .highlight, .counter, .sticker, .spotlight, .redact]
     /// Small, medium, large, huge.
     static let textSizes = [16, 28, 48, 96]
     /// Normal, strong, strongest. The two weaker levels can leave large writing readable, so they are not offered.

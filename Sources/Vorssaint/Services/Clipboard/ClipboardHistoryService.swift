@@ -104,6 +104,8 @@ final class ClipboardHistoryService: ObservableObject {
     private var registeredShortcut: GlobalShortcut?
     private var pasteTargetApp: NSRunningApplication?
     private var promptedForAccessibility = false
+    // LUSKO: called once the next paste's keystroke is out; a kept Organizer comes back then.
+    var luskoPasteSent: (() -> Void)?
     /// Writes coalesce per mutation cycle; the JSON encode and the disk write
     /// stay off the main thread (a full history of long texts is real work),
     /// serialized so blobs land in mutation order.
@@ -483,6 +485,7 @@ final class ClipboardHistoryService: ObservableObject {
     /// Bumped by the `entries` didSet; lets the search cache below notice any
     /// mutation without every mutating site having to remember it.
     private var entriesStamp = 0
+    var entriesRevision: Int { entriesStamp }  // LUSKO: the command bar's own search folds the history again only when this moves
     private var filterCache: (query: String, stamp: Int, imageLabel: String,
                               result: [ClipboardHistoryEntry])?
     private var searchCache = ClipboardHistorySearchCache()
@@ -522,13 +525,13 @@ final class ClipboardHistoryService: ObservableObject {
         copyQuickEntry(matches[index])
     }
 
-    func copySelectedQuickEntry() {
+    func copySelectedQuickEntry(original: Bool = false) {
         let selectedEntries = quickEntriesForPrimaryAction()
         guard !selectedEntries.isEmpty else { return }
         if selectedEntries.count == 1 {
-            copyQuickEntry(selectedEntries[0])
+            copyQuickEntry(selectedEntries[0], original: original)
         } else {
-            copyQuickEntries(selectedEntries)
+            copyQuickEntries(selectedEntries, original: original)
         }
     }
 
@@ -587,8 +590,10 @@ final class ClipboardHistoryService: ObservableObject {
     /// because pasting before it lands would paste whatever the user had
     /// copied before. A stale entry leaves the clipboard untouched and pastes
     /// nothing at all.
-    func copyQuickEntry(_ entry: ClipboardHistoryEntry) {
+    func copyQuickEntry(_ entry: ClipboardHistoryEntry, original: Bool = false, formatted: Bool = false) {
         let target = pasteTargetApp
+        // LUSKO: paste that fits the app it lands in, unless the original was asked for.
+        let fitted = original ? nil : LuskoPasteFit.current([entry], formatted: formatted, bundleID: target?.bundleIdentifier)
         hideHistoryWindow()
         pasteTargetApp = nil
         copy(entry) { [weak self] copied in
@@ -596,12 +601,14 @@ final class ClipboardHistoryService: ObservableObject {
                 NSSound.beep()
                 return
             }
-            self?.pasteIntoPreviousApp(target)
+            self?.pasteIntoPreviousApp(target, fitted: fitted)
         }
     }
 
-    func copyQuickEntries(_ selectedEntries: [ClipboardHistoryEntry]) {
+    func copyQuickEntries(_ selectedEntries: [ClipboardHistoryEntry], original: Bool = false, formatted: Bool = false) {
         let target = pasteTargetApp
+        // LUSKO: paste that fits the app it lands in, unless the original was asked for.
+        let fitted = original ? nil : LuskoPasteFit.current(selectedEntries, formatted: formatted, bundleID: target?.bundleIdentifier)
         hideHistoryWindow()
         pasteTargetApp = nil
         copy(selectedEntries) { [weak self] copied in
@@ -609,7 +616,7 @@ final class ClipboardHistoryService: ObservableObject {
                 NSSound.beep()
                 return
             }
-            self?.pasteIntoPreviousApp(target)
+            self?.pasteIntoPreviousApp(target, fitted: fitted)
         }
     }
 
@@ -909,7 +916,8 @@ final class ClipboardHistoryService: ObservableObject {
                                                  imageFile: existing.imageFile,
                                                  imageHash: hash,
                                                  imageWidth: existing.imageWidth,
-                                                 imageHeight: existing.imageHeight),
+                                                 imageHeight: existing.imageHeight,
+                                                 imageText: existing.imageText),  // LUSKO
                            source: keepsSource ? existing.sourceBundleID : source)
         } else {
             guard let name = ClipboardImageStore.store(image.data) else { return }
@@ -922,6 +930,14 @@ final class ClipboardHistoryService: ObservableObject {
         }
         normalizeEntryOrder()
         trimToLimit()
+        save()
+    }
+
+    /// LUSKO: keeps what was read in an image. Dropped when the item has gone while it was being read.
+    func setImageText(_ text: String, for id: UUID, hash: String?) {
+        var updated = entries
+        guard LuskoImageText.apply(text, to: &updated, id: id, hash: hash) else { return }
+        entries = updated
         save()
     }
 
@@ -1342,7 +1358,9 @@ final class ClipboardHistoryService: ObservableObject {
     /// says so the way Paste as Plain Text does (#186) instead of doing nothing.
     /// No target means the window opened over Vorssaint itself or an app
     /// without a Dock icon, where a pick is only a copy and stays silent.
-    private func pasteIntoPreviousApp(_ app: NSRunningApplication?) {
+    private func pasteIntoPreviousApp(_ app: NSRunningApplication?, fitted: String? = nil) {
+        let sent = luskoPasteSent
+        luskoPasteSent = nil
         guard let app else { return }
         guard !app.isTerminated else {
             NSSound.beep()
@@ -1359,23 +1377,18 @@ final class ClipboardHistoryService: ObservableObject {
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-            Self.postPasteShortcut()
+            // LUSKO: the one paste path, so a fix to the keystroke reaches this too. A fitted text goes out
+            // on the clipboard for the keystroke only; the clip comes back after it.
+            if let fitted {
+                if !TransientPaste.shared.paste(fitted, didPostShortcut: sent,
+                                                didFail: { NSSound.beep() }) { NSSound.beep() }
+                return
+            }
+            TransientPaste.postPasteShortcut { succeeded in
+                if !succeeded { NSSound.beep() }
+                sent?()
+            }
         }
-    }
-
-    private static func postPasteShortcut() {
-        guard let source = CGEventSource(stateID: .hidSystemState),
-              let keyDown = CGEvent(keyboardEventSource: source,
-                                    virtualKey: CGKeyCode(kVK_ANSI_V),
-                                    keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source,
-                                  virtualKey: CGKeyCode(kVK_ANSI_V),
-                                  keyDown: false)
-        else { return }
-        keyDown.flags = .maskCommand
-        keyUp.flags = .maskCommand
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
     }
 
     private func ensurePanel() -> NSPanel {
@@ -1535,6 +1548,11 @@ final class ClipboardHistoryService: ObservableObject {
                 }
                 if modifiers.isEmpty {
                     self.copySelectedQuickEntry()
+                    return nil
+                }
+                // LUSKO: Option-Return pastes the clip as it is, not fitted.
+                if modifiers == [.option], LuskoPasteFit.isOn {
+                    self.copySelectedQuickEntry(original: true)
                     return nil
                 }
                 return event

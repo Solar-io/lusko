@@ -27,8 +27,9 @@ enum RecorderZoomAimingTests {
             document.zoomSegments = [.init(start: 0, end: 5, amount: 2)]
             return document
         }()
-        var history = RecorderEditHistory(landsOpenStepFirst: false)
+        var history = RecorderEditHistory()
         var isImported = false
+        var currentTime = 0.0
         var suppressUndo = false
         var trim = RecorderSupport.Trim(start: 0, end: 5)
         var focus: CGPoint? {
@@ -49,7 +50,7 @@ enum RecorderZoomAimingTests {
         func beginSeparateStep() {}
         func commitZoomEdit() {}
         func persist() {}
-        func rebuildComposition() {}
+        func rebuildComposition(keepingPlayhead: Bool = false) {}
         func applyAudioMix() {}
         func reloadMaster() {}
         var stageSize: CGSize { sourceSize }

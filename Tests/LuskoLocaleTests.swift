@@ -73,6 +73,8 @@ enum LuskoLocaleTests {
                                  "Only the shortcut, the menu and the Open button bring the pad out.",
                                  "Width", "You can also drag the inner edge of the pad."]),
         ("Docked scratchpad", ["Hide"]),
+        ("Scratchpad place icon", ["Dock at the side of the screen", "Undock or change sides",
+                                   "At an edge, %@ slides the pad out and puts it away."]),
     ]
 
     private static func toolPages(_ suite: TestSuite) {

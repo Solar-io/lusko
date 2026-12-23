@@ -13,23 +13,34 @@ import Vision
 protocol LuskoVisionPerforming: Sendable {
     /// Recognised text, lines joined into paragraphs. Empty when there is none.
     func recognizeText(in image: CGImage) -> String
+    /// The same text a line at a time, as it stands in the picture.
+    func recognizeLines(in image: CGImage) -> [String]
     /// Up to `limit` image labels, best first.
     func classify(_ image: CGImage, limit: Int) -> [String]
+}
+
+extension LuskoVisionPerforming {
+    func recognizeLines(in image: CGImage) -> [String] {
+        recognizeText(in: image).split(separator: "\n").map(String.init)
+    }
 }
 
 struct LuskoVisionOCR: LuskoVisionPerforming {
     // Each call is its own autorelease pool: Vision hands back Objective-C objects (observations, candidates, buffers) that would otherwise
     // wait for a pool that a long-lived worker thread may not drain for a long time.
     func recognizeText(in image: CGImage) -> String {
+        LuskoOCRText.joinLines(recognizeLines(in: image).joined(separator: "\n"))
+    }
+
+    func recognizeLines(in image: CGImage) -> [String] {
         autoreleasepool {
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
-            guard (try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])) != nil else { return "" }
+            guard (try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])) != nil else { return [] }
             // Top-to-bottom reading order (Vision's origin is bottom-left).
             let ordered = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
-            let lines = ordered.compactMap { $0.topCandidates(1).first?.string }
-            return LuskoOCRText.joinLines(lines.joined(separator: "\n"))
+            return ordered.compactMap { $0.topCandidates(1).first?.string }
         }
     }
 

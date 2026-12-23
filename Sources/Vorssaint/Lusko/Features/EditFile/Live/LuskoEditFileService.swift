@@ -18,6 +18,13 @@ extension LuskoEditFileFeature {
     }
 }
 
+/// Pictures chosen to be put into one, with what the preview needs of them.
+struct LuskoEditFileCombineChoice {
+    let urls: [URL]
+    let sizes: [LuskoPixelSize]
+    let thumbnails: [CGImage]
+}
+
 @MainActor
 final class LuskoEditFileService: ObservableObject {
     static let shared = LuskoEditFileService()
@@ -26,6 +33,9 @@ final class LuskoEditFileService: ObservableObject {
     @Published private(set) var opening = 0
     /// Why the last file was not opened, for the drop window.
     @Published private(set) var refusal: String?
+
+    /// Set while the drop window is putting several pictures into one.
+    @Published private(set) var combining: LuskoEditFileCombineChoice?
 
     private var words: LuskoEditFileStrings { .current }
     private static let reading = DispatchQueue(label: "cloud.noet.lusko.edit-file.open", qos: .userInitiated)
@@ -49,6 +59,87 @@ final class LuskoEditFileService: ObservableObject {
         panel.begin { response in
             guard response == .OK else { return }
             MainActor.assumeIsolated { self.open(panel.urls) }
+        }
+    }
+
+    // MARK: Several pictures in one
+
+    func chooseToCombine() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = LuskoEditFilePlan.pictureExtensions.sorted().compactMap { UTType(filenameExtension: $0) }
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.prompt = words.choosePictures
+        panel.message = words.combineMessage
+        NSApp.activate(ignoringOtherApps: true)
+        panel.begin { response in
+            guard response == .OK else { return }
+            MainActor.assumeIsolated { self.prepareToCombine(panel.urls) }
+        }
+    }
+
+    private func prepareToCombine(_ urls: [URL]) {
+        refusal = nil
+        guard urls.count > 1, urls.count <= LuskoEditFileCombine.maxPictures else {
+            return refuse(words.combineCount(LuskoEditFileCombine.maxPictures))
+        }
+        opening += 1
+        Self.reading.async {
+            var sizes: [LuskoPixelSize] = [], thumbnails: [CGImage] = [], unread: String?
+            for url in urls {
+                let read = autoreleasepool { () -> (LuskoPixelSize, CGImage)? in
+                    guard case .success(.picture) = LuskoEditFilePlan.check(path: url.path, facts: Self.facts(of: url)),
+                          let size = LuskoEditFileCombine.size(of: url),
+                          let small = LuskoEditFileCombine.thumbnail(of: url) else { return nil }
+                    return (size, small)
+                }
+                guard let read else {
+                    unread = url.lastPathComponent
+                    break
+                }
+                sizes.append(read.0)
+                thumbnails.append(read.1)
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.opening -= 1
+                    if let unread { return self.refuse(self.words.unreadable(unread)) }
+                    self.combining = LuskoEditFileCombineChoice(urls: urls, sizes: sizes, thumbnails: thumbnails)
+                }
+            }
+        }
+    }
+
+    func forgetCombining() { combining = nil }
+
+    /// Draws them as one picture and opens that. It is nobody's file until a copy is saved, beside the first of them.
+    func combine(_ urls: [URL], _ options: LuskoEditFileCombine) {
+        guard isInstalled, let first = urls.first else { return }
+        opening += 1
+        let name = words.combinedName
+        Self.reading.async {
+            let made = autoreleasepool { options.combined(urls) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.opening -= 1
+                    self.combining = nil
+                    guard self.isInstalled else { return }
+                    switch made {
+                    case .success(let image):
+                        let clear = LuskoEditFilePicture.isSeeThrough(image)
+                        let header = LuskoEditFileHeader(size: LuskoPixelSize(width: image.width, height: image.height), orientation: 1,
+                                                         typeIdentifier: clear ? "public.png" : "public.jpeg", frames: 1, dpi: nil)
+                        let source = first.deletingLastPathComponent().appendingPathComponent("\(name).\(clear ? "png" : "jpg")")
+                        let session = LuskoEditFileSession(source: source, image: image, header: header,
+                                                           options: LuskoEditFileDefaults.load())
+                        session.wasMade(from: urls)
+                        NotchService.shared.perform { ScreenshotService.shared.openEditor(luskoFile: session) }
+                        self.opened()
+                    case .failure(.unreadable(let file)): self.refuse(self.words.unreadable(file))
+                    case .failure(.failed): self.refuse(self.words.editFailed)
+                    }
+                }
+            }
         }
     }
 
@@ -81,7 +172,7 @@ final class LuskoEditFileService: ObservableObject {
     }
 
     /// A link is judged by what it leads to.
-    private static func facts(of url: URL) -> LuskoFileFacts {
+    nonisolated private static func facts(of url: URL) -> LuskoFileFacts {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path) else {
             return LuskoFileFacts(exists: false, isRegularFile: false, size: 0)
         }
@@ -93,6 +184,15 @@ final class LuskoEditFileService: ObservableObject {
         opening += 1
         Self.reading.async {
             let read = autoreleasepool { LuskoEditFilePicture.read(url) }
+            // A copy saved with marks is known by its bytes. Nothing is read twice while nothing was ever kept.
+            let history = LuskoEditFileHistory.standard
+            var kept: LuskoEditFileHistory.Kept?
+            if LuskoEditFileDefaults.load().remember, FileManager.default.fileExists(atPath: history.root.path),
+               case .success = read {
+                autoreleasepool {
+                    kept = (try? Data(contentsOf: url, options: .mappedIfSafe)).flatMap { history.kept(for: LuskoEditFileHistory.key(of: $0)) }
+                }
+            }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self.opening -= 1
@@ -100,7 +200,7 @@ final class LuskoEditFileService: ObservableObject {
                     switch read {
                     case .success(let picture):
                         let session = LuskoEditFileSession(source: url, image: picture.image, header: picture.header,
-                                                           options: LuskoEditFileDefaults.load())
+                                                           options: LuskoEditFileDefaults.load(), kept: kept)
                         NotchService.shared.perform { ScreenshotService.shared.openEditor(luskoFile: session) }
                         self.opened()
                     case .failure(.unreadable):

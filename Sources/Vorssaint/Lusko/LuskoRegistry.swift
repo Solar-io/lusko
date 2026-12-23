@@ -55,6 +55,8 @@ enum LuskoRegistry {
         LuskoTimeZonesFeature.self,
         LuskoNowPlayingFeature.self,
         LuskoEditFileFeature.self,
+        LuskoShareFilesFeature.self,
+        LuskoJotCalcFeature.self,
     ]
 
     /// The raw values this table claims. Anything else that reaches our
@@ -190,6 +192,9 @@ enum LuskoRegistry {
             .merging(LuskoTimeZonesDefaults.registered) { _, zones in zones }  // LUSKO: Time Zones cities, hours, menu bar and shortcut
             .merging(LuskoNowPlayingDefaults.registered) { _, nowPlaying in nowPlaying }
             .merging(LuskoEditFileDefaults.registered) { _, editFile in editFile }
+            .merging(LuskoShareDefaults.registered) { _, share in share }  // LUSKO: Share Files expiry, zip and account
+            .merging(LuskoJotCalcDefaults.registered) { _, jotCalc in jotCalc }  // LUSKO: JotCalc live rates, on unless switched off
+            .merging(LuskoKeptEditDefaults.registered) { _, kept in kept }
             .merging(LuskoNavDefaults.registered) { _, nav in nav }  // LUSKO: IA restructure (favorites, monitor tabs)
             .merging(LuskoNightlyBackupDefaults.registered) { _, backup in backup }  // LUSKO: nightly local backup switch and retention
             .merging(LuskoThemeSelection.registered) { _, theme in theme }  // LUSKO: light and dark themes, command bar appearance

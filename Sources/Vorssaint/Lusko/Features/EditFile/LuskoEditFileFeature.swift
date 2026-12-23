@@ -45,6 +45,8 @@ struct LuskoEditFileOptions: Equatable, Sendable {
     /// The picked folder's path; empty until one is picked, and then `place` may be `.folder`.
     var folder = ""
     var format = LuskoEditFileStartingFormat.same
+    /// Keep the picture and its marks on this Mac when a copy is saved, so they can be moved again (`LuskoEditFileHistory`).
+    var remember = true
 
     /// The folder a copy of `source` goes to.
     func destination(for source: URL) -> URL {
@@ -60,12 +62,14 @@ enum LuskoEditFileDefaults {
     /// True once the tool has been given its row in the Lusko menu (`LuskoEditFilePlacement`).
     static let placedKey = "mixer.editFile.menuPlaced"
 
-    static let allKeys = [placeKey, folderKey, formatKey, placedKey]
+    static let rememberKey = "mixer.editFile.rememberEdits"
+
+    static let allKeys = [placeKey, folderKey, formatKey, placedKey, rememberKey]
 
     static var registered: [String: Any] {
         let options = LuskoEditFileOptions()
         return [placeKey: options.place.rawValue, folderKey: options.folder, formatKey: options.format.rawValue,
-                placedKey: false]
+                placedKey: false, rememberKey: options.remember]
     }
 
     /// Anything unreadable falls back to how the tool starts.
@@ -74,6 +78,7 @@ enum LuskoEditFileDefaults {
         options.place = defaults.string(forKey: placeKey).flatMap(LuskoEditFilePlace.init) ?? options.place
         options.folder = defaults.string(forKey: folderKey) ?? options.folder
         options.format = defaults.string(forKey: formatKey).flatMap(LuskoEditFileStartingFormat.init) ?? options.format
+        options.remember = defaults.object(forKey: rememberKey) as? Bool ?? options.remember
         if !options.folder.hasPrefix("/") { options.place = .beside }
         return options
     }
@@ -82,6 +87,7 @@ enum LuskoEditFileDefaults {
         defaults.set(options.place.rawValue, forKey: placeKey)
         defaults.set(options.folder, forKey: folderKey)
         defaults.set(options.format.rawValue, forKey: formatKey)
+        defaults.set(options.remember, forKey: rememberKey)
     }
 }
 

@@ -71,6 +71,14 @@ final class RecorderComposer {
         /// Areas kept unreadable and, for each frame, whether each one is on.
         let blurs: [RecorderBlurRegion]
         let blurCovers: [[Bool]]
+        /// The captions, which one each frame shows (-1 none), and how they look.
+        let captionCues: [RecorderCaptionCue]
+        let captionIndex: [Int]
+        let captionStyle: RecorderCaptions
+        /// Applied to the recording alone, before anything is drawn on it.
+        let color: RecorderColorLook
+        /// From and to black, on the finished video's clock.
+        let fade: RecorderFade
     }
 
     private let plan: Plan
@@ -100,7 +108,7 @@ final class RecorderComposer {
         if !plan.orientation.isIdentity {
             content = content.transformed(by: plan.orientation.transform(forInputSize: plan.inputSize))
         }
-        content = blurred(content, at: seconds)
+        content = blurred(plan.color.applied(to: content), at: seconds)
 
         let pointerWasOnScreen = plan.pointerVisible.indices.contains(index)
             ? plan.pointerVisible[index] : true
@@ -123,7 +131,22 @@ final class RecorderComposer {
         }
         content = drawImages(on: content, index: index)
         content = drawTexts(on: content, index: index)
+        content = drawCaption(on: content, index: index)
         return content.cropped(to: CGRect(origin: .zero, size: plan.canvasSize))
+    }
+
+    /// The finished frame darkened by the fades, at a moment of the finished video.
+    func faded(_ frame: CIImage, atOutput seconds: Double) -> CIImage {
+        let level = plan.fade.level(at: seconds, hold: 1 / Double(max(1, plan.frameRate)))
+        guard level < 1 else { return frame }
+        // The picture is worked on in linear light, where an even step down looks
+        // like nothing happening and then a drop.
+        let light = CGFloat(pow(level, 2.2))
+        return frame.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: light, y: 0, z: 0, w: 0),
+            "inputGVector": CIVector(x: 0, y: light, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: light, w: 0),
+        ])
     }
 
     /// Pictures share the captions' place above the zoom, and go under them:
@@ -169,6 +192,21 @@ final class RecorderComposer {
                 .composited(over: result)
         }
         return result
+    }
+
+    /// Captions go on last. Drawn as text is, so lines break and fit the same way, but without a fade: a caption starts with its word.
+    private func drawCaption(on content: CIImage, index: Int) -> CIImage {
+        guard plan.captionIndex.indices.contains(index), plan.captionCues.indices.contains(plan.captionIndex[index]) else { return content }
+        let cue = plan.captionCues[plan.captionIndex[index]]
+        let style = plan.captionStyle
+        let overlay = RecorderTextOverlay(text: cue.text, start: cue.start, end: cue.end, anchor: style.place.anchor,
+                                          size: style.size.share, palette: style.palette)
+        guard let image = RecorderTextRenderer.image(for: overlay, canvas: plan.canvasSize, fullCanvas: plan.fullCanvasSize)
+        else { return content }
+        let origin = overlay.anchor.origin(of: CGSize(width: image.width, height: image.height), in: plan.canvasSize)
+        return CIImage(cgImage: image)
+            .transformed(by: CGAffineTransform(translationX: origin.x, y: origin.y))
+            .composited(over: content)
     }
 
     /// Blurs go into the picture before anything else is drawn on it, so the
@@ -348,20 +386,27 @@ final class RecorderComposer {
                                  composer: RecorderComposer?,
                                  sourceSize: CGSize,
                                  outputSize: CGSize,
-                                 playbackSpeed: Double = 1) async -> AVMutableVideoComposition? {
+                                 timeMap: RecorderTimeMap? = nil,
+                                 reel: RecorderReel? = nil) async -> AVMutableVideoComposition? {
+        if let reel {
+            guard let timeMap else { return nil }
+            return await RecorderCompositor.videoComposition(asset: asset, reel: reel, timeMap: timeMap,
+                                                             composer: composer, frameRate: frameRate,
+                                                             renderSize: composer?.canvasSize ?? outputSize)
+        }
         if let composer {
             // The handler may run concurrently; this composer only reads
             // immutable state while rendering each frame.
             nonisolated(unsafe) let threadSafeComposer = composer
-            let timing = RecorderExportTiming(speed: playbackSpeed)
             let composition = try? await AVMutableVideoComposition.videoComposition(
                 with: asset) { request in
-                    // Plans are built on the edited, unscaled clock. Map back
-                    // before looking up zooms, cursor shapes, captions and
-                    // privacy blurs, including frames on either side of a cut.
-                    let rendered = threadSafeComposer.render(
+                    // Plans are built on the edited clock. Map back before
+                    // looking up zooms, cursor shapes, captions and privacy
+                    // blurs, including frames on either side of a join.
+                    let seconds = CMTimeGetSeconds(request.compositionTime)
+                    let rendered = threadSafeComposer.faded(threadSafeComposer.render(
                         request.sourceImage,
-                        at: timing.sourceTime(forOutputTime: CMTimeGetSeconds(request.compositionTime)))
+                        at: timeMap?.editedTime(atOutput: seconds) ?? seconds), atOutput: seconds)
                     request.finish(with: rendered, context: nil)
                 }
             guard let composition else { return nil }

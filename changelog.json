@@ -1,6 +1,57 @@
 {
   "releases": [
     {
+      "version": "4698",
+      "date": "2026-12-23",
+      "features": [
+        "Cleaner: a scan now also lists identical files of 1 MB or more. Nothing is ticked for you, one copy of each always stays, and Undo puts back what you moved.",
+        "Cleaner: a scan now also lists large and old files in your folders. Nothing is ticked for you, moving them to the Trash asks first, and Undo puts them back, even after a restart. Turn it off with Also look through my files.",
+        "Cleaner: a scan now also groups camera photos that look alike and were taken within a few minutes of each other. Nothing is ticked for you, one photo of each group always stays, and Undo puts back what you moved.",
+        "Cleaner: Undo now also puts back the other items you clean, such as caches and logs, even after a restart. Scheduled cleanups work as before, and the menu bar panel has a row that opens the Cleaner page.",
+        "Command bar: finds words that appear inside copied images and recent screenshots, read on your Mac. The Shortcuts setting there is now called Apple Shortcuts.",
+        "Command bar: finds words deep inside copied text, in the Clipboard Organizer’s longer history and in your Scratchpad notes.",
+        "Command bar: can find words in saved screenshot files (turn it on in Command Bar settings), and Add Downloads puts your Downloads folder in its file search.",
+        "Command bar: your Apple Shortcuts now show up by name, and Return runs them.",
+        "Edit File can put several pictures into one, side by side, stacked or in a grid, with the spacing and background color you choose, ready to edit like any picture.",
+        "Edit File can draw with a pen or highlighter, add numbers, stickers, spotlights and cover-ups, use any color and many fonts, lay other pictures and your signature on top, and keep editing a copy you saved earlier, unless something in it is blurred or covered up.",
+        "Edit File can straighten a picture, correct a tilted one, adjust highlights, shadows, warmth, tint, color, sharpness, noise and vignette, and apply filters, with a button that shows the original while held and one that starts over.",
+        "Edit File can print the picture as you edited it and share it from the macOS share menu, or upload it with Lusko and copy the link.",
+        "Edit File opens camera RAW files. Saving makes an ordinary copy and the RAW file is never changed.",
+        "Edit File can erase something you paint over, fix red eyes, and blur a picture's background or put a color or another picture behind the subject, as well as remove it.",
+        "Edit File can give other pictures the same turns, size, light, filter, file type and size limit as the one you just edited, always as new copies.",
+        "Edit File can also save pictures as PDF, TIFF, GIF or AVIF, and make a copy fit a size such as under 2 MB, telling you if it lowers the quality or makes the picture smaller.",
+        "JotCalc: a calculator notepad in its own window, with units and currencies. It works offline, keeps your sheets across restarts and in Lusko's backup, and live exchange rates can be switched off.",
+        "Clipboard: Paste that fits, off until you turn it on. Tables paste into cells in Numbers and Excel, files paste as paths in a terminal, and Option-Return pastes the original.",
+        "Screen Recorder: a teleprompter. A floating script under the camera with speed, text size and pause, left out of Lusko's recordings.",
+        "The Scratchpad has an icon at its top left that docks it at the left or right edge of the screen, and puts it back in its window, without opening Settings. Your notes, the open tab and the text you are typing stay as they are.",
+        "Share Files: drop files on the new menu bar icon and get a link on your clipboard. A copy goes to your own Dropbox, Google Drive, OneDrive or S3 storage. The list under the icon copies a link again, changes when it ends, or stops sharing and deletes the copy. It also works from the Shelf and from Finder's right-click menu. Dropbox, Google Drive and OneDrive links are shortened to lusko.io/s; you can turn that off.",
+        "Video editor: captions. Make them from the speech, read on this Mac, or type your own; fix any line with one click and they are saved into the video.",
+        "Video editor: add title cards and still pictures, at the start, the middle or the end, and choose how long they stay.",
+        "Video editor: add video clips without re-encoding, and choose a dissolve or a fade through black between parts. Portrait and landscape clips play upright.",
+        "Video editor: color. Brightness, contrast, saturation and warmth for the whole video, or one click on Improve.",
+        "Video editor: fade in from black and fade out to black. The sound fades with the picture, in videos and GIFs.",
+        "Video editor: Fix That Line records one sentence of your narration again. The picture and the Mac sound stay, and one undo brings the old line back.",
+        "Video editor: choose whether closed videos are kept (14 days, until you delete them, or not at all). Kept videos are listed under Recent captures to open again or delete.",
+        "Video editor: give one part its own speed, with the voice kept at its pitch. The preview now plays at the chosen speed too.",
+        "Video editor: add music or record a voice-over, with fades and music that gets quieter while somebody talks. Volume now goes up to 200%.",
+        "Video editor: a timeline. Split at the playhead (Command-B), drag parts into a new order, trim or delete them, and zoom in to see pictures and sound."
+      ],
+      "fixes": [
+        "The questions macOS asks about your Desktop, Documents and Downloads folders now say that a scan lists duplicates and similar photos there too.",
+        "Lusko no longer crashes on a Mac that reports no keyboard backlight.",
+        "After choosing to keep Lusko running at a quit warning, such as for an unfinished upload, download or save, quitting works again later.",
+        "Recent captures: the Delete and Clear confirmations now work.",
+        "A blurred area in the video editor now stays covered on the very frame where a removed part is joined.",
+        "Screen recorder: the buttons at the top of the editor keep their full size in a narrow window.",
+        "Video editor: saving with the sound muted or turned all the way down now writes a file with no audio track.",
+        "Video editor and screen recorder: quitting while a video is still being saved now asks whether to keep saving or quit anyway.",
+        "Screen recorder: the preview of a cropped or turned recording is no longer stretched after a part is cut out or trimmed.",
+        "Screen recorder: undo now takes back changes in the order you made them, also while the cursor is still in a text field.",
+        "Resting the pointer on a Scratchpad button shows what it does while you are working in another app too.",
+        "Video editor: in a small window the editing tools keep their names, also in German, by moving to a line of their own."
+      ]
+    },
+    {
       "version": "4579",
       "date": "2026-12-22",
       "features": [

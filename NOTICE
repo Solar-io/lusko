@@ -36,6 +36,18 @@ Language models (downloaded only when you choose to; not part of the app)
 Qwen3-4B-Instruct-2507 (Qwen): Apache-2.0. Ornith 1.5 9B (Ornith): MIT. Strike downloads the one you pick, from the pinned address in
 Vendor/llama/MODEL-*. Text: LICENSES/Apache-2.0.txt (Qwen).
 
+A separate web app Lusko carries
+-------------------------------
+
+JotCalc: AGPL-3.0-only. Copyright (C) 2026 Solar-io. A calculator notepad, built from the pinned commit in Vendor/jotcalc/PIN and
+shown in Lusko's own window by WebKit. It is not linked into Lusko's code, which stays GPL-3.0-or-later (GPL-3.0 section 13 lets
+the two be combined). Its complete source is in Vendor/jotcalc/source in this repository. Modified by Lusko on 2026-12-22
+(Vendor/jotcalc/lusko.patch: the Settings text about where sheets are kept, the folder backup row removed, and the
+exchange-rate row and refresh following Lusko's live-rates setting), besides the copyright holder's name and the two
+files of notes for coding assistants left out of the source. Its own third-party notices are
+Resources/JotCalc/NOTICE.txt and Resources/JotCalc/licenses/, which ship inside the app. Text: LICENSES/AGPL-3.0.txt.
+Exchange rates it fetches: European Central Bank via Frankfurter (frankfurter.dev); crypto prices powered by CoinGecko.
+
 Libraries and code linked into the app
 --------------------------------------
 

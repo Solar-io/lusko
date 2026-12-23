@@ -70,6 +70,11 @@
     "description": "Open the Time Zones (world clock and meeting finder) panel."
   },
   {
+    "address": "tool/shareFiles",
+    "title": "Share Files",
+    "description": "Open Share Files to drop files, copy a link or stop sharing."
+  },
+  {
     "address": "settings/config",
     "title": "Lusko Config Settings",
     "description": "Open the Lusko Config settings page."
@@ -110,6 +115,11 @@
     "description": "Open the Edit File (crop, resize, mark up, trim) settings page."
   },
   {
+    "address": "settings/jotCalc",
+    "title": "JotCalc Settings",
+    "description": "Open the JotCalc (live rates, source and licence) settings page."
+  },
+  {
     "address": "settings/nowPlaying",
     "title": "Now Playing Settings",
     "description": "Open the Now Playing (Apple Music and Spotify controls) settings page."
@@ -118,6 +128,11 @@
     "address": "settings/timeZones",
     "title": "Time Zones Settings",
     "description": "Open the Time Zones (world clock and meeting finder) settings page."
+  },
+  {
+    "address": "settings/shareFiles",
+    "title": "Share Files Settings",
+    "description": "Open the Share Files settings page."
   },
   {
     "address": "settings/deskSetups",

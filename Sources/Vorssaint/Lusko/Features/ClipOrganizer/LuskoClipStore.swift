@@ -525,6 +525,7 @@ final class LuskoClipStore: @unchecked Sendable {
                         """, [.real(item.copiedAt.timeIntervalSince1970), item.upstreamID.map { .text($0) } ?? .null, .int(item.inUpstream ? 1 : 0),
                               item.pinnedAt.map { .real($0.timeIntervalSince1970) } ?? .null, item.sourceBundleID.map { .text($0) } ?? .null, .text(existing)])
                 }
+                if let read = item.imageText, !read.isEmpty { try setImageText(rowID: existing, text: read) }
                 return LuskoClipUpsert(id: existing, inserted: false)
             }
             let id = UUID().uuidString
@@ -546,7 +547,8 @@ final class LuskoClipStore: @unchecked Sendable {
                       item.pinnedAt == nil ? .null : .real(-when), codeLanguage.map { .text($0) } ?? .null])
             guard let db else { throw LuskoClipError.sql("closed") }
             let rowid = sqlite3_last_insert_rowid(db)
-            let indexed = LuskoClipSearch.indexText(kind: item.kind, body: item.body, filePaths: item.filePaths, imageWidth: item.imageWidth, imageHeight: item.imageHeight)
+            let indexed = LuskoClipSearch.indexText(kind: item.kind, body: item.body, filePaths: item.filePaths, imageWidth: item.imageWidth, imageHeight: item.imageHeight,
+                                                    imageText: item.imageText)
             try run("INSERT INTO items_fts(rowid, body) VALUES(?,?)", [.int(rowid), .text(indexed)])
             return LuskoClipUpsert(id: id, inserted: true)
         }
@@ -578,6 +580,31 @@ final class LuskoClipStore: @unchecked Sendable {
     }
 
     // MARK: Images
+
+    /// Text read in an image after its row was made: the row's index entry is written again. Deleting the row takes it with it.
+    func setImageText(upstreamID: String, text: String) throws {
+        lock.lock(); defer { lock.unlock() }
+        guard let id = itemID(upstreamID: upstreamID) else { return }
+        try transaction { try setImageText(rowID: id, text: text) }
+    }
+
+    /// Call inside a transaction. Does nothing for a row that is not an image.
+    private func setImageText(rowID: String, text: String) throws {
+        guard let item = item(id: rowID), item.row.kind == .image,
+              let rowid = try scalar("SELECT rowid_alias FROM items WHERE id = ?", [.text(rowID)]) else { return }
+        let indexed = LuskoClipSearch.indexText(kind: .image, body: nil, filePaths: [], imageWidth: item.row.imageWidth,
+                                                imageHeight: item.row.imageHeight, imageText: text)
+        try run("DELETE FROM items_fts WHERE rowid = ?", [.int(rowid)])
+        try run("INSERT INTO items_fts(rowid, body) VALUES(?,?)", [.int(rowid), .text(indexed)])
+    }
+
+    /// What was read in an image row, as the index folded it; nil when nothing was.
+    func imageText(id: String) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        let indexed = try? text("SELECT body FROM items_fts WHERE rowid = (SELECT rowid_alias FROM items WHERE id = ? AND kind = 'image')", [.text(id)])
+        guard let indexed, let line = indexed.firstIndex(of: "\n") else { return nil }
+        return String(indexed[indexed.index(after: line)...])
+    }
 
     /// The file name an image is stored under, which must be a bare name: nothing here follows a path out of `images/`.
     static func isSafeImageName(_ name: String) -> Bool {

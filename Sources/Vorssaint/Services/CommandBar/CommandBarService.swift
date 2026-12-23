@@ -156,6 +156,7 @@ final class CommandBarService: ObservableObject {
     /// The rows whose script is running right now.
     @Published private(set) var runningScriptRows: Set<String> = []
     let fileSearch = CommandBarFileSearch()
+    private let insideSearch = LuskoBarInsideSources()  // LUSKO: inside clips, the Organizer's history and notes
     let currencyRates = CommandBarCurrencyRates()
     /// Which row answered which few letters, for as long as the app runs. Not
     /// stored: the bar forgets everything typed into it when it goes.
@@ -267,6 +268,7 @@ final class CommandBarService: ObservableObject {
         hotkey.onPress = { [weak self] in self?.toggle() }
         watchScriptRuns()
         fileSearch.onResult = { [weak self] in self?.refreshResults() }
+        insideSearch.onResult = { [weak self] in self?.refreshResults() }  // LUSKO
         currencyRates.onResult = { [weak self] in self?.refreshResults() }
     }
 
@@ -296,7 +298,9 @@ final class CommandBarService: ObservableObject {
                                                   storageKey: DefaultsKey.commandBarShortcut)
         reloadPreferenceCaches()
         syncRowHotkeys()
+        LuskoImageTextReader.shared.sync()  // LUSKO: reads text in images only while the bar and its source are on
         if available {
+            loadShortcuts(for: presentationID)  // LUSKO: listed ahead, so the first opening has them
             // Build the one view tree after launch, outside the keystroke that
             // asks to see it for the first time, and lay it out: a window draws
             // itself before it first appears, and keys typed meanwhile would
@@ -323,6 +327,7 @@ final class CommandBarService: ObservableObject {
             uninstallSelectionEntries = []
             menuEntries = []
             emojiEntries = []
+            LuskoAppleShortcutsCommandBar.index.clear()  // LUSKO
             macSettingsEntries = []
             macSettingsLanguage = nil
             CommandBarSystemSettings.clearCache()
@@ -397,6 +402,7 @@ final class CommandBarService: ObservableObject {
         deferredRowShortcut.cancel()
         scriptRunner.reset()
         fileSearch.reset()
+        insideSearch.reset()  // LUSKO
         let id = UUID()
         presentationID = id
         presentationLifecycle.beginHome(id)
@@ -421,6 +427,7 @@ final class CommandBarService: ObservableObject {
 
     private func prepareHomeForCurrentPresentation() {
         reloadPreferenceCaches()
+        insideSearch.prepare(clips: isEnabled(.clipboard), notes: isEnabled(.notes), screenshots: isEnabled(.screenshots))  // LUSKO
         // Windows, menus and selection belong to the presentation that read
         // them. Home starts without those runnable rows and lets guarded scans
         // add fresh ones after the panel is already visible.
@@ -452,6 +459,15 @@ final class CommandBarService: ObservableObject {
         loadSelection(for: id)
         loadKillProcessEntries(for: id)
         loadUninstallSelectionEntries(for: id)
+        loadShortcuts(for: id)  // LUSKO
+    }
+
+    /// LUSKO: lists the Apple Shortcuts in the background and redraws only when the list moved.
+    private func loadShortcuts(for id: UUID) {
+        guard isEnabled(.shortcuts) else { return }
+        LuskoAppleShortcutsCommandBar.index.reload { [weak self] changed in
+            if changed { self?.scheduleAnswerRefresh(for: id) }
+        }
     }
 
     /// Decides where the bar shows and gives that window the keyboard,
@@ -591,6 +607,7 @@ final class CommandBarService: ObservableObject {
         deferredRowShortcut.cancel()
         scriptRunner.reset()
         fileSearch.reset()
+        insideSearch.reset()  // LUSKO
         // Closing while listening for a combination must give every global key
         // back, or the whole app would go quiet until the next relaunch.
         if case .capturingShortcut = mode { endCapturingShortcut() }
@@ -902,6 +919,13 @@ final class CommandBarService: ObservableObject {
                 show(promptingFor: key)
                 return
             }
+            // LUSKO: a shortcut's key works before the list has been read; read it, then try once more.
+            if refreshAppsIfMissing, CommandBarPreferences.source(ofRowID: key) == .shortcuts {
+                LuskoAppleShortcutsCommandBar.index.reload { [weak self] _ in
+                    self?.runRow(withStableKey: key, refreshAppsIfMissing: false)
+                }
+                return
+            }
             NSSound.beep()
             return
         }
@@ -970,7 +994,7 @@ final class CommandBarService: ObservableObject {
     /// The chip order. Fixed, so the row never reshuffles under a pointer.
     private static let chipOrder: [CommandBarSource] = [
         .actions, .apps, .clipboard, .windows, .menus, .settingsPages, .macSettings,
-        .snippets, .emoji, .folders, .links,
+        .snippets, .emoji, .folders, .links, .shortcuts,  // LUSKO: Shortcuts
     ]
 
     /// Walks the chips with the arrow keys. Only while the field is empty:
@@ -1053,7 +1077,7 @@ final class CommandBarService: ObservableObject {
                 CommandBarPreferences.isActionRow($0.id, disabled: disabledCache)
                     && !hidden.contains($0.stableKey)
             }
-        case .settingsPages, .snippets, .folders, .links:
+        case .settingsPages, .snippets, .folders, .links, .shortcuts:
             // Asked once per chip on every pass with an empty field, so it
             // stops at the first row that qualifies instead of copying the
             // catalog once per source.
@@ -1064,7 +1088,7 @@ final class CommandBarService: ObservableObject {
             }
         case .killProcess:
             return AppFeature.killProcess.isAvailable
-        case .quitApps, .uninstallApps, .answers, .calculator, .selection, .files:
+        case .quitApps, .uninstallApps, .answers, .calculator, .selection, .files, .notes, .screenshots:
             return false
         }
     }
@@ -1087,14 +1111,14 @@ final class CommandBarService: ObservableObject {
         case .menus: rows = menuEntries
         case .emoji: rows = emojiEntries
         case .uninstallApps: rows = uninstallEntries
-        case .settingsPages, .snippets, .folders, .links:
+        case .settingsPages, .snippets, .folders, .links, .shortcuts:
             rows = catalog.filter { CommandBarPreferences.source(ofRowID: $0.id) == source }
         case .clipboard:
             rows = CommandBarCatalog.clipboardBrowseEntries(limit: limit, bar: bar) { [weak self] entry in
                 self?.paste(entry)
             }
         case .killProcess: rows = killProcessEntries
-        case .quitApps, .answers, .calculator, .selection, .files:
+        case .quitApps, .answers, .calculator, .selection, .files, .notes, .screenshots:
             rows = []
         }
         return rows.filter { !hidden.contains($0.stableKey) }
@@ -1130,6 +1154,9 @@ final class CommandBarService: ObservableObject {
         case .selection: return bar.sourceSelection
         case .files: return bar.sourceFiles
         case .links: return bar.linksTitle
+        case .shortcuts: return LuskoAppleShortcutsStrings.current(L10n.shared.language).category  // LUSKO
+        case .notes: return FeatureStrings.scratchpad(L10n.shared.language).pageTitle  // LUSKO
+        case .screenshots: return FeatureStrings.recentCaptures(L10n.shared.language).title  // LUSKO
         case .killProcess: return FeatureStrings.killProcess(L10n.shared.language).pageTitle
         }
     }
@@ -1508,6 +1535,7 @@ final class CommandBarService: ObservableObject {
         case .search:
             let trimmed = query.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty {
+                insideSearch.cancel()  // LUSKO
                 let showsBrowse = CommandBarHome.showsBrowseList(
                     compact: compactMode,
                     hasCategory: activeCategory != nil,
@@ -1570,14 +1598,7 @@ final class CommandBarService: ObservableObject {
             // list showed the flame on top and Return opened the browser.
             let queryChanged = trimmed != lastRankedQuery
             lastRankedQuery = trimmed
-            if queryChanged {
-                selectedIndex = 0
-            } else if let keepID = selectedID,
-                      let index = rows.firstIndex(where: { $0.id == keepID }) {
-                selectedIndex = index
-            } else {
-                selectedIndex = 0
-            }
+            selectedIndex = LuskoBarInsideSearch.selection(rows.map(\.id), keeping: selectedID, queryChanged: queryChanged)  // LUSKO
             selectedID = rows.indices.contains(selectedIndex) ? rows[selectedIndex].id : nil
             setCompactHome(CommandBarHome.isCollapsed(compact: compactMode,
                                                       query: query,
@@ -1588,6 +1609,7 @@ final class CommandBarService: ObservableObject {
             setCompactHome(false)
         }
         let awaiting = fileSearch.isAwaiting || scriptRunner.isAwaiting || currencyRates.isFetching
+            || insideSearch.isAwaiting  // LUSKO
         if awaitsAnswers != awaiting { awaitsAnswers = awaiting }
         refreshPanelLayout()
     }
@@ -1713,10 +1735,11 @@ final class CommandBarService: ObservableObject {
         switch CommandBarPreferences.source(ofRowID: entry.id) {
         case .answers: return bar.kindAnswer
         case .links: return bar.kindLink
+        case .shortcuts: return LuskoAppleShortcutsStrings.current(L10n.shared.language).category  // LUSKO
         case .snippets: return bar.kindSnippet
         case .folders: return bar.kindFolder
         case .actions, .apps, .menus, .windows, .quitApps, .uninstallApps, .settingsPages,
-             .macSettings, .clipboard, .emoji, .calculator, .selection, .files, .killProcess:
+             .macSettings, .clipboard, .notes, .screenshots, .emoji, .calculator, .selection, .files, .killProcess:
             return entry.subtitle.isEmpty ? bar.everythingTitle : entry.subtitle
         }
     }
@@ -1730,6 +1753,8 @@ final class CommandBarService: ObservableObject {
         ("app.", 5), ("window.", 4), ("quit.", 3), ("menu.", 5), ("emoji.", 6),
         ("settings.", 4), ("macsettings.", 4), ("clipboard.", 4), ("snippet.", 4),
         ("file.", 4),
+        ("note.", 4),  // LUSKO
+        (LuskoAppleShortcuts.rowIDPrefix, 6),  // LUSKO
         // Every switch answers to the same verb, so searching that verb would
         // otherwise fill the list with twenty rows that all read alike.
         ("toggle.", 5),
@@ -1763,13 +1788,17 @@ final class CommandBarService: ObservableObject {
             // it and refresh the bar for nothing.
             fileSearch.cancelPending()
             let hidden = hiddenCache
+            // LUSKO: clips are searched by LuskoBarInsideSources, which also finds words past a row's title.
+            var found = LuskoBarInsideSources.Rows()
+            if category == .clipboard {
+                found = insideRows(for: trimmed, bar: bar, clips: true, notes: false, screenshots: false, limit: 40)
+            } else {
+                insideSearch.cancel()
+            }
             let pool = category == .clipboard
-                ? CommandBarCatalog.clipboardEntries(matching: trimmed, bar: bar, limit: 40) {
-                    [weak self] entry in self?.paste(entry)
-                }
                 // A row the person hid stays hidden here too; the browse path
                 // filters it and searching inside the category must agree.
-                .filter { !hidden.contains($0.stableKey) }
+                ? found.names.filter { !hidden.contains($0.stableKey) }
                 : categoryContent(category, bar: bar)
             let now = Date().timeIntervalSince1970
             let habitQuery = pool.contains(where: \.countsUsage)
@@ -1791,7 +1820,11 @@ final class CommandBarService: ObservableObject {
                                            priority: habitBoost)
             }
             let ranked = CommandBarSearch.rankedIndexes(candidates: candidates, matching: trimmed)
-            return ranked.prefix(40).map { pool[$0] }
+            let named = ranked.prefix(40).map { pool[$0] }
+            let namedIDs = Set(named.map(\.id))  // LUSKO
+            return named + LuskoBarInsideSearch.ordered(found.inside)
+                .map(\.row)
+                .filter { !hidden.contains($0.stableKey) && !namedIDs.contains($0.id) }
         }
 
         // Emoji are a catalog of more than a thousand rows, so they only join
@@ -1800,6 +1833,7 @@ final class CommandBarService: ObservableObject {
         if let emojiQuery = CommandBarSearch.emojiQuery(from: trimmed) {
             scriptRunner.cancelPending()
             fileSearch.cancelPending()
+            insideSearch.cancel()  // LUSKO
             guard isEnabled(.emoji) else { return [] }
             let pool = categoryContent(.emoji, bar: bar)
             guard !emojiQuery.isEmpty else { return Array(pool.prefix(40)) }
@@ -1893,12 +1927,10 @@ final class CommandBarService: ObservableObject {
         let usage = usageCache
         let now = Date().timeIntervalSince1970
 
-        // The clipboard is searched with everything that was typed: digits
+        // Clips and notes are searched with everything that was typed: digits
         // are part of what people look for.
-        let clipboard = CommandBarCatalog.clipboardEntries(matching: trimmed,
-                                                           bar: bar) { [weak self] entry in
-            self?.paste(entry)
-        }
+        let found = insideRows(for: trimmed, bar: bar,  // LUSKO
+                               clips: isEnabled(.clipboard), notes: isEnabled(.notes), screenshots: isEnabled(.screenshots))
 
         let names = aliasCache
         let pinnedKeys = pinCache
@@ -1933,7 +1965,7 @@ final class CommandBarService: ObservableObject {
         if effectiveQuery.count >= 2 {
             pool.append(contentsOf: menuEntries)
         }
-        pool.append(contentsOf: clipboard)
+        pool.append(contentsOf: found.names)  // LUSKO
         pool.append(contentsOf: fileRows)
 
         // The kind of each surviving row, worked out once: the ranking below
@@ -2031,7 +2063,24 @@ final class CommandBarService: ObservableObject {
                 rowTitles: result.map(\.title), query: trimmed))
             if result.count > 12 { result.removeLast() }
         }
-        return result
+        // LUSKO: rows found inside something follow the rows found by name. A late answer never drops the row the person is on.
+        let keeping = trimmed == lastRankedQuery ? selectedID : nil
+        if let keeping, result.count >= 12, !result.contains(where: { $0.id == keeping }),
+           let held = ranked.lazy.map({ pool[$0] }).first(where: { $0.id == keeping }) {
+            result[result.count - 1] = held
+        }
+        let inside = found.inside.filter {
+            !hidden.contains($0.row.stableKey) && isEnabled(CommandBarPreferences.source(ofRowID: $0.id))
+        }
+        return LuskoBarInsideSearch.arrange(names: result, id: \.id, inside: inside, keeping: keeping)
+    }
+
+    // LUSKO: the clip and note rows for what was typed; slow ones arrive through `insideSearch.onResult`.
+    private func insideRows(for query: String, bar: CommandBarFeatureStrings, clips: Bool, notes: Bool,
+                            screenshots: Bool, limit: Int? = nil) -> LuskoBarInsideSources.Rows {
+        insideSearch.rows(for: query, bar: bar, clips: clips, notes: notes, screenshots: screenshots, limit: limit,
+                          close: { [weak self] in self?.hide() },
+                          paste: { [weak self] entry in self?.paste(entry) })
     }
 
     // MARK: - Selection
@@ -2117,16 +2166,25 @@ final class CommandBarService: ObservableObject {
     /// Whether the selected row has anything to offer here. A clipboard item
     /// is a passing thing with no lasting id, so it is not in the index and
     /// there is nothing to pin, name or hide about it: the bar says so by not
-    /// offering the panel at all instead of opening an empty one.
+    /// offering the panel at all instead of opening an empty one. LUSKO: the
+    /// one exception is a clip that can also be pasted as it is.
     var canOpenActions: Bool {
-        guard case .search = mode, let entry = selectedEntry, !entry.isAnswer,
-              entriesByID[entry.id] != nil else { return false }
+        guard case .search = mode, let entry = selectedEntry, !entry.isAnswer else { return false }
         return !actions(for: entry).isEmpty
     }
 
     private func actions(for entry: CommandBarEntry) -> [RowAction] {
         let bar = FeatureStrings.commandBar(L10n.shared.language)
         var actions: [RowAction] = []
+        // LUSKO: a clip that would be pasted changed can also be pasted as it is.
+        if let original = originalPaste(for: entry) {
+            actions.append(RowAction(id: "pasteOriginal",
+                                     title: LuskoToolWords.text("Paste Original"),
+                                     symbolName: "doc.on.clipboard",
+                                     run: original))
+        }
+        // LUSKO: a row outside the index has nothing lasting to pin, name or hide.
+        guard entriesByID[entry.id] != nil else { return actions }
         if let app = installedApp(for: entry) {
             if let running = runningApplication(for: app) {
                 actions.append(RowAction(id: "quitApp",
@@ -2275,6 +2333,30 @@ final class CommandBarService: ObservableObject {
         }
         hide()
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    // LUSKO: nil unless this row is a clip that paste that fits would change in the app in front.
+    private func originalPaste(for entry: CommandBarEntry) -> (() -> Void)? {
+        guard LuskoPasteFit.isOn, entry.id.hasPrefix("clipboard.") else { return nil }
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        func changes(_ clip: ClipboardHistoryEntry) -> Bool {
+            LuskoPasteFit.text([clip], formatted: false, bundleID: bundleID) != nil
+        }
+        if let clip = ClipboardHistoryService.shared.entries.first(where: { "clipboard.\($0.id.uuidString)" == entry.id }) {
+            return changes(clip) ? { [weak self] in self?.paste(clip, original: true) } : nil
+        }
+        guard let stored = insideSearch.storedClip(rowID: entry.id), changes(stored.clip) else { return nil }
+        return { [weak self] in
+            self?.hide()
+            guard !IsSecureEventInputEnabled() else {
+                NSSound.beep()
+                return
+            }
+            MainActor.assumeIsolated {
+                ClipboardHistoryService.shared.rememberPasteTarget()
+                LuskoClipPaste.paste(rowID: stored.id, original: true, service: .shared)
+            }
+        }
     }
 
     private func installedApp(for entry: CommandBarEntry) -> InstalledApps.InstalledApp? {
@@ -2897,7 +2979,7 @@ final class CommandBarService: ObservableObject {
     /// Pastes one history item at the caret. The panel never activated, so
     /// the target app still has focus; all this does is put the item on the
     /// clipboard, wait for a clean keyboard and press ⌘V for the person.
-    private func paste(_ entry: ClipboardHistoryEntry) {
+    private func paste(_ entry: ClipboardHistoryEntry, original: Bool = false) {
         hide()
         if NSWorkspace.shared.frontmostApplication?.processIdentifier
             == ProcessInfo.processInfo.processIdentifier {
@@ -2916,22 +2998,26 @@ final class CommandBarService: ObservableObject {
             }
             return
         }
+        // LUSKO: paste that fits the app in front, which the bar never took the keys from for good.
+        let fitted = original ? nil : LuskoPasteFit.current(
+            [entry], formatted: false, bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         ClipboardHistoryService.shared.copy(entry) { copied in
             guard copied else {
                 NSSound.beep()
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                Self.postPasteWhenModifiersReleased(attempt: 0)
+                Self.pasteWhenModifiersReleased(attempt: 0, fitted: fitted)
             }
         }
     }
 
-    /// The proven dance: ⌘V posted while the summoning chord is still held
-    /// merges with those modifiers and stops being a paste in the target
-    /// app, so wait for a clean keyboard first (15 ms polls, ~1.5 s cap,
-    /// then a settle beat). Secure input means a password field; leave it be.
-    private static func postPasteWhenModifiersReleased(attempt: Int) {
+    /// ⌘V posted while the summoning chord is still held merges with those
+    /// modifiers and stops being a paste in the target app, so wait for a
+    /// clean keyboard first (15 ms polls, ~1.5 s cap, then give up rather
+    /// than paste). Secure input means a password field; leave it be.
+    /// LUSKO: the keystroke itself is `TransientPaste`'s, the one paste path.
+    private static func pasteWhenModifiersReleased(attempt: Int, fitted: String? = nil) {
         let held = CGEventSource.flagsState(.combinedSessionState)
             .intersection([.maskCommand, .maskAlternate, .maskShift, .maskControl])
         if attempt >= 100 {
@@ -2940,27 +3026,18 @@ final class CommandBarService: ObservableObject {
         }
         guard held.isEmpty else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.015) {
-                postPasteWhenModifiersReleased(attempt: attempt + 1)
+                pasteWhenModifiersReleased(attempt: attempt + 1, fitted: fitted)
             }
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-            guard !IsSecureEventInputEnabled() else {
-                NSSound.beep()
-                return
-            }
-            guard let source = CGEventSource(stateID: .hidSystemState),
-                  let keyDown = CGEvent(keyboardEventSource: source,
-                                        virtualKey: CGKeyCode(kVK_ANSI_V),
-                                        keyDown: true),
-                  let keyUp = CGEvent(keyboardEventSource: source,
-                                      virtualKey: CGKeyCode(kVK_ANSI_V),
-                                      keyDown: false)
-            else { return }
-            keyDown.flags = .maskCommand
-            keyUp.flags = .maskCommand
-            keyDown.post(tap: .cghidEventTap)
-            keyUp.post(tap: .cghidEventTap)
+        guard !IsSecureEventInputEnabled() else {
+            NSSound.beep()
+            return
+        }
+        if let fitted {
+            if !TransientPaste.shared.paste(fitted, didFail: { NSSound.beep() }) { NSSound.beep() }
+        } else if !TransientPaste.shared.pasteCurrentContents(didFail: { NSSound.beep() }) {
+            NSSound.beep()
         }
     }
 

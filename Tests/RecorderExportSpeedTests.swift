@@ -74,11 +74,14 @@ enum RecorderExportSpeedTests {
         slowed.exportSpeed = 0.5
         suite.expect(slowed.outputDuration(duration: 20) == 8
                 && slowed.exportDuration(duration: 20) == 16,
-                     "preview duration is unchanged even when the export is slowed")
-        suite.expect(!accelerated.affectsTiming(slowed)
+                     "the edited length is unchanged even when the video is slowed")
+        suite.expect(accelerated.finishedTimeMap(duration: 20).duration.seconds == 6.4
+                && slowed.finishedTimeMap(duration: 20).duration.seconds == 16,
+                     "the preview's clock runs at the chosen speed")
+        suite.expect(accelerated.affectsTiming(slowed)
                 && !accelerated.affectsPicture(slowed)
                 && !accelerated.affectsAudio(slowed),
-                     "export-only changes do not rebuild preview timing, picture or audio")
+                     "a new speed rebuilds the preview's timing and nothing else")
         suite.expect(accelerated != slowed,
                      "undo and persistence still see an export-only document change")
         suite.expect(!original.isEdited(duration: 10)

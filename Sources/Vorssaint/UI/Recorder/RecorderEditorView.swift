@@ -34,6 +34,14 @@ struct RecorderEditorView: View {
         LuskoVideoEditStrings.for(l10n.language)
     }
 
+    private var timelineStrings: LuskoTimelineStrings {
+        LuskoTimelineStrings.for(l10n.language)
+    }
+
+    private var captionsTitle: String {
+        LuskoCaptionStrings.for(l10n.language).title
+    }
+
     private var recentCapturesTitle: String {
         FeatureStrings.recentCaptures(l10n.language).title
     }
@@ -151,7 +159,7 @@ struct RecorderEditorView: View {
                 .disabled(model.isExporting)
             }
             // The two file names on this line shorten; its buttons never do.
-            .fixedSize(horizontal: model.isImported, vertical: false)
+            .fixedSize(horizontal: true, vertical: false)
 
             if sharingEnabled, !LuskoBuild.cloudShareDisabled {  // LUSKO: no share server
                 shareMenu
@@ -172,7 +180,7 @@ struct RecorderEditorView: View {
             }
             .menuStyle(.button)
             .buttonStyle(.borderedProminent)
-            .fixedSize(horizontal: model.isImported, vertical: false)
+            .fixedSize(horizontal: true, vertical: false)
             .disabled(model.isExporting)
             .screenshotSafeHelp("⌘S")
         }
@@ -273,6 +281,7 @@ struct RecorderEditorView: View {
                 if model.isPickingBlurArea {
                     blurPicker(in: proxy.size)
                 }
+                RecorderRetakeOverlay(session: model.retakeSession)
             }
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay {
@@ -365,51 +374,20 @@ struct RecorderEditorView: View {
         VStack(spacing: 6) {
             transportRow
                 .padding(.bottom, 4)
-            timelineRow(strings.zoomSectionLabel) {
-                VStack(spacing: 2) {
-                    ClickRuler(model: model).frame(height: 12)
-                    RecorderZoomLane(model: model, kind: .zoom,
-                                     emptyHint: strings.zoomLaneEmptyHint)
-                        .frame(height: 30)
+            if model.showsTimeline {
+                timelineRow(model.isImported ? videoStrings.sectionTitle : strings.editorTitle) {
+                    RecorderTimelineView(model: model)
                 }
-            }
-            // The text lane only exists once there is text, so an editor
-            // nobody typed in stays as simple as it was.
-            if !model.document.texts.isEmpty {
-                timelineRow(strings.textContentLabel) {
-                    RecorderZoomLane(model: model, kind: .text,
-                                     emptyHint: strings.textLaneEmptyHint)
-                        .frame(height: 30)
+                // The other lanes scroll once there are many, so the picture keeps its room.
+                ScrollView {
+                    VStack(spacing: 6) { lanes }
                 }
-            }
-            if !model.document.images.isEmpty {
-                timelineRow(strings.imageLaneLabel) {
-                    RecorderZoomLane(model: model, kind: .image,
-                                     emptyHint: strings.imageLaneEmptyHint)
-                        .frame(height: 30)
+                .frame(height: min(150, laneHeight))
+            } else {
+                lanes
+                timelineRow(model.isImported ? videoStrings.sectionTitle : strings.editorTitle) {
+                    Filmstrip(model: model).frame(height: 54)
                 }
-            }
-            if !model.document.blurs.isEmpty {
-                timelineRow(strings.blurLaneLabel) {
-                    RecorderZoomLane(model: model, kind: .blur,
-                                     emptyHint: strings.blurLaneEmptyHint)
-                        .frame(height: 30)
-                }
-            }
-            if model.hasAudio(.system) {
-                timelineRow(model.isImported ? videoStrings.soundLabel : strings.systemAudioTrackLabel) {
-                    RecorderAudioLane(model: model, source: .system)
-                        .frame(height: 32)
-                }
-            }
-            if model.hasAudio(.microphone) {
-                timelineRow(model.isImported ? videoStrings.soundLabel + " 2" : strings.microphoneTrackLabel) {
-                    RecorderAudioLane(model: model, source: .microphone)
-                        .frame(height: 32)
-                }
-            }
-            timelineRow(model.isImported ? videoStrings.sectionTitle : strings.editorTitle) {
-                Filmstrip(model: model).frame(height: 54)
             }
         }
         .padding(.horizontal, 18)
@@ -417,6 +395,60 @@ struct RecorderEditorView: View {
         .padding(.bottom, 16)
         .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Divider().opacity(0.45) }
+    }
+
+    private var laneHeight: CGFloat {
+        let document = model.document
+        let blocks = [document.texts.isEmpty, document.images.isEmpty, document.blurs.isEmpty].filter { !$0 }.count
+        let sounds = [RecorderAudioSource.system, .microphone].filter(model.hasAudio).count
+        return 44 + CGFloat(blocks) * 36 + CGFloat(sounds) * 38
+    }
+
+    @ViewBuilder
+    private var lanes: some View {
+        timelineRow(strings.zoomSectionLabel) {
+            VStack(spacing: 2) {
+                ClickRuler(model: model).frame(height: 12)
+                RecorderZoomLane(model: model, kind: .zoom,
+                                 emptyHint: strings.zoomLaneEmptyHint)
+                    .frame(height: 30)
+            }
+        }
+        // The text lane only exists once there is text, so an editor
+        // nobody typed in stays as simple as it was.
+        if !model.document.texts.isEmpty {
+            timelineRow(strings.textContentLabel) {
+                RecorderZoomLane(model: model, kind: .text,
+                                 emptyHint: strings.textLaneEmptyHint)
+                    .frame(height: 30)
+            }
+        }
+        if !model.document.images.isEmpty {
+            timelineRow(strings.imageLaneLabel) {
+                RecorderZoomLane(model: model, kind: .image,
+                                 emptyHint: strings.imageLaneEmptyHint)
+                    .frame(height: 30)
+            }
+        }
+        if !model.document.blurs.isEmpty {
+            timelineRow(strings.blurLaneLabel) {
+                RecorderZoomLane(model: model, kind: .blur,
+                                 emptyHint: strings.blurLaneEmptyHint)
+                    .frame(height: 30)
+            }
+        }
+        if model.hasAudio(.system) {
+            timelineRow(model.isImported ? videoStrings.soundLabel : strings.systemAudioTrackLabel) {
+                RecorderAudioLane(model: model, source: .system)
+                    .frame(height: 32)
+            }
+        }
+        if model.hasAudio(.microphone) {
+            timelineRow(model.isImported ? videoStrings.soundLabel + " 2" : strings.microphoneTrackLabel) {
+                RecorderAudioLane(model: model, source: .microphone)
+                    .frame(height: 32)
+            }
+        }
     }
 
     private func timelineRow<Content: View>(
@@ -433,48 +465,114 @@ struct RecorderEditorView: View {
         }
     }
 
+    /// In a narrow window, or a long-winded language, the tools take a line of
+    /// their own above the playback controls rather than lose their names.
     private var transportRow: some View {
-        HStack(spacing: 12) {
-            Button(action: model.togglePlay) {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 26, height: 20)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                playbackControls
+                editTools
+                Spacer(minLength: model.isImported ? 4 : nil)
+                outputControls
             }
-            .buttonStyle(.bordered)
-            .controlSize(.regular)
-            .screenshotSafeHelp("Space")
-
-            Text(timeLabel)
-                .font(.system(size: 12, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(Color(white: 0.78))
-                .fixedSize(horizontal: model.isImported, vertical: false)
-
-            if model.isImported {
-                openedFileTools
-            } else {
-                recordingTools
-            }
-
-            Spacer(minLength: model.isImported ? 4 : nil)
-
-            RecorderExportSpeedControl(model: model)
-
-            Menu {
-                Picker(strings.qualityLabel, selection: qualityBinding) {
-                    Text(strings.qualitySmall).tag(RecorderSupport.Quality.small.rawValue)
-                    Text(strings.qualityBalanced).tag(RecorderSupport.Quality.balanced.rawValue)
-                    Text(strings.qualityHigh).tag(RecorderSupport.Quality.high.rawValue)
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    editTools
+                    Spacer(minLength: 0)
                 }
-                .pickerStyle(.inline)
+                HStack(spacing: 12) {
+                    playbackControls
+                    Spacer(minLength: 4)
+                    outputControls
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var playbackControls: some View {
+        Button(action: model.togglePlay) {
+            Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: 26, height: 20)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.regular)
+        .screenshotSafeHelp("Space")
+
+        Text(timeLabel)
+            .font(.system(size: 12, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(Color(white: 0.78))
+            .fixedSize()
+    }
+
+    @ViewBuilder
+    private var editTools: some View {
+        if model.isImported {
+            openedFileTools
+        } else {
+            recordingTools
+        }
+        if model.cutSelection == nil { timelineTools }
+    }
+
+    /// Splitting is what brings the timeline up; the switch shows it before then.
+    private var timelineTools: some View {
+        HStack(spacing: 6) {
+            Button(action: model.split) {
+                Label(timelineStrings.split, systemImage: "square.split.2x1")
+            }
+            .buttonStyle(RecorderToolbarButtonStyle())
+            .disabled(!model.canSplit)
+            .screenshotSafeHelp(timelineStrings.splitHint)
+            Menu {
+                Button(timelineStrings.addClip) {
+                    let strings = LuskoVideoEditStrings.for(L10n.shared.language)
+                    if let url = RecorderEditorModel.chooseClip(prompt: strings.joinPrompt) { model.addClip(at: url) }
+                }
+                .disabled(model.isJoining)
+                Button(timelineStrings.titleCard) { model.addCard(text: timelineStrings.cardTitle) }
+                Button(timelineStrings.stillPicture) {
+                    if let url = RecorderEditorModel.choosePicture(prompt: timelineStrings.stillPrompt) {
+                        model.addStill(at: url)
+                    }
+                }
             } label: {
-                Label(qualityTitle + "  " + outputSizeLabel, systemImage: "slider.horizontal.3")
+                Label(timelineStrings.add, systemImage: "plus")
                     .font(.system(size: 12, weight: .medium))
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .screenshotSafeHelp(strings.qualityLabel)
+            Toggle(isOn: Binding(get: { model.showsTimeline }, set: { model.timelineOn = $0 })) {
+                Image(systemName: "timeline.selection").frame(width: 22, height: 20)
+            }
+            .toggleStyle(.button)
+            .disabled(!model.document.parts.isEmpty)
+            .screenshotSafeHelp(timelineStrings.timeline)
+            .accessibilityLabel(timelineStrings.timeline)
         }
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private var outputControls: some View {
+        RecorderExportSpeedControl(model: model)
+
+        Menu {
+            Picker(strings.qualityLabel, selection: qualityBinding) {
+                Text(strings.qualitySmall).tag(RecorderSupport.Quality.small.rawValue)
+                Text(strings.qualityBalanced).tag(RecorderSupport.Quality.balanced.rawValue)
+                Text(strings.qualityHigh).tag(RecorderSupport.Quality.high.rawValue)
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(qualityTitle + "  " + outputSizeLabel, systemImage: "slider.horizontal.3")
+                .font(.system(size: 12, weight: .medium))
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .screenshotSafeHelp(strings.qualityLabel)
     }
 
     /// Cutting out a part starts from a button that says so. Its part is then
@@ -492,48 +590,31 @@ struct RecorderEditorView: View {
                 .buttonStyle(RecorderToolbarButtonStyle())
                 .fixedSize()
         } else {
-            ViewThatFits(in: .horizontal) {
-                openedFileToolRow(titled: true)
-                openedFileToolRow(titled: false)
-            }
-            .layoutPriority(1)
-        }
-    }
-
-    /// In a narrow window or a long-winded language the names give way and
-    /// the pictures stay; the scissors keep theirs.
-    private func openedFileToolRow(titled: Bool) -> some View {
-        HStack(spacing: 6) {
-            Button(action: model.beginCut) {
-                Label(videoStrings.cutStart, systemImage: "scissors")
-            }
-            .buttonStyle(RecorderToolbarButtonStyle())
-            .screenshotSafeHelp(strings.cutHint)
-            openedFileTool(strings.addTextButton, icon: "textformat", titled: titled) {
-                model.addText(at: model.sourceTime)
-            }
-            openedFileTool(strings.addImageButton, icon: "photo", titled: titled) {
-                model.addImage(at: model.sourceTime)
-            }
-            openedFileTool(strings.addBlurButton, icon: "aqi.medium", titled: titled) {
-                model.addBlur(at: model.sourceTime)
-            }
-        }
-        .fixedSize()
-    }
-
-    @ViewBuilder
-    private func openedFileTool(_ title: String, icon: String, titled: Bool,
-                                action: @escaping () -> Void) -> some View {
-        if titled {
-            Button(action: action) { Label(title, systemImage: icon) }
+            HStack(spacing: 6) {
+                Button(action: model.beginCut) {
+                    Label(videoStrings.cutStart, systemImage: "scissors")
+                }
                 .buttonStyle(RecorderToolbarButtonStyle())
-        } else {
-            Button(action: action) { Image(systemName: icon) }
-                .buttonStyle(RecorderToolbarButtonStyle(compact: true))
-                .screenshotSafeHelp(title)
-                .accessibilityLabel(title)
+                .screenshotSafeHelp(strings.cutHint)
+                openedFileTool(strings.addTextButton, icon: "textformat") {
+                    model.addText(at: model.sourceTime)
+                }
+                openedFileTool(captionsTitle, icon: "captions.bubble", action: model.toggleCaptions)
+                openedFileTool(strings.addImageButton, icon: "photo") {
+                    model.addImage(at: model.sourceTime)
+                }
+                openedFileTool(strings.addBlurButton, icon: "aqi.medium") {
+                    model.addBlur(at: model.sourceTime)
+                }
+            }
+            .fixedSize()
         }
+    }
+
+    private func openedFileTool(_ title: String, icon: String,
+                                action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: icon) }
+            .buttonStyle(RecorderToolbarButtonStyle())
     }
 
     private func cutButton(_ selection: ClosedRange<Double>) -> some View {
@@ -560,6 +641,13 @@ struct RecorderEditorView: View {
             model.addText(at: model.sourceTime)
         } label: {
             Label(strings.addTextButton, systemImage: "textformat")
+                .font(.system(size: 12, weight: .medium))
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(Color(white: 0.8))
+
+        Button(action: model.toggleCaptions) {
+            Label(captionsTitle, systemImage: "captions.bubble")
                 .font(.system(size: 12, weight: .medium))
         }
         .buttonStyle(.borderless)
@@ -799,9 +887,13 @@ private struct RecorderAudioLane: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            waveform
-                .frame(maxWidth: .infinity)
-                .opacity(isKept ? 1 : 0.3)
+            if model.showsTimeline {
+                Spacer(minLength: 0)
+            } else {
+                waveform
+                    .frame(maxWidth: .infinity)
+                    .opacity(isKept ? 1 : 0.3)
+            }
 
             Slider(value: Binding(get: { gain },
                                   set: { model.setAudioGain($0, for: source) }),
@@ -845,8 +937,12 @@ private struct RecorderAudioLane: View {
                 context.fill(line, with: .color(tint.opacity(0.35)))
                 return
             }
-            let step = size.width / CGFloat(peaks.count)
-            for (index, peak) in peaks.enumerated() {
+            // Long recordings carry more peaks than the timeline needs here.
+            let shown = stride(from: 0, to: peaks.count, by: max(1, peaks.count / 220)).map {
+                peaks[$0..<min(peaks.count, $0 + max(1, peaks.count / 220))].max() ?? 0
+            }
+            let step = size.width / CGFloat(shown.count)
+            for (index, peak) in shown.enumerated() {
                 let height = max(1, CGFloat(peak) * (size.height - 8))
                 let rect = CGRect(x: CGFloat(index) * step,
                                   y: (size.height - height) / 2,
@@ -1167,7 +1263,10 @@ private struct ClickRuler: View {
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            let duration = max(0.001, model.duration)
+            let layout = model.timelineLayout
+            let x = { (time: Double) -> CGFloat in
+                CGFloat(layout.x(layout.time(ofSource: time, near: model.currentTime), width: Double(width)))
+            }
             ZStack(alignment: .topLeading) {
                 // The ruler is where scrubbing lives, so the filmstrip below
                 // is free to be about picking a stretch to cut.
@@ -1177,8 +1276,8 @@ private struct ClickRuler: View {
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
-                                model.seek(to: Double(min(1, max(0, value.location.x / width)))
-                                            * duration)
+                                let time = layout.time(atX: Double(value.location.x), width: Double(width))
+                                if layout.map == nil { model.seek(to: time) } else { model.seekOutput(to: time) }
                             }
                     )
                 Rectangle()
@@ -1190,14 +1289,17 @@ private struct ClickRuler: View {
                     Rectangle()
                         .fill(Color.white.opacity(0.35))
                         .frame(width: 1.5, height: 7)
-                        .offset(x: CGFloat(min(1, max(0, click.time / duration))) * width,
-                                y: proxy.size.height - 8)
+                        .offset(x: x(click.time), y: proxy.size.height - 8)
+                        // A press in a stretch that was left out has no place.
+                        .opacity(layout.map?.outputTimes(forSource: click.time).isEmpty == true ? 0 : 1)
                 }
                 Rectangle()
                     .fill(Color.white)
                     .frame(width: 2, height: proxy.size.height)
-                    .offset(x: CGFloat(min(1, max(0, model.sourceTime / duration))) * width - 1)
+                    .offset(x: CGFloat(layout.x(layout.map == nil ? model.sourceTime : model.currentTime,
+                                                width: Double(width))) - 1)
             }
+            .clipped()
         }
     }
 }

@@ -46,6 +46,8 @@ enum AppFeature: String, CaseIterable {
     case timeZones  // LUSKO: Time Zones (its own line, for the same reason)
     case nowPlaying  // LUSKO: Now Playing, Apple Music and Spotify (its own line, for the same reason)
     case editFile  // LUSKO: Edit File, pictures and videos (its own line, for the same reason)
+    case shareFiles  // LUSKO: Share Files, a link to a copy in your own cloud (its own line, for the same reason)
+    case jotCalc  // LUSKO: JotCalc, the bundled calculator notepad (its own line, for the same reason)
 }
 
 /// Hub sections, in display order.
@@ -584,6 +586,7 @@ extension AppFeature {
                     && boolFor(DefaultsKey.appUpdatesNotify)
             case (.cleaner, .filesAndFolders):
                 return boolFor(DefaultsKey.whatsAppDownloadsEnabled)
+                    || boolFor(DefaultsKey.cleanerLooksInFiles)  // LUSKO: the cleanup scan reads the person's folders
             case (.cleaner, .notifications):
                 let cleanerNotifies = (stringFor(DefaultsKey.cleanerScheduleFrequency) ?? "off") != "off"
                     && boolFor(DefaultsKey.cleanerScheduleNotify)

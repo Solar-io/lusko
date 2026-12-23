@@ -24,6 +24,8 @@ enum LuskoClipChange {
     case capture(ClipboardHistoryEntry)
     /// Same id, new text.
     case edited(ClipboardHistoryEntry)
+    /// Same id, an image whose text has now been read.
+    case imageText(id: UUID, text: String)
     case pinChanged(id: UUID, pinnedAt: Date?)
     case touched(id: UUID, at: Date)
     /// Upstream's cap dropped these from ITS list. The rows stay here.
@@ -48,6 +50,9 @@ enum LuskoClipDiff {
         for entry in new {
             guard let was = before[entry.id] else { continue }
             if entry.kind == .text, entry.text != was.text { out.append(.edited(entry)) }
+            if entry.kind == .image, entry.imageText != was.imageText, let text = entry.imageText, !text.isEmpty {
+                out.append(.imageText(id: entry.id, text: text))
+            }
             if entry.pinnedAt != was.pinnedAt { out.append(.pinChanged(id: entry.id, pinnedAt: entry.pinnedAt)) }
             if entry.copiedAt > was.copiedAt { out.append(.touched(id: entry.id, at: entry.copiedAt)) }
         }
@@ -157,6 +162,7 @@ enum LuskoClipIngest {
             item.contentHash = kept.hash
             item.imageWidth = entry.imageWidth
             item.imageHeight = entry.imageHeight
+            item.imageText = entry.imageText
             item.preview = entry.imageWidth.flatMap { width in entry.imageHeight.map { "Image \(width) x \($0)" } } ?? "Image"
         }
         return item
@@ -279,6 +285,8 @@ struct LuskoClipApplier {
         case .edited(let entry):
             guard let item = LuskoClipIngest.newItem(entry, origin: .capture, store: store, upstreamImages: upstreamImages) else { return }
             try store.replaceBody(upstreamID: entry.id.uuidString, with: item)
+        case .imageText(let id, let text):
+            try store.setImageText(upstreamID: id.uuidString, text: text)
         case .pinChanged(let id, let pinnedAt):
             try store.setPinned(upstreamID: id.uuidString, at: pinnedAt)
         case .touched(let id, let date):

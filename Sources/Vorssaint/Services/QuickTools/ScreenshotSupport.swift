@@ -1958,6 +1958,8 @@ enum ScreenshotSupport {
         /// LUSKO: a rectangle's or an ellipse's inside (`Tool.takesFill`); nil leaves it empty.
         var fillColor: ColorID?
         var fillOpacity: Double
+        /// LUSKO: any colour, see-through strength and text choices (Lusko/Features/CapturePlus/LuskoMarkLook.swift).
+        var look: LuskoMarkLook?
 
         init(id: UUID = UUID(),
              tool: Tool,
@@ -1976,7 +1978,8 @@ enum ScreenshotSupport {
              imageAsset: ImageAsset? = nil,
              renderReferenceSize: CGSize? = nil,
              fillColor: ColorID? = nil,
-             fillOpacity: Double = FillOpacity.defaultLevel) {
+             fillOpacity: Double = FillOpacity.defaultLevel,
+             look: LuskoMarkLook? = nil) {
             self.id = id
             self.tool = tool
             self.rect = rect
@@ -1998,6 +2001,7 @@ enum ScreenshotSupport {
             self.renderReferenceSize = renderReferenceSize
             self.fillColor = fillColor
             self.fillOpacity = FillOpacity.sanitized(fillOpacity)
+            self.look = look
         }
     }
 

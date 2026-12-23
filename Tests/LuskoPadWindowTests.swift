@@ -13,6 +13,8 @@ enum LuskoPadWindowTests {
 
     static func run(_ suite: TestSuite) {
         sizing(suite)
+        returning(suite)
+        tabFit(suite)
         pin(suite)
         backup(suite)
         words(suite)
@@ -45,6 +47,32 @@ enum LuskoPadWindowTests {
         suite.expect(S.contentSize(savedWidth: 900, savedHeight: 700, visibleFrame: tiny)
                         == NSSize(width: 280, height: 220),
                      "pad window: a tiny display never takes it under the minimum")
+    }
+
+    /// The tabs beside the icon that docks the pad.
+    private static func tabFit(_ suite: TestSuite) {
+        typealias F = LuskoPadTabFit
+        suite.expect(F.width(room: 0) == 140 && F.showsClose(room: 0) && F.width(room: 400) == 140 && F.showsClose(room: 400),
+                     "pad window: with room, a tab is as wide as it was, with its close button")
+        suite.expect(F.width(room: 91) == 91 && !F.showsClose(room: 91),
+                     "pad window: at the narrowest pad a tab ends before the plus and shows its name alone")
+        suite.expect(F.width(room: 120) == 120 && F.showsClose(room: 120) && !F.showsClose(room: 119),
+                     "pad window: the close button is back as soon as it fits beside a name")
+        suite.expect(F.width(room: 12) == 46, "pad window: a tab is never too small to click")
+    }
+
+    /// Undocking puts the pad back where it floated.
+    private static func returning(_ suite: TestSuite) {
+        let laptop = NSRect(x: 0, y: 70, width: 1440, height: 805)
+        let floated = NSRect(x: 903, y: 211, width: 333, height: 477)
+        suite.expect(S.returnFrame(floatedAt: floated, visibleFrames: [laptop, wide]) == floated,
+                     "pad window: undocked, it is back at the size and place it had")
+        suite.expect(S.returnFrame(floatedAt: nil, visibleFrames: [laptop]) == nil,
+                     "pad window: a pad that has not floated since launch has no place to go back to")
+        let unplugged = NSRect(x: 2000, y: 300, width: 333, height: 477)
+        suite.expect(S.returnFrame(floatedAt: unplugged, visibleFrames: [laptop]) == nil
+                        && S.returnFrame(floatedAt: unplugged, visibleFrames: [laptop, wide]) == unplugged,
+                     "pad window: a place on a display that is gone is not one to go back to")
     }
 
     private static func pin(_ suite: TestSuite) {

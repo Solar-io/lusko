@@ -138,6 +138,7 @@ enum LuskoNavCatalog {
         item("renamer", "Renamer", "pencil.line", .app, .files),
         item("diskUsage", "Disk Usage", "chart.pie", .app, .files),
         item("cloudMount", "Cloud Mount", "icloud", .utility, .files, placement: .inMenu),
+        item("shareFiles", "Share Files", "arrow.up.doc", .utility, .files, placement: .ownIcon, supports: [.ownIcon, .off]),
         item("finderCutPaste", "Cut and paste in Finder", "scissors", .utility, .files),
         item("finderRename", "Rename in Finder", "pencil", .utility, .files),
         item("shelf", "Shelf", "tray", .utility, .files),
@@ -213,6 +214,7 @@ enum LuskoNavCatalog {
         item("homebrew", "Homebrew", "shippingbox", .app, .system),
         item("uninstaller", "Uninstaller", "trash", .app, .system),
         item("cleaner", "Cleaner", "wand.and.rays", .app, .system),
+        item("jotCalc", "JotCalc", "function", .app, .system, placement: .inMenu),
         item("otp", "One-time codes", "lock.rotation", .utility, .system, placement: .ownIcon, supports: [.ownIcon, .off]),
         item("timeZones", "Time Zones", "clock", .utility, .system, placement: .ownIcon, supports: [.ownIcon, .off]),
         // Under the Lusko settings gear

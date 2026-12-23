@@ -561,7 +561,7 @@ enum RecorderFeatureTests {
                 && RecorderSupport.sanitizedGIFSize("nonsense") == .medium,
                "unknown GIF settings fall back to the middle choice")
         suite.expect(RecorderSupport.sanitizedAudioGain(-1) == 0
-                && RecorderSupport.sanitizedAudioGain(3) == 1
+                && RecorderSupport.sanitizedAudioGain(3) == 2
                 && RecorderSupport.sanitizedAudioGain(.nan) == 1,
                "audio gain stays inside the editor's safe range")
 

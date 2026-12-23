@@ -7,6 +7,7 @@ enum ScreenshotImageLayerRendering {
     static func draw(_ annotation: ScreenshotSupport.Annotation, in context: CGContext) {
         guard let image = annotation.imageAsset?.image else { return }
         context.saveGState()
+        if let opacity = annotation.look?.opacity, opacity < 1 { context.setAlpha(CGFloat(opacity)) }  // LUSKO
         context.translateBy(x: 0, y: annotation.rect.minY + annotation.rect.maxY)
         context.scaleBy(x: 1, y: -1)
         context.interpolationQuality = .high

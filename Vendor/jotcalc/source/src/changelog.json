@@ -1,0 +1,209 @@
+{
+  "releases": [
+    {
+      "version": "1.5.8",
+      "date": "2026-11-25",
+      "features": [],
+      "fixes": [
+        "The report dialog now shows exactly what technical details it will send (version, platform, recent errors) in an expandable section before you press Send.",
+        "The report dialog has one way to send: through JotCalc's own report service, with an optional email field if you want a reply. The copy-the-text button is gone, and a build that cannot send reports no longer shows \"Report a problem\" at all."
+      ]
+    },
+    {
+      "version": "1.5.7",
+      "date": "2026-11-25",
+      "features": [
+        "A short \"About using JotCalc\" notice shows once on first run and is always available in Settings > About. It says plainly what the app does and does not promise, how to back up your sheets, and what usage information a build sends.",
+        "New \"Report a problem\" in Settings > About and the command palette. You see the screenshot and everything that will be sent, and can black parts out, before anything leaves your browser."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "1.5.6",
+      "date": "2026-11-24",
+      "features": [],
+      "fixes": [
+        "Column edit also starts if you press Option after you have begun dragging, not only before."
+      ]
+    },
+    {
+      "version": "1.5.5",
+      "date": "2026-11-24",
+      "features": [
+        "Option-click (Alt-click on Windows and Linux) now adds a cursor where you click, or removes one already there, so you can place cursors on just the lines you want."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "1.5.4",
+      "date": "2026-11-24",
+      "features": [
+        "Edit many lines at once: hold Option (Alt on Windows and Linux) and drag down the editor to put a cursor on every line, then type, delete or paste to change them all together. Option+Shift+Up or Down adds a cursor on the next line; Esc or a click goes back to one cursor."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "1.5.3",
+      "date": "2026-11-17",
+      "features": [
+        "JotCalc now counts anonymous app opens and calculations, so the maker can see whether it is used. Nothing you type is sent, no cookie is set, and Do Not Track turns the counts off."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "1.5.2",
+      "date": "2026-11-15",
+      "features": [],
+      "fixes": [
+        "On iPhone, the ABC key now brings up the system keyboard on the first tap instead of leaving the screen with no keyboard."
+      ]
+    },
+    {
+      "version": "1.5.1",
+      "date": "2026-11-15",
+      "features": [],
+      "fixes": [
+        "On iPhone, tapping ABC right after typing a title and starting a new line no longer drops the keyboard instead of showing the system one."
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-11-15",
+      "features": [
+        "Settings can now keep a backup in a folder you choose, such as one MEGA or iCloud Drive syncs: under Data, pick Choose folder… and JotCalc keeps a backup file there up to date as you work, with no download prompts. Import… restores it. If your browser asks again on a later visit, one click on Allow carries on. This works in Chrome and Edge on a computer; other browsers show the option turned off, with the reason."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "1.4.1",
+      "date": "2026-11-15",
+      "features": [],
+      "fixes": [
+        "Import now lives only in Settings. The Import button on an empty sheet, the Import item in the More menu (desktop and phone), the empty-sheet link and the command palette entry are gone."
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-11-15",
+      "features": [
+        "Import now restores a backup made with Export all, so you can move every sheet to another browser or address, and it also opens a single sheet exported as JSON. A sheet you edited since the backup is never overwritten, and importing the same backup twice adds nothing. Other files are refused with a short message."
+      ],
+      "fixes": [
+        "The app now goes by JotCalc everywhere, including backup files, which are named jotcalc-backup and the date. Your sheets and settings carry over on their own, and your earlier copy is left untouched."
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-11-15",
+      "features": [],
+      "fixes": [
+        "On a phone, the number keypad now comes back after you type a sheet title on the text keyboard and leave it.",
+        "On a phone, the 123 key stays right above the text keyboard, and pressing Return after a heading brings the number keypad back.",
+        "When a line uses the value of another line, the total and each section subtotal now count only the line that uses it, so sheets that build on earlier lines get a total instead of a dash."
+      ]
+    },
+    {
+      "version": "1.2.1",
+      "date": "2026-11-15",
+      "features": [],
+      "fixes": [
+        "The line you are typing on no longer shows an error while you write it. A line that still cannot be read is flagged once you move off it."
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-11-15",
+      "features": [
+        "JotCalc now checks every few hours, and when you come back to it, for a new version. When one is ready, a small Update button appears at the bottom; your sheets stay as they are."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-11-15",
+      "features": [
+        "Eight new themes: Sage, Harbor, Clay and Plum for light, and Ember, Moss, Fjord and Graphite for dark. In Settings, choose one light theme and one dark theme; on Auto, JotCalc moves between them as your system switches between day and night. If you never choose, nothing changes: you keep the original Honey and Dusk."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "1.0.5",
+      "date": "2026-11-14",
+      "features": [],
+      "fixes": [
+        "The \"Powered by CoinGecko\" credit in the status bar now appears only on sheets that use a crypto coin, not on sheets that only use currencies like $ or EUR."
+      ]
+    },
+    {
+      "version": "1.0.4",
+      "date": "2026-11-14",
+      "features": [
+        "Exchange rates now credit their sources: \"Powered by CoinGecko\" next to the rates age in the status bar, and the European Central Bank (via Frankfurter) and CoinGecko credits under Exchange rates in Settings. Crypto prices are also fetched in a single request instead of one per coin."
+      ],
+      "fixes": [
+        "Typing a coin or currency on its own line (BTC, btc, bitcoin, EUR, €) now shows what one is worth in USD instead of just \"1\". Coin and currency names (bitcoin, ether, euros, dollars, yen), the ¥ sign and all-caps units such as MPH, MIN, LB and MONTH are now understood too."
+      ]
+    },
+    {
+      "version": "1.0.3",
+      "date": "2026-11-14",
+      "features": [
+        "The app is now called JotCalc. Your sheets and settings carry over unchanged, and the fonts now ship with the app instead of loading from Google."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "1.0.2",
+      "date": "2026-11-14",
+      "features": [],
+      "fixes": [
+        "Replaced the formula parser and updated dependencies to close all known security advisories."
+      ]
+    },
+    {
+      "version": "1.0.1",
+      "date": "2026-11-14",
+      "features": [
+        "Settings has a new What's new page that lists every release, and when you open a new version, JotCalc shows what changed since your last visit."
+      ],
+      "fixes": [
+        "Delete before a thousands comma, and Backspace right after one, now removes just the comma instead of a digit.",
+        "Deleting the whole year of an ISO date like 2026-12-25 and typing a new one no longer turns the date into subtraction.",
+        "Converting petabit and petabyte rates now works, for example 5 PB/s to Pb/s.",
+        "Select all (Cmd/Ctrl+A) no longer includes the sheet name in the top row, so typing or deleting after it can't rename the sheet."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-11-02",
+      "features": [
+        "Choose a light or dark theme in Settings, or Auto to follow your system as it changes.",
+        "Pick the editor's typeface (Serif, Sans, Mono or System) and text size in Settings, with a live preview.",
+        "The command palette (⌘K) finds any sheet, command or function, and Settings lists every keyboard shortcut.",
+        "Measurements add up and convert across lengths, weights, volumes, data sizes, speeds and times. Try 48 in to cm or 500 GB at 100 Mb/s.",
+        "Write dates the way you say them: today + 200d, days until 12/1/2026, or a date plus 1 month.",
+        "Percentages read naturally: 20% of 80, 20% off 80 and 100 + 10% all work.",
+        "Currency and crypto amounts convert at saved exchange rates, so currency lines keep working offline. You can refresh the rates in Settings.",
+        "The summary panel totals your sheet and shows each section's subtotal and share. Click a result or a summary figure to copy it.",
+        "Suggestions appear as you type names, units and functions. Press Tab to accept one.",
+        "Refer to another line by its number, as in line3. The reference follows its line when you add, remove or drag lines.",
+        "On a phone, JotCalc has its own layout with a calculator keypad, a strip of common symbols and a full-screen sheet list.",
+        "Import a text file as a sheet, export a sheet as CSV, JSON or HTML, or export every sheet as one backup.",
+        "Sheets save in your browser as you type, and JotCalc works fully offline with no account."
+      ],
+      "fixes": [
+        "Adding months or years to a date now lands on the right calendar day, so Jan 31 plus 1 month is Feb 28.",
+        "Totals add exactly what the rows show, including currency amounts under a cent.",
+        "Currency amounts keep their own currency, and conversions between currencies go the right way.",
+        "Megabits and megabytes are no longer mixed up in data sizes and speeds.",
+        "A number too long to show exactly is shown in scientific notation instead of with made-up zeros.",
+        "Dividing by zero, an impossible date or an ambiguous comma now explains what is wrong instead of giving a wrong answer.",
+        "A short date such as 10/5/25 now asks for the full year instead of being divided.",
+        "Backspace and Delete next to a thousands comma now remove the digit beside it.",
+        "After an update, JotCalc no longer opens to a blank screen.",
+        "Dragging lines or scrubbing a number now always changes the sheet you have open.",
+        "Opening a sheet no longer changes its last-edited time."
+      ]
+    }
+  ]
+}
