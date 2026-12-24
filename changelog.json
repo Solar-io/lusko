@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "version": "4837",
+      "date": "2026-12-24",
+      "features": [],
+      "fixes": [
+        "Converter: a video whose sound runs past its picture now becomes a GIF, and pictures combined into one PDF say when only the first frame of one was used.",
+        "Meeting Notes keeps the audio when one side of a call could not be turned into words, and goes on to the transcript after a retried speech download.",
+        "Never learn from these apps now also covers an app's floating windows (such as a password manager's quick search) in Strike, Ask AI and the clipboard tools, dictation tidying, saved Float window titles, island notifications and more regional password vaults.",
+        "Never learn from these apps now also holds for a recording already running, floating windows kept from before, Island Watch, screenshots taken as an app appears, and password manager helpers.",
+        "Lusko noticed no longer counts files moved while it was switched off, or typing in the floating window of an app it never looks at, such as a drop-down terminal."
+      ]
+    },
+    {
       "version": "4825",
       "date": "2026-12-23",
       "features": [

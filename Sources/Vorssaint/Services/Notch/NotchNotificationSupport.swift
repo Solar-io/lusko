@@ -89,7 +89,8 @@ enum NotchNotificationSupport {
     /// Resolve only an unambiguous installed source. Formatting marks used by
     /// localized app labels are not part of the application's name.
     static func sourceBundleIdentifier(for names: [String],
-                                       applications: [(name: String, bundleIdentifier: String)]) -> String? {
+                                       applications: [(name: String, bundleIdentifier: String)],
+                                       defaults: UserDefaults = .standard) -> String? {
         func label(_ value: String) -> String {
             let scalars = value.unicodeScalars.filter {
                 ![0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069].contains($0.value)
@@ -100,6 +101,8 @@ enum NotchNotificationSupport {
         let matches = Set(applications.filter { app in
             names.contains { label(app.name).compare($0, options: .caseInsensitive) == .orderedSame }
         }.map(\.bundleIdentifier))
+        // LUSKO: two apps share the name and one of them is "never learn from": take it for that one, so the banner is dropped.
+        if let covered = matches.sorted().first(where: { LuskoNeverLearn.covers($0, in: defaults) }) { return covered }
         return matches.count == 1 ? matches.first : nil
     }
 
@@ -108,9 +111,13 @@ enum NotchNotificationSupport {
     /// unambiguous across both lists.
     static func sourceBundleIdentifier(for names: [String],
                                        running: [(name: String, bundleIdentifier: String)],
-                                       installed: [(name: String, bundleIdentifier: String)]) -> String? {
-        sourceBundleIdentifier(for: names, applications: running)
-            ?? sourceBundleIdentifier(for: names, applications: running + installed)
+                                       installed: [(name: String, bundleIdentifier: String)],
+                                       defaults: UserDefaults = .standard) -> String? {
+        // LUSKO: a covered app of that name counts even while only its uncovered namesake is running.
+        if let any = sourceBundleIdentifier(for: names, applications: running + installed, defaults: defaults),
+           LuskoNeverLearn.covers(any, in: defaults) { return any }
+        return sourceBundleIdentifier(for: names, applications: running, defaults: defaults)
+            ?? sourceBundleIdentifier(for: names, applications: running + installed, defaults: defaults)
     }
 
     /// Native formatted descriptions include the app before the same labelled

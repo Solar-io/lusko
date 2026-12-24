@@ -15,6 +15,8 @@ enum ClipboardCaptureRestoreTests {
             static let shared = Sources()
             var excluded = false
             var bundleID = "com.example.editor"
+            var looks = 0
+            func lookStarted() { looks += 1 }
             func setHistoryRunning(_ running: Bool) {}
             func sourceSinceLastCheck(declared: String?, remote: Bool,
                                       historyPanelIsKey: Bool, historyPanelClosing: Bool, sourceURL: String?)
@@ -83,7 +85,9 @@ enum ClipboardCaptureRestoreTests {
             if let mark { board.setString("1", forType: AppKit.NSPasteboard.PasteboardType(mark)) }
             service.captureIfChanged()
         }
+        Fixture.Sources.shared.looks = 0
         let ordinary = start()
+        suite.expect(Fixture.Sources.shared.looks == 1, "a pasteboard read tells the source watch it began")
         var ordinaryNotices: [String] = []
         let ordinarySubscription = ordinary.capturedEntry.sink { ordinaryNotices.append($0.text) }
         defer { ordinarySubscription.cancel() }

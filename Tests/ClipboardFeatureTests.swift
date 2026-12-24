@@ -84,6 +84,8 @@ enum ClipboardFeatureTests {
         var candidates: Set<String> = []
         var lookup: Set<String> = []
         var historyPanelWasKey = false
+        var sinceLook: Set<String>?
+        var panelOwners: Set<String> = []
         let ownBundleID: String? = "com.vorssaint.utils"
         static var front: String?
         static func frontmostBundleID() -> String? { front }

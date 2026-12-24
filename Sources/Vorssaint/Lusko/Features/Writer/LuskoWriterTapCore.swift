@@ -119,6 +119,8 @@ class LuskoWriterTapCore {
     var frontmostBundleID = ""
     var frontmostPID: pid_t = 0
     var ownWindowKey = false
+    /// Under `lock`: the focused element belongs to a covered app, as of the last look (`refreshFocusOwner`). Treated as locked.
+    private var coveredFocus = false
     var inputMethodActive = false
     var selfPostUntil: TimeInterval = 0
     var stats = Stats()
@@ -139,6 +141,37 @@ class LuskoWriterTapCore {
     let clock: () -> TimeInterval
     /// Secure input is asked of the system once per key by the live tap; the sim scripts it.
     var secureInputProbe: () -> Bool = { IsSecureEventInputEnabled() }
+    /// Whether the focused element belongs to a "never learn from" app: its floating panel takes the keys while another app stays in front.
+    /// Asks Accessibility, so it is never called on the tap thread.
+    var focusOwnerCovered: () -> Bool = { false }
+    /// Runs the look and then what the key would start, in key order. The live tap moves it to its own queue (`lookAtFocusOffTheTapThread`).
+    var ownerAsync: (@escaping () -> Void) -> Void = { $0() }
+
+    func lookAtFocusOffTheTapThread(covered: @escaping () -> Bool = { LuskoFocusedOwner.isCovered() }) {
+        let queue = DispatchQueue(label: "Lusko Writer focus owner", qos: .userInteractive)
+        focusOwnerCovered = covered
+        ownerAsync = { queue.async(execute: $0) }
+    }
+
+    /// Looks, and drops everything buffered when the answer changes to covered or back. Never on the tap thread.
+    @discardableResult
+    func refreshFocusOwner() -> Bool {
+        let covered = focusOwnerCovered()
+        var askEnded = false
+        lock.withLock {
+            guard covered || coveredFocus else { return }
+            coveredFocus = covered
+            shadow.reset(.focusChanged)
+            undo.clear()
+            stats.bufferedUTF16 = 0
+            askEnded = covered && hold.phase == .awaitingSecondReturn
+        }
+        if askEnded {
+            hold.endAwaiting()
+            onAskEnded?()
+        }
+        return covered
+    }
 
     /// Main-thread callbacks.
     var onPrewarm: (() -> Void)?
@@ -341,7 +374,7 @@ class LuskoWriterTapCore {
             let active = config.settings.enabled && !config.paused
             let context = LuskoWriterInputContext(
                 active: active,
-                mode: resolution.mode,
+                mode: coveredFocus ? .off : resolution.mode,
                 secureInput: secure,
                 inputMethodActive: inputMethodActive,
                 inSelfPostWindow: now < selfPostUntil)
@@ -408,13 +441,20 @@ class LuskoWriterTapCore {
             onCancelLines?()
         }
         if prewarm { mainAsync { [weak self] in self?.onPrewarm?() } }
-        if let returnEvent {
-            mainAsync { [weak self] in self?.onReturn?(returnEvent) }
-            if held == nil, isPlainReturn { onReturnPassed?(returnEvent) }
-        }
         if let undoRecord { onUndo?(undoRecord) }
+        // The hold arms its watchdog at once; the flow looks at the focus itself before it reads or writes anything.
         if let held { onHold?(held) }
-        if let typed { onTyped?(typed) }
+        // What was typed goes on only once the focus is known not to be a covered app's.
+        if isRealKey || key.kind == .mouseDown {
+            ownerAsync { [weak self] in
+                guard let self, !self.refreshFocusOwner() else { return }
+                if let returnEvent {
+                    self.mainAsync { [weak self] in self?.onReturn?(returnEvent) }
+                    if held == nil, isPlainReturn { self.onReturnPassed?(returnEvent) }
+                }
+                if let typed { self.onTyped?(typed) }
+            }
+        }
         return swallow
     }
 
@@ -453,7 +493,7 @@ class LuskoWriterTapCore {
                     bundleID: frontmostBundleID, secureInput: secure, ownWindowKey: ownWindowKey,
                     autoDowngraded: book.isDowngraded(frontmostBundleID), ownBundleID: config.ownBundleID)
                 let context = LuskoWriterInputContext(
-                    active: config.settings.enabled && !config.paused, mode: resolution.mode,
+                    active: config.settings.enabled && !config.paused, mode: coveredFocus ? .off : resolution.mode,
                     secureInput: secure, inputMethodActive: inputMethodActive, inSelfPostWindow: true)
                 LuskoWriterInput.handle(queued.event, context: context, shadow: &shadow)
                 // Typed during the hold: the line is no longer exactly what the fix left, so Cmd-Z is the app's.
@@ -509,7 +549,8 @@ class LuskoWriterTapCore {
             let resolution = config.settings.resolve(
                 bundleID: frontmostBundleID, secureInput: secureInputProbe(), ownWindowKey: ownWindowKey,
                 autoDowngraded: book.isDowngraded(frontmostBundleID), ownBundleID: config.ownBundleID)
-            return (config.settings, frontmostBundleID, frontmostPID, resolution.mode, config.settings.enabled && !config.paused)
+            return (config.settings, frontmostBundleID, frontmostPID, coveredFocus ? .off : resolution.mode,
+                    config.settings.enabled && !config.paused)
         }
     }
 

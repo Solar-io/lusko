@@ -223,6 +223,7 @@ final class LuskoMeetingService: ObservableObject {
     /// The person said yes to Apple's download for this language.
     func download(_ id: String) {
         guard jobs[id] == nil, let language = downloads[id] else { return }
+        problems[id] = nil  // a failed try would otherwise keep a good one from going on to the transcript
         run(id, .downloading, then: { [weak self] in self?.transcribe(id) }) { [self] in
             do {
                 try await RecorderTranscriber.install(language)

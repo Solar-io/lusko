@@ -242,6 +242,11 @@ class LuskoWriterFlowCore {
     func run(_ held: LuskoWriterTapCore.HeldReturn, popup: LuskoWriterPendingAnswer<Bool>) {
         // Already delivered by the watchdog while this job waited its turn.
         guard tap.hold.phase == .holding else { return }
+        // A covered app's panel holds the focus: the Return goes on untouched, and the line is neither read nor sent.
+        if tap.refreshFocusOwner() {
+            _ = tap.releaseHold(held, outcome: .sendReturn)
+            return
+        }
         let runner = LuskoWriterHoldRunner(writer: writer, cap: Self.holdCap)
         var ownEnd: TimeInterval?
         let report = runner.run(

@@ -179,6 +179,9 @@ final class WindowPreviewProvider {
                 guard !captureIsPaused else { return }
                 guard let scWindow = scWindows[target.id]
                     ?? Self.bestWindowMatch(for: target, in: content.windows) else { continue }
+                // LUSKO: this route asks for itself, of the window it is about to picture.
+                guard let owner = scWindow.owningApplication,
+                      !LuskoNeverLearn.covers(owner.bundleIdentifier) else { continue }
 
                 // Size the buffer from the window that was matched, not from the
                 // listed entry: a stale or placeholder size with a different

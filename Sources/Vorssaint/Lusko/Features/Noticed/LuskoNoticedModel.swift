@@ -78,6 +78,7 @@ final class LuskoNoticedModel: ObservableObject {
     /// Drops what a snippet now does, whether Make it saved it or the person wrote it.
     func reconcile() {
         change { $0.prune(now: now()) }
+        if !LuskoNoticedDefaults.isWatching(.moved, in: defaults) { forgetListings() }
         guard !ledger.suggestions.isEmpty else { return }
         let snippets = snippets
         let ids = Set(snippets.map(\.id))
@@ -135,6 +136,12 @@ final class LuskoNoticedModel: ObservableObject {
     }
 
     // MARK: Files
+
+    /// Watching stopped: what moves from now until it starts again is not compared with the last look.
+    func forgetListings() {
+        listings = [:]
+        sizes = [:]
+    }
 
     /// The folders to watch: the from-folders while moves are noticed, and every rule's. None with the master switch off.
     var watchedFolders: [String] {

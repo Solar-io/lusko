@@ -42,6 +42,9 @@ final class LuskoFloatController: NSObject, NSWindowDelegate {
     private var portalEngaged = false
     private var activationObserver: NSObjectProtocol?
     private var replayTask: Task<Void, Never>?
+    /// The window the float is bound to, and the one the policy took away, kept so that allowing it brings it back.
+    private var boundInfo: LuskoFloatWindowInfo?
+    private var withheld: LuskoFloatWindowInfo?
     // Category "float" is what Tools/lusko-wpf-live-check.sh reads back.
     private static let log = Logger(subsystem: LuskoConfigPaths.logSubsystem, category: "float")
 
@@ -144,6 +147,11 @@ final class LuskoFloatController: NSObject, NSWindowDelegate {
                     self.apply(.resolveFailed)
                     return
                 }
+                // Asked of the window found, before anything of it is bound: a restored float passed no picker.
+                if case .refused(let reason) = self.service.decision(for: chosen) {
+                    self.withdraw(chosen, reason)
+                    return
+                }
                 self.bind(to: chosen)
                 self.apply(.sourceResolved(self.record.mode))
                 if self.record.mode == .frozen {
@@ -165,6 +173,11 @@ final class LuskoFloatController: NSObject, NSWindowDelegate {
             disengage(.rebound)
             detachGlue()
         }
+        boundInfo = info
+        if withheld != nil {
+            withheld = nil
+            model.notice = nil
+        }
         sourceWindow = info.scWindow
         sourcePID = info.pid
         sessionWindowID = info.candidate.windowID
@@ -183,6 +196,35 @@ final class LuskoFloatController: NSObject, NSWindowDelegate {
             record.displayID = info.candidate.displayID
             persist()
             observeTitleStability(of: info)
+        }
+    }
+
+    /// The policy refuses this float's window: no stream, no picture, no title, and the reason on screen.
+    private func withdraw(_ info: LuskoFloatWindowInfo, _ reason: LuskoFloatPolicy.Reason) {
+        withheld = info
+        boundInfo = nil
+        disengage(.rebound)
+        detachGlue()
+        stopStream()
+        sessionWindowID = nil
+        sourceWindow = nil
+        lastFrame = nil
+        panel.clearPicture()
+        model.windowTitle = ""
+        model.notice = LuskoFloatStrings.scriptRefused(reason)
+        // A frozen float ignores source events, so it is taken out of that state first.
+        if model.state == .frozen { model.state = .resolving }
+        apply(.resolveFailed)
+    }
+
+    /// Asked again when the "never learn from" list or an allow switch changes.
+    func recheckPolicy() {
+        if let info = withheld {
+            guard service.decision(for: info).isAllowed else { return }
+            model.state = .resolving
+            beginResolution(using: info)
+        } else if let info = boundInfo, case .refused(let reason) = service.decision(for: info) {
+            withdraw(info, reason)
         }
     }
 
@@ -336,6 +378,7 @@ final class LuskoFloatController: NSObject, NSWindowDelegate {
                 // A fresh SCWindow each start: a held one can be stale after a
                 // Space change or a sleep.
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+                guard self.sessionWindowID == id else { return }  // withdrawn while the list was fetched
                 guard let window = content.windows.first(where: { $0.windowID == id }) else {
                     self.apply(.sourceClosed)
                     return
@@ -345,6 +388,7 @@ final class LuskoFloatController: NSObject, NSWindowDelegate {
                 self.stream = stream
                 guard #available(macOS 14, *) else { return }
                 try await stream.start(window: window, width: w, height: h, rate: rate)
+                if self.sessionWindowID != id { await stream.stop() }  // withdrawn while it started
             } catch {
                 self.retryNotBefore = Date().addingTimeInterval(3)
                 self.handle(captureError: error)
@@ -360,6 +404,7 @@ final class LuskoFloatController: NSObject, NSWindowDelegate {
     }
 
     private func handle(frame: LuskoFloatFrame) {
+        guard withheld == nil else { return }  // one still in flight from the stopped stream
         let sustained = streak.observe(protectedContent: frame.protectedContent)
         apply(.frame(protectedContent: sustained))
         lastFrame = frame
@@ -397,6 +442,7 @@ final class LuskoFloatController: NSObject, NSWindowDelegate {
             sourceWindow = window
             let (w, h) = capturePixelSize()
             let image = try await LuskoFloatCapture.still(of: window, width: w, height: h)
+            guard sessionWindowID == id else { return }  // withdrawn while it was taken
             panel.show(image: image)
             model.frozenAt = Date()
             model.notice = nil

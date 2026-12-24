@@ -52,6 +52,7 @@ enum LuskoNeverLearnPixelTests {
         var onUpdate: () -> Void = {}
         var rejects = false
         var stopped = 0
+        var synchronizationClock: CMClock? = CMClockGetHostTimeClock()
         func updateContentFilter(_ filter: SCContentFilter) async throws {
             filters.append(filter); onUpdate()
             if rejects { throw CocoaError(.featureUnsupported) }
@@ -62,7 +63,7 @@ enum LuskoNeverLearnPixelTests {
         func addStreamOutput(_ output: AnyObject, type: Output, sampleHandlerQueue: DispatchQueue) throws {}
         func startCapture() async throws {}
         func stopCapture() async throws { stopped += 1 }
-        enum Output { case screen, audio }
+        enum Output { case screen, audio, microphone }
     }
     final class SCStreamConfiguration {
         enum Resolution { case best }
@@ -93,6 +94,7 @@ enum LuskoNeverLearnPixelTests {
     enum Screenshot {
         typealias SCShareableContent = LuskoNeverLearnPixelTests.SCShareableContent
         typealias SCWindow = LuskoNeverLearnPixelTests.SCWindow
+        typealias SCDisplay = LuskoNeverLearnPixelTests.SCDisplay
         static var image: CGImage { LuskoNeverLearnPixelTests.image }
         enum NotchSupport { static func isEnabled() -> Bool { false } }
         final class NotchService { static let shared = NotchService(); var captureVisibleWindowIDs: Set<CGWindowID> = [] }
@@ -159,8 +161,26 @@ enum LuskoNeverLearnPixelTests {
         final class Delegate {
             var failures: [RecorderFailure] = []
             func captureEngine(_ engine: Recorder, didStopWith failure: RecorderFailure) { failures.append(failure) }
+            var frames: [Kind] = []
+            func captureEngine(_ engine: Recorder, didOutput sampleBuffer: CMSampleBuffer, of kind: Kind) { frames.append(kind) }
         }
         var delegate: Delegate?
+        enum Kind { case video, systemAudio, microphone }
+        typealias SCStreamOutputType = SCStream.Output
+        static func carriesPixels(_ sampleBuffer: CMSampleBuffer) -> Bool { true }
+        /// Stands for the real gate, which has checks of its own.
+        final class LuskoRecordingGate {
+            var area: CGRect?
+            var owner: String?
+            var leftOut: Set<pid_t> = []
+            var replaced: [Set<pid_t>] = []
+            var holds = false
+            init(area: CGRect, leftOut: Set<pid_t>) { self.area = area; self.leftOut = leftOut }
+            init(windowOwner: String) { owner = windowOwner }
+            func filterReplaced(leftOut: Set<pid_t>, at time: CMTime) { replaced.append(leftOut) }
+            func withholds(frameAt time: CMTime) -> Bool { holds }
+        }
+        var gate: LuskoRecordingGate?
     }
 
     final class Service {
@@ -201,6 +221,10 @@ enum LuskoNeverLearnPixelTests {
         await starting(suite)
         await frames(suite)
         await rejected(suite)
+        frameGate(suite)
+        written(suite)
+        await oneWindow(suite)
+        await appearing(suite)
         unreadable(suite)
         watching(suite)
     }
@@ -281,6 +305,8 @@ enum LuskoNeverLearnPixelTests {
         let recorder = Recorder()
         let stream = SCStream()
         recorder.stream = stream
+        let gate = Recorder.LuskoRecordingGate(area: .zero, leftOut: [])
+        recorder.gate = gate
         stream.onUpdate = { recorder.lifecycleLock.withLock { recorder.stream = nil } }
         SCShareableContent.onScreen = content
         SCShareableContent.every = SCShareableContent(applications: apps)
@@ -291,6 +317,7 @@ enum LuskoNeverLearnPixelTests {
         await watching.value
         suite.expect(stream.filters.map(\.leftOutApps) == [["cloud.noet.lusko", "com.1password.1password"]],
                      "the filter is replaced, once")
+        suite.expect(gate.replaced == [[vault.processID]], "and the frame check is told what it now leaves out")
 
         let quiet = SCStream()
         recorder.stream = quiet
@@ -374,6 +401,129 @@ enum LuskoNeverLearnPixelTests {
         suite.expect(service.unexpectedStopReason(.audioDeviceChanged, audioOnly: true) == "device changed"
                         && service.unexpectedStopReason(.streamFailed, audioOnly: false) == nil,
                      "other endings say what they said before")
+    }
+
+    /// The real frame check, with the window list given to it.
+    private static func frameGate(_ suite: TestSuite) {
+        var list: [[String: Any]]? = []
+        func entry(pid: pid_t, x: CGFloat = 0) -> [String: Any] {
+            [kCGWindowOwnerPID as String: pid,
+             kCGWindowBounds as String: ["X": x, "Y": CGFloat(0), "Width": CGFloat(100), "Height": CGFloat(100)]]
+        }
+        let owners: [pid_t: String] = [1: "com.apple.Safari", 2: "com.1password.1password"]
+        list = [entry(pid: 1), entry(pid: 8)]  // 8 is a helper tool nobody can name
+        let gate = LuskoRecordingGate(area: CGRect(x: 0, y: 0, width: 50, height: 50), leftOut: [],
+                                      entries: { list }, app: { pid in owners[pid].map { .init(bundleID: $0) } })
+        func held(_ at: Double = 10) -> Bool { gate.withholds(frameAt: CMTime(seconds: at, preferredTimescale: 600)) }
+        suite.expect(!held(), "ordinary windows are recorded, and a tool that was there from the start")
+        list = [entry(pid: 1), entry(pid: 2, x: 40)]
+        suite.expect(held(), "a password manager that appears holds the frame back")
+        list = [entry(pid: 2, x: 60)]
+        suite.expect(!held(), "one outside the recorded area does not")
+        list = [entry(pid: 9)]
+        suite.expect(held(), "an owner that appears and cannot be named does")
+        list = nil
+        suite.expect(held(), "so does a window list that cannot be read")
+        list = [entry(pid: 2)]
+        gate.filterReplaced(leftOut: [2], at: CMTime(seconds: 20, preferredTimescale: 600))
+        suite.expect(held(19), "a frame from before the filter changed may still show the window")
+        suite.expect(!held(21), "after it, the filter has left the window out")
+        list = [entry(pid: 1)]
+        suite.expect(!LuskoRecordingGate(windowOwner: "com.apple.Safari").withholds(frameAt: .zero)
+                        && LuskoRecordingGate(windowOwner: "com.1password.1password").withholds(frameAt: .zero),
+                     "one window's recording is checked by its owner")
+        suite.expect(LuskoNeverLearn.isPasswordManager("2BUA8C4S2C.com.agilebits.onepassword4-helper")
+                        && LuskoNeverLearn.isPasswordManager("2BUA8C4S2C.com.1password.browser-helper")
+                        && LuskoNeverLearn.isPasswordManager("LTZ2PFU5D6.com.bitwarden.desktop"),
+                     "a helper with its team in front is its password manager")
+        suite.expect(!LuskoNeverLearn.isPasswordManager("2BUA8C4S2C.com.example.app")
+                        && !LuskoNeverLearn.isPasswordManager("com.example.com.agilebits.thing"),
+                     "only a team id is taken off the front")
+    }
+
+    /// The stream callback writes no frame the check holds back.
+    private static func written(_ suite: TestSuite) {
+        let recorder = Recorder()
+        let stream = SCStream()
+        let delegate = Recorder.Delegate()
+        let gate = Recorder.LuskoRecordingGate(area: .zero, leftOut: [])
+        recorder.stream = stream
+        recorder.delegate = delegate
+        recorder.gate = gate
+        _ = recorder.lifecycle.beginStart()
+        _ = recorder.lifecycle.didStart()
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+                                        decodeTimeStamp: .invalid)
+        var buffer: CMSampleBuffer?
+        CMSampleBufferCreate(allocator: nil, dataBuffer: nil, dataReady: true, makeDataReadyCallback: nil, refcon: nil,
+                             formatDescription: nil, sampleCount: 1, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+                             sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &buffer)
+        guard let buffer else { return suite.expect(false, "a sample buffer") }
+        recorder.stream(stream, didOutputSampleBuffer: buffer, of: .screen)
+        suite.expect(delegate.frames == [.video], "a clear frame is written")
+        gate.holds = true
+        recorder.stream(stream, didOutputSampleBuffer: buffer, of: .screen)
+        suite.expect(delegate.frames == [.video], "a held frame is not")
+        recorder.stream(stream, didOutputSampleBuffer: buffer, of: .audio)
+        suite.expect(delegate.frames == [.video, .systemAudio], "sound goes on")
+    }
+
+    /// A single window's recording: the check it starts with, and its end when the app is listed.
+    @MainActor private static func oneWindow(_ suite: TestSuite) async {
+        let own = SCRunningApplication(processID: ownPID, bundleIdentifier: "cloud.noet.lusko")
+        SCShareableContent.onScreen = SCShareableContent(windows: [SCWindow(windowID: 2, owningApplication: safari),
+                                                                   SCWindow(windowID: 9, owningApplication: own)],
+                                                         applications: [own])
+        SCShareableContent.every = SCShareableContent(applications: [own, vault])
+        let kept = UserDefaults.standard.object(forKey: LuskoNeverLearn.appsKey)
+        UserDefaults.standard.removeObject(forKey: LuskoNeverLearn.appsKey)
+        defer { UserDefaults.standard.set(kept, forKey: LuskoNeverLearn.appsKey) }
+        func start(window: CGWindowID?) async -> (Recorder, SCStream, Recorder.Delegate)? {
+            let recorder = Recorder()
+            let delegate = Recorder.Delegate()
+            recorder.delegate = delegate
+            let region = RecorderSupport.Region(displayID: 1, windowID: window,
+                                                pixelRect: CGRect(x: 20, y: 40, width: 64, height: 64),
+                                                anchorRect: .zero, scale: 2)
+            Recorder.LuskoCoveredWindows.running = []
+            let failure = await recorder.start(region: region, frameRate: 30, capturesSystemAudio: false,
+                                               excludedWindowNumbers: [], willStartCapture: { _ in },
+                                               isCancelled: { false })
+            guard failure == nil, let stream = SCStream.last else { return nil }
+            return (recorder, stream, delegate)
+        }
+        guard let area = await start(window: nil), let stoodIn = await start(window: 5),
+              let single = await start(window: 2) else { return suite.expect(false, "the recordings start") }
+        suite.expect(area.0.gate?.area == CGRect(x: 2010, y: 20, width: 32, height: 32)
+                        && area.0.gate?.leftOut == [vault.processID], "an area's frames are checked over that area")
+        suite.expect(stoodIn.0.gate?.area == CGRect(x: 2000, y: 0, width: 1000, height: 800),
+                     "a display standing in for a window is checked whole")
+        suite.expect(single.0.gate?.owner == "com.apple.Safari", "a window's frames are checked by its owner")
+        try? await Task.sleep(for: .milliseconds(100))
+        suite.expect(single.1.stopped == 0, "it records on while its app is not listed")
+        UserDefaults.standard.set(["com.apple.Safari"], forKey: LuskoNeverLearn.appsKey)
+        let deadline = Date().addingTimeInterval(2)
+        while single.2.failures.isEmpty && Date() < deadline { try? await Task.sleep(for: .milliseconds(5)) }
+        suite.expect(single.1.stopped == 1 && single.2.failures == [.neverLearn],
+                     "listing its app ends the recording and says why: \(single.2.failures)")
+        for other in [area, stoodIn] { other.0.lifecycleLock.withLock { other.0.stream = nil } }
+    }
+
+    /// A covered window that appears between choosing what to leave out and the picture.
+    @MainActor private static func appearing(_ suite: TestSuite) async {
+        SCShareableContent.onScreen = SCShareableContent(windows: [SCWindow(windowID: 1, owningApplication: vault),
+                                                                   SCWindow(windowID: 2, owningApplication: safari)])
+        Screenshot.LuskoCoveredWindows.asked = []
+        Screenshot.LuskoCoveredWindows.looks = []
+        let clear = await Screenshot.captureDisplay(1, includePointer: false, hideVorssaintWindows: false,
+                                                    protectedWindowIDs: [])
+        let ask = Screenshot.LuskoCoveredWindows.asked.first
+        suite.expect(clear != nil && ask?.area == CGRect(x: 2000, y: 0, width: 1000, height: 800) && ask?.except == [1, 2],
+                     "after the picture, the display is looked over for windows that were not listed")
+        Screenshot.LuskoCoveredWindows.looks = [true]
+        let spoiled = await Screenshot.captureDisplay(1, includePointer: false, hideVorssaintWindows: false,
+                                                      protectedWindowIDs: [])
+        suite.expect(spoiled == nil, "a covered window that arrived throws the picture away")
     }
 
     /// A region session keeps one filter, so each frame is checked.

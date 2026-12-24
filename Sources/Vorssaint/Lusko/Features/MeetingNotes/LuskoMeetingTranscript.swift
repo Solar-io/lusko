@@ -155,7 +155,8 @@ enum LuskoMeetingTranscription {
                 let heard = try await speech.words(in: file, language: language)
                 words[track] = heard.words
                 identifier = heard.language
-                complete = complete && heard.complete
+                // The macOS 26 reader answers a side it could not make out with no words and no error.
+                complete = complete && heard.complete && !heard.words.isEmpty
             } catch RecorderTranscriber.Failure.noWords {
                 complete = false   // sound that gave no words is not transcribed
                 continue

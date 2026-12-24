@@ -30,6 +30,7 @@ enum ScreenshotCaptureEngine {
         return await captureDisplay(display,
                                     scale: screenScale(for: displayID),
                                     excluding: ownWindows,
+                                    listed: content.windows,
                                     includePointer: includePointer)
     }
 
@@ -131,6 +132,7 @@ enum ScreenshotCaptureEngine {
             if let image = await captureDisplay(display,
                                                 scale: screen.backingScaleFactor,
                                                 excluding: ownWindows,
+                                                listed: content.windows,
                                                 includePointer: includePointer) {
                 result[id] = image
             }
@@ -166,9 +168,12 @@ enum ScreenshotCaptureEngine {
         }
     }
 
+    /// LUSKO: `listed` is every window the filter was chosen from. A "never learn from" window that appeared since is
+    /// not left out, so the picture is thrown away.
     private static func captureDisplay(_ display: SCDisplay,
                                        scale: CGFloat,
                                        excluding ownWindows: [SCWindow],
+                                       listed: [SCWindow],
                                        includePointer: Bool) async -> CGImage? {
         let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
         let configuration = SCStreamConfiguration()
@@ -176,8 +181,10 @@ enum ScreenshotCaptureEngine {
         configuration.height = max(1, Int((CGFloat(display.height) * scale).rounded()))
         configuration.showsCursor = includePointer
         configuration.colorSpaceName = CGColorSpace.sRGB
-        return try? await SCScreenshotManager.captureImage(contentFilter: filter,
-                                                           configuration: configuration)
+        let image = try? await SCScreenshotManager.captureImage(contentFilter: filter,
+                                                                configuration: configuration)
+        guard !LuskoCoveredWindows.onScreen(over: display.frame, except: Set(listed.map(\.windowID))) else { return nil }
+        return image
     }
 
     /// The window's own buffer via the window server (same capture the

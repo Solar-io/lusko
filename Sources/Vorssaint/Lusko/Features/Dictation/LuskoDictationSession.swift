@@ -26,6 +26,9 @@ final class LuskoDictationSession {
     private let indicator: LuskoDictationIndicating
     private let cleaner: LuskoDictationCleaning?
     private let settings: () -> LuskoDictationSettings
+    /// Whether the app being dictated into is "never learn from": its words are not handed to the tidying model.
+    private let coveredTarget: () -> Bool
+    private var startedCovered = false
     private let now: () -> Date
 
     /// Called once per dictation with what happened.
@@ -50,6 +53,7 @@ final class LuskoDictationSession {
          indicator: LuskoDictationIndicating,
          cleaner: LuskoDictationCleaning? = nil,
          settings: @escaping () -> LuskoDictationSettings = { LuskoDictationSettings.current() },
+         coveredTarget: @escaping () -> Bool = { LuskoFocusedOwner.targetIsCovered() },
          now: @escaping () -> Date = Date.init) {
         self.audio = audio
         self.transcriber = transcriber
@@ -58,6 +62,7 @@ final class LuskoDictationSession {
         self.indicator = indicator
         self.cleaner = cleaner
         self.settings = settings
+        self.coveredTarget = coveredTarget
         self.now = now
     }
 
@@ -132,6 +137,7 @@ final class LuskoDictationSession {
             return report(.failed(error.localizedDescription))
         }
         startedAt = now()
+        startedCovered = coveredTarget()
         set(.recording(trigger))
         indicator.show(.listening(canClickToStop: trigger == .toggle))
         limitTask?.cancel()
@@ -184,7 +190,8 @@ final class LuskoDictationSession {
                 return report(.nothingHeard)
             }
             var note: String?
-            if settings.cleanup {
+            // A covered app gets the raw on-device text.
+            if settings.cleanup, !startedCovered, !coveredTarget() {
                 if let cleaner {
                     switch await cleaner.clean(text, preferredSpellings: LuskoDictationVocabulary.preferredSpellings(settings.words)) {
                     case .cleaned(let tidy): text = LuskoDictationVocabulary.apply(tidy, words: settings.words)

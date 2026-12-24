@@ -720,6 +720,7 @@ final class ClipboardHistoryService: ObservableObject {
         // A closing panel counts as holding them, since the click outside
         // that closes it may already have taken them away.
         let historyPanelIsKey = historyPanelClosing || panel?.isKeyWindow == true
+        ClipboardIgnoredApps.shared.lookStarted()
         GeneralPasteboardAccess.shared.async(timeout: Self.pasteboardTimeout, { isExpired
             -> (changeCount: Int, content: CapturedContent?, declaredSource: String?, remote: Bool, sourceURL: String?)? in
             let changeCount = NSPasteboard.general.changeCount

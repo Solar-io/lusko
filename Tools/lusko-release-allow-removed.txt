@@ -37,14 +37,3 @@ Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/term@v0.45.0/LICENSE
 Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/text@v0.41.0/LICENSE
 Lusko.app/Contents/Resources/Licenses/rclone/google.golang.org/grpc@v1.84.0-dev.0.20260723093437-b6eac429d7b6/LICENSE
 Lusko.app/Contents/Resources/Licenses/rclone/google.golang.org/grpc@v1.84.0-dev.0.20260723093437-b6eac429d7b6/NOTICE.txt
-# yt-dlp 2026.12.12 (c4ed88cb): Python 3.14 -> 3.15, curl_cffi 0.16 -> 0.17, websockets 17.0.1 -> 17.4. Renames, not losses.
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/python3.14/
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/Python.framework/Versions/3.14/
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/curl_cffi-0.16.0.dist-info/
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/websockets-17.0.1.dist-info/
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/_brotli.cpython-314-darwin.so
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/_cffi_backend.cpython-314-darwin.so
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/charset_normalizer/cd.cpython-314-darwin.so
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/charset_normalizer/md.cpython-314-darwin.so
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/websockets/speedups.cpython-314-darwin.so
-Lusko.app/Contents/Resources/Downloader/yt-dlp/_internal/curl_cffi/_wrapper.abi3.so

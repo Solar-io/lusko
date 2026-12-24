@@ -545,6 +545,8 @@ def main():
     write("ClipboardSource.swift", "import Foundation\n"
           + "extension ClipboardFeatureTests.SourceHost {\n"
           + declaration("Sources/Vorssaint/Services/Clipboard/ClipboardIgnoredApps.swift",
+                        "    func lookStarted()")
+          + declaration("Sources/Vorssaint/Services/Clipboard/ClipboardIgnoredApps.swift",
                         "    func sourceSinceLastCheck(")
           + "}\n")
     disk_image = "Sources/Vorssaint/Services/DiskImageInstaller/DiskImageInstallerService.swift"
@@ -595,6 +597,8 @@ def main():
     write("NeverLearnPixels.swift", "import AppKit\nimport CoreGraphics\nimport CoreMedia\nimport CoreVideo\nimport Foundation\n"
           + "extension LuskoNeverLearnPixelTests.Screenshot {\n"
           + declaration(engine, "    private static func excludedOwnWindows(").replace("private static", "static", 1)
+          + declaration(engine, "    static func captureDisplay(")
+          + declaration(engine, "    private static func captureDisplay(").replace("private static", "static", 1)
           + declaration(engine, "    static func captureWindow(")
           + declaration(engine, "    final class RegionCapture:")
           + declaration(engine, "    static func prepareDisplayRegion(")
@@ -609,11 +613,46 @@ def main():
           + declaration(capture, "    private static func coveredProcesses(")
           + declaration(capture, "    private func keepCoveredAppsOut(").replace("private func", "func", 1)
               .replace("Task.sleep(for: .seconds(1))", "Task.sleep(for: .milliseconds(5))")
+          + declaration(capture, "    private func endWhenCovered(")
+              .replace("Task.sleep(for: .seconds(1))", "Task.sleep(for: .milliseconds(5))")
+          + declaration(capture, "    func stream(_ stream: SCStream,\n",
+                        "extension RecorderCaptureEngine: SCStreamOutput {")
           + "}\nextension LuskoNeverLearnPixelTests.Service {\n"
           + declaration(recorder_service, "    private func unexpectedStopReason(").replace("private func", "func", 1)
           + "}\nextension LuskoNeverLearnPixelTests.Watch {\n"
           + declaration(watch_service, "    private func withholdsReading(").replace("private func", "@MainActor func", 1)
           + "}\n")
+    preview = "Sources/Vorssaint/Services/Switcher/WindowPreviewProvider.swift"
+    float_live = "Sources/Vorssaint/Lusko/Features/Float/Live/"
+    controller = float_live + "LuskoFloatController.swift"
+    service = float_live + "LuskoFloatService.swift"
+
+    def initializer(path, prefix):
+        # A test fixture is the superclass, so it is made before the observer captures self.
+        return declaration(path, prefix).replace(prefix, "    override init() {\n        super.init()", 1)
+
+    write("NeverLearnSurfaces.swift", "import AppKit\nimport CoreGraphics\nimport Foundation\n"
+          + "extension LuskoNeverLearnSurfaceTests.Previews {\nfinal class Provider: Fixture {\n"
+          + initializer(preview, "    init() {")
+          + "".join(declaration(preview, prefix).replace("private func", "func", 1)
+                    for prefix in ["    func refreshPreviews(", "    private func scheduleWarm(",
+                                   "    func cancel()", "    private func store("])
+          + "}\n}\nextension LuskoNeverLearnSurfaceTests.Watching {\nfinal class Service: Fixture {\n"
+          + initializer(watch_service, "    private init() {")
+          + "".join(declaration(watch_service, prefix).replace("private func", "func", 1)
+                    for prefix in ["    private func neverLearnListChanged(", "    private func read()",
+                                   "    private func withholdsReading("])
+          + "}\n}\nextension LuskoNeverLearnSurfaceTests.Floats {\n@MainActor final class Controller: ControllerFixture {\n"
+          + "".join(declaration(controller, prefix).replace("private func", "func", 1)
+                    for prefix in ["    private func beginResolution(", "    private func bind(",
+                                   "    private func withdraw(", "    func recheckPolicy()"])
+          + "}\n@MainActor final class LuskoFloatService: ServiceFixture {\n"
+          + initializer(service, "    private init() {")
+          + "".join(declaration(service, prefix).replace("private func", "func", 1)
+                    for prefix in ["    func recheckFloats()", "    func pinnableWindows()", "    private func pin(_",
+                                   "    var allowedSensitiveApps:", "    func setSensitiveApp(",
+                                   "    func thumbnail(", "    func decision("])
+          + "}\n}\n")
     write("NeverLearnSideDoors.swift", "import Foundation\n"
           + "extension LuskoNeverLearnTests.Offers {\n"
           + declaration(writer_live + "LuskoWriterFlow.swift", "    private func offerBlock(").replace("private func", "func", 1)
@@ -625,6 +664,13 @@ def main():
           + declaration(writer_live + "LuskoWriterAXOptInController.swift", "    func apply() {")
           + "}\nextension LuskoNeverLearnTests.Selection {\n"
           + declaration("Sources/Vorssaint/Services/CommandBar/CommandBarSelection.swift", "    static func readSelection()")
+          + "}\n")
+    write("NeverLearnLeaks.swift", "import Carbon.HIToolbox\nimport CoreGraphics\nimport Foundation\n"
+          + "extension LuskoNeverLearnLeakTests.Paste {\n"
+          + declaration(writer_live + "LuskoWriterPasteFix.swift", "    func copy(selectAll: Bool)")
+          + "}\nextension LuskoNeverLearnLeakTests.Noticed {\n"
+          + declaration("Sources/Vorssaint/Lusko/Features/Noticed/Live/LuskoNoticedService.swift",
+                        "    private func looked(").replace("private func", "func", 1)
           + "}\n")
     write("CommandBarBrightness.swift", "import AppKit\n"
           + "extension CommandBarFeatureTests.BrightnessHost {\n"

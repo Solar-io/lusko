@@ -338,7 +338,7 @@ struct MetricsTests {
             ("lusko-nav-foundation", { LuskoNavFoundationTests.run(suite) }),  // LUSKO: IA T0, `--test-suite=lusko-nav-foundation` runs the catalog, placement, migration and backup keys
             ("lusko-nav", { LuskoNavTests.run(suite) }),  // LUSKO: IA track A, `--test-suite=lusko-nav`
             ("lusko-jotcalc", { LuskoJotCalcTests.run(suite) }),  // LUSKO: `--test-suite=lusko-jotcalc` runs JotCalc: bundled files, the live-rates rule, the sheet copy, backup and restore
-            ("lusko-never-learn", { LuskoNeverLearnTests.run(suite); LuskoNeverLearnPixelTests.run(suite) }),  // LUSKO: `--test-suite=lusko-never-learn` runs the shared "never learn from" rule and its readers
+            ("lusko-never-learn", { LuskoNeverLearnTests.run(suite); LuskoNeverLearnPixelTests.run(suite); LuskoNeverLearnSurfaceTests.run(suite); LuskoNeverLearnLeakTests.run(suite) }),  // LUSKO: `--test-suite=lusko-never-learn` runs the shared "never learn from" rule and its readers
             ("lusko-noticed", { LuskoNoticedTests.run(suite) }),  // LUSKO: `--test-suite=lusko-noticed` runs Lusko noticed: eligibility, lines, the hashed ledger, answers and limits
             ("lusko-time-zones", { LuskoTimeZonesTests.run(suite) }),  // LUSKO: `--test-suite=lusko-time-zones` runs Time Zones: city search, rows, clock changes, the typed time and the meeting finder
             ("lusko-l10n", { LuskoLocaleTests.run(suite) }),  // LUSKO: Astra kzdss, `--test-suite=lusko-l10n` runs Lusko's German: every string filled, names current, the live switch

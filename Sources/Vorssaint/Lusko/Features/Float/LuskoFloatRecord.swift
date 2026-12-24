@@ -95,6 +95,28 @@ struct LuskoFloatRecord: Codable, Equatable, Sendable, Identifiable {
         unpinAt = try c.decodeIfPresent(Double.self, forKey: .unpinAt)
     }
 
+    /// A "never learn from" app's window title is not written down; the float keeps it in memory only.
+    func encode(to encoder: Encoder) throws {
+        let covered = LuskoNeverLearn.covers(bundleID)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(bundleID, forKey: .bundleID)
+        try c.encode(covered ? "" : windowTitle, forKey: .windowTitle)
+        try c.encode(covered ? false : titleIsStable, forKey: .titleIsStable)
+        try c.encode(displayID, forKey: .displayID)
+        try c.encode(frame, forKey: .frame)
+        try c.encode(scaleMode, forKey: .scaleMode)
+        try c.encode(mode, forKey: .mode)
+        try c.encode(rate, forKey: .rate)
+        try c.encode(opacity, forKey: .opacity)
+        try c.encode(clickThrough, forKey: .clickThrough)
+        try c.encode(level, forKey: .level)
+        try c.encode(pictureOnly, forKey: .pictureOnly)
+        try c.encode(forwardScroll, forKey: .forwardScroll)
+        try c.encodeIfPresent(unpinMinutes, forKey: .unpinMinutes)
+        try c.encodeIfPresent(unpinAt, forKey: .unpinAt)
+    }
+
     var frameRect: CGRect {
         guard frame.count == 4 else { return CGRect(x: 0, y: 0, width: 480, height: 300) }
         return CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3])

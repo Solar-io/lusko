@@ -26,6 +26,13 @@ enum LuskoConvertMedia {
         try? wait { try await AVURLAsset(url: url).load(.duration).seconds }
     }
 
+    /// When the last picture ends. Nil without a picture track, or when macOS does not read the file.
+    static func pictureEnd(of url: URL) -> Double? {
+        let asset = AVURLAsset(url: url)
+        let end = try? wait { try await asset.loadTracks(withMediaType: .video).first?.load(.timeRange).end.seconds }
+        return end ?? nil
+    }
+
     struct Sound {
         var asset: AVURLAsset
         var tracks: [AVAssetTrack]

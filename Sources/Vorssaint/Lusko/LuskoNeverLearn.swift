@@ -32,7 +32,9 @@ enum LuskoNeverLearn {
     static let builtInPrefixes = ["com.1password.", "com.agilebits.", "com.sibersystems.roboform"]
 
     static func isPasswordManager(_ bundleID: String?) -> Bool {
-        guard let id = bundleID?.lowercased(), !id.isEmpty else { return false }
+        guard var id = bundleID?.lowercased(), !id.isEmpty else { return false }
+        // A helper can carry its developer's team in front: "2BUA8C4S2C.com.agilebits.onepassword4-helper".
+        if let team = id.range(of: "^[a-z0-9]{10}\\.", options: .regularExpression) { id.removeSubrange(team) }
         return builtInPrefixes.contains { id.hasPrefix($0) } || builtInIDs.contains { id == $0 || id.hasPrefix($0 + ".") }
     }
 
@@ -98,8 +100,9 @@ enum LuskoNeverLearn {
 
     /// A browser extension (Chromium writes its address on a copy) or a password manager's web vault.
     static let webVaultHosts = [
-        "vault.bitwarden.com", "vault.bitwarden.eu", "1password.com", "lastpass.com", "app.dashlane.com", "pass.proton.me",
-        "app.nordpass.com", "keepersecurity.com",
+        "vault.bitwarden.com", "vault.bitwarden.eu", "1password.com", "1password.eu", "1password.ca", "lastpass.com", "lastpass.eu",
+        "app.dashlane.com", "pass.proton.me", "app.nordpass.com", "keepersecurity.com", "keepersecurity.eu", "keepersecurity.com.au",
+        "keepersecurity.ca", "keepersecurity.jp", "govcloud.keepersecurity.us",
     ]
 
     private static func refusesSource(url: String?) -> Bool {
