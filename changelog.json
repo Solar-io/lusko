@@ -1,7 +1,7 @@
 {
   "releases": [
     {
-      "version": "4824",
+      "version": "4825",
       "date": "2026-12-23",
       "features": [
         "Never learn from these apps, in Lusko settings: password managers are always left alone, you can add any other app, and you can delete what Lusko saved from them before. Lusko keeps, learns from and sends nothing from them, and leaves their windows out of screenshots and recordings.",
