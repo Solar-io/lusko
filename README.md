@@ -23,8 +23,6 @@
 
 Lusko is a menu bar app for macOS that puts the utilities Mac users usually buy one by one behind a single icon: per app volume, a system monitor, a better window switcher, window snapping, Dock previews, clipboard history, text snippets, a file shelf, an uninstaller and much more. There is no account, no analytics and no subscription.
 
-Lusko is a hard fork of [Vorssaint](https://github.com/vorssaint/vorssaint-utils), released under the same GPL. It keeps Vorssaint's feature set and adds its own modules on top (see [What Lusko adds](#what-lusko-adds)). It does not track upstream: changes in Vorssaint are not merged automatically.
-
 ## Screenshots
 
 <table>
@@ -74,6 +72,7 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 - **Measure.** Press a shortcut and measure anything on screen: hover for the size of the space under the pointer, or drag a box that snaps to the object inside it.
 - **Float.** Pins any window as a small always-on-top view that keeps updating while you work in something else. Needs Screen Recording; protected streaming video appears black. A Raycast extension for it lives in [integrations/raycast-lusko-float](integrations/raycast-lusko-float).
 - **Edit File.** Drop a picture to crop, straighten, rotate or resize it, adjust its light and color, add a filter, paint over something to erase it, fix red eyes, draw and write on it, lay another picture or your signature on top, or remove, blur or replace its background, all on your Mac. Camera RAW files open too. Print or share the result, save it as JPEG, PNG, HEIC, PDF, TIFF, GIF or AVIF (where your macOS can write it), and have a copy made to fit a size such as under 2 MB. Give other pictures the same turns, size, light and filter in one go, or put several pictures into one, side by side, stacked or in a grid. Drop a video to trim, crop, turn or flip it, cut out a part, add text, or join another clip. It always saves a copy and never changes the original file.
+- **Converter.** Drop pictures, videos, sound files or a mix of them and pick what each kind becomes: JPEG, PNG, HEIC, WebP, AVIF, TIFF, GIF or PDF; MP4, WebM or GIF; M4A, MP3, WAV, FLAC, AIFF or Opus, including the sound out of a video. Have each new file fit under a size in MB, put several pictures into one PDF, and save next to the original or in one folder. All on your Mac; your files are never changed.
 - **JotCalc.** A calculator notepad: write sums in plain lines, with units and currencies, and keep your sheets. Works offline; live exchange rates can be switched off. It is [JotCalc](Vendor/jotcalc), bundled under the AGPL-3.0.
 - **Capture+.** Extends screenshots with annotation tools and sends a capture straight to a folder you choose or to your MEGA account. Nothing is sent anywhere until you pick a destination.
 - **Desk setups** (pre-release builds). Saves which windows go where across your monitors and brings it all back with one shortcut.
@@ -82,6 +81,7 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 
 - **One-time codes.** Keeps the two-factor codes for your websites in the menu bar: click a code to copy it, and the clipboard clears itself 30 seconds later. Add accounts by scanning a setup QR code on screen, pasting a setup link or typing the key, including a Google Authenticator export. The keys stay in your login Keychain, and by default the codes appear only after Touch ID or your password.
 - **Time Zones** (pre-release builds). Shows the time in the cities you work with, in the menu bar and in a panel where one slider moves them all together. Type "3pm Berlin" to read it in your own time, or let it find a time when everyone is at work and copy the times to send. City data comes with macOS, so it works offline and never asks for your location.
+- **Lusko noticed** (pre-release builds). Spots a line you type or copy again and again and offers to make it a text snippet, and files you keep moving the same way, for which it offers a move rule. Off until you turn it on. Everything stays on your Mac, and what is still being counted is not saved in readable form.
 - **Camera & Mic.** Keeps your webcam's settings after a replug or a wake, pins the microphone your calls use, and checks whether it is ready for a call.
 - **Processes.** Shows how much memory each app really uses, with all of its helper processes added together, and where each process starts from.
 - **Player.** Plays the audio of a YouTube video, playlist or live stream from the menu bar. Audio only.
@@ -91,8 +91,6 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 - **Feedback reports.** Send a redacted problem report from inside the app. Nothing is sent unless you choose to.
 
 ## Everything it does
-
-Everything below comes from Vorssaint and is part of Lusko.
 
 ### Sound
 
@@ -209,7 +207,7 @@ Your Mixer data is left alone unless you ask: add `--also-mixer` to remove the o
 
 ## Private by default
 
-Lusko is local-first, with no account, analytics or tracking. The network is touched only by things you can see: update checks, the speed test, Homebrew actions, optional online lyric lookup, features you set up yourself such as Cloud Mount, Downloader or an AI provider, and feedback you explicitly send. The full story is in the [privacy notes](docs/PRIVACY.md).
+Lusko is local-first, with no account, analytics or tracking. The network is touched only by things you can see: update checks, the speed test, Homebrew actions, optional online lyric lookup, currency rates in the Command Bar and JotCalc, the Downloader's daily engine update, features you set up yourself such as Cloud Mount, Downloader or an AI provider, and feedback you explicitly send. The full story is in the [privacy notes](docs/PRIVACY.md).
 
 Permissions get the same treatment. Every one is optional, the app explains each in plain words, shows which features actually use it, and tells you when a permission you granted is no longer needed. See the [permissions guide](docs/PERMISSIONS.md) for which features need access and what remains available without it.
 

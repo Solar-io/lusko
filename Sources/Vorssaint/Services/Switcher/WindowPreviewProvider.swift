@@ -31,6 +31,7 @@ final class WindowPreviewProvider {
     private var activationToken: NSObjectProtocol?
     private var pendingWarmPid: pid_t?
     private var pressureSource: DispatchSourceMemoryPressure?
+    private var listObserver: NSObjectProtocol?  // LUSKO: the "never learn from" list changed
 
     init() {
         // Thumbnails are pure convenience; when the system runs out of memory
@@ -44,10 +45,20 @@ final class WindowPreviewProvider {
         }
         source.resume()
         pressureSource = source
+        // LUSKO: a preview taken before an app was listed is dropped with the change.
+        listObserver = NotificationCenter.default.addObserver(
+            forName: LuskoNeverLearn.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.cancel()
+            self?.warmTask?.cancel()
+            self?.cache.removeAll()
+            self?.lastTouched.removeAll()
+        }
     }
 
     deinit {
         pressureSource?.cancel()
+        listObserver.map(NotificationCenter.default.removeObserver)
     }
 
     func cachedPreview(for windowID: CGWindowID) -> CGImage? {
@@ -75,6 +86,8 @@ final class WindowPreviewProvider {
         let targets: [PreviewTarget] = items.compactMap { item in
             guard let id = item.previewWindowID, !seen.contains(id) else { return nil }
             seen.insert(id)
+            // LUSKO: no picture of a "never learn from" app's window; the app icon shows instead.
+            guard !LuskoCoveredWindows.covers(id) else { return nil }
             return PreviewTarget(id: id,
                                  pid: item.windowOwnerPID,
                                  title: item.title,
@@ -262,7 +275,9 @@ final class WindowPreviewProvider {
     /// optional work and skips a window rather than queue behind a slow capture.
     static func captureViaWindowServer(_ windowID: CGWindowID,
                                        waitingForOtherCaptures: Bool = true) async -> CGImage? {
-        guard windowServerConnection != 0, let capture = windowServerCapture else { return nil }
+        guard windowServerConnection != 0, let capture = windowServerCapture,
+              !LuskoCoveredWindows.covers(windowID)  // LUSKO: never pictured
+        else { return nil }
         return await windowServerCaptures.capture(waitingForOtherCaptures: waitingForOtherCaptures) {
             var id = UInt32(windowID)
             guard let array = capture(windowServerConnection, &id, 1, windowServerCaptureOptions)?
@@ -482,7 +497,8 @@ final class WindowPreviewProvider {
                 }
                 guard !items.isEmpty, !Task.isCancelled else { return }
                 for item in items {
-                    guard !Task.isCancelled, let id = item.previewWindowID else { continue }
+                    guard !Task.isCancelled, let id = item.previewWindowID,
+                          !LuskoCoveredWindows.covers(id) else { continue }  // LUSKO: never pictured
                     let captureIsPaused = await MainActor.run { Self.captureIsPaused(excludedAppsKey: excludedAppsKey) }
                     guard !captureIsPaused else { return }
                     let capturedImage = await Self.captureViaWindowServer(id, waitingForOtherCaptures: false)

@@ -299,6 +299,10 @@ enum LuskoFloatTests {
         let wrongList = LuskoFloatPolicy.mayFloat(vault, ownBundleID: "cloud.noet.lusko", ownPID: 77,
                                                   allowedSensitiveBundleIDs: ["com.bitwarden.desktop"])
         suite.expect(wrongList == .refused(.sensitiveApp), "\(name): allowing a different app does not help: got \(wrongList)")
+        let helper = LuskoFloatPolicy.mayFloat(facts(bundle: "com.1password.1password.helper"), ownBundleID: "cloud.noet.lusko", ownPID: 77)
+        suite.expect(helper == .refused(.sensitiveApp), "\(name): a password manager's helper is refused too: got \(helper)")
+        let listed = LuskoFloatPolicy.mayFloat(facts(bundle: "com.example.bank"), ownBundleID: "cloud.noet.lusko", ownPID: 77)
+        suite.expect(listed == .allowed, "\(name): an app the person listed can still be floated: got \(listed)")
         let allowed = LuskoFloatPolicy.mayFloat(vault, ownBundleID: "cloud.noet.lusko", ownPID: 77,
                                                 allowedSensitiveBundleIDs: ["com.1password.1password"])
         suite.expect(allowed == .allowed, "\(name): the user's allow list lets it through: got \(allowed)")
@@ -763,8 +767,6 @@ enum LuskoFloatTests {
 
     private static func testSensitiveNeverEngages(_ suite: TestSuite) {
         let name = "PortalTests.testSensitiveNeverEngages"
-        let credential = LuskoFloatPolicy.defaultDeniedBundleIDs.sorted().first ?? ""
-        suite.expect(!credential.isEmpty, "\(name): the policy lists at least one credential app")
         var c = goContext()
         c.sourceBundleID = "com.1password.1password"
         suite.expect(LuskoFloatPortal.engagePlan(c) == .refuse(.sensitive),

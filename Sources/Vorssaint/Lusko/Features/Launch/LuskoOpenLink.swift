@@ -35,7 +35,7 @@ enum LuskoURLScheme {
 enum LuskoOpenLink {
     static let maxLength = 256
     /// Items a link must never start. Their settings page stays linkable.
-    static let userOnlyIDs: Set<String> = ["dictation", "otp"]
+    static let userOnlyIDs: Set<String> = ["dictation", "otp", "meetingNotes"]
 
     static func parse(_ text: String) -> Result<LuskoModuleAddress, LuskoOpenLinkRejection> {
         guard text.utf8.count <= maxLength else { return .failure(.tooLong) }

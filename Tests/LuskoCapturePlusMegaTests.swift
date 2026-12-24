@@ -184,8 +184,8 @@ enum LuskoCapturePlusMegaTests {
                      "\(name): a JSON sid is removed: got \(LuskoRedaction.redact(#"{"sid":"SECRETSID","a":1}"#))")
         suite.expect(LuskoRedaction.redact("login password=hunter2 pin=123456") == "login password=… pin=…",
                      "\(name): named secrets are removed: got \(LuskoRedaction.redact("login password=hunter2 pin=123456"))")
-        suite.expect(LuskoRedaction.redact("account max@example.com signed in") == "account s***@example.com signed in",
-                     "\(name): an email shows as s***@domain: got \(LuskoRedaction.redact("account max@example.com signed in"))")
+        suite.expect(LuskoRedaction.redact("account pat@example.com signed in") == "account p***@example.com signed in",
+                     "\(name): an email shows as p***@domain: got \(LuskoRedaction.redact("account pat@example.com signed in"))")
         suite.expect(LuskoRedaction.redact("plain text, nothing to hide") == "plain text, nothing to hide",
                      "\(name): ordinary text is untouched")
         LuskoRedaction.register(canaryPassword)
@@ -215,8 +215,8 @@ enum LuskoCapturePlusMegaTests {
         let lines = Box<[String]>([])
         LuskoCapturePlusLog.tap = { lines.value.append($0) }
         defer { LuskoCapturePlusLog.tap = nil }
-        LuskoCapturePlusLog.line("link https://mega.nz/file/zzz#SECRETKEY for max@example.com sid=ABC")
-        suite.expect(lines.value == ["link https://mega.nz/file/zzz#… for s***@example.com sid=…"],
+        LuskoCapturePlusLog.line("link https://mega.nz/file/zzz#SECRETKEY for pat@example.com sid=ABC")
+        suite.expect(lines.value == ["link https://mega.nz/file/zzz#… for p***@example.com sid=…"],
                      "\(name): the funnel redacts: got \(lines.value)")
     }
 
@@ -347,7 +347,7 @@ enum LuskoCapturePlusMegaTests {
                      "\(name): release service: got \(LuskoMegaKeychainSpec.service(developerBuild: false))")
         suite.expect(LuskoMegaKeychainSpec.service(developerBuild: true) == "cloud.noet.lusko.dev.mega",
                      "\(name): developer service: got \(LuskoMegaKeychainSpec.service(developerBuild: true))")
-        suite.expect(LuskoMegaKeychainSpec.account(forEmail: "  Max@Example.COM ") == "max@example.com",
+        suite.expect(LuskoMegaKeychainSpec.account(forEmail: "  Pat@Example.COM ") == "pat@example.com",
                      "\(name): the account is the lowercased email")
         let item = LuskoMegaKeychainSpec.newItem(service: "svc", account: "a@b.c", session: "SESSION")
         suite.expect((item[kSecClass as String] as? String) == (kSecClassGenericPassword as String),
@@ -516,7 +516,7 @@ enum LuskoCapturePlusMegaTests {
         let name = "CapturePlusConfigTests.testMegaDestinationRoundTripsAndKeepsExtras"
         let source: LuskoJSONValue = .object(["destinations": .array([
             .object(["id": .string("m1"), "kind": .string("mega"), "label": .string("Work"),
-                     "account": .string("Max@Example.com"), "folderHandle": .string("281474976710655"),
+                     "account": .string("Pat@Example.com"), "folderHandle": .string("281474976710655"),
                      "folderPath": .string("/Shots"), "exportLink": .bool(false), "linkConfirmed": .bool(true),
                      "future": .string("kept")]),
             .object(["id": .string("m2"), "kind": .string("mega"), "account": .string("a@b.co")]),
@@ -527,7 +527,7 @@ enum LuskoCapturePlusMegaTests {
             suite.expect(false, "\(name): two mega destinations decode: got \(config.destinations)")
             return
         }
-        suite.expect(first.account == "max@example.com", "\(name): the account is lowercased: got \(first.account)")
+        suite.expect(first.account == "pat@example.com", "\(name): the account is lowercased: got \(first.account)")
         suite.expect(first.folderHandle == 281474976710655, "\(name): a 48-bit handle survives as text: got \(String(describing: first.folderHandle))")
         suite.expect(first.folderPath == "/Shots" && first.label == "Work", "\(name): path and label")
         suite.expect(first.exportLink == false && first.linkConfirmed == true, "\(name): the two switches")

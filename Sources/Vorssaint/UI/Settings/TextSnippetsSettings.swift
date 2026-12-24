@@ -179,6 +179,8 @@ struct TextSnippetsSettings: View {
             }
         case .new:
             session = EditorSession(snippet: TextSnippet(), isNew: true)
+        case .prefilled(let snippet):  // LUSKO: Lusko noticed's Make it
+            session = EditorSession(snippet: snippet, isNew: true)
         }
     }
 

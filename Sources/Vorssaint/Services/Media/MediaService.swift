@@ -168,8 +168,13 @@ final class MediaService: ObservableObject {
 
     private let replacesExistingOutputs: Bool
 
-    init(replacesExistingOutputs: Bool = true) {
+    // LUSKO: where `state` changes. The Converter's engine waits for a job on a thread of its own, and passes a private
+    // queue so that it never depends on the main one being free.
+    private let publishQueue: DispatchQueue
+
+    init(replacesExistingOutputs: Bool = true, publishQueue: DispatchQueue = .main) {
         self.replacesExistingOutputs = replacesExistingOutputs
+        self.publishQueue = publishQueue
     }
 
     func reset() {
@@ -1148,8 +1153,10 @@ final class MediaService: ObservableObject {
     }
 
     private func fileSize(_ url: URL) -> Int64 {
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey])
-        return Int64(values?.fileSize ?? 0)
+        // LUSKO: not `resourceValues`, which keeps the first answer on a queue with no run loop, so every pass towards a
+        // GIF's target size measured the first one.
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
     }
 
     private func preserveModificationDateIfNeeded(from inputURL: URL,
@@ -1203,7 +1210,7 @@ final class MediaService: ObservableObject {
     }
 
     private func publish(_ state: MediaServiceState, operationID: UUID? = nil) {
-        DispatchQueue.main.async { [weak self] in
+        publishQueue.async { [weak self] in
             guard let self else { return }
             if let operationID {
                 self.lock.lock()

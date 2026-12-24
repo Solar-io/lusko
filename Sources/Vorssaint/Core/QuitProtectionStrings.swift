@@ -183,7 +183,7 @@ extension QuitProtectionStrings {
     static let de = QuitProtectionStrings(
         name: "Beenden- & Schließen-Schutz",
         description: "Schützt ⌘Q und ⌘W vor versehentlichem Drücken",
-        intro: "Konfigurieren Sie jeden Kurzbefehl unabhängig. Die ursprüngliche Aktion wird erst nach der Bestätigung ausgeführt.",
+        intro: "Konfiguriere jeden Kurzbefehl unabhängig. Die ursprüngliche Aktion wird erst nach der Bestätigung ausgeführt.",
         enabled: "Diesen Kurzbefehl schützen",
         enabledCaption: "Andere Befehle mit der Command-Taste funktionieren weiterhin normal.",
         mode: "Bestätigungsmodus",

@@ -118,6 +118,18 @@ enum LuskoCapturePlusTests {
                         && G.shouldGiveUp(phase: .awaitingAnswer, secondsAwaiting: 30)
                         && !G.shouldGiveUp(phase: .inSettings, secondsAwaiting: 300),
                      "\(name): a refusal (30 s, Settings never opened) ends the card")
+        // A 1024x768 screen: the Settings window fills the middle and leaves no room for the card on either side.
+        let card = CGSize(width: 320, height: 200), small = CGRect(x: 0, y: 70, width: 1_024, height: 673)
+        let window = CGRect(x: 155, y: 90, width: 715, height: 625)
+        suite.expect(G.cardOrigin(card: card, visible: small, settings: nil) == CGPoint(x: 684, y: 523),
+                     "\(name): top right while Settings is not on screen")
+        suite.expect(G.cardOrigin(card: card, visible: small, settings: window) == CGPoint(x: 20, y: 150),
+                     "\(name): on a small screen the card sits over the sidebar, not the switches")
+        let wide = CGRect(x: 0, y: 0, width: 1_920, height: 1_050)
+        suite.expect(G.cardOrigin(card: card, visible: wide, settings: CGRect(x: 600, y: 200, width: 715, height: 625))
+                        == CGPoint(x: 1_580, y: 830), "\(name): a window clear of the corner leaves the card there")
+        suite.expect(G.cardOrigin(card: card, visible: wide, settings: CGRect(x: 1_100, y: 400, width: 715, height: 625))
+                        == CGPoint(x: 768, y: 830), "\(name): a window under the corner sends the card beside it")
     }
 
     private static func testDescriptorShape(_ suite: TestSuite) {

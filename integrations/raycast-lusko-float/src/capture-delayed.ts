@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lusko
 
-import { LaunchProps, getPreferenceValues, showHUD } from "@raycast/api";
-import { CaptureKind, capture, parseDelay, summarize } from "./capture";
+import {
+  LaunchProps,
+  closeMainWindow,
+  getPreferenceValues,
+  showHUD,
+} from "@raycast/api";
+import { type CaptureKind, capture, parseDelay, summarize } from "./capture";
 
 const KINDS: Record<string, CaptureKind> = {
   area: "area",
@@ -21,6 +26,7 @@ export default async function CaptureDelayed(
   }
   const kind = KINDS[props.arguments.mode] ?? "full screen";
   try {
+    await closeMainWindow();
     const result = await capture(appId, kind, { delay });
     await showHUD(summarize(result));
   } catch (e) {

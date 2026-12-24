@@ -160,6 +160,17 @@ enum LuskoWriterL2 {
             let t = LuskoWriterText.substring(body, span.range)
             if !candidate.contains(t) { violated.append(span.range) }
         }
+        // A mention must come back as a whole token (`@samuel` contains `@sam`), and is held whatever the rule switches say.
+        func mentions(_ text: String) -> [(range: Range<Int>, text: String)] {
+            LuskoWriterText.protectedSpans(in: text, codeLike: false).filter { $0.kind == .mention }
+                .map { ($0.range, LuskoWriterText.substring(text, $0.range)) }
+        }
+        var returned = mentions(candidate).map(\.text)
+        var changedMentions = [Range<Int>]()
+        for mention in mentions(body) {
+            if let i = returned.firstIndex(of: mention.text) { returned.remove(at: i) } else { changedMentions.append(mention.range) }
+        }
+        violated += changedMentions
         // A loose length window and a survival check: most of the input's words must still be there, in either order of magnitude.
         let ratio = Double(candidate.count) / Double(max(body.count, 1))
         let lengthChecks = LuskoWriterRules.isOn(.lengthAndOverlap)
@@ -193,7 +204,9 @@ enum LuskoWriterL2 {
         // (`touchesViolation` is the protected-span rule: with it off `violated` stays empty.)
         var kept = [LuskoWriterEdit](), dropped = [Dropped]()
         for edit in aligned {
-            if let rule = droppingRule(edit, in: body, touchesProtectedSpan: touchesViolation(edit), relaxed: style?.relaxesEditChecks ?? false) {
+            let touchesMention = changedMentions.contains { edit.range.lowerBound <= $0.upperBound && edit.range.upperBound >= $0.lowerBound }
+            if let rule = touchesMention ? .protectedSpans
+                : droppingRule(edit, in: body, touchesProtectedSpan: touchesViolation(edit), relaxed: style?.relaxesEditChecks ?? false) {
                 dropped.append(Dropped(edit: edit, rule: rule))
             } else {
                 kept.append(edit)

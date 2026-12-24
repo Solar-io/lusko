@@ -85,6 +85,8 @@ struct LuskoWriterManualTarget: Equatable {
     var range: NSRange
     var text: String
     var kind: LuskoWriterManualScopeKind
+    /// The selection began inside a protected token (a mention, a `#channel`) and `range` was widened back to its start.
+    var widened = false
 }
 
 enum LuskoWriterManualTargetResult: Equatable {
@@ -106,7 +108,8 @@ enum LuskoWriterManualScope {
     /// §5.3: the selection if non-empty, else the whole field if the app allows it, else the current paragraph.
     static func target(value: String, selection: NSRange, wholeFieldAllowed: Bool) -> LuskoWriterManualTargetResult {
         let ns = value as NSString
-        let range: NSRange
+        var range: NSRange
+        var widened = false
         let kind: LuskoWriterManualScopeKind
         if selection.length > 0 {
             range = selection
@@ -121,9 +124,17 @@ enum LuskoWriterManualScope {
         }
         guard range.length > 0, NSMaxRange(range) <= ns.length else { return .empty }
         if range.length > LuskoWriterManualLimits.maxUnits { return .tooLong(range.length) }
-        let text = ns.substring(with: range)
+        var text = ns.substring(with: range)
         if isBlank(text) { return .empty }
-        return .target(LuskoWriterManualTarget(range: range, text: text, kind: kind))
+        // A selection that starts inside a mention is judged with its `@`, which keeps the mention protected.
+        let prefix = ns.substring(to: range.location)
+        if kind == .selection, text.first?.isWhitespace == false, LuskoWriterText.continuesProtectedToken(after: prefix, into: text) {
+            let back = prefix.unicodeScalars.reversed().prefix(while: { !$0.properties.isWhitespace }).reduce(0) { $0 + $1.utf16.count }
+            range = NSRange(location: range.location - back, length: range.length + back)
+            text = ns.substring(with: range)
+            widened = true
+        }
+        return .target(LuskoWriterManualTarget(range: range, text: text, kind: kind, widened: widened))
     }
 
     /// The caret's paragraph without its line break; a caret on an empty line falls back to the paragraph just above.
@@ -567,7 +578,8 @@ final class LuskoWriterManualController {
             default: return .fieldChanged
             }
         }
-        if field.axWriteKnownBad(), paste != nil, target.kind != .paragraph {
+        let pasteable = paste != nil && target.kind != .paragraph && !target.widened
+        if field.axWriteKnownBad(), pasteable {
             return viaPaste(bundleID: bundleID, pid: pid, started: started, known: (target.text, fixed))
         }
         let budget = min(LuskoWriterDeadline.manualWrite, max(0.2, started + LuskoWriterManualLimits.totalBudget - env.now()))
@@ -576,7 +588,7 @@ final class LuskoWriterManualController {
             return .fixed(method: .ax, scope: target.kind, edits: fixed.edits)
         case .rejected:
             // Nothing was written. Where the clipboard layer can do this scope, it gets the same fix.
-            if paste != nil, target.kind != .paragraph {
+            if pasteable {
                 return viaPaste(bundleID: bundleID, pid: pid, started: started, known: (target.text, fixed))
             }
             return .failed(.axRejected)

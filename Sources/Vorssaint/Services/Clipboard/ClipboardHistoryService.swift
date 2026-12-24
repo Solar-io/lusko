@@ -721,7 +721,7 @@ final class ClipboardHistoryService: ObservableObject {
         // that closes it may already have taken them away.
         let historyPanelIsKey = historyPanelClosing || panel?.isKeyWindow == true
         GeneralPasteboardAccess.shared.async(timeout: Self.pasteboardTimeout, { isExpired
-            -> (changeCount: Int, content: CapturedContent?, declaredSource: String?, remote: Bool)? in
+            -> (changeCount: Int, content: CapturedContent?, declaredSource: String?, remote: Bool, sourceURL: String?)? in
             let changeCount = NSPasteboard.general.changeCount
             guard !isExpired() else { return nil }
             // Read during a baseline too, not only on a detected change: a
@@ -733,10 +733,12 @@ final class ClipboardHistoryService: ObservableObject {
             let content: CapturedContent? = (baseline || changeCount != sinceChangeCount)
                 ? Self.readPasteboard(includeImagesFiles: includeImagesFiles)
                 : nil
-            if content != nil { LuskoClipBridge.noteSourceURL(NSPasteboard.general.string(forType: .luskoSourceURL), changeCount: changeCount) }  // LUSKO: WP-R R14, the page a copy came from, if the browser says, for the excluded URL list
+            let sourceURL = content == nil ? nil : NSPasteboard.general.string(forType: .luskoSourceURL)  // LUSKO: the page a copy came from, if the browser says
+            if content != nil { LuskoClipBridge.noteSourceURL(sourceURL, changeCount: changeCount) }  // LUSKO: WP-R R14, for the excluded URL list
             return (changeCount, content,
                     content == nil ? nil : NSPasteboard.general.string(forType: .source),
-                    content != nil && NSPasteboard.general.types?.contains(.remoteClipboard) == true)
+                    content != nil && NSPasteboard.general.types?.contains(.remoteClipboard) == true,
+                    sourceURL)
         }, then: { [weak self] result in
             guard let self else { return }
             guard let result else {
@@ -760,7 +762,8 @@ final class ClipboardHistoryService: ObservableObject {
             // accepted check, including any read that expired in between.
             let source = ClipboardIgnoredApps.shared.sourceSinceLastCheck(
                 declared: result.declaredSource, remote: result.remote,
-                historyPanelIsKey: historyPanelIsKey, historyPanelClosing: historyPanelClosing)
+                historyPanelIsKey: historyPanelIsKey, historyPanelClosing: historyPanelClosing,
+                sourceURL: result.sourceURL)
             guard let accepted = ClipboardHistoryChangeCount.accepted(
                 read: result.changeCount, since: sinceChangeCount, last: self.lastChangeCount
             ) else { return }

@@ -40,6 +40,16 @@ enum RecorderTranscriber {
         return Array(SFSpeechRecognizer.supportedLocales())
     }
 
+    /// Speech Recognition has not been asked for yet and reading speech here will need it (before macOS 26).
+    static var needsPermission: Bool { !usesAnalyzer && SFSpeechRecognizer.authorizationStatus() == .notDetermined }
+
+    /// Shows the system's question if it was never answered. True when speech may be read.
+    static func requestPermission() async -> Bool {
+        await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
+        }
+    }
+
     static func readiness(for language: Locale) async -> Readiness {
         if #available(macOS 26.0, *), usesAnalyzer {
             guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language) else { return .unsupported }
@@ -83,16 +93,20 @@ enum RecorderTranscriber {
         defer { try? FileManager.default.removeItem(at: file) }
         let loudness = try extract(track, of: asset, to: file)
         try Task.checkCancellation()
-        let words: [RecorderTranscript.Word]
-        let identifier: String
-        if #available(macOS 26.0, *), usesAnalyzer {
-            (words, identifier) = try await analyze(file, language: language)
-        } else {
-            (words, identifier) = try await recognize(file, language: language)
-        }
+        let (words, identifier, _) = try await Self.words(inSpeechFile: file, language: language)
         try Task.checkCancellation()
         guard !words.isEmpty else { throw Failure.noWords }
         return RecorderTranscript(language: identifier, words: words).snapped(toQuietIn: loudness, step: loudnessStep)
+    }
+
+    /// The words of an audio file, read from disk as it goes. On this Mac only, and never fetches a language.
+    static func words(inSpeechFile file: URL, language: Locale) async throws
+        -> (words: [RecorderTranscript.Word], language: String, complete: Bool) {
+        if #available(macOS 26.0, *), usesAnalyzer {
+            let read = try await analyze(file, language: language)
+            return (read.words, read.language, true)   // a failure part-way throws
+        }
+        return try await recognize(file, language: language)
     }
 
     // MARK: - Sound
@@ -179,7 +193,7 @@ enum RecorderTranscriber {
     }
 
     @available(macOS 26.0, *)
-    private static func analyze(_ url: URL, language: Locale) async throws -> ([RecorderTranscript.Word], String) {
+    private static func analyze(_ url: URL, language: Locale) async throws -> (words: [RecorderTranscript.Word], language: String) {
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language) else { throw Failure.unsupported }
         // Never fetch here: a missing language is the person's decision.
         guard await readiness(for: locale) == .ready else { throw Failure.needsDownload }
@@ -221,7 +235,8 @@ enum RecorderTranscriber {
 
     // MARK: - Before macOS 26
 
-    private static func recognize(_ url: URL, language: Locale) async throws -> ([RecorderTranscript.Word], String) {
+    private static func recognize(_ url: URL, language: Locale) async throws
+        -> (words: [RecorderTranscript.Word], language: String, complete: Bool) {
         let status = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
@@ -243,18 +258,40 @@ enum RecorderTranscriber {
                     if let result, result.isFinal || result.speechRecognitionMetadata != nil {
                         state.collect(result.bestTranscription.segments)
                     }
-                    if result?.isFinal == true || (error != nil && !state.words.isEmpty) {
+                    switch legacyEnd(isFinal: result?.isFinal == true, failed: error != nil, haveWords: !state.words.isEmpty) {
+                    case .complete, .partial:
                         state.finished = true
-                        continuation.resume(returning: (state.words, identifier))
-                    } else if let error {
+                        let complete = legacyEnd(isFinal: result?.isFinal == true, failed: error != nil, haveWords: true) == .complete
+                        continuation.resume(returning: (state.words, identifier, complete))
+                    case .failed:
                         state.finished = true
-                        continuation.resume(throwing: Failure.failed(error.localizedDescription))
+                        continuation.resume(throwing: legacyFailure(error))
+                    case nil:
+                        break
                     }
                 }
             }
         } onCancel: {
             state.task?.cancel()
         }
+    }
+
+    enum LegacyEnd: Equatable { case complete, partial, failed }
+
+    /// What one callback of the older recognizer means; nil to keep waiting. An error before the final result leaves only
+    /// part of the file read.
+    static func legacyEnd(isFinal: Bool, failed: Bool, haveWords: Bool) -> LegacyEnd? {
+        if isFinal { return .complete }
+        guard failed else { return nil }
+        return haveWords ? .partial : .failed
+    }
+
+    /// The older recognizer reports sound with no words in it as an error. It is not a fault: the other track of a
+    /// meeting must still be read.
+    static func legacyFailure(_ error: Error?) -> Failure {
+        let found = error as NSError?
+        if found?.domain == "kAFAssistantErrorDomain", found?.code == 1110 { return .noWords }
+        return .failed(error?.localizedDescription ?? "")
     }
 
     private final class LegacyState: @unchecked Sendable {

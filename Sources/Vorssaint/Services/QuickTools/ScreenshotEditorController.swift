@@ -944,7 +944,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
         luskoReverseOnCommandClick(at: point)  // LUSKO: WP-G G8 extras, Command-click swaps an arrow's ends
         // A spotlight region claims only its handles and edge, so a drag
         // inside the one just drawn lights another region.
-        if tool != .select, tool != .crop, tool != .expandCanvas,
+        if LuskoEditFileMarks.dragMovesSelected(with: tool, isFile: luskoIsFile),  // LUSKO: the pen draws, it does not drag
            selectedAnnotationOwns(point, includingInterior: tool != .spotlight) {
             editingSelectedAnnotation = true
             beginSelectDrag(at: point)
@@ -1198,7 +1198,7 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
             selectedID = annotation.id
         case .arrow, .line, .rect, .ellipse, .highlight, .pixelate, .redact, .spotlight, .freehand,
              .luskoSpotlight, .luskoMagnifier, .luskoCallout, .luskoCurve, .luskoShape, .luskoOverlay:  // LUSKO: WP-G G8
-            if isTap {
+            if isTap || annotations.contains(where: { $0.id == draftID && LuskoEditFileMarks.leavesNothing($0) }) {  // LUSKO
                 // A tap never leaves a degenerate shape behind; treat it as
                 // picking whatever is under the cursor instead.
                 annotations.removeAll { $0.id == draftID }

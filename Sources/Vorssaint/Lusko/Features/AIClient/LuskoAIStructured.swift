@@ -144,12 +144,17 @@ enum LuskoAIStructured {
         return input + output >= window - window / 100
     }
 
+    /// In both cut-off messages below, so a tool with its own words for a cut-off reply can tell one from a malformed reply.
+    private static let cutOffPhrase = "the reply was cut off"
+
+    static func saysCutOff(_ why: String) -> Bool { why.contains(cutOffPhrase) }
+
     private static func rejectCutOff(_ response: LuskoAIResponse, _ request: LuskoAIRequest) throws {
         guard response.cutOff else { return }
         if filledWindow(response, request), let window = request.contextTokens {
-            throw LuskoAIError.badOutput("the request and the reply together filled the model's context window of \(window) tokens, so the reply was cut off before it finished. The window is the provider's contextTokens setting")
+            throw LuskoAIError.badOutput("the request and the reply together filled the model's context window of \(window) tokens, so \(cutOffPhrase) before it finished. The window is the provider's contextTokens setting")
         }
-        throw LuskoAIError.badOutput("the reply was cut off at its output limit of \(request.maxOutputTokens) tokens before it finished. Raise the reply limit in the settings, or use a model that stops on its own")
+        throw LuskoAIError.badOutput("\(cutOffPhrase) at its output limit of \(request.maxOutputTokens) tokens before it finished. Raise the reply limit in the settings, or use a model that stops on its own")
     }
 
     /// nil when the response is acceptable.

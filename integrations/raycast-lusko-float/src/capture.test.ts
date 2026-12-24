@@ -161,3 +161,13 @@ test("isWebLink accepts https links only", () => {
   assert.equal(isWebLink("/Users/s/a.png"), false);
   assert.equal(isWebLink("https://a b"), false);
 });
+
+test("summarize says why a scrolling capture ended early", () => {
+  const result = parseCaptureResult(
+    '{"actions":[],"height":9000,"id":"s","kind":"scrolling","note":"The height limit was reached","width":800}',
+  );
+  assert.equal(
+    summarize(result),
+    "Captured 800 x 9000. The height limit was reached",
+  );
+});

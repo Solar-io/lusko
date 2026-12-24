@@ -22,6 +22,14 @@ published as is (see Licence).
 | Release Float | Releases the frontmost window's float, or the newest |
 | Release All Floats | Releases every float |
 
+### Toggles and modules
+
+| Command | What it does |
+|---|---|
+| Toggle Keep Awake | Turns Keep Awake on or off (`toggle feature`) |
+| Toggle Microphone Mute | Mutes or unmutes the microphone (`toggle feature`) |
+| Open Lusko Module | Lists every module the app reports and opens the one you pick |
+
 ### Capture+ commands
 
 | Command | What it does |

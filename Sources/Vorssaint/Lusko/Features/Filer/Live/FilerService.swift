@@ -631,6 +631,9 @@ final class FilerService: ObservableObject {
         NotificationCenter.default.publisher(for: LuskoAICentralStore.didCommit)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
             .store(in: &cancellables)
+        // Why the AI is not used is worded when it is resolved, so a change of language resolves it again.
+        FilerLanguageWatch.onChange(L10n.shared.$language) { [weak self] in MainActor.assumeIsolated { self?.refresh() } }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in MainActor.assumeIsolated {

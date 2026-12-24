@@ -25,7 +25,7 @@ struct LuskoAskAISelection: Equatable, Sendable {
     var readOnly = false
     /// One of Lusko's own windows is in front.
     var ownWindow = false
-    /// A password manager is in front.
+    /// A password manager or a "never learn from" app is in front, or the app has no name.
     var lockedApp = false
     /// The password check could not be finished in time, and no copy was made: nothing is judged or sent.
     var unreadable = false
@@ -110,12 +110,23 @@ enum LuskoAskAIPolicy {
     static func answer(from reply: String, original: String) -> String? {
         var tidy = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         if original.contains("<think>") || original.contains("</think>") {
-            // The selection is about these tags, so they stay, except a block the reply opens with. Without exactly one end it is not
-            // clear where the reasoning stops, and none of it is used.
-            if tidy.hasPrefix("<think>"), !original.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<think>") {
-                let parts = tidy.components(separatedBy: "</think>")
-                guard parts.count == 2 else { return nil }
-                tidy = parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
+            // The selection is about these tags, so the answer's own stay, and only a reasoning block ahead of it goes. Such a block
+            // adds one closing tag to the selection's.
+            let parts = tidy.components(separatedBy: "</think>")
+            let closes = parts.count - 1, own = original.components(separatedBy: "</think>").count - 1
+            let afterFirst = parts.dropFirst().joined(separator: "</think>")
+            // Where the reply could as well be all answer, it is cut only if what is left still has the selection's opening tags:
+            // showing reasoning now and then is better than losing a good answer.
+            let restKeepsTags = afterFirst.components(separatedBy: "<think>").count >= original.components(separatedBy: "<think>").count
+            if tidy.hasPrefix("<think>"), !original.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<think>")
+                || (closes > own && restKeepsTags) {
+                // It ends at the only closing tag, or, with the answer's own after it, at the first when a new line follows.
+                // Otherwise it is not clear where the reasoning stops, and none of it is used.
+                guard closes == 1 || (closes == own + 1 && afterFirst.hasPrefix("\n")) else { return nil }
+                tidy = afterFirst.trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if closes == own + 1, afterFirst.hasPrefix("\n\n"), !parts[0].contains("<think>"), restKeepsTags {
+                // Opened in the chat template, so only its end arrives, with a blank line before the answer.
+                tidy = afterFirst.trimmingCharacters(in: .whitespacesAndNewlines)
             }
         } else {
             // A block opened after the answer began and never closed: what is left could be half an answer, so none of it is used.

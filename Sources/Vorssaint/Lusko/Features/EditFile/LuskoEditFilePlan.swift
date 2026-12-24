@@ -121,7 +121,17 @@ enum LuskoEditFilePlan {
             }
         }
         if stem.isEmpty { stem = "Lusko" }
-        return number <= 1 ? "\(stem)\(suffix).\(fileExtension)" : "\(stem)\(suffix) \(number).\(fileExtension)"
+        return name(stem: stem, ending: number <= 1 ? "\(suffix).\(fileExtension)" : "\(suffix) \(number).\(fileExtension)")
+    }
+
+    /// The longest name the file system takes, in bytes.
+    static let longestName = 255
+
+    /// `stem` and `ending`, with the stem cut short when the two together would be too long for a file.
+    static func name(stem: String, ending: String) -> String {
+        var stem = stem
+        while !stem.isEmpty, stem.utf8.count + ending.utf8.count > longestName { stem.removeLast() }
+        return stem + ending
     }
 
     // MARK: Writing

@@ -320,16 +320,22 @@ enum LuskoCapturePlusColorTests {
             return
         }
         let budget = TestSuite.budget(ms: 300)  // 3x on the CI runner (LUSKO_CI=1), 300 elsewhere
-        // The fastest of up to three opens: a busy Mac can hold up one of them,
-        // while a real slowdown is over the budget every time.
-        var ms = Double.infinity
-        for _ in 0..<3 where ms >= budget {
-            let start = DispatchTime.now().uptimeNanoseconds
+        // The 300 ms is this thread's CPU time: a busy Mac makes the thread wait its turn, which the clock on the wall counts
+        // and the CPU clock does not. The wall clock has a loose limit of its own, for an open that sleeps or waits on
+        // something. The fastest of up to five opens counts: a real slowdown is over the budget every time.
+        let wallBudget = budget * 10
+        var cpu = Double.infinity, wall = Double.infinity
+        for _ in 0..<5 where cpu >= budget || wall >= wallBudget {
+            let wallStart = DispatchTime.now().uptimeNanoseconds
+            let cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             let b = LuskoPixelBuffer(image: img)
-            ms = min(ms, Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
+            cpu = min(cpu, Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) / 1_000_000)
+            wall = min(wall, Double(DispatchTime.now().uptimeNanoseconds - wallStart) / 1_000_000)
             suite.expect(b?.width == 5120 && b?.height == 2880, "\(name): decoded at full size")
         }
-        suite.expect(ms < budget, "\(name): opened in \(Int(ms)) ms, budget \(Int(budget))")
+        print("open-5K: \(Int(cpu)) ms CPU, \(Int(wall)) ms elapsed")
+        suite.expect(cpu < budget, "\(name): opened with \(Int(cpu)) ms of CPU, budget \(Int(budget))")
+        suite.expect(wall < wallBudget, "\(name): opened in \(Int(wall)) ms elapsed, limit \(Int(wallBudget))")
     }
 
     // MARK: Inspector decisions

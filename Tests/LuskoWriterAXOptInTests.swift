@@ -26,6 +26,7 @@ enum LuskoWriterAXOptInTests {
         suite.run("\(t).testAXOptInOutcomesAndFlags") { outcomesAndFlags(suite) }
         suite.run("\(t).testWriteRouteForChromiumApps") { routes(suite) }
         suite.run("\(t).testKeyWriteVerifiesLikeAnAXWrite") { keyWrite(suite) }
+        suite.run("\(t).testATextareaWhoseValueIsCutIsStillFixed") { cutValue(suite) }
         suite.run("\(t).testCaretIsParkedEvenWhenTheWriteDeadlineRanOut") { caretParkedAfterSlowKeys(suite) }
         suite.run("\(t).testAXWriteReturnsOnlyOnceTheCaretIsBack") { axWriteWaitsForCaret(suite) }
         suite.run("\(t).testCaretIsParkedWhenTheDeadlineEndsWhileTyping") { caretParkedWhenDeadlineEndsDuringKeys(suite) }
@@ -170,6 +171,16 @@ enum LuskoWriterAXOptInTests {
         var valueOverride: String?
         var valueUnreadable = false
         var clipsRanges = false
+        /// Chromium's <textarea>: AXValue and the count stop at this many units; the offsets and ranged reads do not.
+        var valueCap: Int?
+        /// The app gives no answer to a ranged read that starts at the cut (it is busy): not the same as "nothing there".
+        var silentPastCap = false
+        func answer(parameterized attribute: String, range: NSRange, of target: LuskoWriterAXTarget,
+                    timeout: TimeInterval) -> LuskoWriterAXRangeAnswer {
+            if silentPastCap, range.location == valueCap { return .unanswered }
+            if case .string(let text)? = copy(parameterized: attribute, range: range, of: target, timeout: timeout) { return .text(text) }
+            return .refused
+        }
         /// Chromium's `<div>` lines, kept live: glued offsets of the breaks AXValue and the count hold and `text` does not.
         var blockBreaks = [Int]()
         var blockValue: String {
@@ -201,10 +212,13 @@ enum LuskoWriterAXOptInTests {
                 if let n = swapFocusAtRead { if n <= 1 { element = NSObject(); swapFocusAtRead = nil } else { swapFocusAtRead = n - 1 } }
                 return .element(element)
             case ("AXSelectedTextRange", .element): return .range(location: selection.location, length: selection.length)
-            case ("AXNumberOfCharacters", .element): return .integer(text.length + hiddenCount + blockBreaks.count)
+            case ("AXNumberOfCharacters", .element):
+                let count = text.length + hiddenCount + blockBreaks.count
+                return .integer(min(count, valueCap ?? count))
             case ("AXValue", .element):
                 if valueUnreadable { return nil }
-                return .string(valueOverride ?? blockValue)
+                let value = (valueOverride ?? blockValue) as NSString
+                return .string(value.substring(to: min(value.length, valueCap ?? value.length)))
             default: return nil
             }
         }
@@ -294,6 +308,59 @@ enum LuskoWriterAXOptInTests {
         let c = Field("We saw teh dog")
         let lost = run(c) { _ in true }          // the keys never reach the field
         suite.expect(lost == .timedOut && c.text as String == "We saw teh dog", "\(name): keys the field never took time out (they may still land: reported, never retried), nothing else touched (\(lost))")
+    }
+
+    /// Chromium cuts a <textarea>'s AXValue and character count at 10,000 units (Brave, VM 2026-12-23).
+    private static func cutValue(_ suite: TestSuite) {
+        let name = "LuskoWriterAXOptInTests.testATextareaWhoseValueIsCutIsStillFixed"
+        let sentence = "We saw teh dog and ran"
+        func filler(_ units: Int) -> String { String(String(repeating: "word and ", count: units / 9 + 1).prefix(units - 2)) + ". " }
+        func textarea(_ before: Int, after: Int = 0, caretBack: Int = 0) -> Field {
+            let field = Field(filler(before) + sentence + (after > 0 ? " " + filler(after) : ""))
+            field.valueCap = 10_000
+            field.selection = NSRange(location: before + (sentence as NSString).length - caretBack, length: 0)
+            return field
+        }
+        // (units before the sentence, units after the caret, a replacement that changes the length)
+        for (before, after, replacement, what) in [(15_000, 0, "the", "the caret past the cut"),
+                                                   (15_000, 0, "these", "a longer word past the cut"),
+                                                   (100, 15_000, "these", "the caret before the cut, the text going past it"),
+                                                   (9_990, 0, "these", "a sentence that straddles the cut")] {
+            let field = textarea(before, after: after)
+            let r = raceFix(field, keyTicks: 0, continuation: "", start: before, replacement: replacement)
+            if case .landed = r.outcome {} else { suite.expect(false, "\(name): \(what): \(r.outcome) \(String(describing: r.detail))") }
+            let fixed = "We saw \(replacement) dog and ran"
+            suite.expect((field.text as String).contains(fixed),
+                         "\(name): \(what): the word is replaced")
+            suite.expect(field.selection == NSRange(location: before + (fixed as NSString).length, length: 0),
+                         "\(name): \(what): the caret is where it was (\(field.selection))")
+        }
+
+        var now = 0.0
+        func ax(_ field: Field) -> LuskoWriterAX { LuskoWriterAX(backend: field, clock: { now += 0.01; return now }) }
+        // Manual does not take the cut value for the whole field.
+        for field in [textarea(15_000), textarea(100, after: 15_000)] {
+            if case .unavailable = ax(field).readField(pid: 1, budget: 1) {} else { suite.expect(false, "\(name): Manual read a cut value as the field") }
+        }
+        // A field that really holds 10,000 units is not cut.
+        let exact = Field(filler(10_000))
+        exact.valueCap = 10_000
+        if case .ok(let read) = ax(exact).readField(pid: 1, budget: 1) {
+            suite.expect((read.value as NSString).length == 10_000, "\(name): all of it is read")
+        } else { suite.expect(false, "\(name): a 10,000 unit field is read") }
+        // No answer to the read past the cut: not known, so never the whole field.
+        for field in [textarea(100, after: 15_000), Field(filler(10_000))] {
+            field.valueCap = 10_000
+            field.silentPastCap = true
+            if case .timedOut = ax(field).readField(pid: 1, budget: 1) {} else { suite.expect(false, "\(name): Manual trusted a length nobody confirmed") }
+            if case .ok(let snap) = ax(field).snapshot(pid: 1, budget: 1) {
+                suite.expect(snap.countCut && snap.characterCount == -1, "\(name): the unconfirmed length is not relied on (\(snap.characterCount))")
+            } else { suite.expect(false, "\(name): the field is still read at the caret") }
+        }
+        // A count that is simply wrong is still refused.
+        let wrong = Field("We saw teh dog")
+        wrong.valueCap = 5
+        if case .unavailable = ax(wrong).snapshot(pid: 1, budget: 1) {} else { suite.expect(false, "\(name): a selection past a short count is refused") }
     }
 
     /// A slow editor (Safari / WebKit) spends the whole write deadline before the typed text lands. The caret must still go back to where the

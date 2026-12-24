@@ -14,6 +14,10 @@ struct LuskoEditFileStrings: Equatable, Sendable {
     private func t(_ english: String, _ german: String) -> String { language == .de ? german : english }
 
     var title: String { t("Edit File", "Datei bearbeiten") }
+    var saveStalled: String {
+        t("Saving stopped responding and was given up. The original is safe; try saving again.",
+          "Das Sichern reagierte nicht mehr und wurde abgebrochen. Das Original ist unversehrt; bitte erneut sichern.")
+    }
     var summary: String {
         t("Crop, retouch, resize, mark up or cut out a picture, or trim a video, and save it as a copy.",
           "Bilder zuschneiden, retuschieren, verkleinern, beschriften oder freistellen, Videos kürzen und als Kopie sichern.")

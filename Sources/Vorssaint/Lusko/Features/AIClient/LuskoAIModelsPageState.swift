@@ -111,6 +111,7 @@ enum LuskoAIModelsPageState {
         case .dictation: return "dictation"
         case .strike: return "writer"
         case .askAI: return "askAI"
+        case .meetingNotes: return "meetingNotes"
         }
     }
 

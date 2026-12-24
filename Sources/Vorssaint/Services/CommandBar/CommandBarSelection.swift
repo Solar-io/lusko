@@ -28,6 +28,7 @@ enum CommandBarSelectionReader {
         guard AXIsProcessTrusted() else { return ("", "", false, 0, "") }
         guard let front = NSWorkspace.shared.frontmostApplication,
               front.bundleIdentifier != Bundle.main.bundleIdentifier,
+              !LuskoNeverLearn.covers(front.bundleIdentifier),  // LUSKO: before any Accessibility read
               let selection = SelectedTextReader.read(processID: front.processIdentifier)
         else { return ("", "", false, 0, "") }
         let trimmed = selection.text.trimmingCharacters(in: .whitespacesAndNewlines)

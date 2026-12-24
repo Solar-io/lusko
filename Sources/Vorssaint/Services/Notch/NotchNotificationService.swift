@@ -134,9 +134,12 @@ final class NotchNotificationService: ObservableObject {
                     ?? InstalledApps.url(for: identifier).map { NSWorkspace.shared.icon(forFile: $0.path) }
             }
         }
+        // LUSKO: a "never learn from" app's text is not mirrored; its banner stays where macOS put it.
+        let live = NotchNotificationSupport.mirrored(live, sources: sources.compactMapValues { $0 })
         for item in live {
             if let identifier = sources[item.content.app] ?? nil { sourceApplications[item.id] = identifier }
         }
+        for item in inbox.items where LuskoNeverLearn.covers(sourceApplications[item.id]) { inbox.dismiss(item.id) }
         let liveIDs = Set(live.map(\.id))
         shownIDs.formIntersection(liveIDs)
         closingIDs.formIntersection(liveIDs)

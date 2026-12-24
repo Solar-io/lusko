@@ -55,8 +55,12 @@ enum LuskoRegistry {
         LuskoTimeZonesFeature.self,
         LuskoNowPlayingFeature.self,
         LuskoEditFileFeature.self,
+        LuskoConvertFeature.self,
         LuskoShareFilesFeature.self,
         LuskoJotCalcFeature.self,
+        LuskoShareShieldFeature.self,
+        LuskoMeetingNotesFeature.self,
+        LuskoNoticedFeature.self,
     ]
 
     /// The raw values this table claims. Anything else that reaches our
@@ -192,9 +196,14 @@ enum LuskoRegistry {
             .merging(LuskoTimeZonesDefaults.registered) { _, zones in zones }  // LUSKO: Time Zones cities, hours, menu bar and shortcut
             .merging(LuskoNowPlayingDefaults.registered) { _, nowPlaying in nowPlaying }
             .merging(LuskoEditFileDefaults.registered) { _, editFile in editFile }
+            .merging(LuskoConvertDefaults.registered) { _, convert in convert }
             .merging(LuskoShareDefaults.registered) { _, share in share }  // LUSKO: Share Files expiry, zip and account
             .merging(LuskoJotCalcDefaults.registered) { _, jotCalc in jotCalc }  // LUSKO: JotCalc live rates, on unless switched off
             .merging(LuskoKeptEditDefaults.registered) { _, kept in kept }
+            .merging(LuskoShareShieldDefaults.registered) { _, shield in shield }  // LUSKO: Share shield's choices and shortcut
+            .merging(LuskoMeetingDefaults.registered) { _, meeting in meeting }  // LUSKO: Meeting Notes shortcut, language, audio
+            .merging(LuskoNoticedDefaults.registered) { _, noticed in noticed }  // LUSKO: apps Lusko noticed never looks at
+            .merging(LuskoNeverLearn.registered) { _, never in never }  // LUSKO: apps Lusko never learns from
             .merging(LuskoNavDefaults.registered) { _, nav in nav }  // LUSKO: IA restructure (favorites, monitor tabs)
             .merging(LuskoNightlyBackupDefaults.registered) { _, backup in backup }  // LUSKO: nightly local backup switch and retention
             .merging(LuskoThemeSelection.registered) { _, theme in theme }  // LUSKO: light and dark themes, command bar appearance

@@ -271,6 +271,15 @@ enum LuskoLaunchTests {
         suite.expect(refusal("lusko://open/tool/otp") == .userOnly, "a link cannot open the one-time codes panel")
         suite.expect(refusal("lusko://open/web/otp") == .userOnly, "nor through another kind")
         suite.expect(ok("lusko://open/settings/otp")?.id == "otp", "its settings page stays linkable")
+        // Meeting Notes records the call: opening it toggles a recording, so only the person may.
+        suite.expect(refusal("lusko://open/tool/meetingNotes") == .userOnly, "a link cannot start a meeting recording")
+        suite.expect(refusal("mixer://open/tool/meetingNotes") == .userOnly, "nor under the old scheme")
+        suite.expect(refusal("lusko://open/web/meetingNotes") == .userOnly, "nor through another kind")
+        suite.expect(refusal("lusko://open/app/meetingNotes") == .unknownKind, "there is no app kind to slip through")
+        var launched: [String] = []
+        let routed = LuskoOpenRoute.resolve(addr("tool/meetingNotes"), launchApp: { launched.append($0); return true }, modules: { [] })
+        suite.expect(routed == .unknown && launched.isEmpty, "a scripted open cannot start it either")
+        suite.expect(ok("lusko://open/settings/meetingNotes") != nil, "its settings page stays linkable")
     }
 
     // MARK: Gate

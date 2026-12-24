@@ -45,8 +45,8 @@ extension FeatureStrings {
             signInHelp: "Cómo iniciar sesión en otra cuenta de Claude")
         case .de: return ClaudeAccountStrings(
             title: "Claude-Konto", defaultAccount: "Standardkonto", chooseFolder: "Kontoordner auswählen…",
-            explanation: "Wählen Sie ein bereits bei Claude Code angemeldetes Profil. Die Nutzung stammt aus den Sitzungen dieses Profils; Claude Code prüft die Kontolimits. Diese Auswahl ändert das Konto in anderen Apps nicht.",
-            invalidFolder: "Wählen Sie einen vorhandenen Claude-Code-Profilordner, der Ihnen gehört und eine eigene .claude.json enthält. Andere dürfen nicht in den Ordner schreiben können, und die Datei darf keine Verknüpfung sein.",
+            explanation: "Wähle ein bereits bei Claude Code angemeldetes Profil. Die Nutzung stammt aus den Sitzungen dieses Profils; Claude Code prüft die Kontolimits. Diese Auswahl ändert das Konto in anderen Apps nicht.",
+            invalidFolder: "Wähle einen vorhandenen Claude-Code-Profilordner, der dir gehört und eine eigene .claude.json enthält. Andere dürfen nicht in den Ordner schreiben können, und die Datei darf keine Verknüpfung sein.",
             unknownAccount: "In diesem Profil wurde kein Konto erkannt.", noLimits: "Claude Code hat die Limits dieses Kontos noch nicht abgerufen.",
             signInHelp: "Bei einem anderen Claude-Konto anmelden")
         case .fr: return ClaudeAccountStrings(
@@ -57,8 +57,8 @@ extension FeatureStrings {
             signInHelp: "Comment se connecter à un autre compte Claude")
         case .it: return ClaudeAccountStrings(
             title: "Account Claude", defaultAccount: "Account predefinito", chooseFolder: "Scegli la cartella dell’account…",
-            explanation: "Scelga un profilo già connesso a Claude Code. L’utilizzo proviene dalle sessioni di quel profilo e Claude Code controlla i limiti dell’account. La scelta non cambia l’account nelle altre applicazioni.",
-            invalidFolder: "Scelga una cartella di profilo Claude Code esistente di sua proprietà, con il proprio file .claude.json. Gli altri utenti non devono poter scrivere nella cartella e il file non deve essere un collegamento.",
+            explanation: "Scegli un profilo già connesso a Claude Code. L’utilizzo proviene dalle sessioni di quel profilo e Claude Code controlla i limiti dell’account. La scelta non cambia l’account nelle altre applicazioni.",
+            invalidFolder: "Scegli una cartella di profilo Claude Code esistente di tua proprietà, con il proprio file .claude.json. Gli altri utenti non devono poter scrivere nella cartella e il file non deve essere un collegamento.",
             unknownAccount: "Nessun account identificato in questo profilo.", noLimits: "Claude Code non ha ancora restituito i limiti di questo account.",
             signInHelp: "Come accedere a un altro account Claude")
         case .ja: return ClaudeAccountStrings(

@@ -434,6 +434,29 @@ enum LocalizationFeatureContractTests {
                + "shipped only: \(shippedFolders.subtracting(declared).sorted()))")
         suite.expect(bundleLocalizations.count == AppLanguage.allCases.count,
                "the bundle speaks exactly the languages the app does")
+        // LUSKO: a prompt or Services item added to Info.plist has to reach every language,
+        // or macOS shows that one in English.
+        let usageKeys = (infoPlist ?? [:]).keys.filter { $0.hasSuffix("UsageDescription") }.sorted()
+        let serviceTitles = (infoPlist?["NSServices"] as? [[String: Any]] ?? [])
+            .compactMap { ($0["NSMenuItem"] as? [String: String])?["default"] }
+        suite.expect(!usageKeys.isEmpty && !serviceTitles.isEmpty,
+               "Info.plist declares permission prompts and a Services item")
+        for folder in localizedInfoPlists.sorted() {
+            let prompts = NSDictionary(contentsOfFile: "Resources/\(folder)/InfoPlist.strings")
+            let missing = usageKeys.filter { (prompts?[$0] as? String ?? "").isEmpty }
+            suite.expect(missing.isEmpty, "\(folder) translates every permission prompt (missing: \(missing))")
+            let services = NSDictionary(contentsOfFile: "Resources/\(folder)/ServicesMenu.strings")
+            suite.expect(serviceTitles.allSatisfy { !(services?[$0] as? String ?? "").isEmpty },
+                   "\(folder) translates the Services menu item")
+        }
+        let englishGuide = FeatureStrings.permissionGuide(.enUS)
+        for language in AppLanguage.allCases where language != .enUS {
+            let guide = FeatureStrings.permissionGuide(language)
+            suite.expect(guide.awaitingAnswer != englishGuide.awaitingAnswer
+                   && guide.openSettings != englishGuide.openSettings
+                   && guide.notNow != englishGuide.notNow,
+                   "the permission guide's prompt buttons are translated (\(language.rawValue))")
+        }
         // The fan helper's launchd plist ships with the release identifier in
         // three places, and the Developer build rewrites each one so the two
         // apps can run side by side. A fourth mention added without a matching

@@ -130,6 +130,7 @@ enum LuskoNavCatalog {
         item("dictation", "Dictation", "mic.fill", .app, .clipboardText),
         item("askAI", "Ask AI", "text.bubble", .app, .clipboardText),
         item("textSnippets", "Text snippets", "text.badge.plus", .utility, .clipboardText),
+        item("noticed", "Lusko noticed", "sparkles", .utility, .clipboardText),
         item("pastePlain", "Paste as plain text", "doc.plaintext", .utility, .clipboardText),
         item("urlCleaner", "Clean URLs", "link", .utility, .clipboardText),
         // Files
@@ -151,10 +152,12 @@ enum LuskoNavCatalog {
         // Web Portal has no icon and no menu row of its own: each site is its own icon or row (WEB-PORTAL-REDESIGN §0).
         item("webPortal", "Web Portal", "globe", .utility, .webMedia, supports: []),
         item("editFile", "Edit File", "crop.rotate", .app, .webMedia, placement: .inMenu),
+        item("convert", "Converter", "arrow.triangle.2.circlepath", .app, .webMedia, placement: .inMenu),
         item("mediaTools", "Media tools", "wand.and.stars", .app, .webMedia),
         // Capture
         item("capturePlus", "Capture+", "camera.viewfinder", .app, .capture),
         item("measure", "Measure", "ruler", .app, .capture),
+        item("meetingNotes", "Meeting Notes", "person.2.wave.2", .app, .capture, placement: .inMenu),
         item("screenshot", "Screenshot", "camera", .utility, .capture),
         item("screenRecorder", "Screen recorder", "record.circle", .utility, .capture),
         item("screenOCR", "Copy text from screen", "text.viewfinder", .utility, .capture),
@@ -201,6 +204,7 @@ enum LuskoNavCatalog {
         item("cleaningMode", "Cleaning mode", "sparkles", .utility, .displayEnergy),
         item("notch", "Dynamic Island", "rectangle.topthird.inset.filled", .utility, .displayEnergy,
              members: notchMembers),
+        item("shareShield", "Share shield", "shield.lefthalf.filled", .utility, .displayEnergy),
         // Launchers
         item("quickLauncher", "Quick panel", "square.grid.3x3", .utility, .launchers),
         item("commandBar", "Command bar", "command.square", .utility, .launchers),

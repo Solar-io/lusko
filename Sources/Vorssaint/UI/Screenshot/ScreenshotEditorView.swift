@@ -591,7 +591,9 @@ struct ScreenshotEditorView: View {
         }
         let box = selected.tool == .counter
             ? counterBox(selected)
-            : selected.rect.insetBy(dx: -3 * scale, dy: -3 * scale)
+            // LUSKO: a pen stroke has points and no rect; outline those, not a dot in the corner.
+            : (selected.tool == .freehand ? LuskoAnnotationBox.bounds(of: selected) ?? selected.rect : selected.rect)
+                .insetBy(dx: -3 * scale, dy: -3 * scale)
         cg.stroke(box)
         cg.setLineDash(phase: 0, lengths: [])
         if selected.tool.resizesWithHandles {

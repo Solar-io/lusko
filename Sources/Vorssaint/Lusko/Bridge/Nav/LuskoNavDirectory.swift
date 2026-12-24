@@ -19,6 +19,8 @@ enum LuskoNavRoute {
     static let gearPageID = "_mixerSettings"
     /// AI Models under the gear: every model setting, for every tool (docs/lusko/PLAN-CENTRAL-AI-MODELS.md §3.3).
     static let aiModelsPageID = LuskoAIModelsPageState.pageID
+    /// Never learn from these apps, under the gear (docs/plans/app-exclusions.md).
+    static let neverLearnPageID = LuskoNeverLearnStrings.pageID
     /// Prefix of a header-only item page.
     static let itemPagePrefix = "_item."
 
@@ -110,7 +112,7 @@ enum LuskoNavRoute {
         case .general, .shortcuts, .advanced, .about, .releaseNotes, .support:
             return LuskoNavRoute.item(for: destination, sidebarFeature: nil) == nil
         case .mixer(let pageID):
-            return pageID == gearPageID || pageID == aiModelsPageID
+            return pageID == gearPageID || pageID == aiModelsPageID || pageID == neverLearnPageID
                 || LuskoRegistry.resolveSettingsPage(pageID)?.featureID == "mixerConfig"
         default:
             return false
@@ -208,6 +210,10 @@ enum LuskoNavDirectory {
                      destination: FeatureSettingsDestination(.mixer(LuskoNavRoute.aiModelsPageID)),
                      title: LuskoAIModelsStrings.for(language).pageTitle, icon: "cpu",
                      caption: words.captionAIModels),
+            GearPage(id: .page(.mixer(LuskoNavRoute.neverLearnPageID)),
+                     destination: FeatureSettingsDestination(.mixer(LuskoNavRoute.neverLearnPageID)),
+                     title: LuskoNeverLearnStrings.for(language).pageTitle, icon: "hand.raised",
+                     caption: words.captionNeverLearn),
         ]
         if let config = LuskoRegistry.settingsPages.first(where: { $0.descriptor.id == "mixerConfig" }) {
             pages.append(GearPage(id: .page(.mixer(config.pageID)), destination: FeatureSettingsDestination(.mixer(config.pageID)),
@@ -259,9 +265,11 @@ enum LuskoNavDirectory {
         items.append(SettingsDirectoryItem(page: .mixer(LuskoNavRoute.gearPageID),
                                            title: LuskoNavCategory.gear.title, icon: "gearshape",
                                            keywords: ["Lusko", "preferences", "permissions", "about"]))
-        // AI Models: found by its name in the app's language; `LuskoSearchTerms.aiModelsSynonyms` adds what people type for it.
+        // AI Models and Never learn from these apps: found by their names in the app's language; `LuskoSearchTerms` adds what people type.
         items.append(SettingsDirectoryItem(page: .mixer(LuskoNavRoute.aiModelsPageID),
                                            title: LuskoAIModelsStrings.current.pageTitle, icon: "cpu"))
+        items.append(SettingsDirectoryItem(page: .mixer(LuskoNavRoute.neverLearnPageID),
+                                           title: LuskoNeverLearnStrings.current.pageTitle, icon: "hand.raised"))
         if let disk = LuskoNavCatalog.item(forID: "diskImageInstaller") {
             items.append(SettingsDirectoryItem(page: .mixer(LuskoNavRoute.itemPagePrefix + disk.id),
                                                title: disk.title, icon: disk.symbolName,

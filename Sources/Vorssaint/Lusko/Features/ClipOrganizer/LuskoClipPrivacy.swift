@@ -37,19 +37,8 @@ enum LuskoClipPrivacy {
     static let minimumCharacters = 8
     static let eligibleColumns: Set<String> = ["text", "code", "link"]
 
-    /// Password managers whose copies must never be sent. Compiled in, and checked against the bundle id written with the row, so a row captured
-    /// from one of them is kept out even if the concealed mark was missing. Ids are lower-cased for comparison.
-    static let passwordManagerBundleIDs: Set<String> = [
-        "com.1password.1password", "com.1password.1password7", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx",
-        "com.agilebits.onepassword4", "com.agilebits.onepassword-osx-helper", "com.bitwarden.desktop", "com.lastpass.lastpass",
-        "com.lastpass.lastpassmacdesktop", "org.keepassxc.keepassxc", "com.keepassium.keepassium", "com.dashlane.dashlanephonefinal",
-        "com.dashlane.dashlane", "in.sinew.enpass-desktop", "com.apple.passwords", "com.nordsec.nordpass", "com.proton.pass.desktop",
-        "com.roboform.roboform", "com.stickypassword.stickypassword", "com.devolutions.remotedesktopmanager", "com.mseven.msecuremac",
-        "com.kaspersky.password-manager", "com.zoho.vault",
-    ]
-
     /// The first rule that keeps `item` out of a request, or nil when it may be sent. Order is the order of §8.3.
-    static func exclusion(for item: Candidate, excludedApps: [String]) -> Exclusion? {
+    static func exclusion(for item: Candidate, excludedApps: [String], defaults: UserDefaults = .standard) -> Exclusion? {
         if item.isPicture {
             // A picture has no text to scan; where it came from and the person's own marks still keep it out.
             if item.kindIsText { return .notEligible }
@@ -61,7 +50,9 @@ enum LuskoClipPrivacy {
             if let body = item.body, ClipboardHistorySensitiveText.looksSensitive(body.trimmingCharacters(in: .whitespacesAndNewlines)) { return .sensitiveText }
             if let body = item.body, looksLikeSecret(body) { return .secret }
         }
-        if let source = item.sourceBundleID?.lowercased(), passwordManagerBundleIDs.contains(source) { return .passwordManager }
+        // Password managers and the person's "never learn from" apps: asked now, so a clip saved before its app was listed stays here.
+        if LuskoNeverLearn.isPasswordManager(item.sourceBundleID) { return .passwordManager }
+        if LuskoNeverLearn.covers(item.sourceBundleID, in: defaults) { return .excludedApp }
         if let source = item.sourceBundleID?.lowercased(), excludedApps.contains(where: { $0.lowercased() == source }) { return .excludedApp }
         if item.aiNever { return .aiNever }
         if item.inExcludedCollection { return .excludedCollection }

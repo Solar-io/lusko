@@ -61,6 +61,8 @@ export interface CaptureResult {
   actions: string[];
   path?: string;
   link?: string;
+  /** Why a scrolling capture ended early; absent after a clean finish. */
+  note?: string;
 }
 
 /** A capture can wait on a person to pick an area, so the default 15 s is far too short. */
@@ -161,6 +163,11 @@ export function parseRecent(json: string): RecentCapture[] {
 /** One line for a HUD. Never includes a link: a MEGA link carries its key. */
 export function summarize(result: CaptureResult): string {
   const size = `${result.width} x ${result.height}`;
+  const note = result.note ? `. ${result.note}` : "";
+  return describeCapture(result, size) + note;
+}
+
+function describeCapture(result: CaptureResult, size: string): string {
   if (result.link) return `Captured ${size}, link in the result`;
   if (result.path)
     return `Captured ${size}, saved ${result.path.split("/").pop()}`;

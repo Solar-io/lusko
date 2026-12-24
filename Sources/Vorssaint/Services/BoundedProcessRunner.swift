@@ -93,7 +93,8 @@ enum BoundedProcessRunner {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
-        process.environment = environment
+        // LUSKO: assigning nil gives the child an empty environment (no HOME), so only a given one is set.
+        if let environment { process.environment = environment }
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe

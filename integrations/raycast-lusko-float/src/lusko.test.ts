@@ -18,6 +18,8 @@ import {
   parseWriterFix,
   parseWriterStatus,
   pinCommand,
+  runScript,
+  withTimeout,
   quote,
   releaseCommand,
   showCommand,
@@ -240,4 +242,42 @@ test("the Strike status reply needs a paused flag, and tolerates a missing enabl
     pausedUntil: undefined,
   });
   assert.throws(() => parseWriterStatus('{"enabled":true}'), /not understood/);
+});
+
+test("osascript is told to wait as long as the caller does, not AppleScript's 2 minutes", async () => {
+  assert.equal(
+    withTimeout("x", 660000),
+    "with timeout of 660 seconds\nx\nend timeout",
+  );
+  // /bin/echo stands in for osascript and prints what it was handed.
+  assert.equal(
+    await runScript("capture area", 660000, "/bin/echo"),
+    "-e with timeout of 660 seconds\ncapture area\nend timeout",
+  );
+});
+
+test("a timeout is a sentence, never the osascript command line", async () => {
+  assert.equal(
+    explainError(
+      "execution error: Lusko got an error: AppleEvent timed out. (-1712)",
+    ),
+    "Lusko did not answer in time.",
+  );
+  // Real osascript, killed: `delay` outlasts the limit and the grace period.
+  await assert.rejects(runScript("delay 30", 100), {
+    message: "Lusko did not answer in time.",
+  });
+});
+
+test("Strike's held-back and could-not-review replies are read, not called unknown", () => {
+  assert.equal(
+    summarizeWriterFix(parseWriterFix('{"result":"held-back","sentences":2}')),
+    "Strike has bigger changes to suggest in 2 sentences. Turn on the preview to review them.",
+  );
+  assert.equal(
+    summarizeWriterFix(
+      parseWriterFix('{"reason":"length","result":"could-not-review"}'),
+    ),
+    "Strike could not review this text: length.",
+  );
 });

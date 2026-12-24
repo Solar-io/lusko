@@ -15,6 +15,18 @@ enum LuskoEditFileMarks {
         max(1, max(size.width, size.height) / 600)
     }
 
+    /// A drag that starts on the selected mark moves it. In Edit File not with the pen: the next stroke of a letter or a
+    /// drawing starts on the last one. A click on a stroke still picks it up.
+    static func dragMovesSelected(with tool: ScreenshotSupport.Tool, isFile: Bool) -> Bool {
+        if tool == .select || tool == .crop || tool == .expandCanvas { return false }
+        return !(isFile && tool == .freehand)
+    }
+
+    /// A box dragged out with no width or no height draws nothing, so it must not stay as a mark.
+    static func leavesNothing(_ mark: ScreenshotSupport.Annotation) -> Bool {
+        mark.tool.dragsRect && (mark.rect.width < 1 || mark.rect.height < 1)
+    }
+
     static func size(_ size: CGSize, after turn: LuskoEditFileTurn) -> CGSize {
         switch turn {
         case .left, .right: return CGSize(width: size.height, height: size.width)

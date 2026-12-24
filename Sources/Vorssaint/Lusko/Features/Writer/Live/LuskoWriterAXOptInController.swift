@@ -56,6 +56,7 @@ final class LuskoWriterAXOptInController {
     private func publishActive() { activeLock.withLock { activeBundles = Set(flaggedBundles.values); unsupportedCopy = unsupported } }
     private(set) var unsupported = Set<String>()
     private var observer: NSObjectProtocol?
+    private var listObserver: NSObjectProtocol?
     /// Set by the service: Strike is on, the saved opt-ins and the per-app rules.
     var provider: () -> (strikeOn: Bool, optIns: [String: Bool], rules: [String: LuskoWriterMode]) = { (false, [:], [:]) }
 
@@ -73,6 +74,9 @@ final class LuskoWriterAXOptInController {
         observer = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.apply() } }
+        listObserver = NotificationCenter.default.addObserver(
+            forName: LuskoNeverLearn.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.apply() } }
         apply()
     }
 
@@ -80,6 +84,8 @@ final class LuskoWriterAXOptInController {
     func stop() {
         if let observer { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         observer = nil
+        if let listObserver { NotificationCenter.default.removeObserver(listObserver) }
+        listObserver = nil
         for pid in flaggedBundles.keys where kill(pid, 0) == 0 { _ = set(pid: pid, on: false) }
         flaggedBundles.removeAll()
         publishActive()
@@ -97,10 +103,12 @@ final class LuskoWriterAXOptInController {
         var front: LuskoWriterAXOptIn.Frontmost?
         if let app, let bundleID = app.bundleIdentifier {
             front = LuskoWriterAXOptIn.Frontmost(pid: app.processIdentifier, bundleID: bundleID, appName: app.localizedName,
-                                                 executablePath: app.executableURL?.path, excluded: state.rules[bundleID] == .off)
+                                                 executablePath: app.executableURL?.path,
+                                                 excluded: LuskoWriterAppRules.isExcluded(bundleID, userRules: state.rules))
         }
         let family = front.map { LuskoWriterAXOptIn.isChromiumFamilyBundle($0.bundleID) || Self.isElectron(bundleID: $0.bundleID) } ?? false
         let excluded = Set(state.rules.filter { $0.value == .off }.keys)
+            .union(flaggedBundles.values.filter { LuskoWriterAppRules.isLocked($0) })
         let plan = LuskoWriterAXOptIn.plan(front: front, frontIsChromiumFamily: family, strikeOn: state.strikeOn, optIns: state.optIns,
                                            excluded: excluded, unsupported: unsupported, flagged: flaggedBundles)
         for pid in plan.revert {

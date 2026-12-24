@@ -118,7 +118,7 @@ final class ClipboardIgnoredApps: ObservableObject {
     /// that check could not run does the first check after it still count
     /// as the panel's.
     func sourceSinceLastCheck(declared: String?, remote: Bool,
-                              historyPanelIsKey: Bool, historyPanelClosing: Bool)
+                              historyPanelIsKey: Bool, historyPanelClosing: Bool, sourceURL: String? = nil)
         -> (excluded: Bool, bundleID: String?, fromHistoryPanel: Bool) {
         guard historyIsRunning else { return (false, nil, false) }
         // An empty mark is the convention for a writer that does not know,
@@ -128,7 +128,9 @@ final class ClipboardIgnoredApps: ObservableObject {
         let fromHistoryPanel = mark == nil && (historyPanelWasKey || historyPanelIsKey)
         let guessed = candidates.count == 1 && !fromHistoryPanel ? candidates.first : nil
         let named: String? = mark.map { $0 == ownBundleID ? nil : $0 } ?? guessed
-        let source = (excluded: !candidates.isDisjoint(with: lookup) || mark.map { lookup.contains($0) } == true,
+        // LUSKO: password managers and the person's "never learn from" apps, on top of this list.
+        let source = (excluded: !candidates.isDisjoint(with: lookup) || mark.map { lookup.contains($0) } == true
+                        || LuskoNeverLearn.refusesCopy(declaredSource: mark, frontApps: candidates, sourceURL: sourceURL),
                       bundleID: remote ? nil : named,
                       fromHistoryPanel: fromHistoryPanel)
         candidates = Self.frontmostBundleID().map { [$0] } ?? []

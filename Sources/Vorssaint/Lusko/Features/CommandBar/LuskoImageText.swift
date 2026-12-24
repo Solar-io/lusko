@@ -21,28 +21,29 @@ enum LuskoImageText {
         return String(text.prefix(maxCharacters))
     }
 
-    /// The newest history image not read yet. `ignored` are the apps whose copies the history leaves out, as the list stands now.
-    static func nextClip(_ entries: [ClipboardHistoryEntry], ignored: Set<String>, blockedHashes: Set<String>,
+    /// The newest history image not read yet. `ignored` says which apps are left out, as the lists stand now.
+    static func nextClip(_ entries: [ClipboardHistoryEntry], ignored: (String) -> Bool, blockedHashes: Set<String>,
                          skipping: Set<UUID>) -> ClipboardHistoryEntry? {
         entries.filter {
             $0.kind == .image && $0.imageText == nil && $0.imageFile != nil && !skipping.contains($0.id)
-                && !($0.sourceBundleID.map(ignored.contains) ?? false)
+                && !($0.sourceBundleID.map(ignored) ?? false)
                 && !($0.imageHash.map(blockedHashes.contains) ?? false)
         }.max { $0.copiedAt < $1.copiedAt }
     }
 
     /// The newest recent screenshot not read yet. One whose app in front is not known is read only while no app is ignored.
-    static func nextCapture(_ captures: [RecentCaptureEntry], ignored: Set<String>, skipping: Set<UUID>) -> RecentCaptureEntry? {
+    static func nextCapture(_ captures: [RecentCaptureEntry], ignored: (String) -> Bool, readsUnnamed: Bool,
+                            skipping: Set<UUID>) -> RecentCaptureEntry? {
         captures.filter {
             guard $0.kind == .screenshot, $0.imageText == nil, !skipping.contains($0.id) else { return false }
-            guard let source = $0.sourceBundleID, !source.isEmpty else { return ignored.isEmpty }
-            return !ignored.contains(source)
+            guard let source = $0.sourceBundleID, !source.isEmpty else { return readsUnnamed }
+            return !ignored(source)
         }.max { $0.createdAt < $1.createdAt }
     }
 
     /// The image hashes of screenshots of ignored apps, so a later copy of one is not read either.
-    static func blockedHashes(_ captures: [RecentCaptureEntry], ignored: Set<String>) -> Set<String> {
-        Set(captures.filter { $0.sourceBundleID.map(ignored.contains) ?? false }.map { hex($0.screenshotDigest) }
+    static func blockedHashes(_ captures: [RecentCaptureEntry], ignored: (String) -> Bool) -> Set<String> {
+        Set(captures.filter { $0.sourceBundleID.map(ignored) ?? false }.map { hex($0.screenshotDigest) }
             .filter { !$0.isEmpty })
     }
 

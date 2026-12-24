@@ -68,6 +68,7 @@ enum RepositoryFeatureTests {
             static let string = Kind(rawValue: "public.utf8-plain-text")
             static let html = Kind(rawValue: "public.html")
             static let source = Kind(rawValue: "org.nspasteboard.source")
+            static let luskoSourceURL = Kind(rawValue: "org.chromium.source-url")
         }
         final class Pasteboard {
             static let general = Pasteboard()

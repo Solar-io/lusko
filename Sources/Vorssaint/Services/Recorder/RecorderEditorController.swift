@@ -2207,6 +2207,9 @@ final class RecorderEditorController: NSObject, NSWindowDelegate {
                 }
             case .cancelled:
                 break
+            case .stalled:
+                NSSound.beep()
+                QuickToolHUD.show(icon: self.hudIcon, message: self.fileStrings.saveStalled)
             default:
                 NSSound.beep()
                 QuickToolHUD.show(icon: self.hudIcon, message: self.failedMessage)

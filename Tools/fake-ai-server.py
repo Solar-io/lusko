@@ -62,6 +62,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
 REPLY = '{"answer":"ok"}'
 SCRIPT = []
@@ -301,6 +302,14 @@ class Handler(BaseHTTPRequestHandler):
                              "usageMetadata": {"promptTokenCount": 11, "candidatesTokenCount": 5}})
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer reverse-resolves the bound address here, which takes 35 s on a
+        # machine whose DNS does not answer for loopback.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main():
     global REPLY, REDIRECT, SCRIPT, DESCRIBE, DESCRIBE_BY_NAME, DECIDE_PLAN, BENCH
     port = 0
@@ -331,7 +340,7 @@ def main():
                 if not isinstance(entry, dict) or not entry.get("token"):
                     sys.exit("--script: every entry needs a non-empty \"token\"")
     bind = "127.0.0.1"
-    server = ThreadingHTTPServer((bind, port), Handler)
+    server = Server((bind, port), Handler)
     print("PORT %d" % server.server_address[1], flush=True)
     try:
         server.serve_forever()

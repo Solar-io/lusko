@@ -300,6 +300,8 @@ if (( TEST )); then
     mkdir -p "$TEST_OBJECT_DIR"
     TEST_SOURCES=(
         Sources/Vorssaint/Services/Media/MediaSupport.swift
+        Sources/Vorssaint/Services/Media/MediaService.swift  # LUSKO: the Converter's tests convert real video through it
+        Sources/Vorssaint/Services/Media/MediaVideoTargetEncoder.swift
         Sources/Vorssaint/Core/QuitProtectionSupport.swift
         Sources/Vorssaint/Core/QuitProtectionStrings.swift
         Sources/Vorssaint/Core/Defaults.swift
@@ -676,6 +678,8 @@ if (( TEST )); then
         Sources/Vorssaint/Lusko/Features/CloudMount/Live/LuskoUnixSocketTransport.swift
         Sources/Vorssaint/Lusko/Features/CloudMount/Live/LuskoProcessInspector.swift
         Sources/Vorssaint/Lusko/Features/CloudMount/Live/LuskoCloudStateStore.swift
+        # LUSKO: the running side of the PDF pages, so the Converter's tests drive a real drop during a real save.
+        Sources/Vorssaint/Lusko/Features/Convert/Live/LuskoConvertPDFDesk.swift
         Tests/*.swift
         build/generated-tests/*.swift
     )

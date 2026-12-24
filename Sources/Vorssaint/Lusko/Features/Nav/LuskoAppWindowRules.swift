@@ -52,6 +52,7 @@ enum LuskoAppWindowRules {
         rule("player", "Player", 960, 600, minimum: CGSize(width: 320, height: 480)),  // the mini player below 520 pt
         rule("mediaTools", "Media tools", 760, 640, minimum: CGSize(width: 560, height: 460)),
         rule("editFile", "Edit File", 560, 460, minimum: CGSize(width: 440, height: 400)),
+        rule("convert", "Converter", 700, 700, minimum: CGSize(width: 520, height: 520)),
         rule("jotCalc", "JotCalc", 1040, 700, minimum: CGSize(width: 560, height: 440)),
         rule("cleaner", "Cleaner", 720, 680, minimum: CGSize(width: 560, height: 480)),
         rule("uninstaller", "Uninstaller", 640, 680, minimum: CGSize(width: 520, height: 460)),
@@ -149,11 +150,12 @@ enum LuskoAppOpenPlan {
         "appUpdates": .ownWindow,
         "renamer": .ownWindow,
         "editFile": .ownWindow,
+        "convert": .ownWindow,
         "jotCalc": .ownWindow,
         "diskUsage": .ownWindow,
         "folderRules": .existingWindow, "writer": .existingWindow, "scratchpad": .existingWindow,
         "clipboardOrganizer": .existingWindow, "clipboardHistory": .existingWindow,
-        "measure": .action, "float": .action, "capturePlus": .action, "dictation": .action, "askAI": .action,
+        "measure": .action, "float": .action, "capturePlus": .action, "dictation": .action, "askAI": .action, "meetingNotes": .action,
     ]
 
     static func kind(for id: String) -> Kind? { kinds[id] }

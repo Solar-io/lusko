@@ -498,10 +498,10 @@ enum LuskoPanelTests {
                         + "\(LuskoConfigFeature.descriptor.panelSectionID ?? "nil")")
 
         let live = LuskoPanelSections.all
-        suite.expect(live.count == 15,
-                     "exactly fifteen Lusko panel sections are registered (Organizer is part of Filer; Strike's section is WPW-8; the Clipboard Organizer's is WP-Q; Processes' is the Processes module; the Jiggler's is the Jiggler; Desk setups' is Desk setups; Time Zones' is Time Zones; Share Files' is Share Files): got \(live.count)")
+        suite.expect(live.count == 17,
+                     "exactly seventeen Lusko panel sections are registered (Organizer is part of Filer; Strike's section is WPW-8; the Clipboard Organizer's is WP-Q; Processes' is the Processes module; the Jiggler's is the Jiggler; Desk setups' is Desk setups; Time Zones' is Time Zones; Share Files' is Share Files; Lusko noticed's is Lusko noticed): got \(live.count)")
         suite.expect(LuskoPanelSections.sectionIDs == ["mixer.panel/config", "mixer.panel/cameraMic", "mixer.panel/float",
-                                                       "mixer.panel/cloudMount", "mixer.panel/downloader", "mixer.panel/measure", "mixer.panel/folderRules", "mixer.panel/writer", "mixer.panel/clipboardOrganizer", "mixer.panel/processes", "mixer.panel/jiggler", "mixer.panel/otp", "mixer.panel/deskSetups", "mixer.panel/timeZones", "mixer.panel/shareFiles"],
+                                                       "mixer.panel/cloudMount", "mixer.panel/downloader", "mixer.panel/measure", "mixer.panel/folderRules", "mixer.panel/writer", "mixer.panel/clipboardOrganizer", "mixer.panel/processes", "mixer.panel/jiggler", "mixer.panel/otp", "mixer.panel/deskSetups", "mixer.panel/timeZones", "mixer.panel/shareFiles", "mixer.panel/shareShield", "mixer.panel/noticed"],
                      "and its persisted id is this: got \(LuskoPanelSections.sectionIDs)")
         suite.expect(LuskoPanelSections.section(forSectionID: "mixer.panel/config")?.featureID
                         == "mixerConfig",
@@ -529,7 +529,7 @@ enum LuskoPanelTests {
             _ = LuskoPanelSections.summary(forSectionID: id)
             _ = LuskoPanelSections.featureIDs(forSectionID: id)
         }
-        suite.expect(LuskoPanelSections.sectionIDs.count == 15,
+        suite.expect(LuskoPanelSections.sectionIDs.count == 17,
                      "that sweep ran over a non-empty list: got "
                         + "\(LuskoPanelSections.sectionIDs.count)")
         suite.expect(LuskoPanelSections.unclaimedLookups.isEmpty,

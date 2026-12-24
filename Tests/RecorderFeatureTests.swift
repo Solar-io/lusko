@@ -407,7 +407,7 @@ enum RecorderFeatureTests {
         try? alreadySavedBytes.write(to: exportDestination)
         let abandonedStaging = RecorderSupport.stagingURL(for: exportDestination)
         suite.expect(abandonedStaging.deletingLastPathComponent().path == directSaveRoot.path
-                && abandonedStaging.lastPathComponent.hasPrefix(".")
+                && abandonedStaging.lastPathComponent.hasPrefix(".lusko-partial-")
                 && abandonedStaging.pathExtension == exportDestination.pathExtension
                 && abandonedStaging != RecorderSupport.stagingURL(for: exportDestination),
                "an export is written beside its destination, out of sight and under its own name")

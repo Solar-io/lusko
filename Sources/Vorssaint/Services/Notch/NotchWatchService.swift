@@ -69,6 +69,7 @@ final class NotchWatchService: ObservableObject {
     private var signature: String?
     private var readAt: Date?
     private var regionCapture: ScreenshotCaptureEngine.RegionCapture?
+    private var watchedArea = CGRect.zero  // LUSKO: the watched area, top-left window server points
     private var selection: ScreenshotSelectionController?
     /// A chosen area can still be preparing after its selector closes.
     /// Stopping or choosing again makes that preparation stale.
@@ -121,9 +122,15 @@ final class NotchWatchService: ObservableObject {
             let mainHeight = NSScreen.screens.first?.frame.height ?? 0
             let area = CGRect(x: region.anchorRect.minX, y: mainHeight - region.anchorRect.maxY,
                               width: region.anchorRect.width, height: region.anchorRect.height)
+            watchedArea = area  // LUSKO: looked at before every reading of an area
             let windows = ScreenshotCaptureEngine.pickableWindows(hideVorssaintWindows: true,
                                                                   protectedWindowIDs: protected)
             picked = NotchWatchSupport.windowCrop(for: area, windows: windows)
+        }
+        // LUSKO: a window of a "never learn from" app is not watched.
+        if let picked, Self.isCovered(picked.id) {
+            Self.sayCovered()
+            return
         }
         let target: NotchWatchTarget
         if let picked, let info = Self.windowInfo(picked.id) {
@@ -148,6 +155,25 @@ final class NotchWatchService: ObservableObject {
         headlineLine = nil
         begin(target)
         notch.open(.watch, feedback: false)
+    }
+
+    // MARK: Never learn (LUSKO)
+
+    private static func isCovered(_ windowID: CGWindowID) -> Bool { LuskoCoveredWindows.covers(windowID) }
+
+    private static func isCovered(over area: CGRect) -> Bool { LuskoCoveredWindows.onScreen(over: area) }
+
+    private static func sayCovered() { QuickToolHUD.show(icon: "lock", message: LuskoCoveredWindows.refusal) }
+
+    /// Whether this reading must not happen. A watched window that became covered ends the watch; an area only
+    /// skips the reading while a covered window is over it, because its filter was fixed at the start.
+    @MainActor
+    private func withholdsReading(of target: NotchWatchTarget) -> Bool {
+        guard let windowID = target.windowID else { return Self.isCovered(over: watchedArea) }
+        guard Self.isCovered(windowID) else { return false }
+        stop()
+        Self.sayCovered()
+        return true
     }
 
     // MARK: Watching
@@ -275,6 +301,7 @@ final class NotchWatchService: ObservableObject {
             guard let info = Self.windowInfo(windowID) else { finish(.closed); return }
             window = info
         }
+        guard !withholdsReading(of: target) else { return }  // LUSKO: never learn
         // Captures paused while the permission check is slow cannot read the
         // window, which says nothing about how it looks: the last reading
         // stays until they resume (issue #1863).
@@ -316,6 +343,8 @@ final class NotchWatchService: ObservableObject {
             image = await WindowPreviewProvider.captureViaScreenCaptureKit { await region?.image() }
         }
         guard self.generation == generation, isActive else { return }
+        // LUSKO: asked again, for a covered window that arrived while the picture was taken.
+        guard !withholdsReading(of: target) else { return }
         guard let image else {
             // A capture refused because this very turn paused captures is no
             // sign of a hidden window either.

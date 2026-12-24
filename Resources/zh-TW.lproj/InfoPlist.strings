@@ -2,23 +2,28 @@
 "NSAppleEventsUsageDescription" = "Lusko 使用自動化來移動檔案、將項目移至垃圾桶、開啟要求的指令，以及控制媒體 App 的播放。";
 
 /* macOS Screen & System Audio Recording permission prompt. */
-"NSAudioCaptureUsageDescription" = "Lusko 使用各個 App 的音訊，用來在混音器中調整它們的音量、驅動 Dynamic Island 的音樂音柱，以及在你開始的螢幕錄製中加入 Mac 的聲音。不會有任何資料離開你的 Mac。";
+"NSAudioCaptureUsageDescription" = "Lusko 使用各個 App 的音訊，用來在混音器中調整它們的音量、驅動 Dynamic Island 的音樂音柱，以及在你開始的螢幕錄製中加入 Mac 的聲音。不會有任何資料離開你的 Mac。Meeting Notes 會在你錄製會議時錄下 Mac 的聲音；這些音訊會留在你的 Mac 上。";
 
 /* macOS Bluetooth permission prompt. */
 "NSBluetoothAlwaysUsageDescription" = "Lusko 僅使用藍牙讀取已連接周邊裝置的電池電量。不會有任何資料離開你的 Mac。";
 
 /* macOS Microphone permission prompt. */
-"NSMicrophoneUsageDescription" = "Lusko 只會在你為螢幕錄製開啟麥克風時錄音。除非你選擇建立暫時連結，否則音訊只會保留在 Mac 上。";
+"NSMicrophoneUsageDescription" = "當你為螢幕錄製開啟麥克風、在影片編輯器中錄製旁白、執行 Camera & Mic 的音量表或 10 秒麥克風檢查，或 Dictation 正在聆聽時，Lusko 會錄製你的麥克風。除非你自行分享錄製內容，否則音訊只會保留在 Mac 上。使用 Meeting Notes 錄製會議時，也會錄製麥克風。";
 
 /* macOS Camera permission prompt. */
-"NSCameraUsageDescription" = "Lusko 只在你開啟的預覽視窗中顯示相機畫面，讓你在通話前確認自己的狀態。不會錄製任何內容，也不會有任何資料離開你的 Mac。";
+"NSCameraUsageDescription" = "Lusko 在你開啟的預覽視窗中顯示相機畫面，讓你在通話前確認自己的狀態。此外，Camera & Mic 的 Fix my color 會短暫讀取幾個影格以校正白平衡。不會錄製任何內容，也不會有任何資料離開你的 Mac。";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Lusko 檢查下載項目中的本機中繼資料，只檢視、整理或移至垃圾桶你選擇的已確認 WhatsApp 檔案。如果你將截圖儲存在這裡，清理功能也會尋找被遺忘的截圖。掃描時，也會列出這裡的大型檔案和舊檔案。開啟後，指令列也會尋找這裡的檔案。";
+"NSDownloadsFolderUsageDescription" = "Lusko 檢查下載項目中的本機中繼資料，只檢視、整理或移至垃圾桶你選擇的已確認 WhatsApp 檔案。如果你將截圖儲存在這裡，清理功能也會尋找被遺忘的截圖。掃描時，也會列出這裡的重複檔案、相似照片、大型檔案和舊檔案。開啟後，指令列也會尋找這裡的檔案。";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Lusko 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能也會尋找被遺忘的截圖。掃描時，也會列出這裡的大型檔案和舊檔案。開啟後，指令列也會尋找這裡的檔案。";
-"NSDocumentsFolderUsageDescription" = "Lusko 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能也會尋找被遺忘的截圖。掃描時，也會列出這裡的大型檔案和舊檔案。";
+"NSDesktopFolderUsageDescription" = "Lusko 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能也會尋找被遺忘的截圖。掃描時，也會列出這裡的重複檔案、相似照片、大型檔案和舊檔案。開啟後，指令列也會尋找這裡的檔案。";
+"NSDocumentsFolderUsageDescription" = "Lusko 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能也會尋找被遺忘的截圖。掃描時，也會列出這裡的重複檔案、相似照片、大型檔案和舊檔案。";
 "NSNetworkVolumesUsageDescription" = "Lusko 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能也會尋找被遺忘的截圖。";
 "NSRemovableVolumesUsageDescription" = "Lusko 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能也會尋找被遺忘的截圖。";
 "NSCalendarsFullAccessUsageDescription" = "在螢幕頂部顯示即將到來的行程。行事曆行程只會保留在這部 Mac 上。";
+
+/* Network Analyzer map, dictation and transcription prompts. */
+"NSLocationUsageDescription" = "Network Analyzer 只會詢問一次這台 Mac 所在的城市層級位置，用來繪製「Your Mac」以及通往各個連線目的地的線條。位置只保留在記憶體中，Lusko 絕不會儲存或傳送。";
+"NSLocationWhenInUseUsageDescription" = "Network Analyzer 只會詢問一次這台 Mac 所在的城市層級位置，用來繪製「Your Mac」以及通往各個連線目的地的線條。位置只保留在記憶體中，Lusko 絕不會儲存或傳送。";
+"NSSpeechRecognitionUsageDescription" = "Lusko 會為 Dictation 和影片字幕將語音轉成文字。在 macOS 26 之前，它使用這台 Mac 上的 Apple 語音辨識，音訊不會傳送到任何地方。Meeting Notes 會在這台 Mac 上將錄製的會議轉成逐字稿。";

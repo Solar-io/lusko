@@ -24,6 +24,8 @@ final class PermissionGuideOverlay {
     private var grantWatcher: AnyCancellable?
     private var dismissWork: DispatchWorkItem?
     private var tickTimer: Timer?
+    /// Where System Settings was when the card was last placed.
+    private var settingsFrame: CGRect?
     private let pollingDemandID = UUID()
     private static let settingsBundleID = "com.apple.systempreferences"
 
@@ -64,9 +66,9 @@ final class PermissionGuideOverlay {
         let size = host.fittingSize
         let screen = NSScreen.main ?? NSScreen.screens.first
         let visible = screen?.visibleFrame ?? .zero
-        let frame = NSRect(x: visible.maxX - size.width - 20,
-                           y: visible.maxY - size.height - 20,
-                           width: size.width, height: size.height)
+        settingsFrame = Self.settingsWindowFrame()
+        let frame = NSRect(origin: PermissionGuideSupport.cardOrigin(card: size, visible: visible, settings: settingsFrame),
+                           size: size)
 
         // Non-activating, so System Settings keeps focus while the card
         // floats above it; joins every Space so the trip back finds it.
@@ -138,11 +140,36 @@ final class PermissionGuideOverlay {
             if next != phase { phase = next; since = Date() }
             let elapsed = Date().timeIntervalSince(since)
             model.settingsRunning = running
+            self?.keepClearOfSettings()
             model.stale = PermissionGuideSupport.showsStaleHint(phase: phase, secondsInSettings: elapsed)
             if PermissionGuideSupport.shouldGiveUp(phase: phase, secondsAwaiting: elapsed) { self?.dismiss() }
         }
         RunLoop.main.add(timer, forMode: .common)
         tickTimer = timer
+    }
+
+    /// System Settings opens, and is moved, after the card is up. Only a change there moves the card, so one the person
+    /// dragged stays where they put it.
+    private func keepClearOfSettings() {
+        let found = Self.settingsWindowFrame()
+        guard found != settingsFrame, let panel, let visible = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+        settingsFrame = found
+        guard found != nil else { return }
+        panel.setFrameOrigin(PermissionGuideSupport.cardOrigin(card: panel.frame.size, visible: visible, settings: found))
+    }
+
+    /// The frontmost System Settings window in AppKit's coordinates. Bounds and owner need no permission.
+    private static func settingsWindowFrame() -> CGRect? {
+        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: settingsBundleID).first?.processIdentifier,
+              let height = NSScreen.screens.first?.frame.height,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return nil }
+        for window in windows where window[kCGWindowOwnerPID as String] as? pid_t == pid && window[kCGWindowLayer as String] as? Int == 0 {
+            guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: bounds) else { continue }
+            return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
+        }
+        return nil
     }
 
     private func stopTicking() {

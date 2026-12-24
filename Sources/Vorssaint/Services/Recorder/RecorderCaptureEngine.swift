@@ -18,6 +18,7 @@ enum RecorderFailure: Equatable {
     case audioDeviceChanged
     case noMedia
     case diskFull
+    case neverLearn  // LUSKO: a "never learn from" app could not be left out of the running recording
 }
 
 protocol RecorderCaptureEngineDelegate: AnyObject {
@@ -75,6 +76,14 @@ final class RecorderCaptureEngine: NSObject {
         } catch {
             return Self.failure(for: error)
         }
+        // LUSKO: "never learn from" apps are looked up among every app, on screen or not,
+        // so a hidden password manager that pops up later is already left out.
+        let every: SCShareableContent
+        do {
+            every = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        } catch {
+            return Self.failure(for: error)
+        }
         guard !isCancelled() else { return .streamFailed }
 
         // Keep the call and optional binding as separate type-checking targets.
@@ -82,7 +91,9 @@ final class RecorderCaptureEngine: NSObject {
         // this expression sits inside the larger async start routine.
         let preparedFilter: SCContentFilter?
         if let region {
-            preparedFilter = Self.filter(for: region, in: content, excluding: excludedWindowNumbers)
+            preparedFilter = Self.filter(for: region, in: content,
+                                         applications: every.applications,
+                                         excluding: excludedWindowNumbers)
         } else {
             preparedFilter = content.displays.first.map {
                 SCContentFilter(display: $0, excludingWindows: [])
@@ -175,7 +186,65 @@ final class RecorderCaptureEngine: NSObject {
             await stopAndDrain(stream)
             return .streamFailed
         }
+        // LUSKO: a single window's stream holds nothing else; a display's gains covered apps as they start.
+        // Asked of the filter built: a picked window that is not on screen records its display.
+        if let region, filter.style != .window {
+            let applied = Self.coveredProcesses(in: every.applications)
+            let display = RecorderSupport.Region(displayID: region.displayID, windowID: nil,
+                                                 pixelRect: region.pixelRect, anchorRect: region.anchorRect,
+                                                 scale: region.scale)
+            Task { [weak self] in
+                await self?.keepCoveredAppsOut(of: stream, region: display,
+                                               excluding: excludedWindowNumbers, applied: applied)
+            }
+        }
         return nil
+    }
+
+    /// LUSKO: looks every second while this stream records, and replaces its filter when a "never learn from" app
+    /// appears that it does not leave out yet (launched, first window, or newly listed). Where it cannot be left
+    /// out, the recording ends there.
+    private func keepCoveredAppsOut(of stream: SCStream, region: RecorderSupport.Region,
+                                    excluding windowNumbers: [Int], applied: Set<pid_t>) async {
+        var applied = applied
+        while true {
+            try? await Task.sleep(for: .seconds(1))
+            guard lifecycleLock.withLock({ self.stream === stream }) else { return }
+            guard !LuskoCoveredWindows.runningProcesses().isSubset(of: applied) else { continue }
+            if let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+               let every = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) {
+                let covered = Self.coveredProcesses(in: every.applications)
+                if covered.isSubset(of: applied) { continue }  // running, with no window to leave out yet
+                if let filter = Self.filter(for: region, in: content, applications: every.applications,
+                                            excluding: windowNumbers),
+                   (try? await stream.updateContentFilter(filter)) != nil {
+                    applied = covered
+                    continue
+                }
+            }
+            await endRecording(of: stream)
+            return
+        }
+    }
+
+    /// LUSKO: takes no further frame, then reports, so what was recorded is kept.
+    private func endRecording(of stream: SCStream) async {
+        let wasRecording = lifecycleLock.withLock { () -> Bool in
+            guard self.stream === stream else { return false }
+            lifecycle.stop()
+            self.stream = nil
+            return true
+        }
+        guard wasRecording else { return }
+        await stopAndDrain(stream)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.delegate?.captureEngine(self, didStopWith: .neverLearn)
+        }
+    }
+
+    private static func coveredProcesses(in applications: [SCRunningApplication]) -> Set<pid_t> {
+        LuskoCoveredWindows.processes(among: applications.map { ($0.processID, $0.bundleIdentifier) })
     }
 
     /// Stops the stream and waits for it, so the writer can finish knowing no
@@ -203,9 +272,13 @@ final class RecorderCaptureEngine: NSObject {
 
     private static func filter(for region: RecorderSupport.Region,
                                in content: SCShareableContent,
+                               applications: [SCRunningApplication],
                                excluding windowNumbers: [Int]) -> SCContentFilter? {
         if let windowID = region.windowID,
            let window = content.windows.first(where: { $0.windowID == windowID }) {
+            // LUSKO: a covered window is refused, not recorded, and so is one with no owner to ask.
+            guard let owner = window.owningApplication,
+                  !LuskoNeverLearn.covers(owner.bundleIdentifier) else { return nil }
             return SCContentFilter(desktopIndependentWindow: window)
         }
         guard let display = content.displays.first(where: { $0.displayID == region.displayID })
@@ -220,8 +293,11 @@ final class RecorderCaptureEngine: NSObject {
             protectedWindowIDs: excluded
         )
         let ordinaryWindows = ownWindows.filter { exceptedIDs.contains($0.windowID) }
+        let covered = applications.filter {
+            $0.processID != ownPID && LuskoNeverLearn.covers($0.bundleIdentifier)  // LUSKO: never recorded
+        }
         return SCContentFilter(display: display,
-                               excludingApplications: [ownApplication],
+                               excludingApplications: [ownApplication] + covered,
                                exceptingWindows: ordinaryWindows)
     }
 

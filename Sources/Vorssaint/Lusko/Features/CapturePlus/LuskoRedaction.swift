@@ -15,7 +15,7 @@
 //   * (WP-H) `access_token=`, `refresh_token=`, `id_token=`, `client_secret=`,
 //     `pass=`, `key=` values, the same names as JSON `"name": "…"` pairs, and
 //     every URL query string (`?…`);
-//   * the local part of an email address (`sam@example.com` -> `s***@example.com`);
+//   * the local part of an email address (`pat@example.com` -> `p***@example.com`);
 //   * any string registered as a secret (the password and the 2FA code, for the
 //     lifetime of the sign-in call only).
 //
@@ -96,7 +96,7 @@ enum LuskoRedaction {
         return result
     }
 
-    /// How an email is shown anywhere in the UI: `s***@domain`.
+    /// How an email is shown anywhere in the UI: `p***@domain`.
     static func maskedEmail(_ address: String) -> String {
         redact(address)
     }

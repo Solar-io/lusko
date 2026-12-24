@@ -438,6 +438,8 @@ extension LuskoNavRoute {
             LuskoGearPage()
         } else if pageID == aiModelsPageID {
             LuskoAIModelsPage()
+        } else if pageID == neverLearnPageID {
+            LuskoNeverLearnPage()
         } else if pageID.hasPrefix(itemPagePrefix) {
             LuskoNavItemOnlyPage(itemID: String(pageID.dropFirst(itemPagePrefix.count)))
         } else {

@@ -2167,7 +2167,7 @@ final class CommandBarService: ObservableObject {
     /// is a passing thing with no lasting id, so it is not in the index and
     /// there is nothing to pin, name or hide about it: the bar says so by not
     /// offering the panel at all instead of opening an empty one. LUSKO: the
-    /// one exception is a clip that can also be pasted as it is.
+    /// exceptions are a clip that can also be pasted as it is and a found file the Converter takes.
     var canOpenActions: Bool {
         guard case .search = mode, let entry = selectedEntry, !entry.isAnswer else { return false }
         return !actions(for: entry).isEmpty
@@ -2182,6 +2182,15 @@ final class CommandBarService: ObservableObject {
                                      title: LuskoToolWords.text("Paste Original"),
                                      symbolName: "doc.on.clipboard",
                                      run: original))
+        }
+        // LUSKO: a file the Converter takes opens there.
+        if let path = entry.revealPath, MainActor.assumeIsolated({ LuskoConvertCommandBar.takes(path) }) {
+            actions.append(RowAction(id: "convert",
+                                     title: LuskoConvertStrings.current.convertItem,
+                                     symbolName: LuskoConvertFeature.descriptor.symbolName) { [weak self] in
+                self?.hide()
+                MainActor.assumeIsolated { LuskoConvertCommandBar.open([URL(fileURLWithPath: path)]) }
+            })
         }
         // LUSKO: a row outside the index has nothing lasting to pin, name or hide.
         guard entriesByID[entry.id] != nil else { return actions }

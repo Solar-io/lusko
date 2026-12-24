@@ -67,8 +67,8 @@ enum LuskoWriterAppTests {
         suite.expect(LuskoWriterAppRules.passwordManagers == [
             "com.1password.1password", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx",
             "com.bitwarden.desktop", "com.dashlane.dashlanephonefinal", "com.lastpass.lastpassmacdesktop",
-            "org.keepassxc.keepassxc", "com.enpass.Enpass", "com.apple.Passwords", "com.apple.keychainaccess",
-        ], "password managers are Float's list")
+            "org.keepassxc.keepassxc", "in.sinew.Enpass-Desktop", "com.apple.Passwords", "com.apple.keychainaccess",
+        ], "the password managers the Apps page lists")
 
         let table = LuskoWriterAppRules.shippedDefaults(ownBundleID: own)
         let off = table.filter { $0.mode == .off }.map(\.pattern)
@@ -150,9 +150,11 @@ enum LuskoWriterAppTests {
             suite.expect(LuskoWriterAppRules.setting(.automatic, forPattern: id, in: [:]) == nil, "\(id) cannot be given a rule")
             suite.expect(LuskoWriterAppRules.setting(.off, forPattern: id, in: [:]) == nil, "\(id) cannot be given any rule, not even Off")
         }
-        // Not locked once it is not on the list.
-        suite.expect(resolve("com.1password.other", rules: ["com.1password.other": .manual]).mode == .manual,
-                     "only the listed ids are locked")
+        // The shared rule locks more than the page lists, and nothing else.
+        for id in ["com.1password.other", "com.nordsec.nordpass", "com.sibersystems.RoboFormMac", "me.proton.pass.electron"] {
+            suite.expect(resolve(id, rules: [id: .automatic]).source == .lockedPasswordManager, "\(id) is locked")
+        }
+        suite.expect(resolve("com.example.other", rules: ["com.example.other": .manual]).mode == .manual, "another app keeps its rule")
         // Secure input and Strike's own window still report their own reason first.
         suite.expect(resolve("com.1password.1password", secure: true).source == .secureInput, "secure input is checked before the lock")
     }

@@ -71,7 +71,7 @@ enum LuskoNavFoundationTests {
         suite.expect(LuskoNavCatalog.integrityProblems(items: stray) == ["ghost: ghostFeature is not an AppFeature"],
                      "\(n): an item naming a feature that does not exist fails loudly")
 
-        suite.expect(LuskoNavCatalog.all.count == 82, "\(n): 82 items (got \(LuskoNavCatalog.all.count))")
+        suite.expect(LuskoNavCatalog.all.count == 86, "\(n): 86 items (got \(LuskoNavCatalog.all.count))")
         suite.expect(LuskoNavCategory.navigable.count == 10, "\(n): ten sidebar categories")
         suite.expect(LuskoNavCatalog.items(in: .gear).map(\.id) == ["mixerConfig"], "\(n): Lusko Config sits under the gear")
 
@@ -102,8 +102,7 @@ enum LuskoNavFoundationTests {
         suite.expect(LuskoNavCatalog.item(forID: "mixerConfig")?.supportedPlacements.isEmpty == true,
                      "\(n): Lusko Config has no menu bar picker")
         suite.expect(LuskoNavCatalog.all.filter { $0.defaultPlacement == .inMenu }.map(\.id).sorted()
-                        == ["brightness", "cameraMic", "clipboardHistory", "cloudMount", "downloader", "editFile", "jotCalc",
-                            "keepAwake", "mixer", "scratchpad", "systemMonitor"],
+                        == ["brightness", "cameraMic", "clipboardHistory", "cloudMount", "convert", "downloader", "editFile", "jotCalc", "keepAwake", "meetingNotes", "mixer", "scratchpad", "systemMonitor"],
                      "\(n): the curated Lusko menu set")
         suite.expect(LuskoNavCatalog.legacyToolID(for: LuskoNavCatalog.item(forID: "mixerConfig")!) == "config"
                         && LuskoNavCatalog.item(forLegacyToolID: "config")?.id == "mixerConfig"

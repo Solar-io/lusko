@@ -36,6 +36,7 @@ struct LuskoSettingsStrings {
     let captionMenuBar: String
     let captionShortcuts: String
     let captionAIModels: String
+    let captionNeverLearn: String
     let captionConfig: String
     let captionAdvanced: String
     let captionWhatsNew: String
@@ -155,6 +156,7 @@ struct LuskoSettingsStrings {
         captionMenuBar: "The Lusko icon and what its menu shows.",
         captionShortcuts: "Keyboard shortcuts for every tool.",
         captionAIModels: "Which model each tool uses, on this Mac or in the cloud.",
+        captionNeverLearn: "Password managers, and any app you add.",
         captionConfig: "The config file, web apps and menu bar items it sets up.",
         captionAdvanced: "Backups, resets and diagnostics.",
         captionWhatsNew: "What changed in each build.",
@@ -259,6 +261,7 @@ struct LuskoSettingsStrings {
         captionMenuBar: "Das Lusko-Symbol und was sein Menü zeigt.",
         captionShortcuts: "Tastaturkurzbefehle für jedes Werkzeug.",
         captionAIModels: "Das Modell jedes Werkzeugs: auf dem Mac oder in der Cloud.",
+        captionNeverLearn: "Passwortmanager und jede App, die du hinzufügst.",
         captionConfig: "Die Konfigurationsdatei und die Web-Apps und Menüleistenobjekte, die sie einrichtet.",
         captionAdvanced: "Backups, Zurücksetzen und Diagnose.",
         captionWhatsNew: "Was sich in jedem Build geändert hat.",

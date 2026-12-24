@@ -30,6 +30,7 @@ final class SnippetLibraryService: NSObject, ObservableObject, NSWindowDelegate 
     enum EditorRequest: Equatable {
         case edit(UUID)
         case new
+        case prefilled(TextSnippet)  // LUSKO: Lusko noticed's Make it
     }
 
     @Published private(set) var shortcutRegistrationFailed = false

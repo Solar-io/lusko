@@ -113,14 +113,14 @@ final class LuskoMegaListingGuard: @unchecked Sendable {
     func stop() {
         lock.lock()
         let stopping = listener
-        let connections = open
         listener = nil
-        open = []
-        lock.unlock()
-        stopping?.close()
-        for connection in connections {
+        // Only shut down here, which wakes each connection's thread; that thread closes it (`finish`). Under the lock,
+        // so none of these numbers is closed and given to another socket in between.
+        for connection in open {
             Darwin.shutdown(connection, SHUT_RDWR)
         }
+        lock.unlock()
+        stopping?.close()
     }
 
     /// The bound port while the guard runs.
@@ -197,7 +197,8 @@ final class LuskoMegaListingGuard: @unchecked Sendable {
         guard accepting else { Darwin.close(client); return }
         var yes: Int32 = 1
         setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
-        Thread.detachNewThread { [weak self] in self?.serve(client) }
+        // Held until the connection is served: its socket is closed there.
+        Thread.detachNewThread { [self] in serve(client) }
     }
 
     // MARK: One connection
@@ -207,7 +208,10 @@ final class LuskoMegaListingGuard: @unchecked Sendable {
         guard let (head, rest) = Self.readHead(client) else { return }
         let method = Self.method(of: head)
         let upstreamPort: UInt16 = { lock.lock(); defer { lock.unlock() }; return self.upstreamPort }()
-        guard let upstream = upstreamHosts.lazy.compactMap({ Self.connectLoopback(host: $0, port: upstreamPort) }).first else {
+        // A plain loop: `lazy.compactMap(…).first` calls the closure again for the element it found, and that second socket is never closed.
+        var connected: Int32?
+        for host in upstreamHosts where connected == nil { connected = Self.connectLoopback(host: host, port: upstreamPort) }
+        guard let upstream = connected else {
             Self.sendAll(client, Array(Self.badGatewayResponse.utf8))
             return
         }

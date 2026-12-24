@@ -297,16 +297,20 @@ struct MetricsTests {
             ("lusko-writer-today", { _ = LuskoWriterTodayTests.run(suite) }),  // LUSKO: app windows, just the Strike window's Today record (also run from lusko-writer)
             ("lusko-filer", { _ = LuskoFilerTests.run(suite) }),  // LUSKO: Filer rebuild Slice 1, `--test-suite=lusko-filer` runs just the Filer window's pure half
             ("lusko-player", { LuskoPlayerTests.run(suite) }),  // LUSKO: WP-P, `--test-suite=lusko-player` runs the audio player core, resolver (stub yt-dlp) and snapshot
+            ("lusko-convert-pdf", { LuskoConvertPDFTests.run(suite) }),  // LUSKO: Converter PDF engine, `--test-suite=lusko-convert-pdf`
             ("lusko-renamer", { LuskoRenamerTests.run(suite) }),  // LUSKO: Renamer, `--test-suite=lusko-renamer` runs the rename rules, preview and the run on real temp folders
             ("lusko-disk-usage", { LuskoDiskUsageTests.run(suite) }),  // LUSKO: Disk Usage, `--test-suite=lusko-disk-usage` scans real temp trees and checks the model, chart geometry and the Trash guard
             ("lusko-processes", { LuskoProcessesTests.run(suite) }),  // LUSKO: Processes, `--test-suite=lusko-processes` runs the grouping, origin, parsers, ledger, kill plan and list model
             ("lusko-dictation", { _ = LuskoDictationTests.run(suite) }),  // LUSKO: Dictation, `--test-suite=lusko-dictation` runs the hold-to-dictate path, permissions, paste/copy modes, the AI tidy-up gate and the real speech engine
             ("lusko-askai", { LuskoAskAITests.run(suite) }),  // LUSKO: Ask AI about selected text, `--test-suite=lusko-askai` runs the agreement rule, refusals, Replace, cancel, the log and the German words
+            ("lusko-share-shield", { LuskoShareShieldTests.run(suite) }),  // LUSKO: Share shield, `--test-suite=lusko-share-shield`
             ("lusko-jiggler", { LuskoJigglerTests.run(suite) }),  // LUSKO: Jiggler, `--test-suite=lusko-jiggler` runs the scheduling, preferences, migration and Command Bar rows
             ("lusko-desk-setups", { LuskoDeskSetupsTests.run(suite) }),  // LUSKO: Desk setups, matching, monitors, restore and the saved file
             ("lusko-now-playing", { LuskoNowPlayingTests.run(suite) }),  // LUSKO: Now Playing, `--test-suite=lusko-now-playing` runs what is sent to a player, the state, the menu bar item, covers and the German words
+            ("lusko-meeting-notes", { LuskoMeetingTests.run(suite) }),  // LUSKO: Meeting Notes, `--test-suite=lusko-meeting-notes`
             ("lusko-share", { LuskoShareTests.run(suite) }),  // LUSKO: Share Files, `--test-suite=lusko-share` runs the ledger, the delete guard, link fallback and expiry
             ("lusko-share-integration", { LuskoShareIntegrationTests.run(suite) }),  // LUSKO: run through Tests/LuskoShareIntegration.sh; skipped without its servers
+            ("lusko-convert", { LuskoConvertTests.run(suite) }),  // LUSKO: the Converter, `--test-suite=lusko-convert` converts real pictures, video and sound
             ("lusko-edit-file", {  // LUSKO: Edit File, `--test-suite=lusko-edit-file` runs opening, each edit, marks, crops, the copy and the untouched original
                 LuskoEditFileTests.run(suite)
                 LuskoEditFileMarkTests.run(suite)  // Drawing, text, things on top, and what is kept for later
@@ -334,6 +338,8 @@ struct MetricsTests {
             ("lusko-nav-foundation", { LuskoNavFoundationTests.run(suite) }),  // LUSKO: IA T0, `--test-suite=lusko-nav-foundation` runs the catalog, placement, migration and backup keys
             ("lusko-nav", { LuskoNavTests.run(suite) }),  // LUSKO: IA track A, `--test-suite=lusko-nav`
             ("lusko-jotcalc", { LuskoJotCalcTests.run(suite) }),  // LUSKO: `--test-suite=lusko-jotcalc` runs JotCalc: bundled files, the live-rates rule, the sheet copy, backup and restore
+            ("lusko-never-learn", { LuskoNeverLearnTests.run(suite); LuskoNeverLearnPixelTests.run(suite) }),  // LUSKO: `--test-suite=lusko-never-learn` runs the shared "never learn from" rule and its readers
+            ("lusko-noticed", { LuskoNoticedTests.run(suite) }),  // LUSKO: `--test-suite=lusko-noticed` runs Lusko noticed: eligibility, lines, the hashed ledger, answers and limits
             ("lusko-time-zones", { LuskoTimeZonesTests.run(suite) }),  // LUSKO: `--test-suite=lusko-time-zones` runs Time Zones: city search, rows, clock changes, the typed time and the meeting finder
             ("lusko-l10n", { LuskoLocaleTests.run(suite) }),  // LUSKO: Astra kzdss, `--test-suite=lusko-l10n` runs Lusko's German: every string filled, names current, the live switch
             ("lusko-app-window", { LuskoAppWindowTests.run(suite) }),  // LUSKO: IA track B, `--test-suite=lusko-app-window`

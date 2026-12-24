@@ -2,23 +2,28 @@
 "NSAppleEventsUsageDescription" = "Lusko usa Automatización para mover archivos, enviar elementos a la Papelera, abrir los comandos solicitados y controlar la reproducción en tus apps multimedia.";
 
 /* macOS Screen & System Audio Recording permission prompt. */
-"NSAudioCaptureUsageDescription" = "Lusko usa el audio de cada app para ajustar su volumen en el mezclador, para mover las barras de música de Dynamic Island y para incluir el sonido del Mac en las grabaciones de pantalla que inicies. Nada sale de tu Mac.";
+"NSAudioCaptureUsageDescription" = "Lusko usa el audio de cada app para ajustar su volumen en el mezclador, para mover las barras de música de Dynamic Island y para incluir el sonido del Mac en las grabaciones de pantalla que inicies. Nada sale de tu Mac. Meeting Notes graba el sonido del Mac mientras grabas una reunión; ese audio se queda en tu Mac.";
 
 /* macOS Bluetooth permission prompt. */
 "NSBluetoothAlwaysUsageDescription" = "Lusko usa Bluetooth solo para leer la batería de los periféricos conectados. Nada sale de tu Mac.";
 
 /* macOS Microphone permission prompt. */
-"NSMicrophoneUsageDescription" = "Lusko graba tu micrófono solo cuando lo activas para una grabación de pantalla. El audio se queda en tu Mac salvo que elijas crear un enlace temporal.";
+"NSMicrophoneUsageDescription" = "Lusko graba tu micrófono cuando lo activas para una grabación de pantalla o grabas una locución en el editor de video, mientras funciona el medidor de nivel o la prueba de micrófono de 10 segundos de Camera & Mic, o mientras Dictation escucha. El audio se queda en tu Mac salvo que tú compartas una grabación. También lo graba mientras grabas una reunión con Meeting Notes.";
 
 /* macOS Camera permission prompt. */
-"NSCameraUsageDescription" = "Lusko muestra tu cámara solo en la ventana de vista previa que abres, para que compruebes cómo te ves antes de una llamada. No se graba nada ni nada sale de tu Mac.";
+"NSCameraUsageDescription" = "Lusko muestra tu cámara en la ventana de vista previa que abres, para que compruebes cómo te ves antes de una llamada. Además, Fix my color, de Camera & Mic, lee brevemente algunos fotogramas para corregir el balance de blancos. No se graba nada ni nada sale de tu Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Lusko consulta metadatos locales en Descargas para revisar, organizar o enviar a la Papelera solo los archivos confirmados de WhatsApp que tú elijas. Limpieza también busca capturas olvidadas si guardas tus capturas aquí. Al analizar, también muestra los archivos grandes y antiguos que haya aquí. La barra de comandos encuentra archivos aquí cuando lo activas.";
+"NSDownloadsFolderUsageDescription" = "Lusko consulta metadatos locales en Descargas para revisar, organizar o enviar a la Papelera solo los archivos confirmados de WhatsApp que tú elijas. Limpieza también busca capturas olvidadas si guardas tus capturas aquí. Al analizar, también muestra los duplicados, las fotos similares y los archivos grandes y antiguos que haya aquí. La barra de comandos encuentra archivos aquí cuando lo activas.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Lusko organiza las descargas confirmadas de WhatsApp en una carpeta de destino que tú eliges expresamente. Limpieza también busca capturas olvidadas si guardas tus capturas aquí. Al analizar, también muestra los archivos grandes y antiguos que haya aquí. La barra de comandos encuentra archivos aquí cuando lo activas.";
-"NSDocumentsFolderUsageDescription" = "Lusko organiza las descargas confirmadas de WhatsApp en una carpeta de destino que tú eliges expresamente. Limpieza también busca capturas olvidadas si guardas tus capturas aquí. Al analizar, también muestra los archivos grandes y antiguos que haya aquí.";
+"NSDesktopFolderUsageDescription" = "Lusko organiza las descargas confirmadas de WhatsApp en una carpeta de destino que tú eliges expresamente. Limpieza también busca capturas olvidadas si guardas tus capturas aquí. Al analizar, también muestra los duplicados, las fotos similares y los archivos grandes y antiguos que haya aquí. La barra de comandos encuentra archivos aquí cuando lo activas.";
+"NSDocumentsFolderUsageDescription" = "Lusko organiza las descargas confirmadas de WhatsApp en una carpeta de destino que tú eliges expresamente. Limpieza también busca capturas olvidadas si guardas tus capturas aquí. Al analizar, también muestra los duplicados, las fotos similares y los archivos grandes y antiguos que haya aquí.";
 "NSNetworkVolumesUsageDescription" = "Lusko organiza las descargas confirmadas de WhatsApp en una carpeta de destino que tú eliges expresamente. Limpieza también busca capturas olvidadas si guardas tus capturas aquí.";
 "NSRemovableVolumesUsageDescription" = "Lusko organiza las descargas confirmadas de WhatsApp en una carpeta de destino que tú eliges expresamente. Limpieza también busca capturas olvidadas si guardas tus capturas aquí.";
 "NSCalendarsFullAccessUsageDescription" = "Muestra tus próximas citas en la parte superior de la pantalla. Los eventos del calendario se quedan en este Mac.";
+
+/* Network Analyzer map, dictation and transcription prompts. */
+"NSLocationUsageDescription" = "Network Analyzer pregunta una sola vez, a nivel de ciudad, dónde está este Mac para dibujar “Your Mac” y una línea hacia cada lugar al que van tus conexiones. La posición se queda en la memoria y Lusko nunca la guarda ni la envía.";
+"NSLocationWhenInUseUsageDescription" = "Network Analyzer pregunta una sola vez, a nivel de ciudad, dónde está este Mac para dibujar “Your Mac” y una línea hacia cada lugar al que van tus conexiones. La posición se queda en la memoria y Lusko nunca la guarda ni la envía.";
+"NSSpeechRecognitionUsageDescription" = "Lusko convierte la voz en texto para Dictation y los subtítulos de video. Antes de macOS 26 usa el reconocimiento de voz de Apple en este Mac y el audio no se envía a ninguna parte. Meeting Notes convierte en este Mac una reunión grabada en una transcripción.";

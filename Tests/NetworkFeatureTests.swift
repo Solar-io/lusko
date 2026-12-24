@@ -185,6 +185,12 @@ enum NetworkFeatureTests {
             timeout: drainDeadline, maxOutputBytes: 1_024)
         suite.expect(cappedProcess.status == 0 && cappedProcess.output.count == 1_024,
                "subprocess output is drained while retained memory stays bounded")
+        // A saved script reads $HOME and friends, so a child given no environment inherits this one.
+        let inherited = BoundedProcessRunner.run(
+            "/bin/sh", ["-c", "/usr/bin/printf %s \"$HOME\""], timeout: drainDeadline, maxOutputBytes: 1_024)
+        suite.expect(!NSHomeDirectory().isEmpty
+                && String(decoding: inherited.output, as: UTF8.self) == ProcessInfo.processInfo.environment["HOME"],
+               "a subprocess inherits the app's environment")
         let orphanStarted = Date()
         let orphanedPipe = BoundedProcessRunner.run(
             "/bin/sh", ["-c", "/bin/sleep 3 & /usr/bin/printf done"],

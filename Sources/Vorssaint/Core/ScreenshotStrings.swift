@@ -1309,7 +1309,7 @@ extension ScreenshotFeatureStrings {
         hintLoupe: "Z schaltet die Lupe um",
         lastRegionToggle: "Umriss der letzten Aufnahme anzeigen",
         highlightWindowsToggle: "Fenster unter dem Zeiger hervorheben",
-        highlightWindowsCaption: "Deaktivieren Sie die blaue Fensterhervorhebung bei der Bereichsauswahl. Sie können ein Fenster weiterhin per Klick aufnehmen.",
+        highlightWindowsCaption: "Deaktiviere die blaue Fensterhervorhebung bei der Bereichsauswahl. Du kannst ein Fenster weiterhin per Klick aufnehmen.",
         backdropBlurLabel: "Unschärfe",
         scrollingCaptureButton: "Scroll-Aufnahme",
         scrollingCaptureTitle: "Scroll-Screenshot",

@@ -37,6 +37,7 @@ final class LuskoDLClipboardController {
     func sync() {
         let wanted = LuskoDLService.shared.isInstalled && LuskoDLClipboardStore.settings.enabled
         if wanted, timer == nil {
+            LuskoFrontAppWatch.shared.start()
             lastCount = NSPasteboard.general.changeCount
             tracker = LuskoDLClipboardTracker(startingChangeCount: lastCount)
             let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -57,7 +58,10 @@ final class LuskoDLClipboardController {
         let count = board.changeCount
         guard count != lastCount else { return }   // read the text only when something changed
         lastCount = count
-        let text = board.string(forType: .string)
+        let mayRead = LuskoDLClipboardPolicy.mayRead(types: board.types?.map(\.rawValue) ?? [], declaredSource: board.string(forType: .source),
+                                                     frontApps: LuskoFrontAppWatch.shared.recent(),
+                                                     sourceURL: board.string(forType: .luskoSourceURL))
+        let text = mayRead ? board.string(forType: .string) : nil
         if let url = tracker.consider(changeCount: count, text: text, settings: LuskoDLClipboardStore.settings) {
             showPrompt(for: url)
         }

@@ -34,6 +34,13 @@ struct LuskoDLClipboardSettings: Codable, Equatable, Sendable {
 }
 
 enum LuskoDLClipboardPolicy {
+    /// Asked before the text is read: a copy marked concealed or short-lived, or one from a "never learn from" app, is not looked at.
+    static func mayRead(types: [String], declaredSource: String?, frontApps: Set<String>, sourceURL: String?,
+                        defaults: UserDefaults = .standard) -> Bool {
+        TextSnippetSupport.savableClipboardText("", types: types) != nil
+            && !LuskoNeverLearn.refusesCopy(declaredSource: declaredSource, frontApps: frontApps, sourceURL: sourceURL, in: defaults)
+    }
+
     /// The pasteboard text is a link to offer, or nil. Never offers when disabled.
     static func candidate(text: String?, settings: LuskoDLClipboardSettings) -> URL? {
         guard settings.enabled, let text else { return nil }

@@ -17,7 +17,7 @@ enum ClipboardCaptureRestoreTests {
             var bundleID = "com.example.editor"
             func setHistoryRunning(_ running: Bool) {}
             func sourceSinceLastCheck(declared: String?, remote: Bool,
-                                      historyPanelIsKey: Bool, historyPanelClosing: Bool)
+                                      historyPanelIsKey: Bool, historyPanelClosing: Bool, sourceURL: String?)
                 -> (excluded: Bool, bundleID: String?, fromHistoryPanel: Bool) {
                 (excluded, bundleID, false)
             }

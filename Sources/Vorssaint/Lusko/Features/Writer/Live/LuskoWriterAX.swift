@@ -48,6 +48,18 @@ final class LuskoWriterSystemAXBackend: LuskoWriterAXBackend {
         return Self.convert(raw)
     }
 
+    func answer(parameterized attribute: String, range: NSRange, of target: LuskoWriterAXTarget,
+                timeout: TimeInterval) -> LuskoWriterAXRangeAnswer {
+        guard AXIsProcessTrusted(), let element = element(for: target, timeout: timeout) else { return .unanswered }
+        var cfRange = CFRange(location: range.location, length: range.length)
+        guard let parameter = AXValueCreate(.cfRange, &cfRange) else { return .unanswered }
+        var raw: CFTypeRef?
+        let error = AXUIElementCopyParameterizedAttributeValue(element, attribute as CFString, parameter, &raw)
+        if error == .cannotComplete { return .unanswered }
+        guard error == .success, let text = raw as? String else { return .refused }
+        return .text(text)
+    }
+
     func copy(parameterized attribute: String, index: Int, of target: LuskoWriterAXTarget,
               timeout: TimeInterval) -> LuskoWriterAXValue? {
         guard AXIsProcessTrusted(), let element = element(for: target, timeout: timeout) else { return nil }

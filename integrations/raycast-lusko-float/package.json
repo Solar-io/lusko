@@ -288,6 +288,12 @@
       "mode": "no-view"
     },
     {
+      "name": "module-tool-shareshield",
+      "title": "Share Shield",
+      "description": "Open the Share shield switch.",
+      "mode": "no-view"
+    },
+    {
       "name": "module-tool-desksetups",
       "title": "Desk Setups",
       "description": "Bring back or save a desk setup.",
@@ -333,6 +339,12 @@
       "name": "module-tool-sharefiles",
       "title": "Share Files",
       "description": "Open Share Files to drop files, copy a link or stop sharing.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-tool-noticed",
+      "title": "Lusko Noticed",
+      "description": "Open the Lusko noticed panel.",
       "mode": "no-view"
     },
     {
@@ -384,6 +396,12 @@
       "mode": "no-view"
     },
     {
+      "name": "module-settings-convert",
+      "title": "Converter Settings",
+      "description": "Open the Converter (pictures, videos and sound into other formats) settings page.",
+      "mode": "no-view"
+    },
+    {
       "name": "module-settings-jotcalc",
       "title": "JotCalc Settings",
       "description": "Open the JotCalc (live rates, source and licence) settings page.",
@@ -399,6 +417,12 @@
       "name": "module-settings-timezones",
       "title": "Time Zones Settings",
       "description": "Open the Time Zones (world clock and meeting finder) settings page.",
+      "mode": "no-view"
+    },
+    {
+      "name": "module-settings-shareshield",
+      "title": "Share Shield Settings",
+      "description": "Open the Share shield settings page.",
       "mode": "no-view"
     },
     {
@@ -462,6 +486,12 @@
       "mode": "no-view"
     },
     {
+      "name": "module-settings-meetingnotes",
+      "title": "Meeting Notes Settings",
+      "description": "Open Meeting Notes to start a recording or read past meetings.",
+      "mode": "no-view"
+    },
+    {
       "name": "module-settings-askai",
       "title": "Ask AI Settings",
       "description": "Open the Ask AI settings page: its shortcut, its translation language and the AI model it uses.",
@@ -490,6 +520,12 @@
       "title": "Web Portal Settings",
       "description": "Open the Web Portal settings page.",
       "mode": "no-view"
+    },
+    {
+      "name": "module-settings-noticed",
+      "title": "Lusko Noticed Settings",
+      "description": "Open the Lusko noticed (snippet suggestions) settings page.",
+      "mode": "no-view"
     }
   ],
   "dependencies": {
@@ -509,7 +545,7 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "generate": "node scripts/generate-modules.mjs",
-    "test": "node --test src/lusko.test.ts src/capture.test.ts src/modules.test.ts"
+    "test": "node --test src/lusko.test.ts src/capture.test.ts src/modules.test.ts src/commands.test.ts"
   },
   "overrides": {
     "minimatch": "^11.0.1",

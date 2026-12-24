@@ -130,7 +130,7 @@ final class LuskoWriterService: ObservableObject {
         }
         writer.frontmostPID = { NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1 }
         writer.secureInputActive = { [tap] in tap.secureInputProbe() }
-        writer.appExcluded = { bundleID in LuskoWriterSettings.load().userRules[bundleID] == .off }
+        writer.appExcluded = { bundleID in Self.appExcluded(bundleID) }
         writer.keyWriteApp = { [axOptIn] bundleID in axOptIn.writesWithKeys(bundleID: bundleID) }
         writer.insertMethod = { UserDefaults.standard.string(forKey: LuskoWriterDefaults.chromiumWriteKey) ?? "keys" }
         writer.pasteInsert = { [tap] text in
@@ -670,6 +670,10 @@ final class LuskoWriterService: ObservableObject {
 
     // MARK: unreadable apps
 
+    private nonisolated static func appExcluded(_ bundleID: String) -> Bool {
+        LuskoWriterAppRules.isExcluded(bundleID, userRules: LuskoWriterSettings.load().userRules)
+    }
+
     private static let keepTryingKey = "mixer.writer.unreadable.keepTrying"
     private static var asking = false
 
@@ -677,7 +681,7 @@ final class LuskoWriterService: ObservableObject {
     /// unless they choose it; "Keep trying" is remembered so the question is not asked again for that app.
     private static func askToTurnOff(_ bundleID: String) {
         var kept = UserDefaults.standard.stringArray(forKey: keepTryingKey) ?? []
-        guard !asking, !kept.contains(bundleID), LuskoWriterSettings.load().userRules[bundleID] != .off else { return }
+        guard !asking, !kept.contains(bundleID), !appExcluded(bundleID) else { return }
         asking = true
         defer { asking = false }
         let name = InstalledApps.name(for: bundleID)

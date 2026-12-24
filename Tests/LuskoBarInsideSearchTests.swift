@@ -400,24 +400,24 @@ enum LuskoBarInsideSearchTests {
         let blocked = picture(nil, age: 2, hash: "01ab")
         let secretShot = capture(nil, source: "com.example.vault", digest: 1)
         let apps: Set<String> = ["com.example.vault"]
-        let hashes = LuskoImageText.blockedHashes([secretShot], ignored: apps)
+        let hashes = LuskoImageText.blockedHashes([secretShot], ignored: apps.contains)
         func next(_ skipping: Set<UUID> = []) -> UUID? {
-            LuskoImageText.nextClip([older, read, ignored, blocked, newer], ignored: apps, blockedHashes: hashes, skipping: skipping)?.id
+            LuskoImageText.nextClip([older, read, ignored, blocked, newer], ignored: apps.contains, blockedHashes: hashes, skipping: skipping)?.id
         }
         suite.expect(next() == newer.id && next([newer.id]) == older.id && next([newer.id, older.id]) == nil,
                      "image text: newest first; read, ignored-app and ignored-capture pictures are never read")
 
         let clear = capture(nil, age: 9, source: "com.example.editor", digest: 2)
         let legacy = capture(nil, age: 8, source: nil, digest: 3)
-        suite.expect(LuskoImageText.nextCapture([secretShot, clear], ignored: apps, skipping: [])?.id == clear.id,
+        suite.expect(LuskoImageText.nextCapture([secretShot, clear], ignored: apps.contains, readsUnnamed: false, skipping: [])?.id == clear.id,
                      "image text: a screenshot taken while an ignored app was in front is not read")
-        suite.expect(LuskoImageText.nextCapture([legacy], ignored: apps, skipping: []) == nil
-                        && LuskoImageText.nextCapture([legacy], ignored: [], skipping: [])?.id == legacy.id
-                        && LuskoImageText.nextCapture([capture("")], ignored: [], skipping: []) == nil,
+        suite.expect(LuskoImageText.nextCapture([legacy], ignored: apps.contains, readsUnnamed: false, skipping: []) == nil
+                        && LuskoImageText.nextCapture([legacy], ignored: { _ in false }, readsUnnamed: true, skipping: [])?.id == legacy.id
+                        && LuskoImageText.nextCapture([capture("")], ignored: { _ in false }, readsUnnamed: true, skipping: []) == nil,
                      "image text: an older screenshot of unknown app waits while any app is ignored")
         let unnamed = capture(nil, source: "", digest: 4)
-        suite.expect(LuskoImageText.nextCapture([unnamed], ignored: apps, skipping: []) == nil
-                        && LuskoImageText.nextCapture([unnamed], ignored: [], skipping: [])?.id == unnamed.id,
+        suite.expect(LuskoImageText.nextCapture([unnamed], ignored: apps.contains, readsUnnamed: false, skipping: []) == nil
+                        && LuskoImageText.nextCapture([unnamed], ignored: { _ in false }, readsUnnamed: true, skipping: [])?.id == unnamed.id,
                      "image text: an empty app name is unknown too")
     }
 

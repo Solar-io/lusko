@@ -169,6 +169,7 @@ struct ShelfView: View {
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 LuskoShareShelfButton(isEnabled: shelf.hasFilesForActions, urls: shelf.fileURLsForActions) { footerButtonFace(systemImage: "link", tint: .accentColor, hovered: $0) }  // LUSKO: Share Files
+                LuskoConvertShelfButton(isEnabled: shelf.hasFilesForActions, urls: shelf.fileURLsForActions) { footerButtonFace(systemImage: LuskoConvertFeature.descriptor.symbolName, tint: .accentColor, hovered: $0) }  // LUSKO: Converter
                 shareButton
                 clearButton
             }

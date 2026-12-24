@@ -302,6 +302,7 @@ final class ScreenshotService: ObservableObject {
             purpose: mode == .scrolling ? strings.scrollingCaptureTitle : nil,
             mode: mode == .scrolling ? .geometry : .image,
             supportsScrollingCapture: mode == .standard)
+        controller.announceRefusal = { QuickToolHUD.show(icon: "lock", message: $0) }  // LUSKO: never learn
         session = controller
         controller.begin { [weak self] outcome in
             guard let self else { return }

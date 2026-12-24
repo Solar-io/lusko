@@ -31,6 +31,8 @@ struct LuskoFloatSettingsPage: View {
     @ObservedObject private var raycast = LuskoRaycastInstaller.shared
     @State private var screenRecording = LuskoFloatProbe.screenRecordingGranted
     @State private var hotkeysEnabled = UserDefaults.standard.bool(forKey: LuskoFloatKeys.hotkeysEnabled)
+    /// Installed password managers, and any the person already allowed (so it can be switched off again).
+    @State private var passwordManagers: [String] = []
 
     var body: some View {
         Form {
@@ -114,7 +116,7 @@ struct LuskoFloatSettingsPage: View {
             Section {
                 Toggle(LuskoFloatStrings.mirroringToggle,
                        isOn: Binding(get: { service.allowMirroring }, set: { service.setAllowMirroring($0) }))
-                ForEach(LuskoFloatPolicy.defaultDeniedBundleIDs.sorted(), id: \.self) { bundleID in
+                ForEach(passwordManagers, id: \.self) { bundleID in
                     Toggle(LuskoFloatController.appName(forBundleID: bundleID),
                            isOn: Binding(get: { service.allowedSensitiveApps.contains(bundleID) },
                                          set: { service.setSensitiveApp(bundleID, allowed: $0) }))
@@ -152,6 +154,7 @@ struct LuskoFloatSettingsPage: View {
         }
         .formStyle(.mixer)
         .onAppear {
+            passwordManagers = Set(LuskoNeverLearnSaved.installedPasswordManagers()).union(service.allowedSensitiveApps).sorted()
             screenRecording = LuskoFloatProbe.screenRecordingGranted
             raycast.refresh()
         }
