@@ -35,6 +35,11 @@
     "description": "Open the Jiggler switches."
   },
   {
+    "address": "tool/shareShield",
+    "title": "Share Shield",
+    "description": "Open the Share shield switch."
+  },
+  {
     "address": "tool/deskSetups",
     "title": "Desk Setups",
     "description": "Bring back or save a desk setup."
@@ -73,6 +78,11 @@
     "address": "tool/shareFiles",
     "title": "Share Files",
     "description": "Open Share Files to drop files, copy a link or stop sharing."
+  },
+  {
+    "address": "tool/noticed",
+    "title": "Lusko Noticed",
+    "description": "Open the Lusko noticed panel."
   },
   {
     "address": "settings/config",
@@ -115,6 +125,11 @@
     "description": "Open the Edit File (crop, resize, mark up, trim) settings page."
   },
   {
+    "address": "settings/convert",
+    "title": "Converter Settings",
+    "description": "Open the Converter (pictures, videos and sound into other formats) settings page."
+  },
+  {
     "address": "settings/jotCalc",
     "title": "JotCalc Settings",
     "description": "Open the JotCalc (live rates, source and licence) settings page."
@@ -128,6 +143,11 @@
     "address": "settings/timeZones",
     "title": "Time Zones Settings",
     "description": "Open the Time Zones (world clock and meeting finder) settings page."
+  },
+  {
+    "address": "settings/shareShield",
+    "title": "Share Shield Settings",
+    "description": "Open the Share shield settings page."
   },
   {
     "address": "settings/shareFiles",
@@ -180,6 +200,11 @@
     "description": "Open the One-time codes settings page to add, edit or reorder accounts. Codes stay in the menu bar."
   },
   {
+    "address": "settings/meetingNotes",
+    "title": "Meeting Notes Settings",
+    "description": "Open Meeting Notes to start a recording or read past meetings."
+  },
+  {
     "address": "settings/askAI",
     "title": "Ask AI Settings",
     "description": "Open the Ask AI settings page: its shortcut, its translation language and the AI model it uses."
@@ -203,5 +228,10 @@
     "address": "settings/webPortal",
     "title": "Web Portal Settings",
     "description": "Open the Web Portal settings page."
+  },
+  {
+    "address": "settings/noticed",
+    "title": "Lusko Noticed Settings",
+    "description": "Open the Lusko noticed (snippet suggestions) settings page."
   }
 ]

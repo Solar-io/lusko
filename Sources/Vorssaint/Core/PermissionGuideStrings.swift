@@ -21,8 +21,7 @@ struct PermissionGuideStrings {
     let staleHint: String
     let startOver: String
     let relaunch: String
-    /// Before System Settings is open: the macOS prompt is still the person's to answer. English only
-    /// for now; the other languages fall back to it.
+    /// Before System Settings is open: the macOS prompt is still the person's to answer.
     var awaitingAnswer = "Waiting for your answer to the macOS prompt."
     var openSettings = "Open System Settings"
     var notNow = "Not now"
@@ -59,7 +58,10 @@ extension PermissionGuideStrings {
         closeHelp: "닫기",
         staleHint: "목록에서 이미 켜져 있나요? 그 항목은 이전 앱 사본의 것입니다. 다시 시작하여 교체하세요.",
         startOver: "다시 시작",
-        relaunch: "적용하려면 다시 실행"
+        relaunch: "적용하려면 다시 실행",
+        awaitingAnswer: "macOS 확인 창의 응답을 기다리는 중입니다.",
+        openSettings: "시스템 설정 열기",
+        notNow: "나중에"
     )
     static let uk = PermissionGuideStrings(
         title: "Залишився один крок",
@@ -71,7 +73,10 @@ extension PermissionGuideStrings {
         closeHelp: "Закрити",
         staleHint: "Вже є в тому списку? Той запис належить попередній копії програми. Почніть заново, щоб замінити її.",
         startOver: "Почати заново",
-        relaunch: "Перезапустити для застосування"
+        relaunch: "Перезапустити для застосування",
+        awaitingAnswer: "Очікування вашої відповіді на запит macOS.",
+        openSettings: "Відкрити Системні параметри",
+        notNow: "Не зараз"
     )
 }
 
@@ -99,7 +104,10 @@ extension PermissionGuideStrings {
         closeHelp: "Fechar",
         staleHint: "Já está ativado nessa lista? Essa entrada pertence a uma cópia anterior do app. Recomece para substituí-la.",
         startOver: "Recomeçar",
-        relaunch: "Reabrir para aplicar"
+        relaunch: "Reabrir para aplicar",
+        awaitingAnswer: "Esperando sua resposta ao aviso do macOS.",
+        openSettings: "Abrir Ajustes do Sistema",
+        notNow: "Agora não"
     )
 
     static let ru = PermissionGuideStrings(
@@ -112,7 +120,10 @@ extension PermissionGuideStrings {
         closeHelp: "Закрыть",
         staleHint: "Уже включено в этом списке? Эта запись относится к прежней копии приложения. Начните заново, чтобы заменить её.",
         startOver: "Начать заново",
-        relaunch: "Перезапустить для применения"
+        relaunch: "Перезапустить для применения",
+        awaitingAnswer: "Ожидание вашего ответа на запрос macOS.",
+        openSettings: "Открыть Системные настройки",
+        notNow: "Не сейчас"
     )
 
     static let es = PermissionGuideStrings(
@@ -125,7 +136,10 @@ extension PermissionGuideStrings {
         closeHelp: "Cerrar",
         staleHint: "¿Ya está activado en esa lista? Esa entrada pertenece a una copia anterior de la app. Empieza de nuevo para reemplazarla.",
         startOver: "Empezar de nuevo",
-        relaunch: "Reabrir para aplicar"
+        relaunch: "Reabrir para aplicar",
+        awaitingAnswer: "Esperando tu respuesta al aviso de macOS.",
+        openSettings: "Abrir Ajustes del Sistema",
+        notNow: "Ahora no"
     )
 
     static let de = PermissionGuideStrings(
@@ -138,7 +152,10 @@ extension PermissionGuideStrings {
         closeHelp: "Schließen",
         staleHint: "In der Liste schon eingeschaltet? Dieser Eintrag gehört zu einer früheren Kopie der App. Neu beginnen, um ihn zu ersetzen.",
         startOver: "Neu beginnen",
-        relaunch: "Zum Übernehmen neu starten"
+        relaunch: "Zum Übernehmen neu starten",
+        awaitingAnswer: "Warten auf deine Antwort auf die macOS-Abfrage.",
+        openSettings: "Systemeinstellungen öffnen",
+        notNow: "Nicht jetzt"
     )
 
     static let fr = PermissionGuideStrings(
@@ -151,7 +168,10 @@ extension PermissionGuideStrings {
         closeHelp: "Fermer",
         staleHint: "Déjà activé dans cette liste\u{00A0}? Cette entrée appartient à une copie précédente de l’app. Recommencez pour la remplacer.",
         startOver: "Recommencer",
-        relaunch: "Relancer pour appliquer"
+        relaunch: "Relancer pour appliquer",
+        awaitingAnswer: "En attente de votre réponse à la demande de macOS.",
+        openSettings: "Ouvrir Réglages Système",
+        notNow: "Pas maintenant"
     )
 
     static let it = PermissionGuideStrings(
@@ -164,7 +184,10 @@ extension PermissionGuideStrings {
         closeHelp: "Chiudi",
         staleHint: "Già attivo in quell’elenco? Quella voce appartiene a una copia precedente dell’app. Ricomincia per sostituirla.",
         startOver: "Ricomincia",
-        relaunch: "Riavvia per applicare"
+        relaunch: "Riavvia per applicare",
+        awaitingAnswer: "In attesa della tua risposta alla richiesta di macOS.",
+        openSettings: "Apri Impostazioni di Sistema",
+        notNow: "Non ora"
     )
 
     static let ja = PermissionGuideStrings(
@@ -177,7 +200,10 @@ extension PermissionGuideStrings {
         closeHelp: "閉じる",
         staleHint: "リストではすでにオンになっていますか？その項目は以前のコピーのものです。やり直して置き換えてください。",
         startOver: "やり直す",
-        relaunch: "再起動して適用"
+        relaunch: "再起動して適用",
+        awaitingAnswer: "macOSの確認ダイアログへの応答を待っています。",
+        openSettings: "システム設定を開く",
+        notNow: "今はしない"
     )
 
     static let zhHans = PermissionGuideStrings(
@@ -190,7 +216,10 @@ extension PermissionGuideStrings {
         closeHelp: "关闭",
         staleHint: "列表里已经打开了？那条记录属于此 App 的早期副本。重新开始以替换它。",
         startOver: "重新开始",
-        relaunch: "重新启动以生效"
+        relaunch: "重新启动以生效",
+        awaitingAnswer: "正在等待你回应 macOS 的提示。",
+        openSettings: "打开系统设置",
+        notNow: "以后"
     )
 
     static let zhTW = PermissionGuideStrings(
@@ -203,7 +232,10 @@ extension PermissionGuideStrings {
         closeHelp: "關閉",
         staleHint: "清單裡已經開啟了？那筆項目屬於此 App 的早期副本。重新開始以取代它。",
         startOver: "重新開始",
-        relaunch: "重新啟動以套用"
+        relaunch: "重新啟動以套用",
+        awaitingAnswer: "正在等待你回應 macOS 的提示。",
+        openSettings: "打開系統設定",
+        notNow: "稍後再說"
     )
 
     static let zhHK = PermissionGuideStrings(
@@ -216,6 +248,9 @@ extension PermissionGuideStrings {
         closeHelp: "關閉",
         staleHint: "清單裡已經開啟了？那筆項目屬於此 App 的早期副本。重新開始以取代它。",
         startOver: "重新開始",
-        relaunch: "重新啟動以套用"
+        relaunch: "重新啟動以套用",
+        awaitingAnswer: "正在等待你回應 macOS 的提示。",
+        openSettings: "打開系統設定",
+        notNow: "暫時不要"
     )
 }

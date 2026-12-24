@@ -16,15 +16,19 @@ enum LuskoClipImport {
     struct Filters: Equatable {
         var skipSensitive: Bool
         var ignoredApps: Set<String>
+        /// The person's "never learn from" apps, lower-cased. Password managers are refused whatever this holds.
+        var neverLearn: Set<String> = []
 
         static func current(_ defaults: UserDefaults = .standard) -> Filters {
             Filters(skipSensitive: defaults.bool(forKey: DefaultsKey.clipboardHistoryFilterSensitiveText),
-                    ignoredApps: Set(Defaults.sanitizedBundleIdentifierList(defaults.stringArray(forKey: DefaultsKey.clipboardHistoryIgnoredApps) ?? [])))
+                    ignoredApps: Set(Defaults.sanitizedBundleIdentifierList(defaults.stringArray(forKey: DefaultsKey.clipboardHistoryIgnoredApps) ?? [])),
+                    neverLearn: Set(LuskoNeverLearn.apps(in: defaults).map { $0.lowercased() }))
         }
 
         func skips(_ entry: ClipboardHistoryEntry) -> Bool {
             if entry.kind == .text, skipSensitive, ClipboardHistorySensitiveText.looksSensitive(entry.text) { return true }
-            if let source = entry.sourceBundleID, ignoredApps.contains(source) { return true }
+            if let source = entry.sourceBundleID,
+               ignoredApps.contains(source) || neverLearn.contains(source.lowercased()) || LuskoNeverLearn.isPasswordManager(source) { return true }
             return false
         }
     }

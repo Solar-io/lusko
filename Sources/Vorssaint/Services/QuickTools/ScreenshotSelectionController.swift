@@ -43,6 +43,8 @@ final class ScreenshotSelectionController {
     }
 
     private var panels: [ScreenshotOverlayPanel] = []
+    /// LUSKO: how the owner of this selection says why a clicked window was not taken.
+    var announceRefusal: (String) -> Void = { _ in }
 
     var protectedWindowIDs: Set<CGWindowID> {
         Set(panels.compactMap { $0.windowNumber > 0 ? CGWindowID($0.windowNumber) : nil })
@@ -724,6 +726,12 @@ final class ScreenshotSelectionController {
         }
         if scrollingCaptureEnabled {
             finish(.scrollingRegion(region(fromView: frame, on: panel, windowID: windowID)))
+            return
+        }
+        // LUSKO: the window stays pickable, so a click never takes the one behind it; say why nothing is taken.
+        if LuskoCoveredWindows.covers(windowID) {
+            announceRefusal(LuskoCoveredWindows.refusal)
+            finish(.cancelled)
             return
         }
         Task { @MainActor [weak self] in

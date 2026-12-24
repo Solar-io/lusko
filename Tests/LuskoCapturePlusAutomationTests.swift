@@ -219,11 +219,11 @@ enum LuskoCapturePlusAutomationTests {
 
     private static func testFailureSentence(_ suite: TestSuite) {
         let name = "AutomationTests.testFailureSentenceIsRedactedOneLineAndNamesWhatRan"
-        let s = LuskoCaptureReply.failure(step: "send", reason: "upload failed at https://mega.nz/file/AbC#SECRETKEY123 for max@example.com",
+        let s = LuskoCaptureReply.failure(step: "send", reason: "upload failed at https://mega.nz/file/AbC#SECRETKEY123 for pat@example.com",
                                           completed: [.copy, .save])
-        suite.expect(s == "The send step failed: upload failed at https://mega.nz/file/AbC#… for s***@example.com. Already done: copy, save.",
+        suite.expect(s == "The send step failed: upload failed at https://mega.nz/file/AbC#… for p***@example.com. Already done: copy, save.",
                      "\(name): link fragment and address redacted, finished steps named: \(s)")
-        suite.expect(!s.contains("SECRETKEY123") && !s.contains("max@"), "\(name): nothing secret survives")
+        suite.expect(!s.contains("SECRETKEY123") && !s.contains("pat@"), "\(name): nothing secret survives")
         suite.expect(LuskoCaptureReply.failure(step: "save", reason: "disk full", completed: [])
                         == "The save step failed: disk full.", "\(name): nothing done, nothing listed")
         let long = LuskoCaptureReply.failure(step: "copy", reason: String(repeating: "y", count: 400) + "\nsecond line", completed: [])

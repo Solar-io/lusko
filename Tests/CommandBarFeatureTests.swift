@@ -709,6 +709,26 @@ enum CommandBarFeatureTests {
             }
             suite.expect(ScriptRunHost.CommandBarScriptRunner().timeLimit == 30,
                    "a script has 30 seconds, not the 5 other commands get")
+            do {
+                // The PATH an app opened from Finder has.
+                let file = folder.appending(path: UUID().uuidString)
+                FileManager.default.createFile(atPath: file.path, contents: Data("#!/bin/sh\necho \"$PATH\"\n".utf8),
+                                               attributes: [.posixPermissions: 0o755])
+                let link = CommandBarLink(name: "Path", kind: .script, destination: file.path, runsWithoutArgument: true)
+                let runner = ScriptRunHost.CommandBarScriptRunner()
+                runner.baseEnvironment = ["PATH": "/usr/bin:/bin"]
+                runner.runNow(link: link, argument: "")
+                let deadline = Date().addingTimeInterval(15)
+                while runner.isAwaiting && Date() < deadline {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+                }
+                let shown = runner.cachedResult(linkID: link.id, argument: "")?.text
+                suite.expect(shown == "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+                             "a script finds tools in the Homebrew and local folders, found \(shown ?? "nothing")")
+                let kept = ScriptRunHost.CommandBarScriptRunner.scriptEnvironment(["PATH": "/opt/homebrew/bin:/bin"])
+                suite.expect(kept["PATH"] == "/opt/homebrew/bin:/bin:/usr/local/bin",
+                             "a folder already listed keeps its place and is not added twice, found \(kept["PATH"] ?? "nothing")")
+            }
             for printed in ["", "partial"] {
                 for onReturn in [false, true] {
                     let file = folder.appending(path: UUID().uuidString)

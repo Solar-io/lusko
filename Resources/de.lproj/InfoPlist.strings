@@ -2,23 +2,28 @@
 "NSAppleEventsUsageDescription" = "Lusko verwendet Automation, um Dateien zu verschieben, Objekte in den Papierkorb zu legen, angeforderte Befehle zu öffnen und die Wiedergabe in deinen Medienapps zu steuern.";
 
 /* macOS Screen & System Audio Recording permission prompt. */
-"NSAudioCaptureUsageDescription" = "Lusko nutzt den Ton jeder App, um ihre Lautstärke im Mixer zu regeln, die Musikbalken von Dynamic Island zu bewegen und den Ton des Mac in die Bildschirmaufnahmen aufzunehmen, die du startest. Nichts verlässt deinen Mac.";
+"NSAudioCaptureUsageDescription" = "Lusko nutzt den Ton jeder App, um ihre Lautstärke im Mixer zu regeln, die Musikbalken von Dynamic Island zu bewegen und den Ton des Mac in die Bildschirmaufnahmen aufzunehmen, die du startest. Nichts verlässt deinen Mac. Meeting Notes nimmt den Ton des Mac auf, während du eine Besprechung aufnimmst; dieser Ton bleibt auf deinem Mac.";
 
 /* macOS Bluetooth permission prompt. */
 "NSBluetoothAlwaysUsageDescription" = "Lusko verwendet Bluetooth nur, um den Akkustand verbundener Peripheriegeräte zu lesen. Nichts verlässt deinen Mac.";
 
 /* macOS Microphone permission prompt. */
-"NSMicrophoneUsageDescription" = "Lusko nimmt dein Mikrofon nur auf, wenn du es für eine Bildschirmaufnahme einschaltest oder im Videoeditor eine Sprachaufnahme machst. Der Ton bleibt auf deinem Mac, außer du erstellst einen temporären Link.";
+"NSMicrophoneUsageDescription" = "Lusko nimmt dein Mikrofon auf, wenn du es für eine Bildschirmaufnahme einschaltest oder im Videoeditor eine Sprachaufnahme machst sowie während die Pegelanzeige oder der 10-Sekunden-Mikrofontest von Camera & Mic läuft oder während Dictation zuhört. Der Ton bleibt auf deinem Mac, außer du teilst selbst eine Aufnahme. Er wird auch aufgenommen, während du mit Meeting Notes eine Besprechung aufnimmst.";
 
 /* macOS Camera permission prompt. */
-"NSCameraUsageDescription" = "Lusko zeigt deine Kamera nur im Vorschaufenster, das du öffnest, damit du vor einem Anruf prüfen kannst, wie du aussiehst. Es wird nichts aufgezeichnet und nichts verlässt deinen Mac.";
+"NSCameraUsageDescription" = "Lusko zeigt deine Kamera im Vorschaufenster, das du öffnest, damit du vor einem Anruf prüfen kannst, wie du aussiehst. „Fix my color“ in Camera & Mic liest außerdem kurz einige Bilder, um den Weißabgleich zu korrigieren. Es wird nichts aufgezeichnet und nichts verlässt deinen Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Lusko prüft lokale Metadaten in Downloads, um nur ausgewählte bestätigte WhatsApp-Dateien zu prüfen, zu organisieren oder in den Papierkorb zu verschieben. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch große und alte Dateien von hier auf. Die Befehlsleiste findet hier Dateien, wenn du das einschaltest.";
+"NSDownloadsFolderUsageDescription" = "Lusko prüft lokale Metadaten in Downloads, um nur ausgewählte bestätigte WhatsApp-Dateien zu prüfen, zu organisieren oder in den Papierkorb zu verschieben. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf. Die Befehlsleiste findet hier Dateien, wenn du das einschaltest.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch große und alte Dateien von hier auf. Die Befehlsleiste findet hier Dateien, wenn du das einschaltest.";
-"NSDocumentsFolderUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch große und alte Dateien von hier auf.";
+"NSDesktopFolderUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf. Die Befehlsleiste findet hier Dateien, wenn du das einschaltest.";
+"NSDocumentsFolderUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf.";
 "NSNetworkVolumesUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
 "NSRemovableVolumesUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
 "NSCalendarsFullAccessUsageDescription" = "Zeige deine anstehenden Termine im oberen Bildschirmbereich. Kalenderereignisse bleiben auf diesem Mac.";
+
+/* Network Analyzer map, dictation and transcription prompts. */
+"NSLocationUsageDescription" = "Der Network Analyzer fragt einmal auf Stadtebene, wo sich dieser Mac befindet, um „Your Mac“ und eine Linie zu jedem Ort zu zeichnen, zu dem deine Verbindungen führen. Der Standort bleibt im Arbeitsspeicher und wird von Lusko nie gespeichert oder gesendet.";
+"NSLocationWhenInUseUsageDescription" = "Der Network Analyzer fragt einmal auf Stadtebene, wo sich dieser Mac befindet, um „Your Mac“ und eine Linie zu jedem Ort zu zeichnen, zu dem deine Verbindungen führen. Der Standort bleibt im Arbeitsspeicher und wird von Lusko nie gespeichert oder gesendet.";
+"NSSpeechRecognitionUsageDescription" = "Lusko wandelt Sprache für Dictation und Videountertitel in Text um. Vor macOS 26 wird dafür die Spracherkennung von Apple auf diesem Mac verwendet, und das Audio wird nirgendwohin gesendet. Meeting Notes erstellt auf diesem Mac ein Transkript einer aufgenommenen Besprechung.";

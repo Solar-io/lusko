@@ -99,6 +99,11 @@ enum NotchWatchChoiceTests {
         var loopStops = 0
         func CGPreflightScreenCaptureAccess() -> Bool { true }
         static func windowInfo(_ id: CGWindowID) -> WindowInfo? { WindowInfo() }
+        static var coveredWindows: Set<CGWindowID> = []
+        static var said = 0
+        static func isCovered(_ id: CGWindowID) -> Bool { coveredWindows.contains(id) }
+        static func sayCovered() { said += 1 }
+        var watchedArea = CGRect.zero
         func begin(_ target: NotchWatchTarget) { self.target = target; state = .watching; starts += 1 }
         func cancelLoop() { loopStops += 1 }
     }
@@ -140,6 +145,13 @@ enum NotchWatchChoiceTests {
         suite.expect(selector.cancellations == 1 && stopped.selection == nil && stopped.starts == 0
                         && stopped.target == nil && notch.opens == 0,
                      "stopping closes the selector and rejects its late result")
+
+        let covered = Service()
+        Service.coveredWindows = [1]
+        await covered.watch(.init(windowID: 1), choice: covered.choiceGeneration)
+        suite.expect(covered.target == nil && covered.starts == 0 && Service.said == 1,
+                     "a window of a never-learn app is not watched")
+        Service.coveredWindows = []
 
         let preparing = Service()
         let preparation = Task { await preparing.watch(.init(), choice: preparing.choiceGeneration) }

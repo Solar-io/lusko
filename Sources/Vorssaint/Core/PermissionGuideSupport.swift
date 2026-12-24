@@ -21,6 +21,23 @@ enum PermissionGuideSupport {
     static let staleAfter: TimeInterval = 12
     /// Seconds without System Settings ever opening before the card takes that as a refusal and leaves.
     static let refusalAfter: TimeInterval = 30
+    /// At least the card's height with the stale-entry advice showing.
+    static let grownHeight: CGFloat = 260
+
+    /// Where the card goes, in screen coordinates with the origin at the bottom left. The top right corner, unless System
+    /// Settings is there: its switches are at the window's right edge, so the card moves beside or under the window, and on a
+    /// screen with no room for that it takes the bottom left corner, over the sidebar.
+    /// The card grows downward from its top once the stale-entry advice appears, so that corner keeps room for it.
+    static func cardOrigin(card: CGSize, visible: CGRect, settings: CGRect?) -> CGPoint {
+        let margin: CGFloat = 20, gap: CGFloat = 12
+        let corner = CGPoint(x: visible.maxX - card.width - margin, y: visible.maxY - card.height - margin)
+        guard let settings, CGRect(origin: corner, size: card).intersects(settings) else { return corner }
+        let beside = [CGPoint(x: settings.maxX + gap, y: corner.y),
+                      CGPoint(x: settings.minX - gap - card.width, y: corner.y),
+                      CGPoint(x: corner.x, y: settings.minY - gap - card.height)]
+        return beside.first { visible.contains(CGRect(origin: $0, size: card)) }
+            ?? CGPoint(x: visible.minX + margin, y: visible.minY + margin + max(0, grownHeight - card.height))
+    }
 
     static func phase(granted: Bool, settingsRunning: Bool) -> Phase {
         if granted { return .granted }

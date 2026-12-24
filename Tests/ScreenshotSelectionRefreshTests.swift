@@ -135,6 +135,13 @@ enum ScreenshotSelectionRefreshContract {
         }
     }
     @MainActor final class Chooser {
+        enum LuskoCoveredWindows {
+            static var covered: Set<CGWindowID> = []
+            static var refusal: String { "refused" }
+            static func covers(_ id: CGWindowID) -> Bool { covered.contains(id) }
+        }
+        var refusals: [String] = []
+        func announceRefusal(_ message: String) { refusals.append(message) }
         typealias CGImage = ScreenshotSelectionRefreshContract.CGImage
         typealias ScreenshotCaptureEngine = ScreenshotSelectionRefreshContract.ScreenshotCaptureEngine
         typealias DefaultsKey = ScreenshotSelectionRefreshContract.DefaultsKey
@@ -494,6 +501,14 @@ enum ScreenshotSelectionRefreshContract {
             }
         }
         ScreenshotCaptureEngine.windowCaptureScale = nil
+        Chooser.LuskoCoveredWindows.covered = [11]
+        let vault = Chooser(.screenshot)
+        vault.confirmWindow(11, frame: CGRect(x: 0, y: 0, width: 50, height: 50), on: vault.panels[0])
+        await drain()
+        var tookNothing = false
+        if case .cancelled? = vault.outcome { tookNothing = true }
+        expect(tookNothing && vault.refusals == ["refused"], "clicking a never-learn window takes nothing and says why")
+        Chooser.LuskoCoveredWindows.covered = []
         let rapid = Chooser(.recording)
         let r3 = ScreenshotCaptureEngine.requests.count
         rapid.select(.screenshot)

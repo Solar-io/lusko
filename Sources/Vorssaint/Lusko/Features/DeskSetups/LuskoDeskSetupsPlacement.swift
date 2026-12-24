@@ -30,13 +30,15 @@ enum LuskoDeskPlacement {
     }
 
     /// The saved form of the visible windows. Full screen windows are left out.
-    static func capture(_ live: [LuskoDeskLiveWindow], monitors: [LuskoDeskMonitor]) -> [LuskoDeskWindow] {
+    static func capture(_ live: [LuskoDeskLiveWindow], monitors: [LuskoDeskMonitor],
+                        neverLearn: UserDefaults = .standard) -> [LuskoDeskWindow] {
         live.filter { !$0.isFullScreen }
             .sorted { $0.key.windowID < $1.key.windowID }
             .compactMap { window in
                 guard let monitor = monitor(for: window.frame, in: monitors) else { return nil }
                 return LuskoDeskWindow(app: window.app, appName: window.appName,
-                                       title: window.title, monitor: monitor,
+                                       title: LuskoNeverLearn.covers(window.app, in: neverLearn) ? "" : window.title,
+                                       monitor: monitor,
                                        x: window.frame.x - monitor.usable.x, y: window.frame.y - monitor.usable.y,
                                        width: window.frame.width, height: window.frame.height,
                                        processID: window.key.processID, launchTime: window.key.processLaunchTime,

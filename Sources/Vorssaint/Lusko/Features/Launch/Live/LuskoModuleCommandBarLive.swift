@@ -9,7 +9,7 @@ import AppKit
 @MainActor
 enum LuskoModuleCommandBarLive {
     static func entries() -> [CommandBarEntry] {
-        LuskoModuleCommandBar.rows(
+        meetingRows() + LuskoModuleCommandBar.rows(
             language: L10n.shared.language,
             canOpenApp: { LuskoAppLaunch.canOpen($0) },
             opening: { LuskoAppLaunch.opening(for: $0) },
@@ -25,6 +25,22 @@ enum LuskoModuleCommandBarLive {
                     }
                 })
         }
+    }
+
+    /// Meeting Notes has no window to open: its row starts a recording, or stops the running one.
+    private static func meetingRows() -> [CommandBarEntry] {
+        guard AppFeature.meetingNotes.isAvailable else { return [] }
+        let words = LuskoMeetingStrings.current
+        let recording = LuskoMeetingService.shared.isRecording
+        return [CommandBarEntry(
+            id: "action.meetingNotes.toggle", title: recording ? words.commandStop : words.commandStart, subtitle: words.title,
+            keywords: "\(LuskoMeetingStrings.en.commandStart) \(LuskoMeetingStrings.en.commandStop) meeting notes record call",
+            icon: .symbol(recording ? "stop.circle" : "record.circle"),
+            run: { _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    MainActor.assumeIsolated { LuskoMeetingService.shared.toggle() }
+                }
+            })]
     }
 
     static func perform(_ route: LuskoModuleCommandBar.Route) {

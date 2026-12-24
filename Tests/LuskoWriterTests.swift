@@ -22,7 +22,7 @@ enum LuskoWriterTests {
         "testG6Characters", "testG7Leakage", "testG8EndMark", "testG9Reverted", "testG10Dialect",
         "testReviewPipeline", "testReturnPolicy", "testCorpusShape", "testSyntheticCorpus", "testLocalSet",
     ]
-    static let expectedCases = 27 + LuskoWriterEngineTests.expectedCases + LuskoWriterAppTests.expectedCases + LuskoWriterInputTests.expectedCases + LuskoWriterFlowTests.expectedCases + LuskoWriterManualTests.expectedCases + LuskoWriterAutoTests.expectedCases + LuskoWriterPanelTests.expectedCases + LuskoWriterDeltaTests.expectedCases + LuskoWriterRewriteTests.expectedCases + LuskoWriterRW3Tests.expectedCases + LuskoWriterRewriteJobTests.expectedCases + LuskoWriterRW3ControlTests.expectedCases + LuskoWriterOfferTests.expectedCases + LuskoWriterShadowSyncTests.expectedCases + LuskoWriterCoreTests.expectedCases + LuskoWriterHostSimTests.expectedCases + LuskoWriterTransactionTests.expectedCases + LuskoWriterSentenceReviewTests.expectedCases + LuskoWriterEngineHealthTests.expectedCases + LuskoWriterEventLogTests.expectedCases + LuskoWriterLogExportTests.expectedCases
+    static let expectedCases = 27 + LuskoWriterEngineTests.expectedCases + LuskoWriterAppTests.expectedCases + LuskoWriterInputTests.expectedCases + LuskoWriterFlowTests.expectedCases + LuskoWriterManualTests.expectedCases + LuskoWriterAutoTests.expectedCases + LuskoWriterPanelTests.expectedCases + LuskoWriterDeltaTests.expectedCases + LuskoWriterRewriteTests.expectedCases + LuskoWriterRW3Tests.expectedCases + LuskoWriterRewriteJobTests.expectedCases + LuskoWriterRW3ControlTests.expectedCases + LuskoWriterOfferTests.expectedCases + LuskoWriterShadowSyncTests.expectedCases + LuskoWriterCoreTests.expectedCases + LuskoWriterHostSimTests.expectedCases + LuskoWriterTransactionTests.expectedCases + LuskoWriterSentenceReviewTests.expectedCases + LuskoWriterEngineHealthTests.expectedCases + LuskoWriterEventLogTests.expectedCases + LuskoWriterLogExportTests.expectedCases + LuskoWriterMentionTests.expectedCases + LuskoWriterChatSyntaxTests.expectedCases
 
     static func run(_ suite: TestSuite) {
         let t = "LuskoWriterTests"
@@ -155,6 +155,14 @@ enum LuskoWriterTests {
         let logExportCases = LuskoWriterLogExportTests.run(suite)
         suite.run("\(t).testTheExpectedNumberOfLogExportCasesRan") {
             suite.expect(logExportCases == LuskoWriterLogExportTests.expectedCases && logExportCases == 7, "\(t): the log-export layer ran \(logExportCases) named cases, expected 7")
+        }
+        let mentionCases = LuskoWriterMentionTests.run(suite)
+        let chatCases = LuskoWriterChatSyntaxTests.run(suite)
+            suite.run("\(t).testTheExpectedNumberOfChatSyntaxCasesRan") {
+            suite.expect(chatCases == LuskoWriterChatSyntaxTests.expectedCases && chatCases == 3, "\(t): the chat syntax layer ran \(chatCases) named cases, expected 3")
+        }
+        suite.run("\(t).testTheExpectedNumberOfMentionCasesRan") {
+            suite.expect(mentionCases == LuskoWriterMentionTests.expectedCases && mentionCases == 5, "\(t): the mention layer ran \(mentionCases) named cases, expected 5")
         }
         let simCases = LuskoWriterHostSimTests.run(suite)
         suite.run("\(t).testTheExpectedNumberOfHostSimCasesRan") {

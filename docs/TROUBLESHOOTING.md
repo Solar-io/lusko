@@ -100,7 +100,7 @@ To wipe Lusko's granted permissions and let macOS ask again from scratch, pick o
 
 ## Clean uninstall
 
-Run `Tools/uninstall.sh` (add `--print` first to see what it would remove). It removes Lusko and its state, and leaves Lusko and Vorssaint alone unless you pass `--also-mixer` or `--also-vorssaint`. By hand: quit Lusko, drag it from Applications to the Trash, then clear its permissions. Its saved data is in `~/Library/Application Support/cloud.noet.lusko`.
+Run `Tools/uninstall.sh` (add `--print` first to see what it would remove). It removes Lusko and its state, and leaves the older Mixer app and Vorssaint alone unless you pass `--also-mixer` or `--also-vorssaint`. By hand: quit Lusko, drag it from Applications to the Trash, then clear its permissions. Its saved data is in `~/Library/Application Support/cloud.noet.lusko`.
 
 ```sh
 tccutil reset All cloud.noet.lusko
@@ -118,7 +118,7 @@ A clear report gets fixed faster. Try to include the following.
 If you have a build from source, the self test prints a quick health summary that is handy to paste in.
 
 ```sh
-./build/Lusko --selftest
+./build/LuskoDeveloper --selftest   # a --dev build; a release build is ./build/Lusko
 ```
 
 Send it with **Report a Problem or Idea…** from the Lusko menu bar icon or the app menu, and see [support](../SUPPORT.md) for every way to get help.

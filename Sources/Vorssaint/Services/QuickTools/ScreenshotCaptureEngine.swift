@@ -50,15 +50,27 @@ enum ScreenshotCaptureEngine {
     final class RegionCapture: @unchecked Sendable {
         private let filter: SCContentFilter
         private let configuration: SCStreamConfiguration
+        /// LUSKO: the area pictured, in global top-left points, and the windows the filter leaves out.
+        private let area: CGRect
+        private let leftOut: Set<CGWindowID>
 
-        init(filter: SCContentFilter, configuration: SCStreamConfiguration) {
+        init(filter: SCContentFilter, configuration: SCStreamConfiguration,
+             area: CGRect, leftOut: Set<CGWindowID>) {
             self.filter = filter
             self.configuration = configuration
+            self.area = area
+            self.leftOut = leftOut
         }
 
+        /// LUSKO: the filter is fixed, so no frame is given while a "never learn
+        /// from" window it does not leave out is over the area. Asked again after
+        /// the picture, for a window that arrived while it was taken.
         func image() async -> CGImage? {
-            try? await SCScreenshotManager.captureImage(contentFilter: filter,
-                                                       configuration: configuration)
+            guard !LuskoCoveredWindows.onScreen(over: area, except: leftOut) else { return nil }
+            let image = try? await SCScreenshotManager.captureImage(contentFilter: filter,
+                                                                    configuration: configuration)
+            guard !LuskoCoveredWindows.onScreen(over: area, except: leftOut) else { return nil }
+            return image
         }
     }
 
@@ -94,7 +106,9 @@ enum ScreenshotCaptureEngine {
         configuration.height = max(1, Int(clamped.height))
         configuration.showsCursor = includePointer
         configuration.colorSpaceName = CGColorSpace.sRGB
-        return RegionCapture(filter: filter, configuration: configuration)
+        return RegionCapture(filter: filter, configuration: configuration,
+                             area: configuration.sourceRect.offsetBy(dx: display.frame.minX, dy: display.frame.minY),
+                             leftOut: Set(ownWindows.map(\.windowID)))
     }
 
     /// Captures every given screen, keyed by display id. Screens that fail
@@ -124,8 +138,9 @@ enum ScreenshotCaptureEngine {
         return result
     }
 
-    /// The app's own windows a display capture must leave out, resolved
-    /// against the same shareable-content snapshot the capture will use.
+    /// The windows a display capture must leave out, resolved against the
+    /// same shareable-content snapshot the capture will use: the app's own,
+    /// and every window of a "never learn from" app.
     @MainActor
     private static func excludedOwnWindows(in content: SCShareableContent,
                                            hideVorssaintWindows: Bool,
@@ -145,7 +160,10 @@ enum ScreenshotCaptureEngine {
             ownWindowIDs: ownWindowIDs,
             protectedWindowIDs: protectedWindowIDs,
             islandWindowIDs: islandIDs)
-        return content.windows.filter { excludedIDs.contains($0.windowID) }
+        return content.windows.filter {
+            excludedIDs.contains($0.windowID)
+                || LuskoNeverLearn.covers($0.owningApplication?.bundleIdentifier)  // LUSKO: never pictured
+        }
     }
 
     private static func captureDisplay(_ display: SCDisplay,
@@ -171,6 +189,7 @@ enum ScreenshotCaptureEngine {
     /// at, which on mixed displays can differ from the one asked for.
     static func captureWindow(_ windowID: CGWindowID,
                               scale: CGFloat) async -> (image: CGImage, scale: CGFloat)? {
+        guard !LuskoCoveredWindows.covers(windowID) else { return nil }  // LUSKO: never pictured, by any route below
         if let shaped = await LuskoWindowShadowHook.capture(windowID, scale: scale) { return shaped }  // LUSKO: WP-G G6, window shadow mode
         // A sheet or dialog the app stacked on the window is a window of its
         // own, and neither single-window route draws it (issue #1098). The
@@ -223,7 +242,9 @@ enum ScreenshotCaptureEngine {
     static func captureIndependentWindow(_ windowID: CGWindowID, scale: CGFloat) async -> CGImage? {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(
             false, onScreenWindowsOnly: true),
-            let window = content.windows.first(where: { $0.windowID == windowID })
+            let window = content.windows.first(where: { $0.windowID == windowID }),
+            let owner = window.owningApplication,  // LUSKO: never pictured, nor a window nobody can be named for
+            !LuskoNeverLearn.covers(owner.bundleIdentifier)
         else { return nil }
         let configuration = SCStreamConfiguration()
         configuration.width = max(1, Int((window.frame.width * scale).rounded()))

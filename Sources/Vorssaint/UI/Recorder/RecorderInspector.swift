@@ -125,13 +125,22 @@ struct RecorderInspector: View {
         RecorderRetakePanel(model: model, session: model.retakeSession, captions: model.captionSession)
     }
 
+    // LUSKO: a segmented control never narrows below its words, and one too wide for the panel pushes the whole
+    // panel past the window's edge. Long-winded languages get smaller words, then one line per tab.
     private var tabPicker: some View {
+        ViewThatFits(in: .horizontal) {
+            tabChoices.pickerStyle(.segmented)
+            tabChoices.pickerStyle(.segmented).controlSize(.small)
+            tabChoices.pickerStyle(.radioGroup)
+        }
+    }
+
+    private var tabChoices: some View {
         Picker("", selection: $tab) {
             Text(strings.lookLabel).tag(Tab.look)
             Text(strings.pointerSectionLabel).tag(Tab.pointer)
             Text(strings.zoomSectionLabel).tag(Tab.zoom)
         }
-        .pickerStyle(.segmented)
         .labelsHidden()
     }
 

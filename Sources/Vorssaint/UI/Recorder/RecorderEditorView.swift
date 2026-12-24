@@ -77,10 +77,7 @@ struct RecorderEditorView: View {
     private var topBand: some View {
         HStack(spacing: 8) {
             BrandMark(width: 24, tint: Color(white: 0.92))
-            Text(model.originalName ?? strings.editorTitle)
-                .font(.system(size: 13, weight: .semibold))
-                .lineLimit(1)
-                .truncationMode(.middle)
+            bandTitle
             Button {
                 RecentCaptureService.shared.showHistoryWindow()
             } label: {
@@ -189,6 +186,27 @@ struct RecorderEditorView: View {
         .frame(height: 54)
         .background(.ultraThinMaterial)
         .overlay(alignment: .bottom) { Divider().opacity(0.45) }
+    }
+
+    /// A file's name shortens. A recording's plain title is shown whole or not at all: where the buttons of a
+    /// long-winded language leave no room, a single clipped letter would be all that is left of it.
+    @ViewBuilder
+    private var bandTitle: some View {
+        if let name = model.originalName {
+            Text(name)
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+        } else {
+            // LUSKO: see above.
+            ViewThatFits(in: .horizontal) {
+                Text(strings.editorTitle)
+                    .font(.system(size: 13, weight: .semibold))
+                    .fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .layoutPriority(1)
+        }
     }
 
     private var shareMenu: some View {
@@ -459,27 +477,29 @@ struct RecorderEditorView: View {
             Text(title)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
+                // LUSKO: a long name takes a second line, or shrinks, instead of losing its end.
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(.trailing)
                 .frame(width: 64, alignment: .trailing)
-                .lineLimit(1)
             content()
         }
     }
 
-    /// In a narrow window, or a long-winded language, the tools take a line of
+    /// In a narrow window, or a long-winded language, the tools take lines of
     /// their own above the playback controls rather than lose their names.
     private var transportRow: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
                 playbackControls
-                editTools
+                editTools(wraps: false)
                 Spacer(minLength: model.isImported ? 4 : nil)
                 outputControls
             }
             VStack(spacing: 10) {
-                HStack(spacing: 12) {
-                    editTools
-                    Spacer(minLength: 0)
-                }
+                // LUSKO: German is wider than the smallest window, so what does not fit goes to the next line.
+                FlowLayoutLite(spacing: 6) { editTools(wraps: true) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 12) {
                     playbackControls
                     Spacer(minLength: 4)
@@ -507,9 +527,12 @@ struct RecorderEditorView: View {
             .fixedSize()
     }
 
+    /// `wraps` hands an opened file's tools over one by one, for a layout that can put them on two lines.
     @ViewBuilder
-    private var editTools: some View {
-        if model.isImported {
+    private func editTools(wraps: Bool) -> some View {
+        if model.isImported, wraps, model.cutSelection == nil {
+            openedFileButtons
+        } else if model.isImported {
             openedFileTools
         } else {
             recordingTools
@@ -590,24 +613,27 @@ struct RecorderEditorView: View {
                 .buttonStyle(RecorderToolbarButtonStyle())
                 .fixedSize()
         } else {
-            HStack(spacing: 6) {
-                Button(action: model.beginCut) {
-                    Label(videoStrings.cutStart, systemImage: "scissors")
-                }
-                .buttonStyle(RecorderToolbarButtonStyle())
-                .screenshotSafeHelp(strings.cutHint)
-                openedFileTool(strings.addTextButton, icon: "textformat") {
-                    model.addText(at: model.sourceTime)
-                }
-                openedFileTool(captionsTitle, icon: "captions.bubble", action: model.toggleCaptions)
-                openedFileTool(strings.addImageButton, icon: "photo") {
-                    model.addImage(at: model.sourceTime)
-                }
-                openedFileTool(strings.addBlurButton, icon: "aqi.medium") {
-                    model.addBlur(at: model.sourceTime)
-                }
-            }
-            .fixedSize()
+            HStack(spacing: 6) { openedFileButtons }
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private var openedFileButtons: some View {
+        Button(action: model.beginCut) {
+            Label(videoStrings.cutStart, systemImage: "scissors")
+        }
+        .buttonStyle(RecorderToolbarButtonStyle())
+        .screenshotSafeHelp(strings.cutHint)
+        openedFileTool(strings.addTextButton, icon: "textformat") {
+            model.addText(at: model.sourceTime)
+        }
+        openedFileTool(captionsTitle, icon: "captions.bubble", action: model.toggleCaptions)
+        openedFileTool(strings.addImageButton, icon: "photo") {
+            model.addImage(at: model.sourceTime)
+        }
+        openedFileTool(strings.addBlurButton, icon: "aqi.medium") {
+            model.addBlur(at: model.sourceTime)
         }
     }
 
@@ -642,6 +668,8 @@ struct RecorderEditorView: View {
         } label: {
             Label(strings.addTextButton, systemImage: "textformat")
                 .font(.system(size: 12, weight: .medium))
+                // LUSKO: as tall as the buttons beside it, so a wrapped line sits level.
+                .frame(height: 30)
         }
         .buttonStyle(.borderless)
         .foregroundStyle(Color(white: 0.8))
@@ -649,6 +677,8 @@ struct RecorderEditorView: View {
         Button(action: model.toggleCaptions) {
             Label(captionsTitle, systemImage: "captions.bubble")
                 .font(.system(size: 12, weight: .medium))
+                // LUSKO: as tall as the buttons beside it, so a wrapped line sits level.
+                .frame(height: 30)
         }
         .buttonStyle(.borderless)
         .foregroundStyle(Color(white: 0.8))
@@ -658,6 +688,8 @@ struct RecorderEditorView: View {
         } label: {
             Label(strings.addImageButton, systemImage: "photo")
                 .font(.system(size: 12, weight: .medium))
+                // LUSKO: as tall as the buttons beside it, so a wrapped line sits level.
+                .frame(height: 30)
         }
         .buttonStyle(.borderless)
         .foregroundStyle(Color(white: 0.8))
@@ -667,6 +699,8 @@ struct RecorderEditorView: View {
         } label: {
             Label(strings.addBlurButton, systemImage: "aqi.medium")
                 .font(.system(size: 12, weight: .medium))
+                // LUSKO: as tall as the buttons beside it, so a wrapped line sits level.
+                .frame(height: 30)
         }
         .buttonStyle(.borderless)
         .foregroundStyle(Color(white: 0.8))

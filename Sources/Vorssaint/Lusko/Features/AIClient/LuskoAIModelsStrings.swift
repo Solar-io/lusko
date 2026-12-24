@@ -73,6 +73,11 @@ struct LuskoAIModelsStrings {
     let askAIAgree: String
     let askAIConsentTitleFormat: String
     let askAIConsentBodyFormat: String
+    let meetingPurpose: String
+    let meetingAgreedFormat: String
+    let meetingAgree: String
+    let meetingConsentTitleFormat: String
+    let meetingConsentBodyFormat: String
     let claudeConsentBodyFormat: String
     let claudeDestination: String
 
@@ -234,6 +239,13 @@ struct LuskoAIModelsStrings {
         askAIConsentTitleFormat: "Send selected text to %@?",
         askAIConsentBodyFormat: "To translate, shorten or explain what you select, Ask AI sends that text to %@ at %@. Nothing is sent until you agree, "
             + "and you are asked again if the address changes.",
+        meetingPurpose: "Writes a summary and to-dos from a meeting's transcript. With a model that is not on this Mac, the transcript text leaves this Mac. The audio never does.",
+        meetingAgreedFormat: "You agreed to send meeting transcripts to %@.",
+        meetingAgree: "Agree to send transcripts…",
+        meetingConsentTitleFormat: "Send meeting transcripts to %@?",
+        meetingConsentBodyFormat: "To write a summary and to-dos, Meeting Notes sends the text of your transcripts, including what other people "
+            + "said, to %@ at %@. The text leaves this Mac; the audio never does. Nothing is sent until you agree, and you are asked again if "
+            + "the address changes.",
         claudeConsentBodyFormat: "%@ starts Claude Code on this Mac with your own login. What it sends goes to Anthropic under your account. "
             + "You are asked again if you choose a different Claude Code.",
         claudeDestination: "Anthropic, through Claude Code",
@@ -371,6 +383,13 @@ struct LuskoAIModelsStrings {
         askAIConsentTitleFormat: "Markierten Text an %@ senden?",
         askAIConsentBodyFormat: "Um den markierten Text zu übersetzen, zu kürzen oder zu erklären, sendet KI fragen ihn an %@ unter %@. Nichts wird "
             + "gesendet, bevor du zustimmst, und du wirst erneut gefragt, wenn sich die Adresse ändert.",
+        meetingPurpose: "Schreibt Zusammenfassung und Aufgaben aus der Mitschrift einer Besprechung. Bei einem Modell, das nicht auf diesem Mac läuft, verlässt der Text der Mitschrift diesen Mac. Der Ton nie.",
+        meetingAgreedFormat: "Du hast zugestimmt, Mitschriften an %@ zu senden.",
+        meetingAgree: "Senden von Mitschriften zustimmen …",
+        meetingConsentTitleFormat: "Mitschriften an %@ senden?",
+        meetingConsentBodyFormat: "Für Zusammenfassung und Aufgaben sendet Besprechungsnotizen den Text deiner Mitschriften, auch was andere "
+            + "gesagt haben, an %@ unter %@. Der Text verlässt diesen Mac, der Ton nie. Nichts wird gesendet, bevor du zustimmst, und bei "
+            + "geänderter Adresse wirst du erneut gefragt.",
         claudeConsentBodyFormat: "%@ startet Claude Code auf diesem Mac mit deiner eigenen Anmeldung. Was gesendet wird, geht unter deinem Konto "
             + "an Anthropic. Du wirst erneut gefragt, wenn du ein anderes Claude Code wählst.",
         claudeDestination: "Anthropic, über Claude Code",

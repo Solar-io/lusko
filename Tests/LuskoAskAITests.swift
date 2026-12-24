@@ -201,6 +201,24 @@ enum LuskoAskAITests {
                      "an unclear end of the reasoning is no answer")
         suite.expect(LuskoAskAIPolicy.answer(from: "Hallo <think> und dann", original: "Hello and then") == nil,
                      "an unclosed block after the answer began gives no answer, not half of one")
+
+        // A selection that is itself about the tags: the answer keeps them and the reasoning still goes.
+        suite.expect(LuskoAskAIPolicy.answer(from: "<think>plan it</think>\n\nSchreibe </think> am Ende.", original: "Write </think> at the end.")
+                        == "Schreibe </think> am Ende.", "an answer that keeps the selection's closing tag is not lost behind a reasoning block")
+        suite.expect(LuskoAskAIPolicy.answer(from: "<think>the user wants German</think>\n\n<think> ist ein Tag", original: "<think> is a tag")
+                        == "<think> ist ein Tag", "reasoning is removed when the selection starts with the tag")
+        suite.expect(LuskoAskAIPolicy.answer(from: "<think>plan it</think>\n\n<think>Hallo</think>", original: "<think>Hello</think>")
+                        == "<think>Hallo</think>", "reasoning before a tagged selection's answer is removed")
+        suite.expect(LuskoAskAIPolicy.answer(from: "<think>Hallo</think>", original: "<think>Hello</think>") == "<think>Hallo</think>",
+                     "a tagged selection's own block is the answer")
+        suite.expect(LuskoAskAIPolicy.answer(from: "the user wants German</think>\n\nDas <think> Tag", original: "The <think> tag") == "Das <think> Tag",
+                     "a block whose opening was in the chat template is removed when the selection has a tag")
+        suite.expect(LuskoAskAIPolicy.answer(from: "It ends with </think>.", original: "The <think> tag") == "It ends with </think>.",
+                     "an answer that names the closing tag in its text keeps all of it")
+        suite.expect(LuskoAskAIPolicy.answer(from: "Ends with </think>\n\nDone.", original: "Use the <think> tag") == "Ends with </think>\n\nDone.",
+                     "an answer with a blank line after the closing tag keeps all of it")
+        suite.expect(LuskoAskAIPolicy.answer(from: "<think> ends with </think>\n\nDone.", original: "<think> starts it")
+                        == "<think> ends with </think>\n\nDone.", "so does one that starts with the tag, as its selection does")
     }
 
     private static func reasoning(_ suite: TestSuite) {

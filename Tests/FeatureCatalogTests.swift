@@ -533,7 +533,8 @@ enum FeatureCatalogTests {
                 installDefaults.persistentDomain(forName: installSuiteName) ?? [:]
             }
             for feature in AppFeature.allCases
-            where !feature.enabledKeys.isEmpty && feature != .notchLiveEqualizer {
+            // LUSKO: Lusko noticed watches nothing until someone switches it on.
+            where !feature.enabledKeys.isEmpty && feature != .notchLiveEqualizer && feature != .noticed {
                 feature.enableOnFirstInstall(in: installDefaults, savedValues: savedValues())
                 suite.expect(feature.enabledKeys.contains {
                     savedValues()[$0] as? Bool == true

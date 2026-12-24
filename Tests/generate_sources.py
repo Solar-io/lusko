@@ -587,6 +587,45 @@ def main():
           + declaration("Sources/Vorssaint/Services/CommandBar/CommandBarCatalog.swift",
                         "    static func selectionEntries(")
           + "}\n}\n")
+    writer_live = "Sources/Vorssaint/Lusko/Features/Writer/Live/"
+    engine = "Sources/Vorssaint/Services/QuickTools/ScreenshotCaptureEngine.swift"
+    recorder_service = "Sources/Vorssaint/Services/Recorder/ScreenRecorderService.swift"
+    watch_service = "Sources/Vorssaint/Services/Notch/NotchWatchService.swift"
+    capture = "Sources/Vorssaint/Services/Recorder/RecorderCaptureEngine.swift"
+    write("NeverLearnPixels.swift", "import AppKit\nimport CoreGraphics\nimport CoreMedia\nimport CoreVideo\nimport Foundation\n"
+          + "extension LuskoNeverLearnPixelTests.Screenshot {\n"
+          + declaration(engine, "    private static func excludedOwnWindows(").replace("private static", "static", 1)
+          + declaration(engine, "    static func captureWindow(")
+          + declaration(engine, "    final class RegionCapture:")
+          + declaration(engine, "    static func prepareDisplayRegion(")
+          + "}\nextension LuskoNeverLearnPixelTests.Independent {\n"
+          + declaration(engine, "    static func captureIndependentWindow(")
+          + "}\nextension LuskoNeverLearnPixelTests.Recorder {\n"
+          + declaration(capture, "    private static func filter(").replace("private static", "static", 1)
+          + declaration(capture, "    func start(region:")
+          + declaration(capture, "    private func stopAndDrain(")
+          + declaration(capture, "    private static func sourceRect(")
+          + declaration(capture, "    private func endRecording(").replace("private func", "func", 1)
+          + declaration(capture, "    private static func coveredProcesses(")
+          + declaration(capture, "    private func keepCoveredAppsOut(").replace("private func", "func", 1)
+              .replace("Task.sleep(for: .seconds(1))", "Task.sleep(for: .milliseconds(5))")
+          + "}\nextension LuskoNeverLearnPixelTests.Service {\n"
+          + declaration(recorder_service, "    private func unexpectedStopReason(").replace("private func", "func", 1)
+          + "}\nextension LuskoNeverLearnPixelTests.Watch {\n"
+          + declaration(watch_service, "    private func withholdsReading(").replace("private func", "@MainActor func", 1)
+          + "}\n")
+    write("NeverLearnSideDoors.swift", "import Foundation\n"
+          + "extension LuskoNeverLearnTests.Offers {\n"
+          + declaration(writer_live + "LuskoWriterFlow.swift", "    private func offerBlock(").replace("private func", "func", 1)
+          + "}\nextension LuskoNeverLearnTests.Question {\n"
+          + declaration(writer_live + "LuskoWriterService.swift",
+                        "    private nonisolated static func appExcluded(").replace("private nonisolated static", "static", 1)
+          + declaration(writer_live + "LuskoWriterService.swift", "    private static func askToTurnOff(").replace("private static", "static", 1)
+          + "}\nextension LuskoNeverLearnTests.OptIn {\n"
+          + declaration(writer_live + "LuskoWriterAXOptInController.swift", "    func apply() {")
+          + "}\nextension LuskoNeverLearnTests.Selection {\n"
+          + declaration("Sources/Vorssaint/Services/CommandBar/CommandBarSelection.swift", "    static func readSelection()")
+          + "}\n")
     write("CommandBarBrightness.swift", "import AppKit\n"
           + "extension CommandBarFeatureTests.BrightnessHost {\n"
           + declaration("Sources/Vorssaint/Services/CommandBar/CommandBarCatalog.swift",

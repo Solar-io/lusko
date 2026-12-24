@@ -117,6 +117,16 @@ enum ClipboardFeatureTests {
         let single = sourceCheck()
         suite.expect(single.bundleID == "com.apple.Safari" && !single.excluded,
                      "a copy made while one app held the front records that app")
+        // LUSKO: "never learn from" apps, with the person's own list empty.
+        SourceHost.front = "com.apple.Safari"
+        source.candidates = ["org.keepassxc.keepassxc", "com.apple.Safari"]
+        suite.expect(sourceCheck().excluded, "a copy is left out when a password manager was in front since the last look")
+        source.candidates = ["com.apple.Safari"]
+        suite.expect(sourceCheck(declared: "com.nordsec.nordpass").excluded, "a copy a password manager names is left out")
+        source.candidates = ["com.apple.Safari"]
+        suite.expect(source.sourceSinceLastCheck(declared: nil, remote: false, historyPanelIsKey: false, historyPanelClosing: false,
+                                                 sourceURL: "https://vault.bitwarden.com/").excluded,
+                     "a copy from a web vault is left out")
         source.candidates = ["com.apple.Safari", "com.apple.Notes"]
         suite.expect(sourceCheck().bundleID == nil,
                      "a copy made while two apps took turns in front records no app rather than a guess")
@@ -204,6 +214,22 @@ enum ClipboardFeatureTests {
                      && cleanerBoard.string(forType: .string) == "https://example.com/path?id=42"
                      && cleanerBoard.string(forType: .source) == nil,
                      "a rewritten copy that named no app gains no mark, so the app that copied it is still credited")
+        for copy in ["source", "page"] {
+            cleanerBoard.clearContents()
+            if copy == "source" { cleanerBoard.setString("org.keepassxc.keepassxc", forType: .source) }
+            if copy == "page" { cleanerBoard.setString("chrome-extension://abc/popup.html", forType: .luskoSourceURL) }
+            cleanerBoard.setString("https://example.com/path?utm_source=news&id=42", forType: .string)
+            let refused = URLCleanerHost.pollPasteboard(sinceChangeCount: -1, token: URLCleanerHost.PollToken())
+            suite.expect(refused?.cleaned == nil
+                         && cleanerBoard.string(forType: .string) == "https://example.com/path?utm_source=news&id=42",
+                         "the link cleaner leaves a copy from a never-learn \(copy) alone")
+        }
+        LuskoFrontAppWatch.shared.note("com.bitwarden.desktop", at: ProcessInfo.processInfo.systemUptime - 100)
+        cleanerBoard.clearContents()
+        cleanerBoard.setString("https://example.com/path?utm_source=news&id=42", forType: .string)
+        suite.expect(URLCleanerHost.pollPasteboard(sinceChangeCount: -1, token: URLCleanerHost.PollToken())?.cleaned == nil,
+                     "the link cleaner leaves a copy alone while a never-learn app was just in front")
+        LuskoFrontAppWatch.shared.note("com.apple.Safari", at: ProcessInfo.processInfo.systemUptime - 50)
         cleanerBoard.releaseGlobally()
         func expectEqual(_ actual: String, _ expected: String, _ label: String,
                          file: StaticString = #filePath, line: UInt = #line) {

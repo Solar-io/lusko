@@ -106,6 +106,7 @@ enum LuskoAppWindows {
         case "dictation": return { LuskoDictationService.shared.startToggled() }
         case "capturePlus": return { startCapturePlus() }
         case "askAI": return { LuskoAskAIService.shared.startFromMenu() }
+        case "meetingNotes": return { LuskoMeetingService.shared.toggle() }
         default: return nil
         }
     }

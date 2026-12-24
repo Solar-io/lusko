@@ -61,21 +61,6 @@ enum LuskoFloatPolicy {
         }
     }
 
-    /// Apps whose windows contain credentials. Default-denied; the user may add
-    /// an app to the allow list in Settings.
-    static let defaultDeniedBundleIDs: Set<String> = [
-        "com.1password.1password",
-        "com.agilebits.onepassword7",
-        "com.agilebits.onepassword-osx",
-        "com.bitwarden.desktop",
-        "com.dashlane.dashlanephonefinal",
-        "com.lastpass.lastpassmacdesktop",
-        "org.keepassxc.keepassxc",
-        "com.enpass.Enpass",
-        "com.apple.Passwords",
-        "com.apple.keychainaccess",
-    ]
-
     static func mayFloat(_ window: LuskoFloatWindowFacts,
                          ownBundleID: String,
                          ownPID: Int32,
@@ -92,8 +77,8 @@ enum LuskoFloatPolicy {
         if bundle.isEmpty && window.title.isEmpty {
             return .refused(.anonymous)
         }
-        // Opt-in.
-        if defaultDeniedBundleIDs.contains(bundle), !allowedSensitiveBundleIDs.contains(bundle) {
+        // Password managers (`LuskoNeverLearn`): default-denied, opt-in. The person's own listed apps may still be floated.
+        if LuskoNeverLearn.isPasswordManager(bundle), !allowedSensitiveBundleIDs.contains(bundle) {
             return .refused(.sensitiveApp)
         }
         if window.displayIsMirroring, !allowMirroringDisplays {

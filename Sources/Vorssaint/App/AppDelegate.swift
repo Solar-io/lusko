@@ -119,6 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         // about which displays are attached.
         BrightnessService.shared.restoreDisplaysLeftOff()
 
+        LuskoShareShieldService.shared.recover()  // LUSKO: put back what a Share shield left hidden when the last run crashed
+
         // Bring an installed Raycast extension current after a Lusko update. Does
         // nothing when the extension was never installed.
         LuskoRaycastInstaller.shared.refresh()
@@ -212,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                     .middleClick, .windowMaximizer, .keyboardDebounce, .windowLayout,
                     .textSnippets, .brightness, .radialMenu, .mouseButtonShortcuts,
                     .mouseClickDebounce, .superKey, .quitWindowProtection, .mixer, .musicBlock, .notch,
+                    .noticed,  // LUSKO: its typed source waits for Accessibility
                 ])
             }
             .store(in: &cancellables)
@@ -347,6 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     func applicationWillTerminate(_ notification: Notification) {
         isTerminating = true
         CommandBarService.shared.restoreBorrowedInputSource()
+        LuskoShareShieldService.shared.restoreForTermination()  // LUSKO: nothing stays hidden after quit
         if AppFeature.notch.isAvailable { NotchService.shared.stop(restoreCapture: false) }
         // Quitting properly means the start worked, whenever it happened.
         endStartupWatch()
@@ -2724,6 +2728,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.notification.request.content.userInfo[Notifier.noticedKey] != nil {  // LUSKO: Lusko noticed
+            DispatchQueue.main.async { _ = MainActor.assumeIsolated { LuskoNavRoute.openPage(forItemID: LuskoNoticedFeature.id) } }
+        }
         if let transactionID = Notifier.whatsAppOrganizerTransactionID(from: response) {
             DispatchQueue.main.async {
                 WhatsAppDownloadOrganizer.shared.undoLastRun(transactionID: transactionID)

@@ -394,6 +394,7 @@ final class ScreenCaptureService: ObservableObject {
             mode: policy.usesGeometry ? .geometry : .image,
             supportsScrollingCapture: options.availableTools.contains(.screenshot),
             screenCaptureOptions: options)
+        controller.announceRefusal = { QuickToolHUD.show(icon: "lock", message: $0) }  // LUSKO: never learn
         if options.controlsInNotch {
             connectCaptureControlsSurface(options, controller: controller)
             options.onPresentationReady = { [weak self, weak options] in

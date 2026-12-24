@@ -46,8 +46,12 @@ enum AppFeature: String, CaseIterable {
     case timeZones  // LUSKO: Time Zones (its own line, for the same reason)
     case nowPlaying  // LUSKO: Now Playing, Apple Music and Spotify (its own line, for the same reason)
     case editFile  // LUSKO: Edit File, pictures and videos (its own line, for the same reason)
+    case convert  // LUSKO: the Converter (its own line, for the same reason)
     case shareFiles  // LUSKO: Share Files, a link to a copy in your own cloud (its own line, for the same reason)
     case jotCalc  // LUSKO: JotCalc, the bundled calculator notepad (its own line, for the same reason)
+    case shareShield  // LUSKO: Share shield, a clean desk for screen sharing (its own line, for the same reason)
+    case meetingNotes  // LUSKO: Meeting Notes, records a call on this Mac (its own line, for the same reason)
+    case noticed  // LUSKO: Lusko noticed (its own line, for the same reason)
 }
 
 /// Hub sections, in display order.
@@ -325,6 +329,7 @@ extension AppFeature {
         case .windowLayout: return [DefaultsKey.windowLayoutShortcutsEnabled]
         case .audioPriority: return enabledKeys
         case .notchLiveEqualizer: return []
+        case .noticed: return []  // LUSKO: installing it watches nothing until someone switches it on
         default: return enabledKeys.first.map { [$0] } ?? []
         }
     }
@@ -534,6 +539,10 @@ extension AppFeature {
             let keys = feature.enabledKeys
             guard keys.isEmpty || keys.contains(where: boolFor) else { return false }
             switch (feature, permission) {
+            case (.noticed, .accessibility):  // LUSKO: only the typed source uses it
+                return boolFor(LuskoNoticedDefaults.typedKey)
+            case (.noticed, .filesAndFolders):  // LUSKO: only moved files use it
+                return boolFor(LuskoNoticedDefaults.movedKey)
             case (.notch, .automationPlayback):
                 return !(stringFor(DefaultsKey.notchHiddenModules) ?? "").split(separator: ",").contains("music")
             case (.switcher, .screenRecording):

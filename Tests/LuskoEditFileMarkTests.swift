@@ -12,6 +12,8 @@ enum LuskoEditFileMarkTests {
     static func run(_ suite: TestSuite) -> Int {
         let cases: [(String, (TestSuite) -> Void)] = [
             ("testAPlainMarkCarriesNoLook", plainLook),
+            ("testThePenDoesNotDragTheLastStroke", penDraws),
+            ("testAFlatBoxIsNotKept", flatBoxes),
             ("testAChosenColourAndStrengthReachThePixels", inkPixels),
             ("testWhatHidesIsNeverSeeThrough", hiding),
             ("testBoxesFillAndTextHasAPlate", fillAndPlate),
@@ -27,6 +29,22 @@ enum LuskoEditFileMarkTests {
         ]
         for (name, body) in cases { suite.run("LuskoEditFileMarkTests.\(name)") { body(suite) } }
         return cases.count
+    }
+
+    private static func penDraws(_ s: TestSuite) {
+        s.expect(!LuskoEditFileMarks.dragMovesSelected(with: .freehand, isFile: true), "the next stroke is drawn")
+        s.expect(LuskoEditFileMarks.dragMovesSelected(with: .freehand, isFile: false), "screenshots are as before")
+        s.expect(LuskoEditFileMarks.dragMovesSelected(with: .arrow, isFile: true), "a new arrow can still be nudged")
+        s.expect(!LuskoEditFileMarks.dragMovesSelected(with: .select, isFile: true), "select has its own path")
+    }
+
+    private static func flatBoxes(_ s: TestSuite) {
+        let flat = Mark(tool: .highlight, rect: CGRect(x: 10, y: 20, width: 80, height: 0))
+        let thin = Mark(tool: .rect, rect: CGRect(x: 10, y: 20, width: 0, height: 40))
+        let box = Mark(tool: .highlight, rect: CGRect(x: 10, y: 20, width: 80, height: 12))
+        let line = Mark(tool: .line, points: [CGPoint(x: 10, y: 20), CGPoint(x: 90, y: 20)])
+        s.expect(LuskoEditFileMarks.leavesNothing(flat) && LuskoEditFileMarks.leavesNothing(thin), "no area, no mark")
+        s.expect(!LuskoEditFileMarks.leavesNothing(box) && !LuskoEditFileMarks.leavesNothing(line), "real marks stay")
     }
 
     private static func white(_ width: Int = 200, _ height: Int = 100) -> CGImage { LuskoEditFileTests.grey(1, width, height) }

@@ -92,20 +92,22 @@ enum MediaVideoTargetEncoder {
         guard reader.canAdd(videoOutput) else { throw EncodeError.unsupported }
         reader.add(videoOutput)
 
-        var audioOutput: AVAssetReaderAudioMixOutput?
+        // LUSKO: the sound is decoded apart from the reader, which would make an audio queue (see LuskoConvertPCM).
+        var audio: LuskoConvertPCM?
         if !source.audioTracks.isEmpty {
-            let output = AVAssetReaderAudioMixOutput(audioTracks: source.audioTracks, audioSettings: [
-                AVFormatIDKey: kAudioFormatLinearPCM,
-                AVLinearPCMBitDepthKey: 32,
-                AVLinearPCMIsFloatKey: true,
-                AVLinearPCMIsNonInterleaved: false,
-                AVLinearPCMIsBigEndianKey: false,
-            ])
-            output.alwaysCopiesSampleData = false
-            if reader.canAdd(output) {
-                reader.add(output)
-                audioOutput = output
+            do {
+                audio = try LuskoConvertPCM(asset: source.asset, tracks: source.audioTracks, sampleRate: 48_000,
+                                            channels: 2, start: trim.start, duration: trim.duration,
+                                            isCancelled: isCancelled)
+            } catch LuskoConvertFailure.cancelled {
+                throw EncodeError.cancelled
             }
+        }
+        var audioFrames = 0
+        func nextAudio() throws -> CMSampleBuffer? {
+            guard let pcm = try audio?.next() else { return nil }
+            defer { audioFrames += Int(pcm.frameLength) }
+            return try LuskoConvertPCM.sampleBuffer(pcm, start: start, frame: audioFrames)
         }
 
         let settings = videoSettings(plan: plan, frameRate: source.frameRate)
@@ -121,7 +123,7 @@ enum MediaVideoTargetEncoder {
         writer.add(videoInput)
 
         var audioInput: AVAssetWriterInput?
-        if audioOutput != nil {
+        if audio != nil {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: 48_000,
@@ -143,7 +145,21 @@ enum MediaVideoTargetEncoder {
         let expectedFrames = max(1, Int((trim.duration * max(1, source.frameRate)).rounded()))
         var appendedFrames = 0
         var pendingVideo = videoOutput.copyNextSampleBuffer()
-        var pendingAudio = audioOutput?.copyNextSampleBuffer()
+        var pendingAudio = try nextAudio()
+        // LUSKO: an input is told it is finished as soon as its track runs out. The writer holds one input back until the
+        // other catches up, so a track that ended without saying so left this loop waiting for ever.
+        var videoEnded = false, audioEnded = false
+        func finishEnded() {
+            if pendingVideo == nil, !videoEnded {
+                videoEnded = true
+                videoInput.markAsFinished()
+            }
+            if pendingAudio == nil, !audioEnded {
+                audioEnded = true
+                audioInput?.markAsFinished()
+            }
+        }
+        finishEnded()
 
         // Both tracks are drained by whichever holds the earlier sample, so the
         // writer receives them interleaved the way it would from a live source.
@@ -172,9 +188,11 @@ enum MediaVideoTargetEncoder {
                 appendedFrames += 1
                 progress(min(0.99, Double(appendedFrames) / Double(expectedFrames)))
                 pendingVideo = videoOutput.copyNextSampleBuffer()
+                finishEnded()
             } else if takesAudio, let input = audioInput, let buffer = pendingAudio {
                 guard input.append(buffer) else { throw writeFailure(writer) }
-                pendingAudio = audioOutput?.copyNextSampleBuffer()
+                pendingAudio = try nextAudio()
+                finishEnded()
             } else if pendingAudio != nil, audioInput == nil {
                 // The audio track was read but the writer refused an input for
                 // it, so the samples are dropped instead of piling up.
@@ -185,8 +203,7 @@ enum MediaVideoTargetEncoder {
             }
         }
 
-        videoInput.markAsFinished()
-        audioInput?.markAsFinished()
+        finishEnded()
         guard reader.status != .failed else {
             writer.cancelWriting()
             throw EncodeError.failed(reader.error?.localizedDescription ?? "Video could not be read.")
@@ -226,7 +243,8 @@ enum MediaVideoTargetEncoder {
     }
 
     private static func fileSize(_ url: URL) -> Int64 {
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey])
-        return Int64(values?.fileSize ?? 0)
+        // LUSKO: not `resourceValues`, which keeps the first answer on a queue with no run loop.
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
     }
 }

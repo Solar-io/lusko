@@ -39,13 +39,21 @@ enum LuskoEditFileFit {
     /// Nil when the picture cannot be written, or cannot be got under `limit` however small.
     static func copy(_ image: CGImage, as format: LuskoEditFileFormat, quality: Double, dpi: Double?, under limit: Int?,
                      isCancelled: () -> Bool = { false }) -> LuskoEditFileCopy? {
+        fit(image, quality: quality, hasQuality: format.hasQuality, dpi: dpi, under: limit, isCancelled: isCancelled) {
+            LuskoEditFilePicture.data($0, as: format, quality: $1, dpi: $2)
+        }
+    }
+
+    /// The same, for any way of writing a picture: the Converter's WebP is written by ffmpeg.
+    static func fit(_ image: CGImage, quality: Double, hasQuality: Bool, dpi: Double?, under limit: Int?,
+                    isCancelled: () -> Bool = { false }, encode: (CGImage, Double, Double?) -> Data?) -> LuskoEditFileCopy? {
         func write(_ image: CGImage, _ quality: Double, _ dpi: Double?) -> Data? {
-            autoreleasepool { LuskoEditFilePicture.data(image, as: format, quality: quality, dpi: dpi) }
+            autoreleasepool { encode(image, quality, dpi) }
         }
         guard let whole = write(image, quality, dpi) else { return nil }
         guard let limit, whole.count > limit else { return LuskoEditFileCopy(data: whole) }
         var used = quality
-        if format.hasQuality, quality > lowestQuality {
+        if hasQuality, quality > lowestQuality {
             used = lowestQuality
             guard let least = write(image, used, dpi) else { return nil }
             if least.count <= limit {

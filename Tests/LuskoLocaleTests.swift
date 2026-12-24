@@ -134,11 +134,11 @@ enum LuskoLocaleTests {
         }
     }
 
-    private static func check<T>(_ name: String, en: T, de: T, sameInBoth: Set<String>, emptyInGerman: Set<String>,
+    private static func check<T>(_ name: String, en: T, de: T, sameInBoth: Set<String>, emptyInGerman: Set<String>, atLeast: Int = 41,
                                  _ suite: TestSuite) {
         let english = fields(en), german = fields(de)
         let fieldCount = Mirror(reflecting: en).children.count
-        suite.expect(english.count == fieldCount && german.count == fieldCount && fieldCount > 40,
+        suite.expect(english.count == fieldCount && german.count == fieldCount && fieldCount >= atLeast,
                      "\(name): every field is a string (\(english.count) of \(fieldCount))")
         let empty = german.filter { $0.1.isEmpty }.map(\.0)
         suite.expect(Set(empty) == emptyInGerman, "\(name): German fills every string (empty: \(empty))")
@@ -153,6 +153,8 @@ enum LuskoLocaleTests {
               sameInBoth: ["tagApp", "tagBeta", "gearGroup", "tabs"], emptyInGerman: [], suite)
         check("AI Models words", en: LuskoAIModelsStrings.en, de: LuskoAIModelsStrings.de,
               sameInBoth: [], emptyInGerman: [], suite)
+        check("never learn words", en: LuskoNeverLearnStrings.en, de: LuskoNeverLearnStrings.de,
+              sameInBoth: [], emptyInGerman: [], atLeast: 26, suite)
         check("menu words", en: LuskoMenuStrings.en, de: LuskoMenuStrings.de,
               sameInBoth: ["tabCPU", "tabGPU", "offline"], emptyInGerman: ["mainsUnit"], suite)
         suite.expect(LuskoSettingsStrings.for(.de).searchPlaceholder == "Lusko durchsuchen"
@@ -212,6 +214,9 @@ enum LuskoLocaleTests {
                      "notice: every German paragraph is translated")
         suite.expect(german.contains { $0.contains(LuskoSettingsStrings.de.reportTitle) },
                      "notice: it names the report card by its German name")
+        suite.expect(!german.contains { $0.contains("keinen eigenen Server") }
+                        && german.contains { $0.contains("Problemberichte") && $0.contains("Lusko-Dienst") },
+                     "notice: German says what reaches a Lusko service, not that there is no server")
         suite.expect(LuskoLocale.disclaimerBlocks(.ja) == english, "notice: a language without its own reads the English")
     }
 

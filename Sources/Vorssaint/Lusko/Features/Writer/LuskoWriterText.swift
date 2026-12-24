@@ -189,6 +189,34 @@ enum LuskoWriterText {
 
     private static func isWhitespace(_ s: Unicode.Scalar) -> Bool { s.properties.isWhitespace }
 
+    // MARK: tokens cut in two
+
+    // What is checked is not always the whole token: the typing buffer can start after the `@`, `#`, `:`, `/` or backtick (a chat app's
+    // suggestion menu takes focus), and a selection can start after it (a double-click selects `sam` of `@sam`). The field's own text tells.
+
+    private static func head(_ text: String) -> [Unicode.Scalar] {
+        var scalars = Array(text.unicodeScalars.prefix(while: { !isWhitespace($0) }))
+        while let last = scalars.last, trailingTrim.contains(last) { scalars.removeLast() }
+        return scalars
+    }
+
+    /// True when `text`, which follows `prefix` in the field, is the rest of a token that must not change: a mention, a `#channel`, an
+    /// emoji code, a command, a path, a URL or code.
+    static func continuesProtectedToken(after prefix: String, into text: String) -> Bool {
+        let tail = String(String.UnicodeScalarView(prefix.unicodeScalars.reversed().prefix(while: { !isWhitespace($0) }).reversed()))
+        if tail.contains("@") { return true }
+        guard !tail.isEmpty else { return false }
+        let cut = tail.utf16.count
+        return protectedSpans(in: tail + String(String.UnicodeScalarView(head(text))), codeLike: false)
+            .contains { $0.range.lowerBound < cut && $0.range.upperBound > cut }
+    }
+
+    /// True when writing `new` over `old`, which follows `prefix` in the field, would change a protected token that began in `prefix`.
+    /// Punctuation added or removed after the token is not a change to it.
+    static func altersProtectedToken(prefix: String, old: String, new: String) -> Bool {
+        head(old) != head(new) && continuesProtectedToken(after: prefix, into: head(old).isEmpty ? new : old)
+    }
+
     private static let leadingTrim: Set<Unicode.Scalar> = ["(", "[", "{", "<", "\"", "'", "\u{201C}", "\u{2018}", "*", "_"]
     private static let trailingTrim: Set<Unicode.Scalar> = [".", ",", ";", ":", "!", "?", ")", "]", "}", ">", "\"", "'", "\u{201D}", "\u{2019}", "*", "_", "~", "\u{2026}"]
 
@@ -214,10 +242,19 @@ enum LuskoWriterText {
            core[(at + 1)...].contains("."), core[0...(at - 1)].allSatisfy({ isWordScalar($0) || ".+-_".unicodeScalars.contains($0) }) {
             add(lo, hi, .email, false); return
         }
-        if core[0] == "@", core.count > 1 { add(lo, hi, .mention, false); return }
-        if core[0] == "#", core.count > 1, core[1...].contains(where: isWordScalar) { add(lo, hi, .hashtag, false); return }
+        // Any other `@` before a letter is a mention, whatever is glued in front of it (`hi,@sam`, an invisible U+FEFF from a chat app).
+        if core.indices.dropLast().contains(where: { core[$0] == "@" && isWordScalar(core[$0 + 1]) }) { add(lo, hi, .mention, false); return }
+        // A `#channel`, also when glued to what is in front of it (`hi,#general`).
+        if core[0] == "#" && core.dropFirst().contains(where: isWordScalar)
+            || core.indices.dropLast().contains(where: { core[$0] == "#" && isWordScalar(core[$0 + 1]) }) { add(lo, hi, .hashtag, false); return }
         if lower.hasPrefix("/") && core.count > 1 || lower.hasPrefix("~/") || lower.hasPrefix("./") || lower.hasPrefix("../") || core.contains("/") {
             add(lo, hi, .path, false); return
+        }
+        // A Windows or network path.
+        if core.contains("\\") && core.contains(where: isLetter) { add(lo, hi, .path, false); return }
+        // An emoji code still being typed, or one the whole-token check above cannot see (`(:smile:)`, `hi:smile:`).
+        if core.indices.dropLast().contains(where: { core[$0] == ":" && (isLetter(core[$0 + 1]) || core[$0 + 1] == "_" || core[$0 + 1] == "+") }) {
+            add(lo, hi, .emoji, false); return
         }
         guard codeLike else { return }
         if core.contains(where: { $0.properties.numericType != nil }) { add(lo, hi, .mixedToken, false); return }

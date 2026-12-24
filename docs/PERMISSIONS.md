@@ -8,9 +8,12 @@ You can review or change every grant in System Settings, under Privacy and Secur
 |---|---|---|
 | Accessibility | Yes | Scroll direction, Window Layout, the app and window switcher, Dock Preview, Dock click to minimize, middle click, paste as plain text, Finder cut and paste, quit on close, radial menu key actions, optional notch notification mirroring and keyboard feedback, Desk setups |
 | Screen Recording | Yes | Window previews, screenshots, copy text from screen, magnified color picking, screen recordings and scanning a one-time code setup QR code |
-| System Audio Recording | Yes | Volume mixer, optional live equalizer and system audio capture for recordings |
-| Microphone | Yes | Your voice in a screen recording, only when you turn it on |
-| Camera | Yes | The camera preview mirror, floating or inside the notch |
+| System Audio Recording | Yes | Volume mixer, optional live equalizer, system audio capture for recordings and Meeting Notes |
+| Microphone | Yes | Your voice in screen recordings and voice-overs, Dictation, Meeting Notes and Camera & Mic's mic check |
+| Speech Recognition | Yes | Dictation and video captions on macOS earlier than 26 |
+| Input Monitoring | Yes | Clipboard Organizer's optional double-tap to open |
+| Location Services | Yes | Showing your Mac on the Network Analyzer map |
+| Camera | Yes | The camera preview mirror, floating or inside the notch, and Camera & Mic's color fix |
 | Calendars | Yes | Upcoming appointments in the notch |
 | Bluetooth | Yes | Accessory battery levels in Monitor, optional accessory alerts in the notch and Bluetooth on sleep |
 | Files and Folders | Yes | Monitoring downloads in a folder you choose, and the Cleaner's lists of duplicate files, similar photos and large and old files |
@@ -38,6 +41,9 @@ You can review or change every grant in System Settings, under Privacy and Secur
 - **Quit on close**, which spots when an app's last window goes away.
 - **Desk setups**, an optional module, which reads the titles and positions of your apps' windows when you save a setup and moves those windows when you bring it back.
 - **Strike**, Lusko's optional text fixer, which sees the keys you type in apps where it is switched on and fixes the end of a sentence and obvious spelling mistakes by editing the text through Accessibility or by typing the fix. It never reads password fields or password managers, keeps what it sees in memory only, and stops when you pause it or lock the screen. It needs no Input Monitoring.
+- **Dictation**, which types what you said into the app you are in.
+- **Ask AI**, which reads the text you selected and replaces it when you press Replace.
+- **Jiggler**, which nudges the pointer or taps a harmless key.
 - **Radial menu**, for wheel actions that press a key combo or a media key
   for you and for the optional side button trigger; opening apps, files and
   links with the keyboard shortcut alone needs nothing.
@@ -66,31 +72,48 @@ The color picker also uses this permission for Lusko's magnifier and keyboard co
 
 **Why it comes up.** macOS gates app audio taps behind the System Audio Recording permission.
 
-**What uses it.** The Volume Mixer, the optional live equalizer in Dynamic Island, and the screen recorder's system audio tap.
+**What uses it.** The Volume Mixer, the optional live equalizer in Dynamic Island, the screen recorder's system audio tap, and Meeting Notes, which records the other side of a meeting while you record it.
 
 **If you say no.** Apps keep using normal system audio. The mixer cannot adjust or route individual apps, and the island uses animated music bars. The recorder can fall back to the screen capture stream's audio when available.
 
-**Optional.** Yes. The mixer and equalizer process audio in memory without saving or uploading it; apps you route to AirPlay are streamed from memory to the speaker you pick on your local network, through macOS's own AirPlay. The recorder saves audio only as part of a recording you start; sharing that recording is a separate action.
+**Optional.** Yes. The mixer and equalizer process audio in memory without saving or uploading it; apps you route to AirPlay are streamed from memory to the speaker you pick on your local network, through macOS's own AirPlay. The recorder and Meeting Notes save audio only as part of a recording you start; sharing that recording is a separate action.
 
 ## Microphone
 
 **Why it comes up.** macOS asks before an app can record your microphone.
 
-**What uses it.** The screen recorder, only when you turn on microphone audio. Your voice is kept on a separate track so you can adjust or remove it in the editor.
+**What uses it.**
 
-**If you say no.** Screen recording still works without your microphone. System audio remains a separate choice.
+- **Screen recorder**, only when you turn on microphone audio. Your voice is kept on a separate track so you can adjust or remove it in the editor. The video editor uses it for voice-overs and retakes you start.
+- **Dictation**, while it listens. Speech is turned into text on your Mac; the optional cleanup with an AI model sends that text to the model you chose.
+- **Meeting Notes**, while you record a meeting.
+- **Camera & Mic**, while its level meter or 10-second mic check runs.
 
-**Optional.** Yes. Microphone audio stays in the recording on your Mac.
+**If you say no.** Screen recording still works without your microphone. System audio remains a separate choice. Dictation, Meeting Notes and the mic check cannot hear you.
+
+**Optional.** Yes. Microphone audio stays on your Mac.
+
+## Speech Recognition
+
+Before macOS 26, Dictation and video captions use Apple's speech recognition, which macOS asks you to allow. Lusko requires it to run on your Mac, so the audio is not sent anywhere. **Optional.** Yes. Without it those two features cannot turn speech into text on those versions.
+
+## Input Monitoring
+
+Only if you turn on **Double-tap a modifier to open** in Clipboard Organizer's settings. Lusko then watches key presses to notice the double tap. Nothing you type is kept. **Optional.** Yes. Without it the double tap does nothing and the rest of Clipboard Organizer works.
+
+## Location Services
+
+Only if you choose Continue the first time you open System Monitor's Network > Connections page. Lusko asks once for a city-level position to draw your Mac on the map, keeps it in memory and does not save it. Apple's geocoder is given the coordinate to name the city. **Optional.** Yes. Without it the map works without that pin.
 
 ## Camera
 
 **Why it comes up.** macOS asks before any app can show the camera image.
 
-**What uses it.** Camera preview, either in its floating mirror or inside the notch. The camera starts only from an explicit action and stops when the preview closes, its notch section is hidden, the feature is disabled or the Mac locks.
+**What uses it.** Camera preview, either in its floating mirror or inside the notch, and Camera & Mic's Fix my color, which reads a few frames to correct the white balance. The camera starts only from an explicit action. The preview stops when it closes, its notch section is hidden, the feature is disabled or the Mac locks.
 
 **If you say no.** The preview window explains the state and offers the System Settings shortcut. Everything else in the app carries on as normal.
 
-**Optional.** Yes. The image goes straight to the local preview. This feature does not save or upload camera frames. Visible notch content can still appear in a screenshot or recording when you include the notch in captures.
+**Optional.** Yes. The image stays on your Mac. These features do not save or upload camera frames. Visible notch content can still appear in a screenshot or recording when you include the notch in captures.
 
 ## Calendars
 
@@ -127,6 +150,7 @@ With **Also look through my files** turned on (on the Cleaner's start screen), a
 - **Monitor**, with optional alerts for the conditions you turn on.
 - **Updates**, with a one time note when a new version shows up, and only while automatic update checks are on.
 - **App updates**, with a note when other apps on the Mac have a newer version, and only while the background check is on.
+- **Filer and Flash**, when you turn on their notifications.
 
 **If you say no.** These system notifications are not posted. Status remains available inside the app, and alarms from timers you start still work. Mirroring existing system banners uses Accessibility instead of this permission.
 

@@ -9,6 +9,19 @@
 	<key>CFBundleDisplayName</key>
 	<string>Lusko</string><!-- LUSKO: user-facing rename, docs/lusko/BRANDING.md -->
 	<!-- LUSKO: WP-G G5, Open With: an Alternate-rank viewer for image types, so Finder offers Lusko without making it the default -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>cloud.noet.lusko.convert.page</string>
+			<key>UTTypeDescription</key>
+			<string>Lusko PDF page</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -113,13 +126,13 @@
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Lusko uses Automation to move files, send items to the Trash, open requested commands and control playback in your media apps.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Lusko uses each app's audio to adjust its volume in the mixer, to move Dynamic Island's music bars and to include the Mac's sound in the screen recordings you start. Nothing leaves your Mac.</string>
+	<string>Lusko uses each app's audio to adjust its volume in the mixer, to move Dynamic Island's music bars and to include the Mac's sound in the screen recordings you start. Nothing leaves your Mac. Meeting Notes records the Mac's sound while you record a meeting; that audio stays on your Mac.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Lusko uses Bluetooth only to read the battery level of connected peripherals. Nothing leaves your Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Lusko records your microphone when you turn it on for a screen recording or record a voice-over in the video editor, and while Camera &amp; Mic's level meter or 10-second mic check runs, or while Dictation listens. The audio stays on your Mac unless you choose to create a temporary link for a recording.</string><!-- LUSKO: WP-E Q1, the meter and mic check use the mic too. -->
+	<string>Lusko records your microphone when you turn it on for a screen recording or record a voice-over in the video editor, and while Camera &amp; Mic's level meter or 10-second mic check runs, or while Dictation listens. The audio stays on your Mac unless you share a recording yourself. It also records your microphone while you record a meeting with Meeting Notes.</string><!-- LUSKO: WP-E Q1, the meter and mic check use the mic too. -->
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Lusko turns speech into text for Dictation and video captions. Before macOS 26 it uses Apple's speech recognition on this Mac, and the audio is not sent anywhere.</string><!-- LUSKO: Dictation and captions, macOS before 26 only -->
+	<string>Lusko turns speech into text for Dictation and video captions. Before macOS 26 it uses Apple's speech recognition on this Mac, and the audio is not sent anywhere. Meeting Notes turns a recorded meeting into a transcript on this Mac.</string><!-- LUSKO: Dictation and captions, macOS before 26 only -->
 	<key>NSLocationUsageDescription</key>
 	<string>The Network Analyzer asks once, at city level, where this Mac is so it can draw "Your Mac" and a line to each place your connections go. The position stays in memory and is never saved or sent by Lusko.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

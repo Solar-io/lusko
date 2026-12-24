@@ -8,7 +8,7 @@
 // Resolution order, first match wins (steps 1 to 3 cannot be overridden by anything the user stores):
 //   1. secure event input is on (password fields, including ones in browsers)        -> Off
 //   2. Strike's own window is key                                                    -> Off
-//   3. password managers (Float's list)                                              -> Off, locked
+//   3. password managers and "never learn from" apps (`LuskoNeverLearn`)             -> Off, locked
 //   4. the user's rule for the app: exact bundle id, else the longest `prefix*` rule
 //   5. the shipped default rules
 //   6. auto-downgrade (an app Strike could not write to, §4.2) caps the result at Manual
@@ -62,8 +62,12 @@ struct LuskoWriterResolution: Equatable {
 enum LuskoWriterAppRules {
     // MARK: the shipped table (§7)
 
-    /// Password managers: Float's list, one place for "apps whose windows hold credentials". Locked.
-    static var passwordManagers: Set<String> { LuskoFloatPolicy.defaultDeniedBundleIDs }
+    /// The password managers the Apps page always lists as locked. Not the rule: `isLocked` is, and it covers many more.
+    static let passwordManagers: Set<String> = [
+        "com.1password.1password", "com.agilebits.onepassword7", "com.agilebits.onepassword-osx", "com.bitwarden.desktop",
+        "com.dashlane.dashlanephonefinal", "com.lastpass.lastpassmacdesktop", "org.keepassxc.keepassxc", "in.sinew.Enpass-Desktop",
+        "com.apple.Passwords", "com.apple.keychainaccess",
+    ]
 
     static let terminals: [String] = [
         "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable",
@@ -106,9 +110,14 @@ enum LuskoWriterAppRules {
 
     // MARK: matching
 
-    static func isLocked(_ bundleID: String) -> Bool {
-        let id = bundleID.lowercased()
-        return passwordManagers.contains { $0.lowercased() == id }
+    /// Also true for an app with no name: Strike never types into what it cannot tell apart.
+    static func isLocked(_ bundleID: String, in defaults: UserDefaults = .standard) -> Bool {
+        LuskoNeverLearn.refusesSending(bundleID, in: defaults)
+    }
+
+    /// Strike stays out: locked, or the person's rule for the app is Off. Every path that reads or writes a field outside `resolve` asks this.
+    static func isExcluded(_ bundleID: String, userRules: [String: LuskoWriterMode], in defaults: UserDefaults = .standard) -> Bool {
+        isLocked(bundleID, in: defaults) || userRules[bundleID] == .off
     }
 
     static func isLauncher(_ bundleID: String) -> Bool {
@@ -189,10 +198,11 @@ enum LuskoWriterAppRules {
                         autoDowngraded: Bool,
                         userRules: [String: LuskoWriterMode],
                         globalDefault: LuskoWriterMode,
-                        ownBundleID: String) -> LuskoWriterResolution {
+                        ownBundleID: String,
+                        neverLearn: UserDefaults = .standard) -> LuskoWriterResolution {
         if secureInput { return LuskoWriterResolution(mode: .off, source: .secureInput) }
         if ownWindowKey { return LuskoWriterResolution(mode: .off, source: .ownWindow) }
-        if isLocked(bundleID) { return LuskoWriterResolution(mode: .off, source: .lockedPasswordManager) }
+        if isLocked(bundleID, in: neverLearn) { return LuskoWriterResolution(mode: .off, source: .lockedPasswordManager) }
 
         var result: LuskoWriterResolution
         if let mode = userMode(for: bundleID, in: userRules) {
@@ -243,9 +253,10 @@ enum LuskoWriterAppRules {
     /// with no rule (installed Chromium browsers: their accessibility switch lives on the row), also at `globalDefault`.
     static func rows(userRules: [String: LuskoWriterMode], ownBundleID: String,
                      autoSwitched: [String] = [], globalDefault: LuskoWriterMode = LuskoWriterAppRules.globalDefault,
-                     listed: [String] = []) -> [Row] {
-        var rows: [Row] = passwordManagers.sorted().map { Row(pattern: $0, mode: .off, origin: .locked) }
-        var shownPatterns = Set(passwordManagers.map { $0.lowercased() })
+                     listed: [String] = [], neverLearn: UserDefaults = .standard) -> [Row] {
+        let locked = passwordManagers.sorted() + LuskoNeverLearn.apps(in: neverLearn)
+        var rows: [Row] = locked.map { Row(pattern: $0, mode: .off, origin: .locked) }
+        var shownPatterns = Set(locked.map { $0.lowercased() })
         for rule in shippedDefaults(ownBundleID: ownBundleID) {
             let key = rule.pattern.lowercased()
             guard shownPatterns.insert(key).inserted else { continue }

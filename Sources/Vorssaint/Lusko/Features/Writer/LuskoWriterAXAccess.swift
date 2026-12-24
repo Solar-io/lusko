@@ -86,6 +86,15 @@ enum LuskoWriterAXValue {
     case size(CGSize)
 }
 
+/// A ranged read where "no such text" must be told from "no answer".
+enum LuskoWriterAXRangeAnswer: Equatable {
+    case text(String)
+    /// The app answered, with an error: there is nothing to read there.
+    case refused
+    /// The app did not answer in time.
+    case unanswered
+}
+
 /// The real implementation answers from Accessibility; tests answer from a script and record every request.
 protocol LuskoWriterAXBackend: AnyObject {
     func copy(attribute: String, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> LuskoWriterAXValue?
@@ -98,9 +107,14 @@ protocol LuskoWriterAXBackend: AnyObject {
     func copy(parameterized attribute: String, marker: AnyObject, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> LuskoWriterAXValue?
     /// A question asked with a character index (`AXLineForIndex`).
     func copy(parameterized attribute: String, index: Int, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> LuskoWriterAXValue?
+    func answer(parameterized attribute: String, range: NSRange, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> LuskoWriterAXRangeAnswer
 }
 
 extension LuskoWriterAXBackend {
+    func answer(parameterized attribute: String, range: NSRange, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> LuskoWriterAXRangeAnswer {
+        if case .string(let text)? = copy(parameterized: attribute, range: range, of: target, timeout: timeout) { return .text(text) }
+        return .refused
+    }
     func copyMarker(attribute: String, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> AnyObject? { nil }
     func copy(parameterized attribute: String, marker: AnyObject, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> LuskoWriterAXValue? { nil }
     func copy(parameterized attribute: String, index: Int, of target: LuskoWriterAXTarget, timeout: TimeInterval) -> LuskoWriterAXValue? { nil }
@@ -201,6 +215,8 @@ struct LuskoWriterAXSnapshot {
     /// True only when `beforeCaret` came from the ranged read (AXStringForRange), not from the whole-value fallback. Only then can it be
     /// compared with AXValue to prove the two agree on where the text is (`LuskoWriterAX.beforeAgreement`).
     var beforeFromRange: Bool = false
+    /// The field's reported length is a cut one (`LuskoWriterAX.valueCap`): `characterCount` is -1, there is no length to compare with.
+    var countCut: Bool = false
 }
 
 /// One look at the focused element: which element it is, and whether it holds marked (composing) text.
@@ -307,6 +323,31 @@ final class LuskoWriterAX {
 
     private let backend: LuskoWriterAXBackend
     private let clock: () -> TimeInterval
+    /// MEASURED (2026-12-23, Brave in a VM): a Chromium <textarea> gives only the first 10,000 units as AXValue and counts 10,000 in
+    /// AXNumberOfCharacters, while the selection offsets and AXStringForRange go on to the real end (16,000 of 16,000). A contenteditable
+    /// is not cut, so a cut value is a plain text control, with no hidden line breaks.
+    static let valueCap = 10_000
+
+    /// Whether the field's `count` is that cut length: the caret is past it, or the ranged read gives text past it. A field that really
+    /// ends there answers that read with nothing or an error. Nil: the app did not answer, so it cannot be told.
+    private func isCut(count: Int, selection: NSRange?, of target: LuskoWriterAXTarget, _ deadline: LuskoWriterDeadline) -> Bool? {
+        guard count == Self.valueCap, let selection else { return false }
+        if NSMaxRange(selection) > count { return true }
+        let attribute = LuskoWriterAXPolicy.stringForRange
+        guard !LuskoWriterAXPolicy.isForbidden(attribute), LuskoWriterAXPolicy.parameterizedReadable.contains(attribute) else {
+            refusedRequests += 1
+            return nil
+        }
+        guard !deadline.expired else { return nil }
+        let began = clock()
+        defer { noteAppWait(clock() - began) }
+        switch backend.answer(parameterized: attribute, range: NSRange(location: count, length: 1), of: target, timeout: deadline.remaining) {
+        case .text(let text): return !text.isEmpty
+        case .refused: return false
+        case .unanswered: return nil
+        }
+    }
+
     /// Requests refused by the policy. Anything above zero in production is a bug in the caller.
     private(set) var refusedRequests = 0
 
@@ -470,14 +511,17 @@ final class LuskoWriterAX {
         default: break
         }
         var count: Int?
+        var cut = false
         if needCount {
             switch read(LuskoWriterAXPolicy.numberOfCharacters, of: target, deadline) {
             case .timedOut: return miss(.timedOut, "charCount")
             case .value(.integer(let n)): count = n
             default: break
             }
+            // Not known is treated as cut: the length is then not relied on.
+            if let count { cut = isCut(count: count, selection: selection, of: target, deadline) ?? true }
             guard let selection, let count, selection.location >= 0, selection.length >= 0,
-                  NSMaxRange(selection) <= count else { return miss(.unavailable, "selectionOrCountBad") }
+                  cut || NSMaxRange(selection) <= count else { return miss(.unavailable, "selectionOrCountBad") }
         }
         guard let selection, selection.location >= 0, selection.length >= 0 else { return miss(.unavailable, "noSelection") }
 
@@ -515,8 +559,8 @@ final class LuskoWriterAX {
                 }
             }
         }
-        return .ok(LuskoWriterAXSnapshot(element: element, selection: selection, characterCount: count ?? -1, beforeCaret: before,
-                                              beforeFromRange: fromRange))
+        return .ok(LuskoWriterAXSnapshot(element: element, selection: selection, characterCount: cut ? -1 : count ?? -1,
+                                              beforeCaret: before, beforeFromRange: fromRange, countCut: cut))
     }
 
     /// WPW-8: the on-screen rectangle of a range of the focused field, nil when the app does not report one (no line then).
@@ -619,6 +663,14 @@ final class LuskoWriterAX {
         guard case .value(.string(let value)) = read(LuskoWriterAXPolicy.value, of: .element(snapshot.element), deadline) else { return .unknown }
         let ns = value as NSString
         guard ns.length <= Self.agreementValueCap else { return .unknown }
+        let caret = snapshot.selection.location
+        if ns.length == Self.valueCap, caret > ns.length {
+            // Cut: only the part of the window that AXValue still holds can be compared.
+            let window = before as NSString
+            let start = max(0, caret - window.length)
+            let overlap = max(0, ns.length - start)
+            return overlap == 0 || ns.substring(from: start) == window.substring(to: overlap) ? .agrees : .disagrees
+        }
         return Self.textAgrees(value: ns, before: before, endingAt: snapshot.selection.location) ? .agrees : .disagrees
     }
 
@@ -630,6 +682,7 @@ final class LuskoWriterAX {
         let target = LuskoWriterAXTarget.element(snapshot.element)
         guard case .value(.string(let value)) = read(LuskoWriterAXPolicy.value, of: target, deadline),
               (value as NSString).length <= Self.agreementValueCap,
+              !((value as NSString).length == Self.valueCap && caret > Self.valueCap),
               !Self.textAgrees(value: value as NSString, before: before, endingAt: caret) else { return nil }
         // Every offset counts from the start of the field, so the alignment needs the text from there, not just the window.
         var all = before
@@ -739,8 +792,13 @@ final class LuskoWriterAX {
         case .value(.integer(let n)): count = n
         default: break
         }
-        guard let selection, let count, selection.location >= 0, selection.length >= 0,
-              NSMaxRange(selection) <= count else { return .unavailable }
+        // A cut value is not the whole field: read and written through the paste layer instead.
+        guard let selection, let count, selection.location >= 0, selection.length >= 0 else { return .unavailable }
+        switch isCut(count: count, selection: selection, of: target, deadline) {
+        case nil: return .timedOut
+        case true?: return .unavailable
+        case false?: guard NSMaxRange(selection) <= count else { return .unavailable }
+        }
         if count > Self.manualLimit { return .tooLong(count) }
         var value = ""
         if count > 0 {
@@ -1064,7 +1122,8 @@ final class LuskoWriterAX {
         let expectedCaret = range.location + (replacement as NSString).length
         func looksWritten(_ after: LuskoWriterAXSnapshot) -> Bool {
             after.selection.location == expectedCaret && after.selection.length == 0
-                && after.characterCount == snapshot.characterCount - range.length + (replacement as NSString).length
+                && (after.countCut || snapshot.countCut
+                    || after.characterCount == snapshot.characterCount - range.length + (replacement as NSString).length)
                 && (foldQuotes ? Self.quoteFolded(after.beforeCaret ?? "").hasSuffix(Self.quoteFolded(replacement))
                                 : (after.beforeCaret?.hasSuffix(replacement) ?? false))
         }
@@ -1225,7 +1284,9 @@ final class LuskoWriterWriter {
             case .refused(let why):
                 note(why)
                 return .abortedMismatch
-            case .aligned(_, let field):
+            case .aligned(let snapshot, let field):
+                let prefix = String(decoding: Array((snapshot.beforeCaret ?? "").utf16).dropLast(field.length), as: UTF16.self)
+                if LuskoWriterText.altersProtectedToken(prefix: prefix, old: field.text, new: plan.insert) { return .abortedMismatch }
                 verified = true
                 observedCaret = field.caret
                 observedUnits = field.length
@@ -1598,6 +1659,12 @@ final class LuskoWriterWriter {
         }
         ax.debug = debug
         let ns = readBefore as NSString
+        let spanPrefix = ns.substring(to: found.location + span.lowerBound)
+        if LuskoWriterText.altersProtectedToken(prefix: spanPrefix, old: (sentence as NSString).substring(with: NSRange(location: span.lowerBound, length: span.count)),
+                                         new: replacement) {
+            lastSkipDetail = "protected token"
+            return .stale
+        }
         let sentenceStart = readCaret - ns.length + found.location
         var target = NSRange(location: sentenceStart + span.lowerBound, length: span.count)
         if let lines {
@@ -1676,7 +1743,7 @@ final class LuskoWriterWriter {
             var k: Int?
             let spanEnd = target.location + target.length
             // A hidden break in the way is one more press than the text shows: not counted, the caret goes to the end (where it was).
-            if snapshot.characterCount >= 0, snapshot.selection.length == 0, snapshot.selection.location >= spanEnd,
+            if snapshot.characterCount >= 0 || snapshot.countCut, snapshot.selection.length == 0, snapshot.selection.location >= spanEnd,
                lines?.hasBreak(after: spanEnd) != true {
                 let units = snapshot.selection.location - spanEnd
                 if units == 0 { k = 0 }
@@ -1968,6 +2035,10 @@ final class LuskoWriterWriter {
                 replacement = lead.uppercased() + replacement.dropFirst()
             }
         }
+        // The shadow may have lost the symbol a token starts with: the field is asked what stands before the word.
+        let prefix = String(decoding: Array((snapshot.beforeCaret ?? "").utf16).dropLast(max(0, snapshot.selection.location - field.start)),
+                            as: UTF16.self)
+        if LuskoWriterText.altersProtectedToken(prefix: prefix, old: typedWord, new: replacement) { return .abortedMismatch }
         // Where the caret belongs afterwards: the same distance from the end of the text as before the edit.
         let caretAfter = snapshot.selection.location + (replacement as NSString).length - range.length
         switch ax.replace(range: range, with: replacement, in: snapshot, budget: budget, restoreCaret: caretAfter, wait: { [self] in nap(ax) }) {
@@ -2046,7 +2117,7 @@ extension LuskoWriterAX {
         let at = snapshot.selection.location
         let range: NSRange
         if at > 0 { range = NSRange(location: at - 1, length: 1) }
-        else if snapshot.characterCount > 0 { range = NSRange(location: 0, length: 1) }
+        else if snapshot.characterCount > 0 || snapshot.countCut { range = NSRange(location: 0, length: 1) }
         else { return nil }
         guard let rect = boundsOfRange(pid: pid, range: range, budget: budget), LuskoWriterStrikeLine.sane(rect) else { return nil }
         return rect

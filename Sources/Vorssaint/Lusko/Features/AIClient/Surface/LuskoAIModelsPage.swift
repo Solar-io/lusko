@@ -108,7 +108,7 @@ final class LuskoAIModelsModel: ObservableObject {
         case .clipboardOrganizer: return store.document.clipboardOrganizer?.ai.enabled ?? false
         case .dictation: return UserDefaults.standard.bool(forKey: LuskoDictationDefaults.cleanupKey)
         case .strike: return true
-        case .askAI: return true
+        case .askAI, .meetingNotes: return true
         }
     }
 
@@ -617,6 +617,7 @@ private struct LuskoAIToolRowView: View {
         case .clipboardOrganizer: return words.clipboardPurpose
         case .dictation: return words.dictationPurpose
         case .askAI: return words.askAIPurpose
+        case .meetingNotes: return words.meetingPurpose
         case .strike: return words.strikePurpose
         }
     }
@@ -720,6 +721,7 @@ private struct LuskoAIToolRowView: View {
         case .clipboardOrganizer: return words.format(words.clipboardAgreedFormat, line.destination)
         case .dictation: return words.format(words.dictationAgreedFormat, line.destination)
         case .askAI: return words.format(words.askAIAgreedFormat, line.destination)
+        case .meetingNotes: return words.format(words.meetingAgreedFormat, line.destination)
         case .strike: return words.format(words.strikeAgreedFormat, line.destination)
         }
     }
@@ -730,6 +732,7 @@ private struct LuskoAIToolRowView: View {
         case .clipboardOrganizer: return words.clipboardAgree
         case .dictation: return words.dictationAgree
         case .askAI: return words.askAIAgree
+        case .meetingNotes: return words.meetingAgree
         case .strike: return words.strikeAgree
         }
     }
@@ -740,17 +743,22 @@ private struct LuskoAIToolRowView: View {
         case .clipboardOrganizer: return words.format(words.clipboardConsentTitleFormat, line.providerTitle)
         case .dictation: return words.format(words.dictationConsentTitleFormat, line.providerTitle)
         case .askAI: return words.format(words.askAIConsentTitleFormat, line.providerTitle)
+        case .meetingNotes: return words.format(words.meetingConsentTitleFormat, line.providerTitle)
         case .strike: return words.format(words.strikeConsentTitleFormat, line.providerTitle)
         }
     }
 
     private func consentBody(_ line: LuskoAIAgreementLine) -> String {
-        if line.isClaudeCode { return words.format(words.claudeConsentBodyFormat, name) }
+        if line.isClaudeCode {
+            let claude = words.format(words.claudeConsentBodyFormat, name)
+            return row.tool == .meetingNotes ? "\(claude) \(LuskoMeetingStrings.current.modelLeaves)" : claude
+        }
         switch row.tool {
         case .filer: return words.format(words.filerConsentBodyFormat, line.providerTitle, line.destination)
         case .clipboardOrganizer: return words.format(words.clipboardConsentBodyFormat, line.providerTitle, line.destination)
         case .dictation: return words.format(words.dictationConsentBodyFormat, line.providerTitle, line.destination)
         case .askAI: return words.format(words.askAIConsentBodyFormat, line.providerTitle, line.destination)
+        case .meetingNotes: return words.format(words.meetingConsentBodyFormat, line.providerTitle, line.destination)
         case .strike: return words.format(words.strikeConsentBodyFormat, line.providerTitle, line.destination)
         }
     }

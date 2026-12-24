@@ -35,7 +35,7 @@ enum LuskoNavTests {
     // MARK: Installed, by category
 
     private static func sections(_ suite: TestSuite) {
-        suite.expect(navigableIDs.count == 81, "nav: 81 items outside the gear (got \(navigableIDs.count))")
+        suite.expect(navigableIDs.count == 85, "nav: 85 items outside the gear (got \(navigableIDs.count))")
 
         let some = on(["downloader", "player", "shelf", "scrollInverter", "monitorGPU"])
         let listed = LuskoNavModel.installedSections(isAvailable: some).map { ($0.category, $0.items.map(\.id)) }
@@ -49,7 +49,7 @@ enum LuskoNavTests {
         let all = LuskoNavModel.installedSections(isAvailable: { _ in true })
         let ids = all.flatMap { $0.items.map(\.id) }
         suite.expect(all.count == 10, "nav: all ten categories show when everything is installed")
-        suite.expect(ids.count == 81 && Set(ids).count == 81 && Set(ids) == Set(navigableIDs),
+        suite.expect(ids.count == 85 && Set(ids).count == 85 && Set(ids) == Set(navigableIDs),
                      "nav: every installed item appears exactly once (got \(ids.count), \(Set(ids).count) distinct)")
         suite.expect(all.allSatisfy { section in section.items.allSatisfy { $0.category == section.category } },
                      "nav: each item sits under its own category")
@@ -73,13 +73,13 @@ enum LuskoNavTests {
         let expected = navigableIDs.filter { !["downloader", "player", "shelf", "scrollInverter", "systemMonitor"]
             .contains($0) }
         suite.expect(offered == expected, "nav: Available lists exactly the uninstalled items, catalog order")
-        suite.expect(offered.count == 76 && LuskoNavModel.availableCount(isAvailable: some) == 76,
-                     "nav: 81 items, 5 installed, 76 available (got \(offered.count))")
+        suite.expect(offered.count == 80 && LuskoNavModel.availableCount(isAvailable: some) == 80,
+                     "nav: 85 items, 5 installed, 80 available (got \(offered.count))")
         suite.expect(Set(offered).isDisjoint(with: shown) && Set(offered).union(shown) == Set(navigableIDs),
                      "nav: installed and Available split the catalog with no overlap and no gap")
 
-        suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in false }) == 81,
-                     "nav: nothing installed, all 80 available")
+        suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in false }) == 85,
+                     "nav: nothing installed, all 85 available")
         suite.expect(LuskoNavModel.availableCount(isAvailable: { _ in true }) == 0,
                      "nav: everything installed, Available is empty")
 
@@ -106,7 +106,7 @@ enum LuskoNavTests {
                      "nav: on the next visit an installed item is gone")
         suite.expect(system(withOTP, ["otp"]) == ["systemMonitor", "appUpdates", "homebrew", "uninstaller", "cleaner", "jotCalc", "otp", "timeZones"],
                      "nav: just added, it stays in its place on this visit (got \(String(describing: system(withOTP, ["otp"]))))")
-        suite.expect(LuskoNavModel.availableCount(isAvailable: withOTP) == 80,
+        suite.expect(LuskoNavModel.availableCount(isAvailable: withOTP) == 84,
                      "nav: the count says what is left to add, not the kept row")
         suite.expect(LuskoNavModel.sidebarSectionID(for: .system) == 209 && LuskoNavModel.sidebarSectionID(for: .clipboardText) == 200
                      && LuskoNavModel.sidebarSectionID(for: .gear) == nil,
@@ -350,7 +350,7 @@ enum LuskoNavTests {
     private static func search(_ suite: TestSuite) {
         let index = searchIndex()
         // Lusko's defaults: everything that ships on is on, One-time codes and Time Zones are not.
-        let shipped: (AppFeature) -> Bool = { $0 != .otp && $0 != .timeZones }
+        let shipped: (AppFeature) -> Bool = { $0 != .otp && $0 != .timeZones && $0 != .noticed }
         func groups(_ query: String, onlyUninstalled: Bool = true) -> [SettingsSearchGroup] {
             SettingsSearchSupport.groupedMatchingItems(query: query, items: index, isAvailable: shipped,
                                                        hubListsOnlyUninstalled: onlyUninstalled)

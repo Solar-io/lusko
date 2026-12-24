@@ -508,6 +508,7 @@ final class LuskoCaptureAutomation {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let allowed = windows.filter {
             LuskoFloatPolicy.mayFloat($0.facts, ownBundleID: ownBundle, ownPID: ownPID) == .allowed
+                && !LuskoNeverLearn.covers($0.candidate.bundleID)
         }
         let chosen: LuskoFloatWindowInfo?
         if let id = selector.windowID {

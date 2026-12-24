@@ -23,7 +23,7 @@ import Foundation
 
 /// A tool that uses a central model. `strike` is Strike's own typing checks (Q1); its row defaults to the on-device model.
 enum LuskoAITool: String, CaseIterable, Sendable {
-    case filer, clipboardOrganizer, dictation, strike, askAI
+    case filer, clipboardOrganizer, dictation, strike, askAI, meetingNotes
 }
 
 /// The `ai` section as read from config.json: usable, or kept verbatim and reported (every AI tool is then held).

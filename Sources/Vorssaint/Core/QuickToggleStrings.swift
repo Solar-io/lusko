@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Lusko
+// Copyright (C) 2026 Vorssaint
 
 import Foundation
 
@@ -127,7 +127,7 @@ extension QuickToggleFeatureStrings {
         quitAppsKeptBadge: "Mantido",
         quitAppsEmpty: "Nenhum outro app está aberto.",
         exceptionsTitle: "Apps mantidos",
-        exceptionsCaption: "Encerrar todos deixa estes apps abertos. O Finder, o Lusko e o Phone são sempre mantidos. Você ainda pode encerrar um app mantido na própria linha.",
+        exceptionsCaption: "Encerrar todos deixa estes apps abertos. O Finder, o Lusko e o Telefone são sempre mantidos. Você ainda pode encerrar um app mantido na própria linha.",
         ejectTitle: "Ejetar todos os discos",
         ejectCaption: "Ejeta com segurança todos os discos externos.",
         hiddenFilesShow: "Mostrar arquivos ocultos",
@@ -166,7 +166,7 @@ extension QuickToggleFeatureStrings {
         quitAppsKeptBadge: "Оставлено",
         quitAppsEmpty: "Других открытых приложений нет.",
         exceptionsTitle: "Оставляемые приложения",
-        exceptionsCaption: "«Закрыть все» не закрывает эти приложения. Finder, Lusko и Phone оставляются всегда. Оставленное приложение можно закрыть в его строке.",
+        exceptionsCaption: "«Закрыть все» не закрывает эти приложения. Finder, Lusko и Телефон оставляются всегда. Оставленное приложение можно закрыть в его строке.",
         ejectTitle: "Извлечь все диски",
         ejectCaption: "Безопасно извлекает все внешние диски.",
         hiddenFilesShow: "Показать скрытые файлы",
@@ -205,7 +205,7 @@ extension QuickToggleFeatureStrings {
         quitAppsKeptBadge: "Se mantiene",
         quitAppsEmpty: "No hay otras apps abiertas.",
         exceptionsTitle: "Apps que se mantienen",
-        exceptionsCaption: "Salir de todas deja estas apps abiertas. Finder, Lusko y Phone se mantienen siempre. Aún puedes salir de una app que se mantiene desde su propia fila.",
+        exceptionsCaption: "Salir de todas deja estas apps abiertas. Finder, Lusko y Teléfono se mantienen siempre. Aún puedes salir de una app que se mantiene desde su propia fila.",
         ejectTitle: "Expulsar todos los discos",
         ejectCaption: "Expulsa con seguridad todos los discos externos.",
         hiddenFilesShow: "Mostrar archivos ocultos",
@@ -244,7 +244,7 @@ extension QuickToggleFeatureStrings {
         quitAppsKeptBadge: "Bleibt",
         quitAppsEmpty: "Keine anderen Apps sind geöffnet.",
         exceptionsTitle: "Apps, die bleiben",
-        exceptionsCaption: "Alle beenden lässt diese Apps geöffnet. Finder, Lusko und Phone bleiben immer. Eine App, die bleibt, kannst du trotzdem in ihrer eigenen Zeile beenden.",
+        exceptionsCaption: "Alle beenden lässt diese Apps geöffnet. Finder, Lusko und Telefon bleiben immer. Eine App, die bleibt, kannst du trotzdem in ihrer eigenen Zeile beenden.",
         ejectTitle: "Alle Festplatten auswerfen",
         ejectCaption: "Wirft alle externen Festplatten sicher aus.",
         hiddenFilesShow: "Versteckte Dateien einblenden",
@@ -283,7 +283,7 @@ extension QuickToggleFeatureStrings {
         quitAppsKeptBadge: "Conservée",
         quitAppsEmpty: "Aucune autre app n’est ouverte.",
         exceptionsTitle: "Apps conservées",
-        exceptionsCaption: "Tout quitter laisse ces apps ouvertes. Finder, Lusko et Phone sont toujours conservées. Vous pouvez quand même quitter une app conservée depuis sa ligne.",
+        exceptionsCaption: "Tout quitter laisse ces apps ouvertes. Finder, Lusko et Téléphone sont toujours conservées. Vous pouvez quand même quitter une app conservée depuis sa ligne.",
         ejectTitle: "Éjecter tous les disques",
         ejectCaption: "Éjecte en toute sécurité tous les disques externes.",
         hiddenFilesShow: "Afficher les fichiers masqués",
@@ -322,7 +322,7 @@ extension QuickToggleFeatureStrings {
         quitAppsKeptBadge: "Mantenuta",
         quitAppsEmpty: "Nessun’altra app è aperta.",
         exceptionsTitle: "App mantenute",
-        exceptionsCaption: "Esci da tutte lascia aperte queste app. Finder, Lusko e Phone sono sempre mantenute. Puoi comunque uscire da un’app mantenuta dalla sua riga.",
+        exceptionsCaption: "Esci da tutte lascia aperte queste app. Finder, Lusko e Telefono sono sempre mantenute. Puoi comunque uscire da un’app mantenuta dalla sua riga.",
         ejectTitle: "Espelli tutti i dischi",
         ejectCaption: "Espelle in sicurezza tutti i dischi esterni.",
         hiddenFilesShow: "Mostra i file nascosti",

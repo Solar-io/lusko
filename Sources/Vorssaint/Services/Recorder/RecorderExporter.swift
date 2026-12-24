@@ -69,6 +69,8 @@ final class RecorderExporter {
         case tooLargeForSharing
         case invalidShareArtifact
         case cancelled
+        /// The reader or writer stopped moving and the save was given up on.
+        case stalled
     }
 
     /// Flipped from the main thread and read from the writer queues, so a
@@ -78,6 +80,11 @@ final class RecorderExporter {
     func cancel() {
         cancelled.cancel()
     }
+
+    /// How long a video save may go without a single sample before it fails.
+    var stallLimit: TimeInterval = 120
+    /// Tests only: runs before each picture is read, to hold the reader still.
+    var beforeVideoSample: (() -> Void)?
 
     // MARK: - Entry
 
@@ -411,12 +418,19 @@ final class RecorderExporter {
         let counter = FrameCounter()
         let frameProgress = ProgressThrottle(progress)
 
+        let watch = StallWatch(limit: stallLimit, cancelled: cancelled) {
+            reader.cancelReading()
+            writer.cancelWriting()
+        }
+        let beforeVideoSample = beforeVideoSample
         await withTaskGroup(of: Void.self) { group in
             group.addTask { [cancelled] in
                 await Self.pump(input: videoInput,
                                 label: "recorder.export.video",
-                                cancelled: cancelled) {
-                    videoOutput.copyNextSampleBuffer()
+                                cancelled: cancelled,
+                                watch: watch) {
+                    beforeVideoSample?()
+                    return videoOutput.copyNextSampleBuffer()
                 } onAppended: {
                     let done = counter.increment()
                     // Weighted so the bar never parks at almost-done while the
@@ -429,7 +443,8 @@ final class RecorderExporter {
                 group.addTask { [cancelled] in
                     await Self.pump(input: audioInput,
                                     label: "recorder.export.audio",
-                                    cancelled: cancelled) {
+                                    cancelled: cancelled,
+                                    watch: watch) {
                         let sample = audioOutput.copyNextSampleBuffer()
                         if let sample { fade.apply(to: sample) }
                         return sample
@@ -438,6 +453,14 @@ final class RecorderExporter {
             }
         }
 
+        // An abandoned reader and writer may still be in use on a stuck thread,
+        // so nothing here touches them. The watch cancels them if it returns.
+        if watch.stop() {
+            try? FileManager.default.removeItem(at: destination)
+            if cancelled.isCancelled { return .cancelled }
+            // A writer that failed stops asking for samples, which looks the same.
+            return writer.status == .failed ? .writeFailed : .stalled
+        }
         if cancelled.isCancelled {
             reader.cancelReading()
             writer.cancelWriting()
@@ -470,6 +493,7 @@ final class RecorderExporter {
     private static func pump(input: AVAssetWriterInput,
                              label: String,
                              cancelled: Cancellation,
+                             watch: StallWatch,
                              next: @escaping () -> CMSampleBuffer?,
                              onAppended: @escaping () -> Void) async {
         let queue = DispatchQueue(label: "com.vorssaint." + label, qos: .userInitiated)
@@ -477,7 +501,12 @@ final class RecorderExporter {
             let finished = OnceFlag()
             // AVFoundation invokes this callback only on the serial queue above.
             nonisolated(unsafe) let serializedInput = input
+            watch.onAbandon {
+                if finished.set() { continuation.resume() }
+            }
             input.requestMediaDataWhenReady(on: queue) {
+                guard watch.enter() else { return }
+                defer { watch.leave() }
                 while serializedInput.isReadyForMoreMediaData {
                     if cancelled.isCancelled {
                         if finished.set() {
@@ -486,7 +515,9 @@ final class RecorderExporter {
                         }
                         return
                     }
-                    guard let buffer = next() else {
+                    let sample = next()
+                    if watch.moved() { return }
+                    guard let buffer = sample else {
                         if finished.set() {
                             serializedInput.markAsFinished()
                             continuation.resume()
@@ -744,6 +775,104 @@ final class RecorderExporter {
 }
 
 /// Small thread-safe helpers the export queues share.
+/// Gives up on a save whose samples have stopped, as when
+/// `copyNextSampleBuffer` never returns. AVFoundation forbids `cancelReading`
+/// while that call is running, and `cancelWriting` beside an append, so a stuck
+/// save is abandoned rather than cancelled: the pumps are released at once, and
+/// the reader and writer are cancelled only when no pump is inside them. A call
+/// that never returns keeps them, and its thread, until the app quits.
+private final class StallWatch: @unchecked Sendable {
+    /// How long a cancel waits for a pump to notice before it gives up too.
+    private static let cancelGrace: TimeInterval = 5
+
+    private let lock = NSLock()
+    private let limit: TimeInterval
+    private let cancelled: Cancellation
+    private let timer: DispatchSourceTimer
+    private var last = DispatchTime.now()
+    private var busy = 0
+    private var abandoned = false
+    private var releases: [() -> Void] = []
+    private var cleanUp: (() -> Void)?
+
+    init(limit: TimeInterval, cancelled: Cancellation, cleanUp: @escaping () -> Void) {
+        self.limit = limit
+        self.cancelled = cancelled
+        self.cleanUp = cleanUp
+        timer = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
+        timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
+        timer.setEventHandler { [weak self] in self?.check() }
+        timer.resume()
+    }
+
+    deinit { timer.cancel() }
+
+    func onAbandon(_ release: @escaping () -> Void) {
+        let now = lock.withLock { () -> Bool in
+            if !abandoned { releases.append(release) }
+            return abandoned
+        }
+        if now { release() }
+    }
+
+    /// False once the save is abandoned: the pump must not touch anything.
+    func enter() -> Bool {
+        lock.withLock {
+            guard !abandoned else { return false }
+            busy += 1
+            return true
+        }
+    }
+
+    func leave() {
+        lock.withLock { busy -= 1 }
+        cleanUpIfIdle()
+    }
+
+    /// Records a returned read, and says whether it came back too late.
+    func moved() -> Bool {
+        lock.withLock {
+            last = .now()
+            return abandoned
+        }
+    }
+
+    /// Ends the watch after the pumps. True when the save was abandoned.
+    func stop() -> Bool {
+        timer.cancel()
+        return lock.withLock {
+            releases = []
+            if !abandoned { cleanUp = nil }
+            return abandoned
+        }
+    }
+
+    private func check() {
+        let waiting = lock.withLock { () -> [() -> Void] in
+            // Uptime, so a Mac that slept does not look like a stall.
+            let idle = Double(DispatchTime.now().uptimeNanoseconds - last.uptimeNanoseconds) / 1e9
+            let allowed = cancelled.isCancelled ? min(Self.cancelGrace, limit) : limit
+            guard !abandoned, idle >= allowed else { return [] }
+            abandoned = true
+            defer { releases = [] }
+            return releases
+        }
+        guard !waiting.isEmpty else { return }
+        timer.cancel()
+        cleanUpIfIdle()
+        waiting.forEach { $0() }
+    }
+
+    private func cleanUpIfIdle() {
+        let work = lock.withLock { () -> (() -> Void)? in
+            guard abandoned, busy == 0 else { return nil }
+            defer { cleanUp = nil }
+            return cleanUp
+        }
+        work?()
+    }
+}
+
 private final class Cancellation: @unchecked Sendable {
     private let lock = NSLock()
     private var flag = false

@@ -554,6 +554,11 @@ final class ScreenRecorderService: ObservableObject {
 
     func record(_ region: RecorderSupport.Region,
                 audioOptions: RecorderSelectionAudioOptions) {
+        // LUSKO: a window of a "never learn from" app is never recorded.
+        if let windowID = region.windowID, LuskoCoveredWindows.covers(windowID) {
+            QuickToolHUD.show(icon: "lock", message: LuskoCoveredWindows.refusal)
+            return
+        }
         guard prepareForSelection() else { return }
         let indicator = RecorderIndicator(
             onPause: { [weak self] in self?.togglePause() },
@@ -678,8 +683,7 @@ final class ScreenRecorderService: ObservableObject {
             // The stream ended without being asked to. Whatever was recorded
             // is still worth keeping, so this closes the file rather than
             // throwing the take away.
-            self.stop(reason: session.isAudioOnly && failure == .audioDeviceChanged
-                ? self.strings.audioDeviceChangedHUD : nil, interrupted: true)
+            self.stop(reason: self.unexpectedStopReason(failure, audioOnly: session.isAudioOnly), interrupted: true)
         }
         session.onMicrophoneUnavailable = { [weak self] in
             guard let self else { return }
@@ -1050,8 +1054,16 @@ final class ScreenRecorderService: ObservableObject {
 
     // MARK: - Failures
 
+    /// What is said with the saved file when a recording ended on its own. Nil says nothing extra.
+    private func unexpectedStopReason(_ failure: RecorderFailure, audioOnly: Bool) -> String? {
+        if failure == .neverLearn { return LuskoCoveredWindows.recordingStopped }  // LUSKO
+        return audioOnly && failure == .audioDeviceChanged ? strings.audioDeviceChangedHUD : nil
+    }
+
     private func report(_ failure: RecorderFailure) {
         switch failure {
+        case .neverLearn:  // LUSKO
+            QuickToolHUD.show(icon: "lock", message: LuskoCoveredWindows.recordingStopped)
         case .permissionDenied:
             Permissions.shared.requestScreenRecording()
         case .microphoneUnavailable:

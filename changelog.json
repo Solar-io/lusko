@@ -1,6 +1,44 @@
 {
   "releases": [
     {
+      "version": "4824",
+      "date": "2026-12-23",
+      "features": [
+        "Never learn from these apps, in Lusko settings: password managers are always left alone, you can add any other app, and you can delete what Lusko saved from them before. Lusko keeps, learns from and sends nothing from them, and leaves their windows out of screenshots and recordings.",
+        "Converter works with PDF pages: drop PDFs to see them, pick, reorder, rotate and combine pages, turn pictures into a PDF and pages into pictures, or shrink a PDF to fit a size. The Shelf and the command bar can send files to the Converter too. Your originals are never changed.",
+        "New: the Converter turns pictures, videos and sound files into other formats, takes the sound out of a video, and can make each new file fit under a size in MB. Your originals are never changed.",
+        "Lusko noticed, a new tool: it spots a line you type or copy again and again and offers to make it a text snippet, and files you keep moving to the same folder and offers a move rule, with Undo for every move. Off until you turn it on, everything stays on this Mac, and password fields and terminals are left alone.",
+        "Meeting Notes: record a call with no bot joining, from the menu, the command bar or a shortcut. A red dot and a Stop pill show the whole time, and the audio stays on your Mac. Add it from Features.",
+        "Meeting Notes: a summary, decisions and to-dos from the model you choose in AI Models. A model that is not on your Mac gets the transcript text only after you agree; the audio never leaves.",
+        "Meeting Notes: after a call you get a transcript with Me and Others and the times, made on your Mac. Copy it or export it as Markdown.",
+        "Share shield: one shortcut before a screen share covers your desktop icons, hides the apps you picked and can run your Focus shortcuts, then puts everything back, also after a quit or crash. Install it from the tools list."
+      ],
+      "fixes": [
+        "Ask AI: with selected text that contains think tags, the answer is no longer lost and the model's reasoning is no longer shown.",
+        "Video compression to a target size no longer brings up the microphone permission prompt or waits on it.",
+        "Video and recording editors: long track names on the timeline are no longer cut off.",
+        "Filer: after changing the language, the reason AI is not used is shown in the new language.",
+        "German and Italian now address you the same, informal way everywhere.",
+        "Media tools: making a video fit a file size no longer stops part way on some clips, and making a GIF fit a size now measures each try.",
+        "MEGA drive: connections are no longer left open after file requests or when the drive stops.",
+        "The microphone permission text no longer mentions temporary recording links.",
+        "Edit File: the pen no longer drags the last stroke when the next one starts on it, a selected stroke is outlined, and a flat box leaves no hidden mark.",
+        "The permission help card no longer covers the switch in System Settings, or slips under the Dock, on small screens.",
+        "Recording editor: in a small window the tool buttons sit level with each other, and a long language no longer leaves a clipped letter where the title was.",
+        "Recording editor: in a small window, a long language no longer pushes the side panel past the edge of the window.",
+        "Screen recordings: a save that stops responding now ends with a message instead of spinning for ever. The recording is kept.",
+        "The disclaimer no longer says Lusko runs no server, in English and German: problem reports and short links go through a Lusko service.",
+        "Raycast: captures and Measure no longer catch Raycast itself, long captures no longer time out, and errors read clearly.",
+        "Permission prompts, the permission guide and the Share a Link menu item are now translated and describe what Lusko actually uses.",
+        "Command bar scripts now see your home folder and the usual environment, including tools in /usr/local/bin and /opt/homebrew/bin.",
+        "Strike: #channels, /commands, :emoji: codes, code and file paths are no longer corrected, including just after a chat app's suggestion list opens.",
+        "Strike works again in very long text boxes in Brave and other Chromium browsers (more than 10,000 characters).",
+        "Strike: @mentions such as @sam are no longer corrected, so they keep working in Slack, Teams and other chat apps.",
+        "Video editor: in a small window, tools that do not fit go to a second line instead of being cut off.",
+        "Saving a video: the hidden temporary file beside it now carries the Lusko name."
+      ]
+    },
+    {
       "version": "4698",
       "date": "2026-12-23",
       "features": [

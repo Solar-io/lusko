@@ -65,13 +65,15 @@ final class LuskoImageTextReader {
     }
 
     private func nextJob() -> Job? {
-        let ignored = Set(ClipboardIgnoredApps.shared.apps)
+        let listed = Set(ClipboardIgnoredApps.shared.apps)
+        let ignored: (String) -> Bool = { listed.contains($0) || LuskoNeverLearn.covers($0) }
+        let readsUnnamed = listed.isEmpty && LuskoNeverLearn.apps().isEmpty
         let captures = RecentCaptureService.shared.entries
         let clip = readsClips
             ? LuskoImageText.nextClip(ClipboardHistoryService.shared.entries, ignored: ignored,
                                       blockedHashes: LuskoImageText.blockedHashes(captures, ignored: ignored), skipping: tried)
             : nil
-        let capture = readsCaptures ? LuskoImageText.nextCapture(captures, ignored: ignored, skipping: tried) : nil
+        let capture = readsCaptures ? LuskoImageText.nextCapture(captures, ignored: ignored, readsUnnamed: readsUnnamed, skipping: tried) : nil
         if let clip, clip.copiedAt >= capture?.createdAt ?? .distantPast { return .clip(clip) }
         return capture.map(Job.capture) ?? clip.map(Job.clip)
     }

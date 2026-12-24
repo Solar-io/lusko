@@ -14,12 +14,61 @@ enum RecorderSaveTests {
             do {
                 try await mutedExports(suite)
                 try await quitDuringSave(suite)
+                try await stalledSave(suite)
             } catch {
                 suite.expect(false, "save fixtures failed: \(error)")
             }
             done.signal()
         }
         suite.expect(done.wait(timeout: .now() + 300) == .success, "save tests finish within their deadline")
+    }
+
+    /// A reader that stops answering fails the save instead of spinning for ever,
+    /// and the recording and the file already at the destination both stay.
+    private static func stalledSave(_ suite: TestSuite) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("stall-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await Fixtures.makeMovie(.init(name: "clip.mp4", fileType: .mp4, width: 320, height: 240,
+                                                      fps: 30, frames: 30, audio: true), in: folder)
+        let take = try Fixtures.importedTake(of: clip, in: folder)
+        let document = RecorderEditDocument()
+        let output = folder.appendingPathComponent("stalled.mp4")
+        let earlier = Data("earlier save".utf8)
+        try earlier.write(to: output)
+
+        for cancels in [false, true] {
+            let exporter = RecorderExporter()
+            exporter.stallLimit = cancels ? 60 : 3
+            let held = DispatchSemaphore(value: 0)
+            let entered = DispatchSemaphore(value: 0)
+            exporter.beforeVideoSample = {
+                entered.signal()
+                held.wait()
+                held.signal()
+            }
+            if cancels {
+                DispatchQueue.global().async {
+                    _ = entered.wait(timeout: .now() + 20)
+                    exporter.cancel()
+                }
+            }
+            let started = Date()
+            let failure = await exporter.export(take: take, document: document, output: .video,
+                                                to: output) { _ in }
+            suite.expect(failure == (cancels ? .cancelled : .stalled),
+                         "a stuck reader ends the save as \(cancels ? "cancelled" : "stalled"): \(String(describing: failure))")
+            suite.expect(Date().timeIntervalSince(started) < 30, "a stuck save ends without waiting for its reader")
+            suite.expect((try? Data(contentsOf: output)) == earlier, "a stuck save leaves the destination alone")
+            suite.expect(RecorderSavesInProgress.shared.isEmpty, "a stuck save no longer holds up a quit")
+            // The read comes back late: the abandoned reader and writer are cancelled then.
+            held.signal()
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        suite.expect(FileManager.default.fileExists(atPath: take.masterURL(named: document.masterFile).path),
+                     "a stuck save keeps the recording")
+        let after = await Fixtures.export(take, document, to: output)
+        suite.expect(after == nil, "the recording saves normally after a stall")
     }
 
     private static func mutedExports(_ suite: TestSuite) async throws {

@@ -38,6 +38,17 @@ final class CommandBarScriptRunner {
     /// answer, would be launched over and over.
     var onRunningChange: ((Set<String>) -> Void)?
 
+    // LUSKO: an app opened from Finder has a short PATH; a script still finds what Homebrew and installers put aside.
+    var baseEnvironment = ProcessInfo.processInfo.environment
+
+    static func scriptEnvironment(_ base: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        var folders = (base["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin").split(separator: ":").map(String.init)
+        for folder in ["/usr/local/bin", "/opt/homebrew/bin"] where !folders.contains(folder) { folders.append(folder) }
+        var environment = base
+        environment["PATH"] = folders.joined(separator: ":")
+        return environment
+    }
+
     private var cache: [String: Result] = [:]
     /// The keys whose process is running right now. Without it, a script
     /// slower than the debounce would be launched again by the next refresh
@@ -127,9 +138,10 @@ final class CommandBarScriptRunner {
         inFlight.insert(cacheKey)
         publishRunning()
         let timeLimit = timeLimit
+        let environment = Self.scriptEnvironment(baseEnvironment)  // LUSKO
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let run = BoundedProcessRunner.run(path, [argument], timeout: timeLimit,
-                                               maxOutputBytes: 64 * 1024)
+                                               maxOutputBytes: 64 * 1024, environment: environment)
             let printed = CommandBarLinks.resultText(String(decoding: run.output, as: UTF8.self))
             // The hop back happens whatever the script printed: a run that
             // ends with nothing to show still has to stop counting as one in

@@ -26,6 +26,7 @@ enum LuskoSearchTerms {
         "processes": ["task manager", "activity monitor"],
         "killProcess": ["force quit", "kill"],
         "textSnippets": ["text expander", "textexpander", "abbreviations", "autotext"],
+        "noticed": ["snippet suggestions", "repeated text", "repeated typing", "suggestions", "move rules", "moved files"],
         "uninstaller": ["appcleaner", "remove app", "delete app"],
         "cleaner": ["cleanmymac", "large files", "old files", "similar photos", "duplicates", "duplicate files"],
         "scrollInverter": ["natural scrolling", "invert scroll", "scroll direction"],
@@ -34,14 +35,18 @@ enum LuskoSearchTerms {
         "colorPicker": ["eyedropper", "colour picker", "hex colour", "hex color"],
         "mixer": ["per-app volume", "app volume", "audio mixer"],
         "shelf": ["drop zone", "dropover", "yoink"],
+        "meetingNotes": ["record meeting", "transcript", "minutes", "call notes", "granola", "jamie", "to-dos"],
         "shareFiles": ["share link", "short link", "file sharing", "upload", "send file", "dropshare", "droplr", "cloudapp"],
         "folderRules": ["hazel", "auto sort", "organize downloads", "organise downloads"],
         "downloader": ["youtube download", "yt-dlp", "video download"],
         "jiggler": ["mouse jiggler", "keep active"],
+        "shareShield": ["screen sharing", "screen share", "hide desktop icons", "presentation mode", "do not disturb", "meeting"],
         "scratchpad": ["side notes", "sidenotes", "sticky notes", "notepad", "docked notes", "screen edge"],
         "nowPlaying": ["spotify", "apple music", "music player", "music control", "mini player", "album art", "song"],
         "editFile": ["image editor", "photo editor", "picture editor", "video editor", "crop", "resize image", "compress image",
                      "convert image", "rotate", "flip", "brightness", "contrast", "remove background", "annotate", "blur", "trim video"],
+        "convert": ["converter", "convert", "transcode", "heic to jpg", "webp", "mp3", "extract audio", "video to gif", "compress video",
+                    "file size", "handbrake", "pdf", "merge pdf", "combine pdf", "split pdf", "rotate pdf", "compress pdf", "pdf to jpg"],
         "jotCalc": ["calculator", "notepad calculator", "calc sheet", "maths", "math", "sums", "unit conversion", "currency converter",
                     "exchange rates"],
         "deskSetups": ["window arrangement", "save window positions", "monitors", "stay"],
@@ -63,6 +68,12 @@ enum LuskoSearchTerms {
     /// so it is found in any language.
     static let aiModelsSynonyms = ["AI", "AI models", "model", "models", "LLM", "Ollama", "OpenAI", "OpenAI-compatible", "LM Studio", "vLLM",
                                    "OpenRouter", "Anthropic", "Claude", "Gemini", "API key", "provider", "on-device model", "KI"]
+
+    /// Never learn from these apps, under the gear (docs/plans/app-exclusions.md): what people call leaving an app out, in English and German.
+    static let neverLearnSynonyms = ["Never learn from these apps", "exclude", "excluded apps", "exclusions", "ignore", "ignored apps", "block",
+                                     "password", "password manager", "1Password", "Bitwarden", "privacy", "private", "sensitive",
+                                     "ausschließen", "ausgeschlossen", "Ausnahmen", "ignorieren", "Passwort", "Passwortmanager", "Datenschutz",
+                                     "Privatsphäre"]
 
     /// The cards Lusko adds to upstream pages, as results of their own that
     /// open at the card: Report a problem or idea on General, and the two
@@ -139,6 +150,8 @@ enum LuskoSearchTerms {
                 item.synonyms += menuBarPageSynonyms
             case .page(.mixer(LuskoAIModelsPageState.pageID)):
                 item.synonyms += aiModelsSynonyms.filter { $0 != item.title }
+            case .page(.mixer(LuskoNeverLearnStrings.pageID)):
+                item.synonyms += neverLearnSynonyms.filter { $0 != item.title }
             case .page(.mixer(let pageID)):
                 if let page = LuskoRegistry.settingsPages.first(where: { $0.pageID == pageID }) {
                     // In another language the English name and description still find it.

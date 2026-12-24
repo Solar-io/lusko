@@ -32,6 +32,13 @@ enum Notifier {
         post(title: title, body: body, categoryIdentifier: nil, userInfo: [:])
     }
 
+    // LUSKO: Lusko noticed. Marked so a click can open its page.
+    static let noticedKey = "cloud.noet.lusko.noticed"
+
+    static func postNoticed(title: String, body: String) {
+        post(title: title, body: body, categoryIdentifier: nil, userInfo: [noticedKey: true])
+    }
+
     static func postWhatsAppOrganization(title: String,
                                          body: String,
                                          undoTitle: String,

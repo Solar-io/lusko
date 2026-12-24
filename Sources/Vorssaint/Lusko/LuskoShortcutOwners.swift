@@ -14,10 +14,14 @@ struct LuskoShortcutOwner {
     let enabledKey: String
     let storageKey: String
     let defaultShortcut: GlobalShortcut
+    /// For a shortcut that is on by default: the install flag without which it holds nothing.
+    var installedKey: String? = nil
 }
 
 enum LuskoShortcutOwners {
     static let all: [LuskoShortcutOwner] = [
+        LuskoShortcutOwner(title: LuskoMeetingDefaults.shortcutOwnerTitle, enabledKey: LuskoMeetingDefaults.hotkeyEnabledKey,
+                           storageKey: LuskoMeetingDefaults.hotkeyShortcutKey, defaultShortcut: LuskoMeetingDefaults.defaultHotkey),
         LuskoShortcutOwner(title: "Strike (fix)", enabledKey: LuskoWriterDefaults.enabledKey,
                            storageKey: LuskoWriterDefaults.hotkeyKey, defaultShortcut: LuskoWriterDefaults.defaultHotkey),
         LuskoShortcutOwner(title: "Strike (rewrite)", enabledKey: LuskoWriterDefaults.enabledKey,
@@ -36,6 +40,9 @@ enum LuskoShortcutOwners {
                            storageKey: LuskoAskAIDefaults.hotkeyShortcutKey, defaultShortcut: LuskoAskAIDefaults.defaultHotkey),
         LuskoShortcutOwner(title: LuskoTimeZonesDefaults.shortcutOwnerTitle, enabledKey: LuskoTimeZonesDefaults.hotkeyEnabledKey,
                            storageKey: LuskoTimeZonesDefaults.hotkeyShortcutKey, defaultShortcut: LuskoTimeZonesDefaults.defaultHotkey),
+        LuskoShortcutOwner(title: LuskoShareShieldDefaults.shortcutOwnerTitle, enabledKey: LuskoShareShieldDefaults.hotkeyEnabledKey,
+                           storageKey: LuskoShareShieldDefaults.hotkeyShortcutKey, defaultShortcut: LuskoShareShieldDefaults.defaultHotkey,
+                           installedKey: AppFeature.shareShield.availabilityKey),
     ]
 
     /// The title of the Lusko feature that currently holds `shortcut` (its saved value, or its default when nothing is saved, with the
@@ -48,7 +55,8 @@ enum LuskoShortcutOwners {
             return "\(LuskoDeskSetupsFeature.descriptor.title) (\(setup.name))"
         }
         return all.first { owner in
-            guard defaults.bool(forKey: owner.enabledKey) else { return false }
+            guard defaults.bool(forKey: owner.enabledKey),
+                  owner.installedKey.map({ defaults.bool(forKey: $0) }) ?? true else { return false }
             let saved = defaults.string(forKey: owner.storageKey).flatMap { GlobalShortcut(storageValue: $0) }
             return (saved ?? owner.defaultShortcut) == shortcut
         }?.title

@@ -158,7 +158,8 @@ final class LuskoWriterFlow: LuskoWriterFlowCore {
     /// Excluded app, secure field or an IME composition: no offer. Runs on the lane's queue.
     private func offerBlock(bundleID: String, pid: pid_t) -> String? {
         let settings = LuskoWriterSettings.load()
-        return LuskoWriterOfferGate.block(excluded: settings.userRules[bundleID] == .off, secureInput: tap.secureInputProbe(),
+        return LuskoWriterOfferGate.block(excluded: LuskoWriterAppRules.isExcluded(bundleID, userRules: settings.userRules),
+                                          secureInput: tap.secureInputProbe(),
                                           composing: writer.isComposing(pid: pid, budget: 0.03))
     }
 

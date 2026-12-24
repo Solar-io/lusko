@@ -69,6 +69,12 @@ enum NotchNotificationSupport {
     static let bannerRoles: Set<String> = ["AXNotificationCenterAlert", "AXNotificationCenterBanner"]
     static let stackRoles: Set<String> = ["AXNotificationCenterAlertStack", "AXNotificationCenterBannerStack"]
     static let maximumItems = 50
+
+    /// LUSKO: the banners the island may keep. `sources` maps an app's name, as a banner shows it, to its bundle id.
+    static func mirrored(_ live: [NotchSystemNotification], sources: [String: String],
+                         defaults: UserDefaults = .standard) -> [NotchSystemNotification] {
+        live.filter { !LuskoNeverLearn.covers(sources[$0.content.app], in: defaults) }
+    }
     /// A brief grace avoids cutting off short alert tones when closing the
     /// original banner. This does not observe playback; longer sounds may stop.
     static let nativeCloseGrace: TimeInterval = 1.2

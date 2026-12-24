@@ -55,7 +55,7 @@ enum LuskoFloatPortal {
     /// Credential apps never hand a click to a hidden window: the float of one
     /// is opt-in to LOOK at (v1 §4.7), and engaging it is not part of that.
     static func isSensitive(_ bundleID: String) -> Bool {
-        LuskoFloatPolicy.defaultDeniedBundleIDs.contains(bundleID)
+        LuskoNeverLearn.isPasswordManager(bundleID)
     }
 
     static func engagePlan(_ context: Context) -> Plan {

@@ -9,6 +9,11 @@ import Foundation
 /// Recording permission is needed.
 enum WindowServerCaptureContract {
     enum Provider {
+        /// These cases use made-up window ids; the real rule refuses a window it cannot look up.
+        enum LuskoCoveredWindows {
+            static var covered: Set<CGWindowID> = []
+            static func covers(_ id: CGWindowID) -> Bool { covered.contains(id) }
+        }
         typealias CGSConnectionID = UInt32
         typealias CGSCaptureFunction =
             @convention(c) (CGSConnectionID, UnsafeMutablePointer<UInt32>, UInt32, UInt32) -> Unmanaged<CFArray>?
@@ -163,6 +168,13 @@ enum WindowServerCaptureContract {
         suite.expect(wait(finished) && Fake.lock.withLock { Fake.calls.isEmpty },
                      "an unavailable capture function does not enter the queue")
         Provider.windowServerCapture = capture
+
+        Fake.reset()
+        Provider.LuskoCoveredWindows.covered = [24]
+        launch(24, finished: finished)
+        suite.expect(wait(finished) && Fake.lock.withLock { Fake.calls.isEmpty && Fake.results[24] == false },
+                     "a never-learn window does not enter native capture")
+        Provider.LuskoCoveredWindows.covered = []
 
         Fake.reset(holding: [1, 3])
         launch(1, finished: finished)

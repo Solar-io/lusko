@@ -21,6 +21,8 @@ enum LuskoMegaListingGuardTests {
         suite.run("MegaListingGuard.testAWholeListingIsSentWithoutWaitingForTheClose") { testNoWaitForClose(suite) }
         suite.run("MegaListingGuard.testAPutBodyAndItsAnswerAreRelayedExactly") { testPut(suite) }
         suite.run("MegaListingGuard.testAGetIsStreamedNotHeld") { testGetStreams(suite) }
+        suite.run("MegaListingGuard.testStoppingClosesTheSocketsOfOpenConnections") { testStopClosesConnections(suite) }
+        suite.run("MegaListingGuard.testEachRequestOpensOneUpstreamConnection") { testOneUpstreamEach(suite) }
         suite.run("MegaListingGuard.testADeadUpstreamIsA502") { testDeadUpstream(suite) }
         suite.run("MegaListingGuard.testAStoppedGuardTakesNoLaterConnections") { testStoppedGuard(suite) }
         suite.run("MegaListingGuard.testThePortIsKeptAndTheListenerIsLoopbackOnly") { testPorts(suite) }
@@ -379,6 +381,78 @@ enum LuskoMegaListingGuardTests {
         suite.expect(String(decoding: result.response, as: UTF8.self).hasPrefix("HTTP/1.1 502 Bad Gateway"),
                      "\(name): a refused upstream is a 502, not a hang: \(String(decoding: result.response.prefix(24), as: UTF8.self))")
         suite.expect(result.total < 3, "\(name): and quick")
+    }
+
+    private static func testOneUpstreamEach(_ suite: TestSuite) {
+        let name = "MegaListingGuard.testEachRequestOpensOneUpstreamConnection"
+        let upstream = Upstream { fd in
+            _ = readRequest(fd)
+            send(fd, "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n")
+        }
+        defer { upstream.stop() }
+        let relay = LuskoMegaListingGuard(upstreamHosts: ["127.0.0.1"], config: guardConfig())
+        guard let port = try? relay.start(upstreamPort: upstream.port, preferredPort: nil) else {
+            suite.expect(false, "\(name): the guard did not start"); return
+        }
+        defer { relay.stop() }
+        var answered = 0
+        for _ in 0..<5 {
+            let result = exchange(port: port, request: request("MKCOL"))
+            if String(decoding: result.response, as: UTF8.self).hasPrefix("HTTP/1.1 204") { answered += 1 }
+        }
+        usleep(100_000)
+        // A second connection per request is one nothing ever closes.
+        suite.expect(answered == 5 && upstream.connections == 5, "\(name): five requests, five connections (\(answered) answered, \(upstream.connections) opened)")
+    }
+
+    private static func openSockets() -> Int {
+        (0..<getdtablesize()).reduce(0) { count, fd in
+            var info = stat()
+            return fstat(fd, &info) == 0 && info.st_mode & S_IFMT == S_IFSOCK ? count + 1 : count
+        }
+    }
+
+    private static func testStopClosesConnections(_ suite: TestSuite) {
+        let name = "MegaListingGuard.testStoppingClosesTheSocketsOfOpenConnections"
+        let arrived = DispatchSemaphore(value: 0)
+        // Never answers: each connection is still open when the guard stops.
+        let upstream = Upstream { fd in
+            _ = readRequest(fd)
+            arrived.signal()
+            var byte: UInt8 = 0
+            while Darwin.recv(fd, &byte, 1, 0) > 0 {}
+        }
+        defer { upstream.stop() }
+        let relay = LuskoMegaListingGuard(upstreamHosts: ["127.0.0.1"], config: guardConfig(idle: 3))
+        guard let port = try? relay.start(upstreamPort: upstream.port, preferredPort: nil) else {
+            suite.expect(false, "\(name): the guard did not start"); return
+        }
+        defer { relay.stop() }
+        let before = openSockets()
+        var clients: [Int32] = []
+        for _ in 0..<10 {
+            let fd = socket(AF_INET, SOCK_STREAM, 0)
+            var address = sockaddr_in()
+            address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            address.sin_family = sa_family_t(AF_INET)
+            address.sin_port = port.bigEndian
+            address.sin_addr = in_addr(s_addr: UInt32(0x7F00_0001).bigEndian)
+            _ = withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            }
+            send(fd, request("PROPFIND"))
+            clients.append(fd)
+        }
+        var reached = 0
+        for _ in 0..<10 where arrived.wait(timeout: .now() + 5) == .success { reached += 1 }
+        suite.expect(reached == 10, "\(name): all ten connections are through to the SDK side (\(reached))")
+        relay.stop()
+        for fd in clients { Darwin.close(fd) }
+        // The listener is gone too, so nothing the guard or these connections opened is left.
+        let deadline = Date().addingTimeInterval(5)
+        while openSockets() >= before, Date() < deadline { usleep(20_000) }
+        let after = openSockets()
+        suite.expect(after < before, "\(name): no socket is left behind (\(before) before the connections, \(after) after the stop)")
     }
 
     private static func testStoppedGuard(_ suite: TestSuite) {

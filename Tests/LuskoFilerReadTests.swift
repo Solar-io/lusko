@@ -67,12 +67,14 @@ enum LuskoFilerReadTests {
         "testSearchByMeaning", "testArchiveListing", "testLegacyFTSScrub", "testCandidateOrderAndPause", "testRuntimeAndStatusLines", "testBatteryAndPausedFolders", "testPoisonedBatchDoesNotStarveNeighbours", "testScanMemoryStaysFlat", "testOCRChildContainment", "testClassifierSkippedWhenTextFound",
         "testEachPictureGetsItsOwnRequest", "testPictureProviderFailureStopsTheRun", "testThinPDFStartIsReadFurther",
         "testSecretCheckShapes", "testSecretFilesAreNotSent", "testSecretInPictureTextIsNotSent",
+        "testLanguageSwitchRewordsTheStoredReason",
     ]
 
     @discardableResult
     static func run(_ suite: TestSuite) -> Int {
         let t = "LuskoFilerReadTests"
         suite.run("\(t).testPromptFencesFileContent") { promptFences(suite) }
+        suite.run("\(t).testLanguageSwitchRewordsTheStoredReason") { languageSwitch(suite) }
         suite.run("\(t).testReplyParsing") { replyParsing(suite) }
         suite.run("\(t).testHostileFileStaysData") { hostileFile(suite) }
         suite.run("\(t).testTwentyMixedFiles") { twentyMixedFiles(suite) }
@@ -153,6 +155,41 @@ enum LuskoFilerReadTests {
     }
 
     private static func cleanup(_ env: Env) { try? FileManager.default.removeItem(at: env.dir) }
+
+    private static func languageSwitch(_ suite: TestSuite) {
+        let name = "LuskoFilerReadTests.testLanguageSwitchRewordsTheStoredReason"
+        guard let e = env("language") else { suite.expect(false, "\(name): the store must open"); return }
+        defer { cleanup(e) }
+        let original = L10n.shared.language
+        defer { L10n.shared.language = original }
+        L10n.shared.language = .enUS
+        seed(e, name: "one.txt")
+        let providers: @Sendable () -> FilerProviders = {
+            FilerProviders(problem: LuskoToolWords.text("AI is off. Turn it on in Filer settings."))
+        }
+        let reader = FilerReader(store: e.store, providers: providers)
+        defer { reader.stop() }
+        func reason() -> String? {
+            if case .needsProvider(let why, _) = reader.status { return why }
+            return nil
+        }
+        func wait(for expected: String) {
+            let deadline = Date().addingTimeInterval(5)
+            while reason() != expected, Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+        }
+        reader.start()
+        wait(for: "AI is off. Turn it on in Filer settings.")
+        suite.expect(reason() == "AI is off. Turn it on in Filer settings.", "\(name): the reason is stored in English (\(reason() ?? "nil"))")
+        var changes = 0
+        let watch = FilerLanguageWatch.onChange(L10n.shared.$language) { changes += 1; reader.kick() }
+        defer { watch.cancel() }
+        L10n.shared.language = .de
+        wait(for: "KI ist aus. Schalte sie in den Filer-Einstellungen ein.")
+        suite.expect(reason() == "KI ist aus. Schalte sie in den Filer-Einstellungen ein.", "\(name): the switch words it again in German (\(reason() ?? "nil"))")
+        L10n.shared.language = .de
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        suite.expect(changes == 1, "\(name): once per change of language, not at the start and not for the same one (\(changes))")
+    }
 
     // MARK: prompt and reply
 
@@ -595,15 +632,16 @@ enum LuskoFilerReadTests {
         }
         _ = try? e.store.upsert(facts, folderID: "f", generation: e.store.beginScan())
         let executable = URL(fileURLWithPath: CommandLine.arguments[0])
-        let client = FilerOCRClient(launch: { FilerOCRClient.childChannel(executable: executable) }, idleSeconds: 1.5)
+        // Long limits for the run: on a loaded Mac the gap between two pictures can pass a short idle time (the child is stopped and a
+        // second one started), and the first request can pass the app's 25 s watchdog. The idle stop is checked on its own below.
+        let client = FilerOCRClient(launch: { FilerOCRClient.childChannel(executable: executable) }, idleSeconds: 600, callTimeout: 240)
         let original = FilerOCRClient.shared
         FilerOCRClient.shared = client      // the SHIPPED default extraction reads this
         defer { client.stop(); FilerOCRClient.shared = original }
         let marks = Box<[Double]>([])
-        let childSeen = Box<Int32?>(nil)
         let provider = FakeProvider()
         let r = reader(e, provider, chunk: 4)
-        r.onProgress = { marks.value.append(footprintMB()); if childSeen.value == nil { childSeen.value = client.currentProcessID } }
+        r.onProgress = { marks.value.append(footprintMB()) }
         let before = footprintMB()
         r.start()
         _ = blocking { await r.drain(timeout: 300) }
@@ -616,10 +654,13 @@ enum LuskoFilerReadTests {
         suite.expect(peak >= 0 && peak - before < 100, "\(name): this process did not grow while 24 scans of 3200 x 2200 px were read: \(Int(before)) MB before, \(Int(peak)) MB at most after a chunk (limit +100 MB)")
         suite.expect((marks.value.last ?? 1_000) - (marks.value.first ?? 0) < 40, "\(name): and it is flat across the run (first chunk \(Int(marks.value.first ?? -1)) MB, last \(Int(marks.value.last ?? -1)) MB; limit +40 MB)")
         // The child is stopped after its idle time, which is what gives the memory back.
-        let pid = childSeen.value ?? 0
-        let exited = Date().addingTimeInterval(15)
-        while Date() < exited, kill(pid, 0) == 0 || client.currentProcessID != nil { Thread.sleep(forTimeInterval: 0.05) }
-        suite.expect(pid > 0 && kill(pid, 0) != 0 && client.currentProcessID == nil, "\(name): the child (pid \(pid)) exits by itself after the last picture, idle limit 1.5 s")
+        let idler = FilerOCRClient(launch: { FilerOCRClient.childChannel(executable: executable) }, idleSeconds: 1.5, callTimeout: 240)
+        defer { idler.stop() }
+        _ = idler.readLines(of: (try? Data(contentsOf: e.files.appendingPathComponent("scan-00.png"))) ?? Data())
+        let pid = idler.currentProcessID ?? 0
+        let exited = Date().addingTimeInterval(60)
+        while Date() < exited, idler.currentProcessID != nil || (pid > 0 && kill(pid, 0) == 0) { Thread.sleep(forTimeInterval: 0.05) }
+        suite.expect(idler.answered == 1 && pid > 0 && kill(pid, 0) != 0 && idler.currentProcessID == nil, "\(name): the child (pid \(pid)) exits by itself after the last picture, idle limit 1.5 s")
     }
 
     private struct CannedVision: LuskoVisionPerforming {

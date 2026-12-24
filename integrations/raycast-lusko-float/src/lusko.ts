@@ -126,6 +126,8 @@ export function parseWindows(json: string): PinnableWindow[] {
   return parseArray<PinnableWindow>(json, "list windows");
 }
 
+const TIMED_OUT = "Lusko did not answer in time.";
+
 /**
  * What to show for an osascript failure. Lusko's own errors arrive as
  * "execution error: Lusko got an error: <sentence>. (1)"; the sentence is the
@@ -133,6 +135,7 @@ export function parseWindows(json: string): PinnableWindow[] {
  * passed through with the likely cause named.
  */
 export function explainError(stderr: string): string {
+  if (/-1712\b/.test(stderr)) return TIMED_OUT;
   const own = /got an error: (.*?)(?: \(\d+\))?\s*$/s.exec(stderr.trim());
   if (own) return own[1].trim();
   if (/-1743|not allowed to send Apple events|Not authorized/i.test(stderr)) {
@@ -148,16 +151,35 @@ export function explainError(stderr: string): string {
   return stderr.trim() || "osascript failed.";
 }
 
+/**
+ * AppleScript gives up on an app after 2 minutes unless told otherwise, which is
+ * shorter than a long capture delay or an area pick.
+ */
+export function withTimeout(script: string, timeoutMs: number): string {
+  return `with timeout of ${Math.ceil(timeoutMs / 1000)} seconds\n${script}\nend timeout`;
+}
+
+/** How long osascript gets to report its own timeout before it is killed. */
+const KILL_GRACE_MS = 5000;
+
 /** Runs one AppleScript statement and returns its text result. */
-export function runScript(script: string, timeoutMs = 15000): Promise<string> {
+export function runScript(
+  script: string,
+  timeoutMs = 15000,
+  osascript = "/usr/bin/osascript",
+): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      "/usr/bin/osascript",
-      ["-e", script],
-      { timeout: timeoutMs },
+      osascript,
+      ["-e", withTimeout(script, timeoutMs)],
+      { timeout: timeoutMs + KILL_GRACE_MS },
       (error, stdout, stderr) => {
         if (error) {
-          reject(new Error(explainError(String(stderr || error.message))));
+          // A killed child has no stderr, and error.message is the whole command line.
+          const message = error.killed
+            ? TIMED_OUT
+            : explainError(String(stderr || error.message));
+          reject(new Error(message));
           return;
         }
         resolve(String(stdout).trim());
@@ -289,11 +311,15 @@ export function writerPauseCommand(
 }
 
 export interface WriterFixResult {
-  result: "fixed" | "unchanged";
+  result: "fixed" | "unchanged" | "held-back" | "could-not-review";
   /** "ax" or "paste"; absent when nothing was written. */
   method?: string;
   scope?: string;
   edits: number;
+  /** `held-back` only: how many sentences have bigger changes to suggest. */
+  sentences?: number;
+  /** `could-not-review` only. */
+  reason?: string;
 }
 
 function parseObject(json: string, what: string): Record<string, unknown> {
@@ -310,21 +336,35 @@ function parseObject(json: string, what: string): Record<string, unknown> {
 
 export function parseWriterFix(json: string): WriterFixResult {
   const o = parseObject(json, "writer fix");
-  if (o.result !== "fixed" && o.result !== "unchanged")
+  if (
+    o.result !== "fixed" &&
+    o.result !== "unchanged" &&
+    o.result !== "held-back" &&
+    o.result !== "could-not-review"
+  )
     throw new Error(
       "Lusko sent an answer for writer fix that is not understood.",
     );
-  return {
+  const parsed: WriterFixResult = {
     result: o.result,
     method: typeof o.method === "string" ? o.method : undefined,
     scope: typeof o.scope === "string" ? o.scope : undefined,
     edits: typeof o.edits === "number" ? o.edits : 0,
   };
+  if (typeof o.sentences === "number") parsed.sentences = o.sentences;
+  if (typeof o.reason === "string") parsed.reason = o.reason;
+  return parsed;
 }
 
 /** The line shown after a fix. Counts only: the text never comes back to Raycast. */
 export function summarizeWriterFix(r: WriterFixResult): string {
   if (r.result === "unchanged") return "Strike: nothing to fix";
+  if (r.result === "held-back") {
+    const n = r.sentences ?? 0;
+    return `Strike has bigger changes to suggest in ${n} sentence${n === 1 ? "" : "s"}. Turn on the preview to review them.`;
+  }
+  if (r.result === "could-not-review")
+    return `Strike could not review this text${r.reason ? `: ${r.reason}` : ""}.`;
   return r.edits === 1
     ? "Strike: fixed 1 thing"
     : `Strike: fixed ${r.edits} things`;

@@ -142,7 +142,12 @@ enum LuskoWriterPanelTests {
         sample += ["teh", "recieve", "definately", "seperate", "tommorow", "reciept", "untill", "finishs"].map { ($0, table[$0] ?? "") }
         let notFlagged = sample.map { $0.0 }.filter { real.isCorrect($0, dialect: .enUS) && real.isCorrect($0, dialect: .enGB) }
         suite.expect(notFlagged.isEmpty, "\(name): NSSpellChecker flags every sampled misspelling (not flagged: \(notFlagged.prefix(5)))")
-        let badTargets = sample.map { $0.1 }.filter { !real.isCorrect($0, dialect: .enUS) && !real.isCorrect($0, dialect: .enGB) }
+        // Abbreviations whose verdict depends on the Mac: US English refuses "approx", and only a loaded British dictionary takes it.
+        let abbreviations: Set<String> = ["approx"]
+        suite.expect(abbreviations.isSubset(of: Set(pairs.map { $0.1 })), "\(name): each excused abbreviation is still a correction in the table")
+        let badTargets = sample.map { $0.1 }.filter {
+            !abbreviations.contains($0) && !real.isCorrect($0, dialect: .enUS) && !real.isCorrect($0, dialect: .enGB)
+        }
         if TestSuite.isCI && !badTargets.isEmpty {
             // The runner's system dictionary lacks words ours has; the table is still checked against /usr/share/dict above.
             suite.skip("\(name): NSSpellChecker accepts every sampled correction, not on the CI runner whose dictionary refused \(Set(badTargets).sorted())")

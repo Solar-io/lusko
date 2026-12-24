@@ -191,6 +191,8 @@ enum CommandBarCatalog {
         entries.append(contentsOf: MainActor.assumeIsolated { LuskoDictationCommandBar.entries() })  // LUSKO: Dictation
         entries.append(contentsOf: MainActor.assumeIsolated { LuskoJigglerCommandBar.entries() })  // LUSKO: Jiggler
         entries.append(contentsOf: MainActor.assumeIsolated { LuskoDeskSetupsCommandBar.entries() })  // LUSKO: Desk setups
+        entries.append(contentsOf: MainActor.assumeIsolated { LuskoShareShieldCommandBar.entries() })  // LUSKO: Share shield
+        entries.append(contentsOf: MainActor.assumeIsolated { LuskoConvertCommandBar.entries() })  // LUSKO: Converter
         entries.append(contentsOf: systemAnswerEntries(s, bar: bar))
         entries.append(contentsOf: settingsEntries(s, language: language, bar: bar))
         entries.append(contentsOf: snippetEntries(bar))
@@ -1484,7 +1486,9 @@ enum CommandBarCatalog {
     static func runScriptDirectly(_ link: CommandBarLink) {
         let path = (link.destination as NSString).expandingTildeInPath
         DispatchQueue.global(qos: .userInitiated).async {
-            let (status, _) = Shell.run(path, [], maxOutputBytes: 64 * 1024)
+            // LUSKO: the same PATH as a script run from the bar.
+            let status = BoundedProcessRunner.run(path, [], timeout: Shell.defaultTimeout, maxOutputBytes: 64 * 1024,
+                                                  environment: CommandBarScriptRunner.scriptEnvironment()).status
             if status != 0 { DispatchQueue.main.async { NSSound.beep() } }
         }
     }

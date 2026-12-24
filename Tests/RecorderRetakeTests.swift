@@ -27,7 +27,20 @@ enum RecorderRetakeTests {
             } catch { suite.expect(false, "retake fixtures failed: \(error)") }
             done.signal()
         }
-        suite.expect(done.wait(timeout: .now() + 600) == .success, "retake exports finish within their deadline")
+        let finished = done.wait(timeout: .now() + 600) == .success
+        // A save here has stalled once, in a full run, and never on demand: keep the stacks of the next time.
+        suite.expect(finished, "retake exports finish within their deadline\(finished ? "" : "; stacks in \(stacks())")")
+    }
+
+    private static func stacks() -> String {
+        let report = FileManager.default.temporaryDirectory.appendingPathComponent("retake-stall-\(UUID().uuidString).txt")
+        let sample = Process()
+        sample.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+        sample.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "3", "-file", report.path]
+        sample.standardOutput = FileHandle.nullDevice
+        do { try sample.run() } catch { return "none (\(error))" }
+        sample.waitUntilExit()
+        return report.path
     }
 
     private static let spokenWords = [

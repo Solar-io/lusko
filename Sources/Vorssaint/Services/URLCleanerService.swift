@@ -93,6 +93,7 @@ final class URLCleanerService: ObservableObject {
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
         isRunning = true
+        LuskoFrontAppWatch.shared.start()  // LUSKO: a copy from a "never learn from" app is left alone
         baselinePasteboard()
     }
 
@@ -161,6 +162,12 @@ final class URLCleanerService: ObservableObject {
         // carried, and a link the cleaner did not need to touch is the one
         // most likely to come back spelled differently.
         let types = (pasteboard.types ?? []).map(\.rawValue)
+        // LUSKO: a copy from a "never learn from" app is not read at all.
+        guard !LuskoNeverLearn.refusesCopy(declaredSource: pasteboard.string(forType: .source),
+                                           frontApps: LuskoFrontAppWatch.shared.recent(),
+                                           sourceURL: pasteboard.string(forType: .luskoSourceURL)) else {
+            return PollResult(changeCount: changeCount, cleaned: nil)
+        }
         guard URLCleaning.canRewritePasteboard(types: types),
               // The rewrite writes one item, so a copy of several is left alone.
               pasteboard.pasteboardItems?.count == 1,
