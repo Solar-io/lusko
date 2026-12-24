@@ -29,11 +29,13 @@ extension LuskoConvertEngine {
         let sizing: MediaSizingMode = job.limit == nil ? .resolution : .targetSize
         let target = Int64(job.limit ?? 0)
         if job.format == .animatedGIF {
-            guard let seconds = LuskoConvertMedia.seconds(of: job.source), seconds > 0 else { throw LuskoConvertFailure.unreadable }
+            // Where the picture ends, not the file: sound often runs on, and there is nothing to draw there.
+            guard let seconds = LuskoConvertMedia.pictureEnd(of: job.source) ?? LuskoConvertMedia.seconds(of: job.source),
+                  seconds > 0 else { throw LuskoConvertFailure.unreadable }
             let fps = try Self.gifRate(seconds: seconds)
             try media(run) {
                 $0.makeGIF(inputURL: job.source, outputURL: out,
-                           options: MediaGIFOptions(start: 0, end: 0, quality: 0.8, width: Self.gifWidth, fps: fps,
+                           options: MediaGIFOptions(start: 0, end: seconds, quality: 0.8, width: Self.gifWidth, fps: fps,
                                                     loops: true, sizing: sizing, targetBytes: target))
             }
         } else {

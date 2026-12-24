@@ -31,6 +31,11 @@ final class ClipboardIgnoredApps: ObservableObject {
     /// Every app that held the front since the history last looked at the
     /// pasteboard. Seeded with whoever is in front when the window opens.
     private var candidates: Set<String> = []
+    /// The apps in front from the moment the latest pasteboard read began: they open the next window. A copy made just after the read,
+    /// followed by a switch before its answer arrives, is only found by the next read, which must still know the app it came from.
+    private var sinceLook: Set<String>?
+    /// LUSKO: owners of the focused element lately; a floating panel never comes to the front.
+    private var panelOwners: Set<String> { LuskoFrontAppWatch.shared.recentFocused() }
     private var activationObserver: NSObjectProtocol?
     /// True while the history itself is running, the only time the observer
     /// lives.
@@ -80,6 +85,7 @@ final class ClipboardIgnoredApps: ObservableObject {
         historyIsRunning = running
         if running {
             guard activationObserver == nil else { return }
+            LuskoFrontAppWatch.shared.start()  // LUSKO: looks at the focused element's owner
             candidates = Self.frontmostBundleID().map { [$0] } ?? []
             activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
                 forName: NSWorkspace.didActivateApplicationNotification,
@@ -90,16 +96,23 @@ final class ClipboardIgnoredApps: ObservableObject {
                     .userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                     let bundleID = app.bundleIdentifier else { return }
                 self?.candidates.insert(bundleID)
+                self?.sinceLook?.insert(bundleID)
             }
         } else if let activationObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)
             self.activationObserver = nil
             candidates = []
+            sinceLook = nil
             historyPanelWasKey = false
         }
     }
 
     // MARK: - The question the history asks
+
+    /// Called on the main thread as a pasteboard read is sent off.
+    func lookStarted() {
+        sinceLook = Set(Self.frontmostBundleID().map { [$0] } ?? [])
+    }
 
     /// Whether a copy noticed right now could have come from a listed app, the
     /// app it came from when only one held the front, and opens the next
@@ -129,11 +142,14 @@ final class ClipboardIgnoredApps: ObservableObject {
         let guessed = candidates.count == 1 && !fromHistoryPanel ? candidates.first : nil
         let named: String? = mark.map { $0 == ownBundleID ? nil : $0 } ?? guessed
         // LUSKO: password managers and the person's "never learn from" apps, on top of this list.
-        let source = (excluded: !candidates.isDisjoint(with: lookup) || mark.map { lookup.contains($0) } == true
-                        || LuskoNeverLearn.refusesCopy(declaredSource: mark, frontApps: candidates, sourceURL: sourceURL),
+        // A panel's owner can only leave a copy out; it never names one.
+        let seen = candidates.union(panelOwners.filter { lookup.contains($0) || LuskoNeverLearn.covers($0) })
+        let source = (excluded: !seen.isDisjoint(with: lookup) || mark.map { lookup.contains($0) } == true
+                        || LuskoNeverLearn.refusesCopy(declaredSource: mark, frontApps: seen, sourceURL: sourceURL),
                       bundleID: remote ? nil : named,
                       fromHistoryPanel: fromHistoryPanel)
-        candidates = Self.frontmostBundleID().map { [$0] } ?? []
+        candidates = sinceLook ?? Set(Self.frontmostBundleID().map { [$0] } ?? [])
+        sinceLook = nil
         historyPanelWasKey = historyPanelIsKey && !historyPanelClosing
         return source
     }

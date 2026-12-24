@@ -78,6 +78,13 @@ final class LuskoFloatPanel: OverlayPanel {
 
     var hasPicture: Bool { currentBuffer != nil || currentImage != nil }
 
+    /// Drops the held picture: a float the policy now refuses shows nothing of its window.
+    func clearPicture() {
+        currentBuffer = nil
+        currentImage = nil
+        root.clearPicture()
+    }
+
     /// The held picture as a CGImage (for Copy image). Made on demand, in
     /// memory only.
     func snapshotImage() -> CGImage? {
@@ -194,6 +201,13 @@ final class LuskoFloatRootView: NSView {
             picture.contents = surface
         }
         picture.contentsScale = window?.backingScaleFactor ?? 2
+        CATransaction.commit()
+    }
+
+    func clearPicture() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        picture.contents = nil
         CATransaction.commit()
     }
 

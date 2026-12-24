@@ -132,7 +132,10 @@ struct LuskoConvertEngine: Sendable {
                     let copy = try copy(of: source, as: .pdf, under: each, run)
                     guard let page = PDFDocument(data: copy.data)?.page(at: 0) else { throw LuskoConvertFailure.failed("PDF") }
                     document.insert(page, at: document.pageCount)
-                    for note in copy.notes where note == .lowerQuality && !notes.contains(note) { notes.append(note) }
+                    // A size is one page's own, so it is not said for the whole.
+                    for note in copy.notes where (note == .lowerQuality || note == .firstFrameOnly) && !notes.contains(note) {
+                        notes.append(note)
+                    }
                 }
                 run.progress(Double(index + 1) / Double(sources.count + 1))
             }

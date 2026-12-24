@@ -30,8 +30,19 @@ final class LuskoFloatService: ObservableObject {
     private var unpinTimer: Timer?
     /// The time source for auto-unpin. A property so a harness can replace it.
     var clock: () -> Date = { Date() }
+    private var listObserver: NSObjectProtocol?
 
-    private init() {}
+    private init() {
+        listObserver = NotificationCenter.default.addObserver(
+            forName: LuskoNeverLearn.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.recheckFloats() } }
+    }
+
+    /// The "never learn from" list or an allow switch changed: every float asks the policy again.
+    func recheckFloats() {
+        for controller in controllers { controller.recheckPolicy() }
+        revision += 1
+    }
 
     // MARK: Availability
 
@@ -411,7 +422,7 @@ final class LuskoFloatService: ObservableObject {
         var set = allowedSensitiveApps
         if allowed { set.insert(bundleID) } else { set.remove(bundleID) }
         UserDefaults.standard.set(set.sorted(), forKey: LuskoFloatKeys.allowedSensitiveApps)
-        revision += 1
+        recheckFloats()
     }
 
     var allowMirroring: Bool { UserDefaults.standard.bool(forKey: LuskoFloatKeys.allowMirroring) }
@@ -419,6 +430,13 @@ final class LuskoFloatService: ObservableObject {
     func setAllowMirroring(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: LuskoFloatKeys.allowMirroring)
         revision += 1
+    }
+
+    /// The picker's small picture of a window; none for one the policy refuses, where the capture itself would be the exposure.
+    func thumbnail(for info: LuskoFloatWindowInfo) async -> CGImage? {
+        guard LuskoFloatPolicy.pickerPresentation(for: decision(for: info)).showsThumbnail,
+              #available(macOS 14, *), info.isOnScreen else { return nil }
+        return try? await LuskoFloatCapture.still(of: info.scWindow, width: 192, height: 120)
     }
 
     func decision(for info: LuskoFloatWindowInfo) -> LuskoFloatPolicy.Decision {

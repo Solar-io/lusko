@@ -6,6 +6,7 @@
 
 import AppKit
 import CoreGraphics
+import CoreMedia
 
 enum LuskoCoveredWindows {
     /// One on-screen window, in the window server's global top-left points.
@@ -88,7 +89,7 @@ enum LuskoCoveredWindows {
 
     // MARK: Live
 
-    private static func app(_ pid: pid_t) -> App? {
+    fileprivate static func app(_ pid: pid_t) -> App? {
         NSRunningApplication(processIdentifier: pid).map { App(bundleID: $0.bundleIdentifier) }
     }
 
@@ -103,7 +104,77 @@ enum LuskoCoveredWindows {
         return blocks(area, entries: list as? [[String: Any]], app: app, except: except)
     }
 
+    fileprivate static func onScreenEntries() -> [[String: Any]]? {
+        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+    }
+
     static func runningProcesses() -> Set<pid_t> {
         processes(among: NSWorkspace.shared.runningApplications.map { ($0.processIdentifier, $0.bundleIdentifier) })
+    }
+}
+
+/// Which frames of a running recording may not be written. The stream's filter is only replaced every second or so, so
+/// each frame is checked against the window list until the filter leaves the new window out.
+final class LuskoRecordingGate: @unchecked Sendable {
+    private let lock = NSLock()
+    /// The recorded part of the screen in global top-left points; nil when one window is recorded.
+    private let area: CGRect?
+    private let windowOwner: String?
+    private let entries: () -> [[String: Any]]?
+    private let app: (pid_t) -> LuskoCoveredWindows.App?
+    /// Processes the filter leaves out.
+    private var leftOut: Set<pid_t> = []
+    /// Owners nobody could name when the recording started. A listed app can always be named, and holding every frame
+    /// back for some helper tool's window would leave an empty video. One that turns up later still counts as covered.
+    private var strangers: Set<pid_t> = []
+    private var names: [pid_t: LuskoCoveredWindows.App] = [:]
+    /// Frames taken before the last filter replacement may still show what it now leaves out.
+    private var cleanFrom = CMTime.invalid
+
+    init(area: CGRect, leftOut: Set<pid_t>,
+         entries: @escaping () -> [[String: Any]]? = { LuskoCoveredWindows.onScreenEntries() },
+         app: @escaping (pid_t) -> LuskoCoveredWindows.App? = { LuskoCoveredWindows.app($0) }) {
+        self.area = area
+        self.windowOwner = nil
+        self.leftOut = leftOut
+        self.entries = entries
+        self.app = app
+        strangers = Set((entries() ?? []).compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }
+            .filter { app($0) == nil })
+    }
+
+    /// One window's recording: its owner is fixed, and only the list can change.
+    init(windowOwner: String) {
+        self.area = nil
+        self.windowOwner = windowOwner
+        self.entries = { nil }
+        self.app = { _ in nil }
+    }
+
+    func filterReplaced(leftOut: Set<pid_t>, at time: CMTime) {
+        lock.withLock {
+            self.leftOut = leftOut
+            cleanFrom = time
+        }
+    }
+
+    /// `time` is the frame's, on the host clock.
+    func withholds(frameAt time: CMTime, defaults: UserDefaults = .standard) -> Bool {
+        guard let area else { return LuskoNeverLearn.covers(windowOwner, in: defaults) }
+        return lock.withLock {
+            if cleanFrom.isValid, time < cleanFrom { return true }
+            guard let list = entries() else { return true }
+            let unfiltered = list.filter {
+                guard let pid = $0[kCGWindowOwnerPID as String] as? pid_t else { return true }
+                return !leftOut.contains(pid) && !strangers.contains(pid)
+            }
+            let windows = LuskoCoveredWindows.windows(from: unfiltered, app: { pid in
+                if let known = names[pid] { return known }
+                let found = app(pid)
+                names[pid] = found
+                return found
+            })
+            return LuskoCoveredWindows.overlaps(area, windows: windows, defaults: defaults)
+        }
     }
 }

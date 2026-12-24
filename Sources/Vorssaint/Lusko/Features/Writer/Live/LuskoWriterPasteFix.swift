@@ -74,6 +74,8 @@ final class LuskoWriterSystemPaste: LuskoWriterManualPaste {
 
     func copy(selectAll: Bool) -> LuskoWriterManualCopy {
         Self.waitForModifiersReleased(timeout: 1.5)
+        // Right before Command-C and Command-A: a covered app's floating panel takes them while another app stays in front.
+        guard !LuskoFocusedOwner.isCovered() else { return .failed }
         guard let planted = plantSentinel() else { return .failed }
         if let text = copyAndRead(sentinelCount: planted.count, sentinel: planted.text) { return .text(text, selectedAll: false) }
         guard selectAll else { return .nothingSelected }

@@ -47,6 +47,7 @@ final class LuskoWriterTap: LuskoWriterTapCore {
     init(book: LuskoWriterCapabilityBook, statusURL: URL?) {
         self.statusURL = statusURL
         super.init(book: book, replayer: LuskoWriterKeyReplayer())
+        lookAtFocusOffTheTapThread()
     }
 
     var isRunning: Bool { tapLifecycleLock.withLock { tap != nil } }

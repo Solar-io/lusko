@@ -98,7 +98,7 @@ private struct LuskoFloatPickerView: View {
             dismiss()
         } label: {
             HStack(spacing: 10) {
-                LuskoFloatThumbnail(info: info, capture: presentation.showsThumbnail)
+                LuskoFloatThumbnail(info: info, service: service)
                     .frame(width: 96, height: 60)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -146,8 +146,7 @@ private struct LuskoFloatPickerView: View {
 /// A small live-ish thumbnail, taken once when the row appears. In memory only.
 private struct LuskoFloatThumbnail: View {
     let info: LuskoFloatWindowInfo
-    /// False for a refused window: the capture itself would be the exposure.
-    let capture: Bool
+    let service: LuskoFloatService
     @State private var image: CGImage?
 
     var body: some View {
@@ -157,9 +156,6 @@ private struct LuskoFloatThumbnail: View {
                 Image(decorative: image, scale: 2).resizable().aspectRatio(contentMode: .fit)
             }
         }
-        .task {
-            guard capture, #available(macOS 14, *), info.isOnScreen else { return }
-            image = try? await LuskoFloatCapture.still(of: info.scWindow, width: 192, height: 120)
-        }
+        .task { image = await service.thumbnail(for: info) }
     }
 }

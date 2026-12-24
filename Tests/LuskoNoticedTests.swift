@@ -480,6 +480,23 @@ enum LuskoNoticedTests {
         off.personMoves(["a.pdf", "b.pdf", "c.pdf", "d.pdf"])
         suite.expect(off.model.ledger == LuskoNoticedLedger() && off.model.watchedFolders.isEmpty,
                      "noticed: nothing is watched with the files switch off")
+
+        // Moves made while a switch was off are not counted when it goes on again. `reconcile` is what the switch calls.
+        for key in [LuskoNoticedDefaults.movedKey, LuskoNoticedDefaults.enabledKey] {
+            let paused = Home()
+            let names = ["a.pdf", "b.pdf", "c.pdf", "d.pdf"]
+            names.forEach { paused.write($0) }
+            paused.model.lookAtFolders()
+            paused.defaults.set(false, forKey: key)
+            paused.model.reconcile()
+            for name in names {
+                try? FileManager.default.moveItem(atPath: paused.downloads + "/" + name, toPath: paused.taxes + "/" + name)
+            }
+            paused.defaults.set(true, forKey: key)
+            paused.model.reconcile()
+            paused.model.lookAtFolders()
+            suite.expect(paused.model.ledger == LuskoNoticedLedger(), "noticed: moves made with \(key) off are not counted")
+        }
     }
 
     private static func moveRules(_ suite: TestSuite) {

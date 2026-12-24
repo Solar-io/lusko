@@ -25,6 +25,7 @@ enum LuskoConvertTests {
             ("testAPictureFitsUnderASizeOrNothingIsSaved", pictureLimit),
             ("testPicturesIntoOnePDF", onePDF),
             ("testVideo", video),
+            ("testAVideoWhoseSoundRunsLongerBecomesAGIF", longerSound),
             ("testSoundOutOfAVideo", soundFromVideo),
             ("testSoundFiles", sound),
             ("testSoundSamplesWithoutAnAudioQueue", samples),
@@ -201,6 +202,13 @@ enum LuskoConvertTests {
                 case .failure(let failure): suite.expect(false, "one PDF: \(failure)")
                 }
             }
+            // A TIFF of two pages gives one page here, and that is said.
+            let tiff = folder.appendingPathComponent("Scan.tiff")
+            let two = CGImageDestinationCreateWithURL(tiff as CFURL, "public.tiff" as CFString, 2, nil)!
+            for _ in 0..<2 { CGImageDestinationAddImage(two, noise(80, 60), nil) }
+            suite.expect(CGImageDestinationFinalize(two), "the two-page TIFF")
+            let mixed = try? engine().combinePDF([sources[0], tiff], limit: nil, folder: nil).get()
+            suite.expect(mixed?.notes == [.firstFrameOnly], "says only the first frame: \(String(describing: mixed?.notes))")
             suite.expect(sources.map(hash) == before, "the sources are untouched")
         }
     }
@@ -235,6 +243,19 @@ enum LuskoConvertTests {
             expectFailure(suite, engine(), source, .mp4, limit: 20_000, .cannotFit)
             suite.expect(contents(folder) == names, "nothing was saved")
             suite.expect(hash(source) == before, "the source is untouched")
+        }
+    }
+
+    /// The sound of a recording often runs past its last picture. There is nothing to draw there.
+    private static func longerSound(_ suite: TestSuite) {
+        inFolder(suite) { folder in
+            let source = try movie(in: folder, soundSeconds: 5)
+            suite.expect(abs(tracks(source).0 - 5) < 0.3, "the sound is the longer of the two: \(tracks(source).0) s")
+            for limit in [Int?.none, 2_000_000] {
+                guard let gif = expectSuccess(suite, engine(), source, .animatedGIF, limit: limit) else { continue }
+                let read = CGImageSourceCreateWithURL(gif.url as CFURL, nil)
+                suite.expect((read.map(CGImageSourceGetCount) ?? 0) > 5, "a moving GIF, limit \(limit ?? 0)")
+            }
         }
     }
 
@@ -760,7 +781,8 @@ enum LuskoConvertTests {
     }
 
     /// Three seconds of 640 by 360 coloured blocks, with a tone unless `withSound` is off.
-    private static func movie(in folder: URL, name: String = "Clip.mp4", withSound: Bool = true, holding: Int = 3) throws -> URL {
+    private static func movie(in folder: URL, name: String = "Clip.mp4", withSound: Bool = true, holding: Int = 3,
+                              soundSeconds: Int64 = 3) throws -> URL {
         let pictures = folder.appendingPathComponent(".pictures-\(UUID().uuidString).mov")
         defer { try? FileManager.default.removeItem(at: pictures) }
         let writer = try AVAssetWriter(outputURL: pictures, fileType: .mov)
@@ -804,7 +826,8 @@ enum LuskoConvertTests {
         written.wait()
 
         let url = folder.appendingPathComponent(name)
-        let sound = withSound ? try tone(in: folder, ".tone-\(UUID().uuidString).wav", seconds: 3) : nil
+        let sound = withSound ? try tone(in: folder, ".tone-\(UUID().uuidString).wav",
+                                        seconds: Double(soundSeconds)) : nil
         defer { if let sound { try? FileManager.default.removeItem(at: sound) } }
         try LuskoConvertMedia.wait {
             let composition = AVMutableComposition()
@@ -818,7 +841,8 @@ enum LuskoConvertTests {
                 guard let from = try await assets[assets.count - 1].loadTracks(withMediaType: type).first,
                       let into = composition.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid)
                 else { continue }
-                try into.insertTimeRange(range, of: from, at: .zero)
+                let whole = CMTimeRange(start: .zero, duration: CMTime(value: soundSeconds, timescale: 1))
+                try into.insertTimeRange(type == .audio ? whole : range, of: from, at: .zero)
             }
             guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
                 throw LuskoConvertFailure.failed("export")

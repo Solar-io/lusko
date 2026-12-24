@@ -67,7 +67,10 @@ final class LuskoNoticedService {
             })
             if watcher.start() { folderWatchers[path] = watcher }
         }
-        if folderWatchers.isEmpty { lookAgain?.cancel() }
+        if folderWatchers.isEmpty {
+            lookAgain?.cancel()
+            model.forgetListings()
+        }
         lookAtFolders()
     }
 
@@ -191,7 +194,7 @@ final class LuskoNoticedService {
         }
     }
 
-    /// A password field, or a field of a covered app: its floating panel takes the keys while another app stays in front.
+    /// A password field, or a field of an app never looked at: its floating panel takes the keys while another app stays in front.
     private static func fieldIsOffLimits() -> Bool {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.1)
@@ -202,7 +205,8 @@ final class LuskoNoticedService {
         AXUIElementSetMessagingTimeout(element, 0.1)
         var pid: pid_t = 0
         if AXUIElementGetPid(element, &pid) == .success,
-           LuskoNeverLearn.covers(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier) { return true }
+           LuskoNoticedRules.isExcluded(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
+                                        added: LuskoNoticedDefaults.neverLookedAt()) { return true }
         var subrole: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success else { return false }
         return (subrole as? String) == kAXSecureTextFieldSubrole
@@ -212,6 +216,7 @@ final class LuskoNoticedService {
 
     private func startPasteboard() {
         guard timer == nil else { return }
+        LuskoFrontAppWatch.shared.start()  // looks at the focused element's owner: a covered app's panel
         // What is already there was not copied while we were watching.
         changeCount = -1
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -264,11 +269,13 @@ final class LuskoNoticedService {
     private func looked(_ copy: Copy?) {
         reading = false
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        // A read that timed out leaves the copy for the next look, and the apps that were front with it.
+        guard let copy, timer != nil else { return frontApps.activated(front) }
         let apps = frontApps.take(front: front)
-        guard let copy, timer != nil else { return }
         changeCount = copy.changeCount
         guard let text = copy.text, NSApp.keyWindow == nil,
-              !LuskoNeverLearn.refusesCopy(declaredSource: copy.writer, frontApps: Set(apps.compactMap { $0 }),
+              !LuskoNeverLearn.refusesCopy(declaredSource: copy.writer,
+                                           frontApps: Set(apps.compactMap { $0 }).union(LuskoFrontAppWatch.shared.recentFocused()),
                                            sourceURL: copy.sourceURL) else { return }
         // Any excluded app that had the screen since the last look may be the one that copied.
         let added = LuskoNoticedDefaults.neverLookedAt()

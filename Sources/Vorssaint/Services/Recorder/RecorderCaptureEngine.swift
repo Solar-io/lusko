@@ -49,6 +49,7 @@ final class RecorderCaptureEngine: NSObject {
     private let lifecycleLock = NSLock()
     private var lifecycle = RecorderCaptureLifecycle()
     private var stream: SCStream?
+    private var gate: LuskoRecordingGate?  // LUSKO: set with the stream; frames of a "never learn from" app are not written
 
     /// True while pixels are being delivered. Read from the main thread.
     var isRunning: Bool {
@@ -142,6 +143,19 @@ final class RecorderCaptureEngine: NSObject {
             configuration.excludesCurrentProcessAudio = true
         }
 
+        // LUSKO: what the frames are checked against, made before the first one can arrive.
+        var gate: LuskoRecordingGate?
+        if let region, filter.style == .window {
+            gate = content.windows.first { $0.windowID == region.windowID }?.owningApplication
+                .map { LuskoRecordingGate(windowOwner: $0.bundleIdentifier) }
+        } else if let region, let display = content.displays.first(where: { $0.displayID == region.displayID }) {
+            // A picked window that is not on screen records its whole display.
+            let area = region.windowID == nil
+                ? Self.sourceRect(for: region).offsetBy(dx: display.frame.minX, dy: display.frame.minY)
+                : display.frame
+            gate = LuskoRecordingGate(area: area, leftOut: Self.coveredProcesses(in: every.applications))
+        }
+
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         do {
             if region != nil {
@@ -154,6 +168,7 @@ final class RecorderCaptureEngine: NSObject {
             let willStart = lifecycleLock.withLock { () -> Bool in
                 guard self.stream == nil, lifecycle.beginStart() else { return false }
                 self.stream = stream
+                self.gate = gate
                 return true
             }
             guard willStart else { return .streamFailed }
@@ -186,9 +201,14 @@ final class RecorderCaptureEngine: NSObject {
             await stopAndDrain(stream)
             return .streamFailed
         }
-        // LUSKO: a single window's stream holds nothing else; a display's gains covered apps as they start.
-        // Asked of the filter built: a picked window that is not on screen records its display.
-        if let region, filter.style != .window {
+        // LUSKO: a single window's stream holds nothing else, and ends if its app is listed; a display's gains
+        // covered apps as they start. Asked of the filter built: a picked window that is not on screen records its display.
+        if let region, filter.style == .window {
+            let owner = content.windows.first { $0.windowID == region.windowID }?.owningApplication?.bundleIdentifier
+            Task { [weak self] in
+                await self?.endWhenCovered(stream, owner: owner)
+            }
+        } else if let region {
             let applied = Self.coveredProcesses(in: every.applications)
             let display = RecorderSupport.Region(displayID: region.displayID, windowID: nil,
                                                  pixelRect: region.pixelRect, anchorRect: region.anchorRect,
@@ -199,6 +219,17 @@ final class RecorderCaptureEngine: NSObject {
             }
         }
         return nil
+    }
+
+    /// LUSKO: one window's recording ends when its app is put on the "never learn from" list.
+    private func endWhenCovered(_ stream: SCStream, owner: String?) async {
+        while true {
+            try? await Task.sleep(for: .seconds(1))
+            guard lifecycleLock.withLock({ self.stream === stream }) else { return }
+            guard LuskoNeverLearn.covers(owner) else { continue }
+            await endRecording(of: stream)
+            return
+        }
     }
 
     /// LUSKO: looks every second while this stream records, and replaces its filter when a "never learn from" app
@@ -219,6 +250,8 @@ final class RecorderCaptureEngine: NSObject {
                                             excluding: windowNumbers),
                    (try? await stream.updateContentFilter(filter)) != nil {
                     applied = covered
+                    lifecycleLock.withLock { self.gate }?.filterReplaced(leftOut: covered,
+                                                                         at: CMClockGetTime(CMClockGetHostTimeClock()))
                     continue
                 }
             }
@@ -515,6 +548,9 @@ extension RecorderCaptureEngine: SCStreamOutput {
         }
         guard let synchronized = RecorderSampleTiming.converted(sampleBuffer,
             from: clock, to: CMClockGetHostTimeClock()) else { return }
+        // LUSKO: a frame that may show a "never learn from" window is left out; the video holds the frame before it.
+        if kind == .video, let gate = lifecycleLock.withLock({ self.gate }),
+           gate.withholds(frameAt: CMSampleBufferGetPresentationTimeStamp(synchronized)) { return }
         delegate?.captureEngine(self, didOutput: synchronized, of: kind)
     }
 

@@ -335,6 +335,9 @@ enum LuskoMeetingTests {
     private static func wordless(_ suite: TestSuite) {
         let speech = FakeSpeech(me: .success(said("hello", at: 0)), others: .failure(.noWords))
         suite.expect(keepsAudio(suite, speech), "a side with sound and no words keeps the audio")
+        // The reader of macOS 26 answers no words without an error.
+        let empty = FakeSpeech(me: .success(said("hello", at: 0)), others: .success([]))
+        suite.expect(keepsAudio(suite, empty), "a side read as empty keeps the audio")
         let silent = RecorderTranscriber.legacyFailure(NSError(domain: "kAFAssistantErrorDomain", code: 1110))
         suite.expect(silent == .noWords, "the older recognizer's 'no speech' is a side with no words, not a failed meeting")
         let broken = RecorderTranscriber.legacyFailure(NSError(domain: "kAFAssistantErrorDomain", code: 1700))

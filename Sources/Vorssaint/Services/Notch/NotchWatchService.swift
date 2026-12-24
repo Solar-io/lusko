@@ -75,8 +75,13 @@ final class NotchWatchService: ObservableObject {
     /// Stopping or choosing again makes that preparation stale.
     private var choiceGeneration = UUID()
     private lazy var tone = NSSound(contentsOfFile: "/System/Library/Sounds/Glass.aiff", byReference: false)
+    private var listObserver: NSObjectProtocol?  // LUSKO: the "never learn from" list changed
 
-    private init() {}
+    private init() {
+        listObserver = NotificationCenter.default.addObserver(
+            forName: LuskoNeverLearn.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.neverLearnListChanged() }
+    }
 
     func syncWithPreferences() {
         guard NotchWatchSupport.isEnabled() else { stop(); return }
@@ -174,6 +179,25 @@ final class NotchWatchService: ObservableObject {
         stop()
         Self.sayCovered()
         return true
+    }
+
+    /// A watched window that is now covered ends the watch. An area's last reading may show the app just listed, so it
+    /// is dropped and read afresh.
+    private func neverLearnListChanged() {
+        guard let target else { return }
+        if let windowID = target.windowID {
+            guard Self.isCovered(windowID) else { return }
+            stop()
+            Self.sayCovered()
+            return
+        }
+        preview = nil
+        text = ""
+        headline = ""
+        fingerprint = nil
+        signature = nil
+        readAt = nil
+        if isActive { restartLoop() }  // a reading under way is dropped with the old loop
     }
 
     // MARK: Watching
