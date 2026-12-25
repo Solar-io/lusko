@@ -154,7 +154,7 @@
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 Vorssaint</string>
+	<string>© 2026 Lusko. Includes source code from Vorssaint.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>

@@ -19,7 +19,7 @@
 # have covered English and would freeze upstream's English text in our file.
 #
 # Only *UsageDescription values are touched. NSHumanReadableCopyright
-# ("© 2026 Vorssaint") is GPL attribution and stays. Every one of these texts
+# (it credits Vorssaint, set in Info.plist itself) is left as it is. Every one of these texts
 # names the app in the nominative, so a plain swap is grammatical in all 15
 # languages (checked 2026-10-10; LuskoBranding.grammar covers the inflected
 # forms in the Swift tables, and none occur here).

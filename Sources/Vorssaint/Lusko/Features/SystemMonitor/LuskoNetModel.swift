@@ -6,7 +6,7 @@
 // the test binary drives the shipped code (`LuskoNetAnalyzerTests`).
 //
 // Ported from Nolvi's Network Analyzer (desktop/app/src-tauri/src/netstat.rs and app/public/js/app/net/model.js,
-// Apache-2.0, https://github.com/Solar-io/nolvi). The notice ships in Resources/NetworkAnalyzer/NOTICES.txt.
+// Apache-2.0). The notice ships in Resources/NetworkAnalyzer/NOTICES.txt.
 //
 // Sources, none of which needs root: `netstat -anv -f inet|inet6` lists every user's sockets with `process:pid`
 // (libproc's per-fd info sees only the caller's own), and `nettop -L 1 -J bytes_in,bytes_out -x` gives per-process

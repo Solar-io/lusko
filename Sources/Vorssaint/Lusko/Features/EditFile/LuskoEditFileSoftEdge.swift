@@ -118,7 +118,11 @@ enum LuskoEditFileSoftEdge {
                         let (wa, wb, wc, wd) = ((1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy)
                         let share = trust[a] * wa + trust[b] * wb + trust[c] * wc + trust[d] * wd
                         guard share > 0 else { continue }
-                        let behind = ground[a] * wa + ground[b] * wb + ground[c] * wc + ground[d] * wd
+                        // One term at a time: as one expression, Swift 6.3 gives up type-checking it.
+                        var behind: SIMD4<Float> = ground[a] * wa
+                        behind += ground[b] * wb
+                        behind += ground[c] * wc
+                        behind += ground[d] * wd
                         let here = SIMD4<Float>(pixels[row * across + column]) / 255
                         let old = Float(bytes[at]) / 255, seen = min(old, difference(here, behind) * behind.w)
                         bytes[at] = UInt8(min(max((old + share * (seen - old)) * 255 + 0.5, 0), 255))
