@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4845",
+      "date": "2026-12-25",
+      "features": [],
+      "fixes": [
+        "Before macOS 27: a video now becomes a GIF within a size limit it can meet, a meeting address written without https is offered as https, and the tail of a disguised address is no longer offered as a call, even with an invisible character in it.",
+        "Recorder: saving a recording with sped-up or slowed parts on macOS 26 and earlier no longer loses, garbles or cuts off its sound, or gets stuck."
+      ]
+    },
+    {
       "version": "4837",
       "date": "2026-12-24",
       "features": [],
