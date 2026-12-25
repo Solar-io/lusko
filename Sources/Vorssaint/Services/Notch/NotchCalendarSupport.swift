@@ -428,8 +428,10 @@ enum NotchCalendarSupport {
         if let detector = linkDetector {
             let range = NSRange(text.startIndex..<text.endIndex, in: text)
             for match in detector.matches(in: text, options: [], range: range) {
-                if let url = match.url, let raw = Range(match.range, in: text),
-                   isPlainLinkText(String(text[raw])) { append(url) }
+                guard let url = match.url, let raw = Range(match.range, in: text),
+                      isPlainLinkText(String(text[raw])),
+                      !followsAt(text[..<raw.lowerBound]) else { continue }
+                append(webAddress(url, writtenAs: text[raw]))
             }
         }
         if let hrefDetector {
@@ -443,6 +445,24 @@ enum NotchCalendarSupport {
             }
         }
         return found
+    }
+
+    /// What follows an "@", with at most unseen characters between, is the tail of a disguised address the
+    /// detector cut in two. A space or a line break does separate: "Join @ https://…" is an ordinary invitation.
+    private static func followsAt(_ before: Substring) -> Bool {
+        before.unicodeScalars.reversed().first { scalar in
+            let category = scalar.properties.generalCategory
+            return scalar.properties.isWhitespace || (category != .control && category != .format)
+        } == "@"
+    }
+
+    /// The detector reads an address written without a scheme as http before
+    /// macOS 27 and as https from then on. It is offered as https on all of them.
+    private static func webAddress(_ url: URL, writtenAs text: Substring) -> URL {
+        guard url.scheme == "http", !text.lowercased().hasPrefix("http:"),
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        parts.scheme = "https"
+        return parts.url ?? url
     }
 
     private static func decodeHTMLEntities(_ text: String) -> String {

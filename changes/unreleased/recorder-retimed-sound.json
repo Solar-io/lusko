@@ -1,0 +1,1 @@
+{"type": "fix", "text": "Recorder: saving a recording with sped-up or slowed parts on macOS 26 and earlier no longer loses, garbles or cuts off its sound, or gets stuck."}
