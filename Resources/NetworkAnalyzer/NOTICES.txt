@@ -1,8 +1,8 @@
 Network Analyzer: third-party notices
 =====================================
 
-Nolvi (https://github.com/Solar-io/nolvi), Apache License 2.0
--------------------------------------------------------------
+Nolvi, Apache License 2.0
+-------------------------
 Lusko's Network Analyzer is a Swift port of Nolvi's Network Analyzer: the netstat and nettop parsing, the table rows,
 direction rules, filters, counts, Top Talkers, Recent Destinations, the resolver's limits (reverse lookups only while the
 view is open, kept ten minutes, at most four at once), the map's zoom and the poll loop. Nolvi is another project of the

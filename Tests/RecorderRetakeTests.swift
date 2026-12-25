@@ -317,7 +317,12 @@ enum RecorderRetakeTests {
         func sharpest(from: Double, to: Double) -> Float {
             let low = max(1, Int(from * 48_000)), high = min(samples.count - 1, Int(to * 48_000))
             guard low < high else { return .infinity }
-            return (low..<high).map { abs(samples[$0 + 1] - 2 * samples[$0] + samples[$0 - 1]) }.max() ?? .infinity
+            let changes: [Float] = (low..<high).map { index in
+                let middle: Float = 2 * samples[index]
+                let change: Float = samples[index + 1] - middle + samples[index - 1]
+                return abs(change)
+            }
+            return changes.max() ?? .infinity
         }
     }
 
