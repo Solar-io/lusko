@@ -1,1 +1,0 @@
-{"type": "fix", "text": "Before macOS 27: a video now becomes a GIF within a size limit it can meet, a meeting address written without https is offered as https, and the tail of a disguised address is no longer offered as a call, even with an invisible character in it."}
