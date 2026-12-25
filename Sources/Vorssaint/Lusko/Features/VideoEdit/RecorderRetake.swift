@@ -133,7 +133,7 @@ enum RecorderRetake {
         var cut = Array(recording[first..<min(recording.count, first + Int(take * rate))])
         guard !cut.isEmpty else { return false }
         if speed != 1 {
-            guard let hurried = await stretched(cut, by: speed, beside: url) else { return false }
+            guard let hurried = stretched(cut, by: speed) else { return false }
             cut = hurried
         }
         let wanted = Int((length * rate).rounded())
@@ -172,39 +172,22 @@ enum RecorderRetake {
         if samples.count < count { samples += [Float](repeating: 0, count: count - samples.count) }
     }
 
-    private static func stretched(_ samples: [Float], by speed: Double, beside url: URL) async -> [Float]? {
-        let temporary = url.deletingLastPathComponent().appendingPathComponent("stretch-\(UUID().uuidString).wav")
-        defer { try? FileManager.default.removeItem(at: temporary) }
-        guard write(samples, to: temporary) else { return nil }
-        let asset = AVURLAsset(url: temporary)
-        let composition = AVMutableComposition()
-        guard let from = try? await asset.loadTracks(withMediaType: .audio).first,
-              let range = try? await from.load(.timeRange),
-              let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid),
-              (try? track.insertTimeRange(range, of: from, at: .zero)) != nil
-        else { return nil }
-        track.scaleTimeRange(CMTimeRange(start: .zero, duration: range.duration),
-                             toDuration: CMTime(seconds: range.duration.seconds / speed, preferredTimescale: 48_000))
-        guard let reader = try? AVAssetReader(asset: composition) else { return nil }
-        let output = AVAssetReaderAudioMixOutput(audioTracks: [track], audioSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
-            AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false, AVSampleRateKey: rate,
-            AVNumberOfChannelsKey: 1,
-        ])
-        output.audioTimePitchAlgorithm = .spectral
-        guard reader.canAdd(output) else { return nil }
-        reader.add(output)
-        guard reader.startReading() else { return nil }
+    private static func stretched(_ samples: [Float], by speed: Double) -> [Float]? {
+        var next = 0
         var result: [Float] = []
-        while let sample = output.copyNextSampleBuffer() {
-            guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
-            var values = [Float](repeating: 0, count: CMBlockBufferGetDataLength(block) / 4)
-            guard !values.isEmpty, values.withUnsafeMutableBytes({
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
-            }) == kCMBlockBufferNoErr else { continue }
-            result += values
-        }
-        return reader.status == .completed && !result.isEmpty ? result : nil
+        let done = RecorderAudioStretch.stretch(
+            channels: 1, inputFrames: samples.count, frames: Int((Double(samples.count) / speed).rounded()),
+            source: { channels, count in
+                let got = min(count, samples.count - next)
+                samples.withUnsafeBufferPointer { channels[0].update(from: $0.baseAddress! + next, count: got) }
+                next += got
+                return got
+            },
+            sink: { buffer in
+                result += UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))
+                return true
+            })
+        return done && !result.isEmpty ? result : nil
     }
 
     // MARK: - In the edit

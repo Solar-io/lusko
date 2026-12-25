@@ -456,6 +456,7 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Recorder/RecorderTextRenderer.swift
         Sources/Vorssaint/Services/Recorder/RecorderImageRenderer.swift
         Sources/Vorssaint/Services/Recorder/RecorderExporter.swift
+        Sources/Vorssaint/Services/Recorder/RecorderAudioStretch.swift  # LUSKO: retimed sound rendered by us
         Sources/Vorssaint/Services/Recorder/RecorderGIFClipboard.swift
         Sources/Vorssaint/Services/Recorder/RecorderGIFWriter.swift
         Sources/Vorssaint/Services/Recorder/RecorderGIFWorkspace.swift

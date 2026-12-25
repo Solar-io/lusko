@@ -404,7 +404,9 @@ enum MediaSupport {
     static let minimumTargetGIFWidth = 160
     static let maximumTargetGIFWidth = 1600
     static let minimumTargetGIFFPS: Double = 6
-    static let maximumTargetGIFPasses = 4
+    /// A GIF's weight falls more slowly than its pixels do, and before macOS 27 the same pictures weigh about a
+    /// seventh more, so four passes could stop a hair over a size that was well within reach.
+    static let maximumTargetGIFPasses = 6
     /// Muxer overhead plus what rate control overshoots by. Asking the encoder
     /// for slightly less than the ceiling is what makes the first pass land
     /// under it instead of just above.

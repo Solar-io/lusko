@@ -263,6 +263,15 @@ final class RecorderExporter {
         else { return .readFailed }
         // Never saved without a sound the person added.
         guard result.sounds.missing.isEmpty else { return .readFailed }
+        // Sound that changes speed is rendered first, so the reader below never has to.
+        let stretched = FileManager.default.temporaryDirectory.appendingPathComponent("lusko-stretch-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: stretched) }
+        if keepsAnyAudio {
+            guard (try? FileManager.default.createDirectory(at: stretched, withIntermediateDirectories: true)) != nil,
+                  await RecorderAudioStretch.render(result.asset, into: stretched,
+                                                    isCancelled: { [cancelled] in cancelled.isCancelled })
+            else { return cancelled.isCancelled ? .cancelled : .readFailed }
+        }
         let timeline = result.asset
         let timelineDuration = (try? await timeline.load(.duration)) ?? .zero
         let audioTracks = (try? await timeline.loadTracks(withMediaType: .audio)) ?? []
@@ -356,11 +365,6 @@ final class RecorderExporter {
                                                            timeMap: result.timeMap,
                                                            sounds: result.sounds,
                                                            fades: false)
-            if result.timeMap.changesSpeed {
-                // Decode scaled audio edits at their new duration while
-                // preserving speech pitch, rather than relabeling PCM times.
-                output.audioTimePitchAlgorithm = .spectral
-            }
             // The fades change the samples, which then have to be this reader's own.
             output.alwaysCopiesSampleData = !fade.isNone
             if reader.canAdd(output) {

@@ -3621,16 +3621,27 @@ enum NotchTests {
         for character in [" ", "\t", "\n", "\r", "\u{0}", "\u{1}", "\u{7F}", "\u{200B}"] {
             disguised.append("https://evil.com\(character)@\(call)")
         }
+        // The system's link detector differs by macOS release: some cut these
+        // at the "@" and hand back the tail. None of it is offered.
+        for unseen in ["\u{200B}", "\u{0}", "\u{1}", "\u{7F}", "\u{2060}", "\u{FEFF}"] {
+            disguised.append("https://evil.com@\(unseen)\(call)")
+            disguised.append("https://evil.com@\(unseen)https://\(call)")
+        }
         for link in disguised {
-            // Plain text may still hold the genuine address after the break,
-            // which opens only that; nothing else of the disguise survives.
             let found = [NotchCalendarSupport.meetingURL(url: nil, location: link, notes: nil),
                          NotchCalendarSupport.meetingURL(url: nil, location: "", notes: "Join here: \(link) thanks"),
                          NotchCalendarSupport.meetingURL(url: nil, location: "", notes: "<a href=\"\(link)\">Join</a>")]
             suite.expect(URL(string: link).flatMap { NotchCalendarSupport.meetingURL(url: $0, location: "", notes: nil) } == nil
-                         && found.allSatisfy { $0 == nil || $0 == meet },
+                         && found.allSatisfy { $0 == nil },
                          "a disguised address is not offered as a call: \(link.debugDescription)")
         }
+        suite.expect(NotchCalendarSupport.firstMeetingURL(in: "Join @ https://\(call)") == meet
+                     && NotchCalendarSupport.firstMeetingURL(in: "https://evil.com@ \(call)") == nil,
+                     "a space after an at sign separates an invitation's words from its link")
+        suite.expect(NotchCalendarSupport.firstMeetingURL(in: "Join at meet.google.com/abc-defg-hij today") == meet,
+                     "an address written without a scheme in prose is offered as https on every macOS")
+        suite.expect(NotchCalendarSupport.firstMeetingURL(in: "https://evil.com\u{1}@\(call) or \(meet.absoluteString)") == meet,
+                     "a genuine link written beside a disguised one is still offered")
         suite.expect(NotchCalendarSupport.meetingURL(url: nil, location: "",
                                                      notes: "<a href=\" \(teams.absoluteString) \">Join</a>") == teams
                      && NotchCalendarSupport.meetingURL(url: nil, location: "",
