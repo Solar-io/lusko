@@ -5,6 +5,8 @@ import type { LedgerApi } from '../components/Ledger'
 import type { CommandActions } from '../lib/commands'
 import { ImportFileError, parseImportFile, restoreSummary } from '../services/backupRestore'
 import type { ImportedFile } from '../services/backupRestore'
+import { failureReason } from '../lib/failure'
+import { logEvent } from '../services/appLog'
 import { deriveSheetTitle, UNTITLED } from '../lib/sheetText'
 import { useDocumentStore } from '../state/documentStore'
 import * as session from '../state/sheetSession'
@@ -56,7 +58,17 @@ export function useShellActions({ ledgerApiRef, filterRef, fileInputRef }: Shell
 
     const actions: CommandActions = {
       newSheet: async () => {
-        await session.newSheet()
+        try {
+          await session.newSheet()
+        } catch (error) {
+          logEvent('error', 'New sheet failed:', error)
+          // A failed save has its own notice, and its advice keeps the edit.
+          if (!session.mustSaveFirst()) {
+            const { why, next } = failureReason(error)
+            window.alert(`Couldn't make a new sheet. ${why} ${next}`)
+          }
+          return
+        }
         showEditor()
         focusEditor()
       },
@@ -116,11 +128,19 @@ export function useShellActions({ ledgerApiRef, filterRef, fileInputRef }: Shell
       actions,
       focusEditor,
       showSheets,
-      openSheet: (id) => {
+      openSheet: async (id) => {
+        // Only wait when there is something to save: the focus below then stays in the click.
+        if (session.mustSaveFirst()) {
+          try {
+            await session.saveBeforeLeaving()
+          } catch {
+            return // Stay on the sheet; the notice says why.
+          }
+        }
         // Commit the new document (and, on a phone, the editor view) before
         // the caret is placed in it.
         flushSync(() => {
-          session.openSheet(id)
+          void session.openSheet(id)
           ui().setMobileView('editor')
         })
         focusEditor()
@@ -133,7 +153,8 @@ export function useShellActions({ ledgerApiRef, filterRef, fileInputRef }: Shell
             parsed = parseImportFile(text)
           } catch (error) {
             if (!(error instanceof ImportFileError)) throw error
-            window.alert(`Couldn't import ${file.name}. ${error.message}`)
+            logEvent('warn', 'Import refused:', error.message)
+            window.alert(`Couldn't import ${file.name}. ${error.message} ${error.next}`)
             return
           }
           if (parsed.kind === 'backup') {
@@ -146,7 +167,8 @@ export function useShellActions({ ledgerApiRef, filterRef, fileInputRef }: Shell
           focusEditor()
         } catch (error) {
           console.warn('Import failed', error)
-          window.alert(`Couldn't import ${file.name}.`)
+          const { why, next } = failureReason(error)
+          window.alert(`Couldn't import ${file.name}. ${why} ${next}`)
         }
       },
     }

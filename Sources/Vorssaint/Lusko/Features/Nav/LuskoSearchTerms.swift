@@ -28,7 +28,13 @@ enum LuskoSearchTerms {
         "textSnippets": ["text expander", "textexpander", "abbreviations", "autotext"],
         "noticed": ["snippet suggestions", "repeated text", "repeated typing", "suggestions", "move rules", "moved files"],
         "uninstaller": ["appcleaner", "remove app", "delete app"],
-        "cleaner": ["cleanmymac", "large files", "old files", "similar photos", "duplicates", "duplicate files"],
+        "cleaner": ["cleanmymac", "large files", "old files", "similar photos", "duplicates", "duplicate files",
+                    "screenshots", "installers", "dmg", "docker images", "node_modules", "browser history", "tracking cookies",
+                    "iphone backups", "empty trash", "whatsapp"],
+        "mouseAcceleration": ["pointer", "pointer acceleration", "pointer speed", "cursor acceleration",
+                              "Mauszeiger", "Zeigerbeschleunigung"],
+        "notchAgents": ["ai agents", "claude code", "codex", "opencode", "github copilot", "cursor", "ai usage",
+                        "tokens"],
         "scrollInverter": ["natural scrolling", "invert scroll", "scroll direction"],
         "screenOCR": ["ocr", "text recognition"],
         "screenRecorder": ["record audio", "audio recorder", "sound recorder"],
@@ -56,6 +62,10 @@ enum LuskoSearchTerms {
     /// The report card on General, findable by what people call it.
     static let reportSynonyms = ["feedback", "bug", "bug report", "issue", "contact",
                                  "suggestion", "feature request", "support"]
+
+    /// The words written on System Monitor's alerts, at the foot of its page.
+    static let monitorAlertsSynonyms = ["alert", "alerts", "cpu alert", "temperature", "readout", "memory alert", "disk alert",
+                                        "battery alert", "warning"]
 
     /// The Monitor page's menu bar groups.
     static let menuBarAppsSynonyms = ["menubar apps", "status bar apps", "status items", "bartender"]
@@ -95,6 +105,11 @@ enum LuskoSearchTerms {
                                title: LuskoMenuBarAppsStrings.launchersHeading,
                                icon: "bolt.square",
                                synonyms: launchersSynonyms),
+            SettingsSearchItem(id: .setting(.luskoMonitorAlerts),
+                               destination: FeatureSettingsDestination(.monitor, sectionAnchor: .luskoMonitorAlerts),
+                               title: LuskoToolWords.text("System Monitor alerts"),
+                               icon: "bell.badge",
+                               synonyms: monitorAlertsSynonyms),
         ]
     }
 
@@ -133,6 +148,10 @@ enum LuskoSearchTerms {
         return item
     }
 
+    /// What people type when in trouble. All of it is on Settings > Advanced.
+    static let advancedSynonyms = ["backup", "back up", "restore", "export settings", "import settings", "reset",
+                                   "uninstall Lusko", "remove Lusko"]
+
     /// The index with Lusko's words added: the sidebar's names, synonyms on
     /// the results they describe, Lusko's cards on upstream pages, and each
     /// Lusko page's one-line summary, which finds the page without listing
@@ -146,6 +165,8 @@ enum LuskoSearchTerms {
                 item.synonyms += words
             }
             switch item.id {
+            case .page(.advanced):
+                item.synonyms += advancedSynonyms
             case .setting(.panelConfiguration):
                 item.synonyms += menuBarPageSynonyms
             case .page(.mixer(LuskoAIModelsPageState.pageID)):

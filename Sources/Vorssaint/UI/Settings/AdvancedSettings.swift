@@ -14,8 +14,9 @@ struct AdvancedSettings: View {
     @State private var uninstallFailedBody = ""
     @State private var working = false
     @State private var cleared: Bool?
-    @State private var exported: Bool?
-    @State private var importFailed = false
+    @State private var exported: SettingsBackup.ExportOutcome?  // LUSKO: with the reason for a failure
+    @State private var importFailure: String?  // LUSKO: why the chosen file cannot be imported
+    @State private var restoreFailure: String?  // LUSKO: why applying it failed
     @State private var pendingImport: [String: Any]?
     @State private var pendingLusko = LuskoSettingsBundle.Extras()  // LUSKO: Lusko's own preferences and files from the chosen file
     @State private var showImportConfirm = false
@@ -37,40 +38,45 @@ struct AdvancedSettings: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Button {
-                        importFailed = false
+                        importFailure = nil
                         exported = SettingsBackup.runExportPanel()
                     } label: {
                         Label(backup.exportButton, systemImage: "square.and.arrow.up")
                     }
                     Button {
                         exported = nil
-                        importFailed = false
+                        importFailure = nil
+                        restoreFailure = nil
                         guard let url = SettingsBackup.runImportPanel() else { return }
-                        if let settings = SettingsBackup.readSettings(at: url) {
-                            pendingImport = settings
-                            pendingLusko = SettingsBackup.readLuskoExtras(at: url)
+                        switch SettingsBackup.readBackup(at: url) {
+                        case .success(let file):
+                            pendingImport = file.settings
+                            pendingLusko = file.mixer
                             showImportConfirm = true
-                        } else {
-                            importFailed = true
+                        case .failure(let failure):
+                            importFailure = failure == .notABackup
+                                ? "\(backup.invalidFile)\n\(failure.message)" : failure.message
                         }
                     } label: {
                         Label(backup.importButton, systemImage: "square.and.arrow.down")
                     }
                 }
-                if exported == true {
+                if exported == .saved {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                         Text(backup.exported).font(.caption).foregroundStyle(.green)
                     }
-                } else if exported == false {
-                    Text(backup.exportFailed)
+                } else if case .failed(let reason) = exported {
+                    Text("\(backup.exportFailed)\n\(reason)")  // LUSKO: say why
                         .font(.caption)
                         .foregroundStyle(.orange)
+                        .textSelection(.enabled)
                 }
-                if importFailed {
-                    Text(backup.invalidFile)
+                if let message = importFailure ?? restoreFailure {  // LUSKO: say why
+                    Text(message)
                         .font(.caption)
                         .foregroundStyle(.orange)
+                        .textSelection(.enabled)
                 }
             }
 
@@ -99,13 +105,21 @@ struct AdvancedSettings: View {
                 }
             }
 
+            LuskoSelfSupportSections()  // LUSKO: the app log, and a reset to a clean start
+
             Section(l10n.s.advancedUninstallSection) {
                 Text(l10n.s.advancedUninstallDescription)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(role: .destructive) {
-                    showUninstallConfirm = true
+                    let secrets = LuskoSecretsUninstall.present(  // LUSKO
+                        in: SelfUninstall.secretServices, developerBuild: AppInfo.isDeveloperBuild)
+                    if !secrets.isEmpty {
+                        askToUninstall(naming: secrets)
+                    } else {
+                        showUninstallConfirm = true
+                    }
                 } label: {
                     Label(l10n.s.advancedUninstallButton, systemImage: "trash")
                 }
@@ -128,19 +142,10 @@ struct AdvancedSettings: View {
         }
         .alert(l10n.s.advancedUninstallConfirmTitle, isPresented: $showUninstallConfirm) {
             Button(l10n.s.uninstallerCancel, role: .cancel) {}
-            Button(l10n.s.advancedUninstallButton, role: .destructive) {
-                working = true
-                SelfUninstall.uninstallCompletely { body in
-                    working = false
-                    uninstallFailedBody = body
-                    // Stopping leaves the Mac exactly as it was, so the only
-                    // thing left to do is say so: the button going quiet on
-                    // its own reads as the app ignoring the request.
-                    uninstallFailed = true
-                }
-            }
+            Button(LuskoStrings.uninstallExportFirst) { exported = SettingsBackup.runExportPanel() }  // LUSKO
+            Button(l10n.s.advancedUninstallButton, role: .destructive) { uninstall(deletingSecrets: false) }
         } message: {
-            Text(l10n.s.advancedUninstallConfirmBody)
+            Text(LuskoStrings.uninstallConfirmBody)  // LUSKO: names what goes
         }
         .alert(l10n.s.advancedUninstallFailedTitle, isPresented: $uninstallFailed) {
             Button("OK", role: .cancel) {}
@@ -151,13 +156,43 @@ struct AdvancedSettings: View {
             Button(l10n.s.uninstallerCancel, role: .cancel) { pendingImport = nil }
             Button(backup.importAction) {
                 if let pendingImport {
-                    SettingsBackup.applyAndRelaunch(settings: pendingImport, mixer: pendingLusko)
+                    restoreFailure = SettingsBackup.applyAndRelaunch(settings: pendingImport, mixer: pendingLusko)
                 }
             }
         } message: {
             Text((SettingsBackupSupport.omitsDynamicIslandSettings(pendingImport ?? [:])
                  ? backup.importMissingIslandBody : backup.importConfirmBody)
                  + (pendingLusko.isEmpty ? "" : "\n\n" + LuskoStrings.backupLuskoImportNote))
+        }
+    }
+
+    /// LUSKO: the same question when there are secrets in the Keychain. Its own alert because a SwiftUI one
+    /// shows three buttons at most and has no box to tick; unticked, the secrets are kept.
+    private func askToUninstall(naming secrets: [LuskoSecretsUninstall.Kind]) {
+        let alert = NSAlert()
+        alert.messageText = l10n.s.advancedUninstallConfirmTitle
+        alert.informativeText = LuskoStrings.uninstallConfirmBody + LuskoStrings.uninstallSecretsBody(secrets)
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = LuskoStrings.uninstallDeleteSecrets
+        alert.addButton(withTitle: l10n.s.advancedUninstallButton)
+        alert.addButton(withTitle: LuskoStrings.uninstallExportFirst)
+        alert.addButton(withTitle: l10n.s.uninstallerCancel).keyEquivalent = "\u{1b}"
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: uninstall(deletingSecrets: alert.suppressionButton?.state == .on)
+        case .alertSecondButtonReturn: exported = SettingsBackup.runExportPanel()
+        default: break
+        }
+    }
+
+    private func uninstall(deletingSecrets: Bool) {
+        working = true
+        SelfUninstall.uninstallCompletely(deletingSecrets: deletingSecrets) { body in
+            working = false
+            uninstallFailedBody = body
+            // Stopping leaves the Mac exactly as it was, so the only
+            // thing left to do is say so: the button going quiet on
+            // its own reads as the app ignoring the request.
+            uninstallFailed = true
         }
     }
 }

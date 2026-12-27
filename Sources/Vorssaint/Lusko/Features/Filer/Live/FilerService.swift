@@ -89,13 +89,15 @@ final class FilerService: ObservableObject {
     /// Bumped on every engine snapshot: the Library page reloads when it changes.
     @Published var revision = 0
     /// Set while config.json's `filer` section cannot be read; nothing runs then.
-    @Published private(set) var unreadableConfig: String?
+    @Published private(set) var unreadableConfig: String? {
+        didSet { if unreadableConfig != nil, oldValue == nil { Self.record("The filer section of config.json cannot be read, so nothing runs.") } }
+    }
     @Published private(set) var config = FilerConfig()
     /// `config` with the models and Filer's agreements as the central AI section holds them (Lusko settings, AI Models). What every gate call and every
     /// provider list reads. Never saved: `config` stays what `filer` holds.
     var effectiveConfig: FilerConfig { config.readingModels(from: LuskoConfigStore.shared) }
     /// What the reader is doing, as one line for the page.
-    @Published private(set) var readStatus = FilerReadStatus.idle
+    @Published private(set) var readStatus = FilerReadStatus.idle { didSet { Self.record(readStatus, "Reading") } }
     @Published private(set) var providerSummary = FilerProviderSummary(ready: false, name: "", isLocal: false, sendsPictures: false, perHour: 500, problem: nil)
 
     /// Counts the sidebar shows beside Inbox and Watched.
@@ -138,12 +140,23 @@ final class FilerService: ObservableObject {
     private var recheckQueue: [FilerRecheckScope] = []
     @Published private(set) var recheckBusy = false
     /// Published because `statusLine` reads it: a provider that goes down while arrivals are fitted must change the line on screen.
-    @Published private var organizerStatus = FilerReadStatus.idle
+    @Published private var organizerStatus = FilerReadStatus.idle { didSet { Self.record(organizerStatus, "Choosing places") } }
     let providerBox = FilerProviderBox()
     let embedder = LuskoLocalEmbedding()
 
     /// A dropped folder stopped answering, in words that name it. Said on the status line until the next drop.
     @Published private var dropProblem: String?
+
+    /// Self-support log. A wait is retried, so repeats are dropped.
+    nonisolated static func record(_ message: String) { LuskoAppLog.shared.addOnce("filer", FilerLog.scrubbed(FilerLog.withoutProviderText(message))) }
+
+    private static func record(_ status: FilerReadStatus, _ step: String) {
+        switch status {
+        case .waitingForProvider(let reason, _, _): record("\(step) is waiting for the AI provider: \(reason)")
+        case .needsProvider(let reason, _): record("\(step) has no usable AI provider: \(reason)")
+        default: break
+        }
+    }
 
     /// The one line under every page: what reading is doing, else what Filer is.
     var statusLine: String {
@@ -284,6 +297,7 @@ final class FilerService: ObservableObject {
             prompt = model
         } catch {
             Self.log.error("the Filer prompt could not be opened: \(String(describing: error), privacy: .public)")
+            Self.record("The Filer prompt could not be opened: \(error.localizedDescription)")
             return
         }
         // A file that took the app down in deep read is marked here, before anything else reads. A run the app closed under stops here too, so it can be carried on.
@@ -492,6 +506,7 @@ final class FilerService: ObservableObject {
             return engine
         } catch {
             Self.log.error("the Filer library could not be opened: \(String(describing: error), privacy: .public)")
+            Self.record("The Filer library could not be opened: \(error.localizedDescription)")
             snapshot = FilerSnapshot(libraryProblem: "\(error)")
             return nil
         }
@@ -568,6 +583,7 @@ final class FilerService: ObservableObject {
     private func finishRecheck(_ report: FilerRecheckReport) {
         recheckBusy = false
         // A pass that found nothing to do says nothing; a pass that did something, or could not, says so on the status line.
+        if let stopped = report.stopped { Self.record("Re-check stopped: \(stopped)") }
         if report.asked > 0 || report.left > 0 || report.stopped != nil { actionNotice = report.words }
         proposalsChanged()
         if !recheckQueue.isEmpty { startRecheck(recheckQueue.removeFirst()) }
@@ -575,6 +591,8 @@ final class FilerService: ObservableObject {
 
     private func receive(_ next: FilerSnapshot) {
         guard engine != nil else { return }
+        if let problem = next.libraryProblem { Self.record("Library: \(problem)") }
+        for problem in next.folders.compactMap(\.problem) { Self.record("A watched folder: \(problem)") }
         snapshot = next
         revision &+= 1
     }
@@ -730,6 +748,7 @@ final class FilerService: ObservableObject {
 
     private func dropped(_ files: [String], problem: String?) {
         dropProblem = problem
+        if problem != nil { Self.record("A dropped folder stopped answering.") }
         reader?.drop(paths: Array(files.prefix(500)))
         // A drop wants a decision, and the reader leaves those to the organizer (decision 33), so the organizer is the one to wake.
         organizer?.kick()

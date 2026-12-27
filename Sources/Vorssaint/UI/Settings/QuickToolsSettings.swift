@@ -248,6 +248,7 @@ struct QuickToolsSettings: View {
 
             if shows(.wallpaper) {
                 Section {
+                    WallpaperSection(collapsible: false)  // LUSKO: pick a picture here, not only in the menu
                     Toggle(FeatureStrings.wallpaper(l10n.language).applyAllDisplays,
                            isOn: Binding(
                             get: { WallpaperService.shared.applyAllDisplays },

@@ -74,6 +74,25 @@ enum DiskImageInstallerSupport {
         return destination
     }
 
+    enum SelfInstallOutcome: Equatable { case installed(URL), alreadyThere(URL), failed }
+
+    /// Puts a copy of the running app in Applications. Nothing already there is replaced, and the copy
+    /// lands under its final name only after `accepts` has passed it, so a refused or partial copy
+    /// never does.
+    static func installCopy(of appURL: URL, into applicationsURL: URL, fileManager fm: FileManager,
+                            copy: (URL, URL) -> Bool, accepts: (URL) -> Bool) -> SelfInstallOutcome {
+        guard let destination = destinationURL(for: appURL, applicationsURL: applicationsURL) else { return .failed }
+        if fm.fileExists(atPath: destination.path) { return .alreadyThere(destination) }
+        guard let staging = try? fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                        appropriateFor: applicationsURL, create: true) else { return .failed }
+        defer { try? fm.removeItem(at: staging) }
+        let staged = staging.appendingPathComponent(appURL.lastPathComponent, isDirectory: true)
+        guard copy(appURL, staged), accepts(staged) else { return .failed }
+        // `moveItem` refuses an existing destination, should one have appeared while copying.
+        guard (try? fm.moveItem(at: staged, to: destination)) != nil else { return .failed }
+        return .installed(destination)
+    }
+
     static func displayName(preferred: String?, appURL: URL) -> String {
         let fallback = appURL.deletingPathExtension().lastPathComponent
         let source = preferred?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false

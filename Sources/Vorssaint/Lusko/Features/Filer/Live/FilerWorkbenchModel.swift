@@ -441,6 +441,7 @@ final class FilerWorkbenchModel: ObservableObject {
         startedAt = nil
         reloadRuns()
         // A run that ended early says why from what is stored with it, so reopening it says the same.
+        if result.state == .failed { FilerService.record("A run failed: \(result.reason)") }
         if result.runID != 0 { show(result.runID, keepingLive: result.state != .done) } else { notice = result.reason }
         filesStale = true
         scheduleRefresh()

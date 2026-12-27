@@ -26,6 +26,7 @@ enum LuskoConfigTests {
         quarantineOnMalformed(suite)
         quarantineWhenTheMoveItselfFails(suite)
         compareAndSwap(suite)
+        brokenWhileRunning(suite)
         problemFile(suite)
         validationReport(suite)
         watcherAppliesExternalEdits(suite)
@@ -375,6 +376,24 @@ enum LuskoConfigTests {
     }
 
     // MARK: - The problem file
+
+    private static func brokenWhileRunning(_ suite: TestSuite) {
+        let directory = makeDirectory()
+        defer { remove(directory) }
+        let file = directory.appendingPathComponent("config.json")
+        let good = #"{"schemaVersion":1,"webApps":[{"id":"kept","environments":[{"id":"a","url":"https://a.invalid/"}]}]}"#
+        try? Data(good.utf8).write(to: file)
+        let store = LuskoConfigStore(fileURL: file, autosaveDelay: 60)
+        let broken = "{\n\"schemaVersion\": 1,\n\"webApps\": [ {\"id\" \"x\" } ]\n}"
+        try? Data(broken.utf8).write(to: file)
+        store.reload()
+        suite.expect(store.document.webApps.map(\.id) == ["kept"], "a typo leaves the last good sites in place")
+        suite.expect(store.loadFailureNotice?.contains("line ") == true,
+                     "the notice names the line: \(store.loadFailureNotice ?? "<nil>")")
+        store.mutate { $0.extras["x"] = .bool(true) }
+        _ = store.save()
+        suite.expect((try? String(contentsOf: file, encoding: .utf8)) == broken, "and the file is not written over")
+    }
 
     private static func problemFile(_ suite: TestSuite) {
         let directory = makeDirectory()

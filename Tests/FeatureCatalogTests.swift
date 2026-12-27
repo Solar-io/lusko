@@ -29,6 +29,118 @@ enum FeatureCatalogTests {
         }
     }
 
+    /// A controller and a clock, and the shipped sleep cycle driving them.
+    private final class Radio {
+        var allowed = true, on = true, owes = false, restores = true
+        var clock: TimeInterval = 0
+        var calls: [String] = []
+        /// What happens while the power reading is blocked.
+        var duringRead: (() -> Void)?
+        lazy var cycle = BluetoothSleepCycle(environment: .init(
+            mayUse: { self.allowed },
+            isPoweredOn: {
+                self.calls.append("read")
+                let blocked = self.duringRead
+                self.duringRead = nil
+                blocked?()
+                return self.on
+            },
+            setPowered: { self.calls.append($0 ? "on" : "off"); self.on = $0 },
+            owesRestore: { self.owes },
+            setOwesRestore: { self.owes = $0 },
+            restoresOnWake: { self.restores },
+            now: { self.clock }))
+    }
+
+    private static func testBluetoothSleepCycle(_ suite: TestSuite) {
+        var radio = Radio()
+        radio.cycle.willSleep()
+        suite.expect(radio.calls == ["read", "off"] && radio.owes, "sleep switches Bluetooth off: \(radio.calls)")
+        radio.cycle.didWake()
+        suite.expect(radio.on && !radio.owes, "and the wake switches it back on")
+
+        radio = Radio()
+        radio.allowed = false
+        radio.cycle.willSleep()
+        suite.expect(radio.calls.isEmpty, "sleep without access never touches the controller, so it cannot raise the question")
+        radio.cycle.didWake()
+        radio.allowed = true
+        radio.cycle.restoreIfOwed()
+        suite.expect(radio.calls.isEmpty && radio.on, "an answer after the wake runs nothing from that sleep: \(radio.calls)")
+
+        radio = Radio()
+        radio.allowed = false
+        radio.cycle.willSleep()
+        radio.allowed = true
+        radio.cycle.restoreIfOwed()
+        suite.expect(radio.calls.isEmpty && radio.on, "nor does an answer before the wake: \(radio.calls)")
+
+        radio = Radio()
+        radio.duringRead = { radio.clock += 30 }
+        radio.cycle.willSleep()
+        suite.expect(radio.on && !radio.calls.contains("off"), "a reading that returns late switches nothing off: \(radio.calls)")
+
+        radio = Radio()
+        radio.duringRead = { radio.cycle.didWake() }
+        radio.cycle.willSleep()
+        suite.expect(radio.on && !radio.calls.contains("off"), "a wake that overtakes the reading cancels the switch-off: \(radio.calls)")
+
+        radio = Radio()
+        radio.cycle.willSleep()
+        radio.cycle.willSleep()
+        radio.cycle.didWake()
+        suite.expect(radio.on, "a second sleep notice with no wake between keeps the restore owed")
+
+        radio = Radio()
+        radio.cycle.willSleep()
+        radio.cycle.restoreIfOwed()
+        suite.expect(!radio.on && radio.owes, "an answer during the sleep does not wake Bluetooth up")
+        radio.allowed = false
+        radio.cycle.didWake()
+        suite.expect(!radio.on && radio.owes, "without access the restore stays owed")
+        radio.allowed = true
+        radio.cycle.restoreIfOwed()
+        suite.expect(radio.on && !radio.owes, "and is paid once access is back")
+
+        radio = Radio()
+        radio.on = false
+        radio.cycle.willSleep()
+        radio.cycle.didWake()
+        suite.expect(!radio.on && !radio.calls.contains("on"), "Bluetooth the person had off stays off")
+    }
+
+    /// Flash's "Copy to Applications": real files in a temporary folder standing in for /Applications.
+    private static func testSelfInstall(_ suite: TestSuite) {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("lusko-self-install-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("Downloads/Lusko.app", isDirectory: true)
+        let apps = root.appendingPathComponent("Applications", isDirectory: true)
+        try? fm.createDirectory(at: source, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: apps, withIntermediateDirectories: true)
+        try? Data("new".utf8).write(to: source.appendingPathComponent("payload"))
+        let installed = apps.appendingPathComponent("Lusko.app")
+        func install(copies: Bool = true, accepts: Bool = true) -> DiskImageInstallerSupport.SelfInstallOutcome {
+            DiskImageInstallerSupport.installCopy(
+                of: source, into: apps, fileManager: fm,
+                copy: { copies && (try? fm.copyItem(at: $0, to: $1)) != nil },
+                accepts: { _ in accepts })
+        }
+        func payload() -> String? { try? String(contentsOf: installed.appendingPathComponent("payload"), encoding: .utf8) }
+
+        suite.expect(install(accepts: false) == .failed && !fm.fileExists(atPath: installed.path),
+                     "a copy that fails verification never reaches Applications")
+        suite.expect(install(copies: false) == .failed && !fm.fileExists(atPath: installed.path),
+                     "a failed copy leaves Applications alone")
+        let outcome = install()
+        suite.expect(outcome == .installed(installed.standardizedFileURL) && payload() == "new"
+                        && fm.fileExists(atPath: source.path),
+                     "the running app is copied into Applications and the original stays: \(outcome)")
+        try? Data("old".utf8).write(to: installed.appendingPathComponent("payload"))
+        suite.expect(install() == .alreadyThere(installed.standardizedFileURL) && payload() == "old",
+                     "a copy already in Applications is never replaced")
+    }
+
     static func run(_ suite: TestSuite) {
         func expectFormat(_ format: String, _ expected: [String], _ label: String,
                           file: StaticString = #filePath, line: UInt = #line) {
@@ -880,6 +992,8 @@ enum FeatureCatalogTests {
                                  isDirectory: true))?.path
             == "/Users/test/Applications/Example.app",
             "the installer support accepts the current user's Applications directory")
+        testSelfInstall(suite)
+        testBluetoothSleepCycle(suite)
         suite.expect(DiskImageInstallerSupport.applicationsDomain(useUserApplications: false)
                 == .localDomainMask
                 && DiskImageInstallerSupport.applicationsDomain(useUserApplications: true)
@@ -1063,6 +1177,8 @@ enum FeatureCatalogTests {
                 && FanControlConfiguration.decodeResume("not json") == nil,
                "only a valid manual speed or curve is ever kept or brought back after a restart")
         FanControlResumeContract.run(suite)
+        LuskoFanTrustContract.run(suite)  // LUSKO
+        LuskoFanRetryContract.run(suite)  // LUSKO
         let addedPoints = FanControlPolicy.addingCurvePoint(to: defaultCurve.points)
         suite.expect(FanControlPolicy.nextCurvePoint(for: defaultCurve.points) == FanControlCurvePoint(temperature: 60, coolingLevel: 50)
                 && addedPoints == [
@@ -2053,7 +2169,7 @@ enum FeatureCatalogTests {
         suite.expect(Set(AppFeature.allCases.compactMap(\.settingsDestination.sectionAnchor))
                 == Set(SettingsSectionAnchor.allCases).subtracting([
                     .panelConfiguration, .keyboardBrightnessShortcuts,
-                    .luskoReport, .luskoMenuBarApps, .luskoLaunchers,  // LUSKO: search anchors on Lusko's cards
+                    .luskoReport, .luskoMenuBarApps, .luskoLaunchers, .luskoMonitorAlerts,  // LUSKO: search anchors on Lusko's cards
                 ])
                 && SettingsSectionAnchor.panelConfiguration.page == .general
                 && SettingsSectionAnchor.keyboardBrightnessShortcuts.page == .shortcuts,
@@ -2167,12 +2283,9 @@ enum FeatureCatalogTests {
         suite.expect(settingsRouter.pendingFeatureTarget == nil,
                "a later generic request clears any unconsumed feature target so it cannot leak into unrelated navigation")
 
-        settingsRouter.cleanerTool = "tool-id"
         settingsRouter.request(FeatureSettingsDestination(.cleaner))
-        suite.expect(settingsRouter.page == .cleaner && settingsRouter.cleanerTool == "tool-id",
-               "requesting Cleaner Settings preserves its one-shot tool hint")
+        suite.expect(settingsRouter.page == .cleaner, "Cleaner keeps its page in Settings")
         settingsRouter.consumeDestinationRequest(id: settingsRouter.requestID)
-        settingsRouter.cleanerTool = nil
         settingsRouter.page = .general
         withExtendedLifetime(settingsRequestObservation) {}
 
@@ -2276,11 +2389,8 @@ enum FeatureCatalogTests {
         suite.expect(hiddenHistoryRouter.page == .about
                 && hiddenHistoryRouter.requestID == visibleHistoryRequestID,
                "Settings history stays put when no earlier page is visible")
-        hiddenHistoryRouter.cleanerTool = "stale-tool"
         hiddenHistoryRouter.goBack()
-        suite.expect(hiddenHistoryRouter.page == .mouse
-                && hiddenHistoryRouter.cleanerTool == nil,
-               "history can revisit re-enabled pages without replaying a stale Cleaner tool hint")
+        suite.expect(hiddenHistoryRouter.page == .mouse, "history can revisit re-enabled pages")
 
         let toolHistoryRouter = SettingsRouter()
         let sharedMouseDestination = AppFeature.scrollHorizontal.settingsDestination

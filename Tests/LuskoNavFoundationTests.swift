@@ -52,6 +52,31 @@ enum LuskoNavFoundationTests {
     // MARK: Catalog
 
     private static func catalog(_ suite: TestSuite) {
+        suite.expect(LuskoNavHealth.isNotReady(itemID: "superKey", missesPermission: false,
+                                               superKeyFailure: .systemRefused),
+                     "LuskoNavHealth: a refused key mapping is not On")
+        suite.expect(!LuskoNavHealth.isNotReady(itemID: "superKey", missesPermission: false, superKeyFailure: nil),
+                     "LuskoNavHealth: a mapped Super key is On")
+        suite.expect(!LuskoNavHealth.isNotReady(itemID: "keyboardDebounce", missesPermission: false,
+                                                superKeyFailure: .systemRefused),
+                     "LuskoNavHealth: the refusal is Super key's alone")
+        suite.expect(LuskoNavHealth.isNotReady(itemID: "bluetoothSleep", missesPermission: false,
+                                               superKeyFailure: nil, bluetoothRefused: true)
+                        && !LuskoNavHealth.isNotReady(itemID: "bluetoothSleep", missesPermission: false,
+                                                      superKeyFailure: nil, bluetoothRefused: false)
+                        && !LuskoNavHealth.isNotReady(itemID: "keepAwake", missesPermission: false,
+                                                      superKeyFailure: nil, bluetoothRefused: true),
+                     "LuskoNavHealth: Bluetooth sleep with access refused is not On")
+        suite.expect(LuskoAppLaunch.requestedID(in: ["Lusko"] + LuskoAppLaunch.arguments(opening: "flash")) == "flash"
+                        && LuskoAppLaunch.requestedID(in: ["Lusko"]) == nil
+                        && LuskoAppLaunch.requestedID(in: ["Lusko", "--open-app"]) == nil,
+                     "LuskoAppLaunch: a relaunch carries the window to reopen")
+        suite.expect(LuskoNavHealth.notReadyText("Not ready.", needsSentence: " Needs Accessibility.",
+                                                 missesPermission: false) == "Not ready.",
+                     "LuskoNavHealth: a granted permission is not asked for again")
+        suite.expect(LuskoNavHealth.notReadyText("Not ready.", needsSentence: " Needs Accessibility.",
+                                                 missesPermission: true) == "Not ready. Needs Accessibility.",
+                     "LuskoNavHealth: a missing permission is named")
         let n = "LuskoNavCatalog"
         suite.expect(LuskoNavCatalog.integrityProblems().isEmpty,
                      "\(n): every AppFeature belongs to exactly one item (\(LuskoNavCatalog.integrityProblems()))")

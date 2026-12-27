@@ -277,7 +277,7 @@ enum LuskoCloudSurfaceTests {
     }
 
     private static func testFixtures(_ suite: TestSuite) {
-        suite.expect(F.pages.count == 17, "every §7.5 state has a page fixture: got \(F.pages.count)")
+        suite.expect(F.pages.count == 18, "every §7.5 state has a page fixture: got \(F.pages.count)")
         suite.expect(F.sheets.count == 10, "sheet fixtures: got \(F.sheets.count)")
         var tags = Set<String>()
         for (name, facts) in F.pages {
@@ -287,11 +287,11 @@ enum LuskoCloudSurfaceTests {
         }
         let required: Set<String> = ["Mounted", "Not mounted", "Mounting", "Uploading 3", "Finishing 3",
                                      "Offline", "Signed out", "Storage full", "Slowed down", "Stopped",
-                                     "In use", "Unavailable"]
+                                     "In use", "Unavailable", "Upload failing"]
         suite.expect(required.isSubset(of: tags),
                      "fixtures cover every tag: missing \(required.subtracting(tags).sorted())")
         let names = Set(F.pages.map(\.name) + F.sheets.map(\.name))
-        suite.expect(names.count == 27, "fixture names are unique (they are file names): got \(names.count)")
+        suite.expect(names.count == 28, "fixture names are unique (they are file names): got \(names.count)")
     }
 
     // MARK: Setup sheet

@@ -22,7 +22,7 @@ struct LuskoMicCheckView: View {
 
     var body: some View {
         let _ = live.revision
-        LuskoColumnSection(LuskoCameraMicStrings.CheckRun.title) {
+        group(LuskoCameraMicStrings.CheckRun.title) {
             Text(LuskoCameraMicStrings.CheckRun.detail).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !captureEnabled {
@@ -35,13 +35,26 @@ struct LuskoMicCheckView: View {
                     LuskoLevelBar(rms: capture.rmsDBFS, peak: capture.peakDBFS)
                 }
                 if let error = capture.errorText {
-                    Text(error).font(.caption).foregroundStyle(.orange)
+                    Text(error).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(LuskoCameraMicStrings.CheckRun.duckingNote).font(.caption2).foregroundStyle(.secondary)
             }
         }
         if let result = capture.lastResult {
             resultSection(result)
+        }
+    }
+
+    /// Not `LuskoColumnSection`: its columns `Form` does not hold a long line to
+    /// the card's width, so a sentence like "No speech was heard" pushed the
+    /// page off the window.
+    private func group<Content: View>(_ title: String,
+                                      @ViewBuilder content: () -> Content) -> some View {
+        LuskoNavGroup(title) {
+            VStack(alignment: .leading, spacing: 8) { content() }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -73,10 +86,11 @@ struct LuskoMicCheckView: View {
     private func resultSection(_ result: LuskoMicCapture.CheckResult) -> some View {
         typealias S = LuskoCameraMicStrings.CheckRun
         let m = result.metrics
-        return LuskoColumnSection("Result") {
+        return group("Result") {
             Label(result.headline.text, systemImage: symbol(result.headline.grade))
                 .foregroundStyle(tint(result.headline.grade))
                 .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
             Text(result.label).font(.caption).foregroundStyle(.secondary)
             Text(LuskoCameraMicStrings.MicCheck.modeLine(result.micMode)).font(.caption).foregroundStyle(.secondary)
             if let hint = result.modeHint {
@@ -86,17 +100,20 @@ struct LuskoMicCheckView: View {
                     Button(LuskoCameraMicStrings.Mic.micModes) { capture.openMicModes() }
                 }
             }
-            LabeledContent(S.speech, value: db(m.speechLUFS, "LUFS"))
-            LabeledContent(S.peak, value: db(m.peakDBFS, "dBFS") + (m.clipRuns > 0 ? " · \(m.clipRuns) clip(s)" : ""))
-            LabeledContent(S.noise, value: db(m.noiseFloorDBFS, "dBFS"))
-            LabeledContent(S.snr, value: db(m.snrDB, "dB"))
-            LabeledContent(S.echo, value: m.echoResidualDB.map { db($0, "dB above floor") + ungraded(result) } ?? "skipped")
-            LabeledContent(S.tail, value: m.tailSeconds.map { "\(Int(($0 * 1000).rounded())) ms" + ungraded(result) }
-                           ?? "skipped")
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
+                row(S.speech, db(m.speechLUFS, "LUFS"))
+                row(S.peak, db(m.peakDBFS, "dBFS") + (m.clipRuns > 0 ? " · \(m.clipRuns) clip(s)" : ""))
+                row(S.noise, db(m.noiseFloorDBFS, "dBFS"))
+                row(S.snr, db(m.snrDB, "dB"))
+                row(S.echo, m.echoResidualDB.map { db($0, "dB above floor") + ungraded(result) } ?? "skipped")
+                row(S.tail, m.tailSeconds.map { "\(Int(($0 * 1000).rounded())) ms" + ungraded(result) }
+                    ?? "skipped")
+            }
             ForEach(Array(result.verdicts.enumerated()), id: \.offset) { _, verdict in
                 Label(verdict.text, systemImage: symbol(verdict.grade))
                     .foregroundStyle(tint(verdict.grade))
                     .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text(result.levelFromRaw ? LuskoCameraMicStrings.MicCheck.levelSource
                  : LuskoCameraMicStrings.MicCheck.rawUnavailable)
@@ -120,7 +137,15 @@ struct LuskoMicCheckView: View {
             }
             if let path = result.wavPath {
                 Text(S.wavNote + " " + path).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(.secondary)
+            Text(value).fixedSize(horizontal: false, vertical: true)
         }
     }
 

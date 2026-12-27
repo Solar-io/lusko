@@ -32,3 +32,65 @@ enum BluetoothSleepSupport {
         owesRestore && !isPoweredOn()
     }
 }
+
+/// One Mac sleep, from the notice to the wake. Every touch of the controller goes through here.
+///
+/// The controller calls block while macOS asks for the Bluetooth permission, and the sleep path once
+/// made that the first time it asked: the app hung, and the answer arrived on an awake Mac, where the
+/// waiting "switch it off" then ran and left it off. So the controller is touched only once access is
+/// already given, and it is switched off only while the sleep that asked for it is still going on.
+final class BluetoothSleepCycle {
+    struct Environment {
+        /// Access has been given already, so a controller call cannot raise the question.
+        var mayUse: () -> Bool
+        var isPoweredOn: () -> Bool
+        var setPowered: (Bool) -> Void
+        var owesRestore: () -> Bool
+        var setOwesRestore: (Bool) -> Void
+        var restoresOnWake: () -> Bool
+        /// Seconds on a clock that keeps running while the Mac sleeps.
+        var now: () -> TimeInterval
+    }
+
+    /// A power reading that took longer than this waited on something; the moment has passed.
+    static let lateAfter: TimeInterval = 5
+
+    private let environment: Environment
+    private var generation = 0
+    private var isSleeping = false
+
+    init(environment: Environment) {
+        self.environment = environment
+    }
+
+    func willSleep() {
+        generation += 1
+        let sleep = generation
+        isSleeping = true
+        guard environment.mayUse() else { return }
+        let asked = environment.now()
+        let isPoweredOn = environment.isPoweredOn()
+        guard sleep == generation, environment.now() - asked < Self.lateAfter else { return }
+        let plan = BluetoothSleepSupport.sleepPlan(isPoweredOn: isPoweredOn,
+                                                   restoresOnWake: environment.restoresOnWake())
+        // Already off: a restore still owed from an earlier sleep with no wake between stands.
+        guard plan.powersOff else { return }
+        environment.setOwesRestore(plan.owesRestore)
+        environment.setPowered(false)
+    }
+
+    func didWake() {
+        generation += 1
+        isSleeping = false
+        restoreIfOwed()
+    }
+
+    /// Only ever switches Bluetooth on. Without access the debt is kept until there is.
+    func restoreIfOwed() {
+        guard !isSleeping, environment.mayUse(), environment.owesRestore() else { return }
+        let restores = BluetoothSleepSupport.restores(owesRestore: true, isPoweredOn: environment.isPoweredOn())
+        // Settled either way: Bluetooth the user switched on themselves cancels it.
+        environment.setOwesRestore(false)
+        if restores { environment.setPowered(true) }
+    }
+}

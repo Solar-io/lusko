@@ -148,12 +148,6 @@ def main():
                     for prefix in ["    private func refreshLaunchAtLogin()",
                                    "    private func setLaunchAtLogin("])
           + "}\n")
-    cleaner_view = "Sources/Vorssaint/UI/Cleaner/CleanerView.swift"
-    write("CleanerLayout.swift", "import SwiftUI\nextension CleanerLayoutTests.Results {\n"
-          + "".join(declaration(cleaner_view, prefix).replace("    private ", "    @ViewBuilder\n    ", 1)
-                    for prefix in ["    private var resultsState:", "    private var resultsGroups:",
-                                   "    private func section("])
-          + "}\n")
     write("NotchActivityPicker.swift", "import SwiftUI\n"
           + declaration("Sources/Vorssaint/UI/Notch/NotchView.swift", "struct NotchShape: Shape {")
           + declaration("Sources/Vorssaint/UI/Notch/NotchView.swift", "struct NotchActivityPicker: View {"))
@@ -370,6 +364,21 @@ def main():
                         "    private func rememberForResume(", "    private func stopIdleWorkIfPossible(",
                         "    @objc private func workspaceDidWake("])
           + "}\n}\n")
+    write("LuskoFanRetry.swift", "import Foundation\n"
+          + "extension LuskoFanRetryContract {\nfinal class Service: Fixture {\n"
+          + "".join(declaration(fan_control, prefix).replace("private func", "func", 1)
+                    for prefix in [
+                        "    func retry(", "    private func send(", "    func applyConfiguration(",
+                        "    func restoreAutomatic(", "    private func restoreAutomatic(", "    private func requestStatus(",
+                        "    private func heartbeat(", "    private func apply(",
+                        "    private func beginRequest(", "    private func finishRequest("])
+          + "}\n}\n")
+    write("LuskoFanTrust.swift", "import Foundation\n"
+          + "extension LuskoFanTrustContract {\nfinal class Service: Fixture {\n"
+          + "".join(declaration(fan_control, prefix).replace("private func", "func", 1) for prefix in [
+              "    private func replaceRegistrationIfNeeded(", "    private func replaceRegistration(",
+              "    func retry("])
+          + "}\n}\n")  # LUSKO
     write("NotchAudioLevelLifecycle.swift", "import Combine\nimport Foundation\n"
           + "extension NotchAudioLevelLifecycleContract {\n"
           + declaration("Sources/Vorssaint/Services/Notch/NotchAudioLevelService.swift",
@@ -392,6 +401,20 @@ def main():
               "    private func insertPromoted("])
           + "func setEntries(_ values: [ClipboardHistoryEntry]) { entries = values }\n"
           + "}\n}\n")
+    # LUSKO: the real image capture and Clear, so a test can see what reaches disk. Only the stores are doubles.
+    write("ClipboardAsideContract.swift", "import Foundation\n"
+          + "enum ClipboardAsideContract {\n"
+          + "enum ClipboardImageStore {\n    static var stored = 0\n"
+          + "    static func store(_ data: Data) -> String? { stored += 1; return \"a.png\" }\n}\n"
+          + "enum LuskoClipBridge { static func noteClear(_ confirmed: [UUID: Date]) {} }\n"
+          + "final class Service {\nstatic var storeURL: URL?\nvar entries: [ClipboardHistoryEntry] = []\n"
+          + "var persistSuspended = false\nvar unreadableHistoryInPlace = false\n"
+          + "static func sha256Hex(_ data: Data) -> String { \"\\(data.count)\" }\n"
+          + "func insertPromoted(_ entry: ClipboardHistoryEntry, source: String?) { entries.append(entry) }\n"
+          + "func normalizeEntryOrder() {}\nfunc trimToLimit() {}\nfunc save() {}\nfunc pruneQuickBatchSelection() {}\n"
+          + "".join(declaration(clipboard, prefix).replace("private func", "func", 1) for prefix in [
+              "    private func promoteImage(", "    func clearRecent(", "    private func removeSetAsideHistory("])
+          + "}\n}\n")
     # LUSKO: WP-Q Q46. Upstream's real `plannedWrite`, so a test can prove it reads a re-seated image synchronously. Only the image store is a double.
     write("ClipboardPlannedWrite.swift", "import AppKit\nimport Foundation\n"
           + "enum ClipboardPlannedWriteContract {\n"
@@ -406,6 +429,7 @@ def main():
           + "extension ClipboardPreviewContract {\nfinal class Service: Fixture {\n"
           + declaration(clipboard, "    @Published private(set) var entries:")
           + declaration(clipboard, "    func updateText(")
+          + "func removeSetAsideHistory() {}\n"
           + "".join(declaration(clipboard, prefix).replace("private ", "", 1) for prefix in [
               "    func togglePin(", "    func clearRecent(", "    var recentEntries:", "    var recentEntriesSnapshot:",
               "    func copy(_ entry:", "    func copy(_ selectedEntries:", "    private func touch(",
@@ -963,14 +987,6 @@ def main():
           + "final class Cleaner: CleanerState {\n"
           + declaration(cleaner, "    func cleanSelected(")
           + "}\n}\n")
-    # LUSKO: the page's real order, the Cleaner first and then the person's files.
-    cleanup = "Sources/Vorssaint/Lusko/Features/Cleanup/Live/LuskoCleanupModel.swift"
-    write("CleanupStages.swift", "import Combine\nimport Foundation\nextension LuskoCleanupTests {\n"
-          + "final class Stages: StagesState {\n"
-          + declaration(cleanup, "    func clean(")
-          + declaration(cleanup, "    private func move(").replace("private func", "func", 1)
-          + "}\n}\n")
-
     super_key = "Sources/Vorssaint/Services/SuperKey/SuperKeyService.swift"
     write("SuperKeyTap.swift", "import CoreGraphics\nimport Foundation\n"
           + "extension SuperKeyTapContract {\nfinal class SuperKeyService: State {\n"
@@ -981,11 +997,13 @@ def main():
 
     write("CleanerLastRun.swift", "import Foundation\nextension CleanerLastRunContract {\n"
           + "final class Scheduler: SchedulerState {\n"
+          # LUSKO: the automatic pass, to prove it runs on the scheduler's own cleaner.
+          + declaration("Sources/Vorssaint/Services/Cleaner/CleanerScheduler.swift", "    private func runAutomaticCleanup(")
+            .replace("private func", "func", 1)
+          + declaration("Sources/Vorssaint/Services/Cleaner/CleanerScheduler.swift", "    private func cleanScanned(")
+            .replace("private func", "func", 1)
           + declaration("Sources/Vorssaint/Services/Cleaner/CleanerScheduler.swift", "    private func finishRun(")
             .replace("private func", "func", 1)
-          + "}\nfinal class Card: CardState {\n"
-          + declaration("Sources/Vorssaint/UI/Cleaner/CleanerView.swift", "    private var lastRunLine:")
-            .replace("private var", "var", 1)
           + "}\n}\n")
 
     updates = "Sources/Vorssaint/Services/AppUpdates/AppUpdatesService.swift"
@@ -1089,7 +1107,22 @@ def main():
           + "}\n}\n")
     write("OverlayPanelDeclaration.swift", "import AppKit\n"
           + declaration("Sources/Vorssaint/UI/OverlayPanel.swift", "class OverlayPanel:"))
+    write("FilerFirstRunFinish.swift", "import Foundation\n\nextension FilerFirstRunFinishContract {\n"
+          + "final class Service: ServiceState {\n"
+          + declaration("Sources/Vorssaint/Lusko/Features/Filer/Live/FilerFirstRunCommands.swift", "    func finishFirstRun(")
+          + "}\n}\n")
+    write("StrikeModelRefresh.swift", "import Combine\n\nextension StrikeModelRefreshContract {\n"
+          + "final class Service: ServiceState {\n"
+          + declaration("Sources/Vorssaint/Lusko/Features/Writer/Live/LuskoWriterService.swift", "    func refreshModel() {")
+          + "}\n}\n")
     shelf = "Sources/Vorssaint/Services/Shelf/ShelfService.swift"
+    write("ShelfAutoHide.swift", "import Foundation\n\nextension ShelfAutoHideContract {\n"
+          + "final class Service: ServiceState {\n"
+          + "".join(declaration(shelf, prefix).replace("private ", "", 1)
+                    for prefix in ["    func summon(", "    private var shouldHoldOpen:",
+                                   "    private var contentDragInFlight:", "    private func scheduleAutoHideIfIdle()",
+                                   "    private func autoHideIfIdle()"])
+          + "}\n}\n")
     write("ShelfDragCompletion.swift", "import Foundation\n\nextension ShelfDragCompletionContract {\n"
           + "final class Service {\nvar activeInternalDragIDs: [UUID] = []\n"
           + "weak var internalDragWindow: NSWindow?\nvar internalDragWasMerged = false\n"
@@ -2073,6 +2106,87 @@ def main():
           + declaration(brightness, "    private func writeExtendedBrightness(").replace("private func", "func", 1)
           + "}\n}\n")
 
+    hang_methods = [
+        "    private struct Route {", "    private struct PendingWrite {", "    private struct RememberedLevel {",
+        "    private struct GammaTable {", "    private func rememberedLevel(",
+        "    func setBrightness(_ value: Double", "    private func rebuild(", "    private func keepingNewerLevels(",
+        "    private func isCurrentRebuild(", "    private func recordDiscoveredTopology(",
+        "    private func drainPendingLevels(", "    private func drainDDCLevels(", "    private func writeLevel(",
+        "    private static func writeSystemBrightness(", "    private func ddcLane(",
+        "    private func paceDDCCommand(", "    private func recordDDCCommandEnd(", "    private func ddcSend(",
+        "    private enum DDCProbe {", "    private func ddcProbeLuminance(", "    private struct ExternalService {",
+    ]
+    write("BrightnessHang.swift", "import CoreGraphics\nimport Foundation\nimport IOKit\nimport IOKit.graphics\nimport os\n\n"
+          + "extension BrightnessHangTests {\n"
+          + declaration(brightness, "struct BrightnessDisplay")
+          + "final class Service {\n"
+          + "static let log = Logger(subsystem: \"tests\", category: \"brightness\")\n"
+          + "static let rememberedGammaBaselines = 16\n"
+          + "let workQueue = DispatchQueue(label: \"tests.brightness\")\n"
+          + "let stateLock = NSLock()\nvar running = true\n"
+          + "var routes: [CGDirectDisplayID: Route] = [:]\nvar pendingLevels: [CGDirectDisplayID: PendingWrite] = [:]\n"
+          + "var writeSequence: UInt64 = 0\nvar levelSetSequence: [CGDirectDisplayID: UInt64] = [:]\n"
+          + "var drainScheduled = false\nvar ddcLanes: [CGDirectDisplayID: DispatchQueue] = [:]\n"
+          + "var drainingDDC = Set<CGDirectDisplayID>()\nvar systemWritesInFlight = Set<CGDirectDisplayID>()\n"
+          + "var lastApplied: [CGDirectDisplayID: RememberedLevel] = [:]\n"
+          + "var levelKnownAt: [CGDirectDisplayID: Foundation.Date] = [:]\n"
+          + "var ddcCommandEnds: [CGDirectDisplayID: UInt64] = [:]\n"
+          + "var gammaBaselines: [CGDirectDisplayID: GammaTable] = [:]\nvar dimmedDisplays = Set<CGDirectDisplayID>()\n"
+          + "var rebuildGeneration = 0\nvar rebuildingTopology: BrightnessSupport.DisplayTopology?\n"
+          + "var knownTopology = Set<CGDirectDisplayID>()\nvar knownActiveTopology = Set<CGDirectDisplayID>()\n"
+          + "var knownMirrorSources: [CGDirectDisplayID: CGDirectDisplayID] = [:]\n"
+          + "var knownDisplayFingerprints: [CGDirectDisplayID: String] = [:]\n"
+          + "var managedDisabledDisplays: [CGDirectDisplayID: BrightnessDisplay] = [:]\n"
+          + "var managedDisabledIDs = Set<CGDirectDisplayID>()\nfunc discardReplacedDisplay(_ id: CGDirectDisplayID) {}\n"
+          + "var displays: [BrightnessDisplay] = []\nvar drawableDisplays = Set<CGDirectDisplayID>()\n"
+          + "var softwareDimmingPreferred = Set<CGDirectDisplayID>()\n"
+          + "var extendedDimmingPreferred = Set<CGDirectDisplayID>()\nvar brightnessOSDSupported = false\n"
+          # The desk: what the system and the stored choices answer.
+          + "func CGGetOnlineDisplayList(_ max: UInt32, _ ids: UnsafeMutablePointer<CGDirectDisplayID>, "
+          + "_ count: UnsafeMutablePointer<UInt32>) {\n"
+          + "for (i, id) in Desk.shared.online.enumerated() { ids[i] = id }\ncount.pointee = UInt32(Desk.shared.online.count)\n}\n"
+          + "func CGDisplayIsBuiltin(_ id: CGDirectDisplayID) -> Int32 { id == 1 ? 1 : 0 }\n"
+          + "func CGDisplayIsAsleep(_ id: CGDirectDisplayID) -> Int32 { 0 }\n"
+          + "static func CGDisplayIsAsleep(_ id: CGDirectDisplayID) -> Int32 { 0 }\n"
+          + "static func displayFingerprint(_ id: CGDirectDisplayID) -> String { \"display-\\(id)\" }\n"
+          + "static func restorationDisplayFingerprint(_ id: CGDirectDisplayID) -> String? { displayFingerprint(id) }\n"
+          + "static func topology(online: Set<CGDirectDisplayID>) -> BrightnessSupport.DisplayTopology "
+          + "{ .init(online: online, active: online) }\n"
+          + "static func displayInfoDictionary(_ id: CGDirectDisplayID) -> NSDictionary? { nil }\n"
+          + "static func displayName(_ id: CGDirectDisplayID, info: NSDictionary?, "
+          + "screenNames: [CGDirectDisplayID: String]) -> String { \"Display \\(id)\" }\n"
+          + "static func displayIdentity(_ id: CGDirectDisplayID, info: NSDictionary?) "
+          + "-> BrightnessSupport.DisplayIdentity {\n"
+          + "var identity = BrightnessSupport.DisplayIdentity()\nidentity.ioDisplayLocation = \"port-\\(id)\"\nreturn identity\n}\n"
+          + "private static func externalServices() -> [ExternalService] {\n"
+          + "Desk.shared.online.filter { $0 != 1 }.enumerated().map { ordinal, id in\n"
+          + "var identity = BrightnessSupport.ServiceIdentity()\nidentity.ordinal = ordinal + 1\n"
+          + "identity.ioDisplayLocation = \"port-\\(id)\"\n"
+          + "return ExternalService(identity: identity, service: NSNumber(value: id))\n}\n}\n"
+          + "func forcedSoftwarePaths() -> Set<String> { [] }\nfunc extendedDimmingPaths() -> Set<String> { [] }\n"
+          + "func writeOnlyDDCPaths() -> Set<String> { [] }\n"
+          + "func rememberWriteOnlyDDCPath(_ path: String?) {}\nfunc forgetWriteOnlyDDCPath(_ path: String?) {}\n"
+          + "func captureGammaBaselineIfNeeded(_ id: CGDirectDisplayID) {\n"
+          + "gammaBaselines[id] = GammaTable(red: [1], green: [1], blue: [1], count: 1, "
+          + "fingerprint: Self.displayFingerprint(id))\n}\n"
+          + "@discardableResult func applySoftwareDim(_ id: CGDirectDisplayID, value: Double) -> Bool {\n"
+          + "Desk.shared.locked { Desk.shared.dims.append(id) }\nreturn true\n}\n"
+          + "private func writeExtendedBrightness(_ value: Double, to id: CGDirectDisplayID, route: Route, "
+          + "service: CFTypeRef) -> Bool { false }\n"
+          + "func refresh(force: Bool = false) {}\nfunc refreshKeyboardLight() {}\nfunc syncKeyTap() {}\n"
+          # Test entry points.
+          + "func start() {\nrebuildGeneration += 1\nlet generation = rebuildGeneration\n"
+          + "workQueue.async { self.rebuild(generation: generation, previousDisplays: [], screenNames: [:]) }\n}\n"
+          + "func routes(_ id: CGDirectDisplayID) -> BrightnessDisplay.Method? {\n"
+          + "stateLock.withLock { routes[id]?.method }\n}\n"
+          + "func send(to id: CGDirectDisplayID) -> Bool {\n"
+          + "ddcSend(to: id, service: NSNumber(value: id), packet: BrightnessSupport.writePacket("
+          + "code: BrightnessSupport.luminanceCode, value: 5))\n}\n"
+          + "".join(declaration(brightness, prefix).replace("private ", "", 1)
+                    if not prefix.startswith("    private struct ExternalService") else declaration(brightness, prefix)
+                    for prefix in hang_methods)
+          + "}\n}\n")
+
     keep_awake = "Sources/Vorssaint/Services/KeepAwakeManager.swift"
     keep_awake_methods = [
         "    func refreshPasswordlessStatus(",
@@ -2171,6 +2285,12 @@ def main():
               "    private func saveJournal("])
           + "}\n}\n")
 
+    write("RecentCaptureSwitch.swift", "import Foundation\n\nextension RecentCaptureStoreTests {\n"
+          + "final class Service: SwitchFixture {\n"
+          + declaration("Sources/Vorssaint/Services/QuickTools/RecentCaptureService.swift",
+                        "    func syncWithPreferences()")
+          + "}\n}\n")
+
     self_uninstall = "Sources/Vorssaint/Services/SelfUninstall.swift"
     write("SelfUninstallRemoval.swift", "import Foundation\n\nextension SelfUninstallContract {\nenum Host {\n"
           + "static let bundleID = \"test\"\n"
@@ -2180,6 +2300,7 @@ def main():
           + "static func detachLoginItem() { events.append(\"login\") }\n"
           + "static func removePreferences() { events.append(\"preferences\") }\n"
           + "static func trashOwnBundleAndQuit() { events.append(\"trash\") }\n"
+          + "static var secretServices: LuskoSecretServices { SelfUninstallContract.secrets }\n"
           + declaration(self_uninstall, "    private static func detachFromSystem()")
             .replace("private static", "static", 1)
           + declaration(self_uninstall, "    static func clearPermissions(")

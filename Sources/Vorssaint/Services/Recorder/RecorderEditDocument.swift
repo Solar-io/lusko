@@ -79,7 +79,7 @@ struct RecorderEditDocument: Codable, Equatable {
 
     init(trimStart: Double = 0,
          trimEnd: Double = 0,
-         quality: String = RecorderSupport.Quality.balanced.rawValue,
+         quality: String = RecorderSupport.Quality.current.rawValue,
          exportSpeed: Double = 1,
          keepsSystemAudio: Bool = true,
          gifSize: String = RecorderSupport.GIFSize.medium.rawValue,
@@ -146,7 +146,7 @@ struct RecorderEditDocument: Codable, Equatable {
         trimStart = try container.decodeIfPresent(Double.self, forKey: .trimStart) ?? 0
         trimEnd = try container.decodeIfPresent(Double.self, forKey: .trimEnd) ?? 0
         quality = try container.decodeIfPresent(String.self, forKey: .quality)
-            ?? RecorderSupport.Quality.balanced.rawValue
+            ?? RecorderSupport.Quality.current.rawValue
         exportSpeed = try container.decodeIfPresent(Double.self, forKey: .exportSpeed) ?? 1
         keepsSystemAudio = try container.decodeIfPresent(Bool.self, forKey: .keepsSystemAudio) ?? true
         gifSize = try container.decodeIfPresent(String.self, forKey: .gifSize)

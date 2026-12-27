@@ -15,6 +15,8 @@ enum LuskoCleanupScanEvent: Sendable {
     case similar([LuskoCleanupGroup])
     /// More files than are kept for comparing.
     case incomplete
+    /// What the added finders found.
+    case offered([LuskoCleanerItem])
 }
 
 struct LuskoCleanupScan: Sendable {
@@ -26,9 +28,18 @@ struct LuskoCleanupScan: Sendable {
     var duplicates: LuskoDuplicateFinder
     var similar: LuskoSimilarPhotos
     var limit = Self.candidateLimit
+    var rules: LuskoCleanerRuleSet?
+    /// Finders fed from the same walk. Each file is offered to them after the gate has passed it.
+    var finders: [any LuskoCleanerFileFinder] = []
+    var gate: LuskoCleanupGate
+    /// Skips the comparing that nobody asked for.
+    var comparesFiles = true
+    var comparesPhotos = true
 
     init(home: String = NSHomeDirectory(), gate: LuskoCleanupGate = LuskoCleanupGate()) {
         self.home = home
+        self.gate = gate
+        rules = gate.rules
         large = LuskoLargeOldFiles(gate: gate)
         duplicates = LuskoDuplicateFinder(gate: gate)
         similar = LuskoSimilarPhotos(gate: gate)
@@ -40,6 +51,9 @@ struct LuskoCleanupScan: Sendable {
         private var rows: [LuskoCleanupRow] = []
         private var candidates: [LuskoCleanupFile] = []
         private var over = false
+        private var items: [LuskoCleanerItem] = []
+        func add(_ item: LuskoCleanerItem) { lock.lock(); items.append(item); lock.unlock() }
+        var offered: [LuskoCleanerItem] { lock.lock(); defer { lock.unlock() }; return items }
         func add(_ row: LuskoCleanupRow) { lock.lock(); rows.append(row); lock.unlock() }
         func keep(_ file: LuskoCleanupFile, limit: Int) {
             lock.lock()
@@ -59,7 +73,15 @@ struct LuskoCleanupScan: Sendable {
         let limit = self.limit
         let minimum = duplicates.minimum
         var sent = Date.distantPast
-        let walk = LuskoCleanupWalk.run(home: home, cancel: cancel, onWorker: onWorker, visit: { file in
+        let finders = self.finders
+        let gate = self.gate
+        let walk = LuskoCleanupWalk.run(home: home, cancel: cancel, rules: rules, onWorker: onWorker, visit: { file in
+            for finder in finders {
+                guard var item = finder.item(for: file), item.path == file.path,
+                      case .success(let now) = gate.check(file.path) else { continue }
+                item.identity = now.identity
+                found.add(item)
+            }
             if let row = large.row(for: file) { found.add(row) }
             if file.stat.size >= minimum || LuskoSimilarPhotos.mayBePhoto(file.path) { found.keep(file, limit: limit) }
         }, tick: { checked in
@@ -68,12 +90,13 @@ struct LuskoCleanupScan: Sendable {
             send(.walking(found.take(), checked: checked))
         })
         send(.walked(found.take(), walk))
+        if !found.offered.isEmpty { send(.offered(found.offered)) }
         let kept = found.kept
         if kept.over { send(.incomplete) }
 
         var shown = Date.distantPast
         var copies: Set<String> = []
-        duplicates.find(kept.files, cancel: cancel, onWorker: onWorker, progress: { done, total in
+        duplicates.find(comparesFiles ? kept.files : [], cancel: cancel, onWorker: onWorker, progress: { done, total in
             guard Date().timeIntervalSince(shown) >= 0.3 else { return }
             shown = Date()
             send(.comparingFiles(done: done, of: total))
@@ -85,7 +108,7 @@ struct LuskoCleanupScan: Sendable {
         onWorker()
         // A file that is a duplicate is listed there and nowhere else.
         let rest = kept.files.filter { !copies.contains($0.path) }
-        send(.similar(similar.groups(rest, cancel: cancel) { done, total in
+        send(.similar(similar.groups(comparesPhotos ? rest : [], cancel: cancel) { done, total in
             guard total > 0, Date().timeIntervalSince(shown) >= 0.3 else { return }
             shown = Date()
             send(.comparingPhotos(done: done, of: total))

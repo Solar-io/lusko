@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "1.5.9",
+      "date": "2026-12-25",
+      "features": [
+        "When JotCalc can't open, save or import, it now says why and what to do. Settings has an app log you can copy or download, and Start clean, which deletes everything after offering a backup."
+      ],
+      "fixes": [
+        "If a sheet cannot be saved, JotCalc now stays on it instead of dropping your edit when you open or make another sheet."
+      ]
+    },
+    {
       "version": "1.5.8",
       "date": "2026-11-25",
       "features": [],

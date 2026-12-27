@@ -173,7 +173,8 @@ final class LuskoDLService: ObservableObject {
             engine = LuskoDLUnavailableEngine()
             bundledHelpers = nil
         }
-        let store = LuskoDLFileStore(path: LuskoDLPaths.queueFile(variant: variant, home: NSHomeDirectory()))
+        let store = LuskoDLFileStore(path: LuskoDLPaths.queueFile(variant: variant, home: NSHomeDirectory()),
+                                     notice: LuskoUnreadableNotice.show)
         let queue = LuskoDLQueue(engine: engine, store: store, maxConcurrent: 2,
                                  reapOrphan: { pid in
                                      for executable in knownExecutables()

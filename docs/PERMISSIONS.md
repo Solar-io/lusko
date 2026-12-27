@@ -16,9 +16,9 @@ You can review or change every grant in System Settings, under Privacy and Secur
 | Camera | Yes | The camera preview mirror, floating or inside the notch, and Camera & Mic's color fix |
 | Calendars | Yes | Upcoming appointments in the notch |
 | Bluetooth | Yes | Accessory battery levels in Monitor, optional accessory alerts in the notch and Bluetooth on sleep |
-| Files and Folders | Yes | Monitoring downloads in a folder you choose, and the Cleaner's lists of duplicate files, similar photos and large and old files |
+| Files and Folders | Yes | Monitoring downloads in a folder you choose, and the Cleaner's lists of large and old files, duplicates, similar photos, installers and project folders |
 | Notifications | Yes | Keep awake, battery, Monitor and update alerts |
-| Full Disk Access | Yes | A deeper uninstaller scan and the optional cleanup offer for apps moved to the Trash |
+| Full Disk Access | Yes | A deeper uninstaller scan, the optional cleanup offer for apps moved to the Trash, and the Cleaner's lists of iPhone backups and Safari history |
 | Administrator (one time) | Yes | Password free closed lid toggling |
 | Automation | Yes | Finder actions, Homebrew Terminal handoff, music playback controls and Now Playing |
 | App Management | Yes | App installs, updates and removal |
@@ -137,7 +137,7 @@ The optional notch calendar asks for access when you press its permission button
 
 Download monitoring watches only the folder you choose in the system picker. Folder access is stored as a local bookmark and does not travel in a settings backup. If the folder becomes unavailable or access is revoked, the notch asks you to choose it again. It does not scan other folders or need Full Disk Access for this feature.
 
-With **Also look through my files** turned on (on the Cleaner's start screen), a scan you start yourself reads the names, sizes and dates of files in the visible folders of your home folder, so macOS may ask about Desktop, Documents and Downloads. It skips Library, Applications, hidden items, the Trash, apps, photo libraries and code projects, does not open files, and does not download cloud-only files. Scheduled cleanups never do this. If you say no, the folder is named and the rest is still listed.
+With **Look through my files** turned on (on the Cleaner's first screen and in its Options), a scan you start yourself reads the names, sizes and dates of files in the visible folders of your home folder, or in the folders you choose under Options, so macOS may ask about Desktop, Documents and Downloads. It skips Library, Applications, hidden items, the Trash, apps, photo libraries and anything you exclude, and does not download cloud-only files. In code projects it lists only folders the project's own tools can build again, and asks git, on this Mac, whether anything in them is tracked. Scheduled cleanups never do this. If you say no, the folder is named and the rest is still listed.
 
 ## Notifications
 
@@ -160,9 +160,9 @@ With **Also look through my files** turned on (on the Cleaner's start screen), a
 
 **Why it comes up.** The uninstaller hunts down the files an app leaves behind, like caches, preferences and logs. Some of those spots are protected by macOS and only open up with Full Disk Access.
 
-**What uses it.** The uninstaller, for a deeper scan. The optional Finder cleanup offer watches for an app moving from an Applications folder into your local Trash. You choose the data to remove and confirm that you intended to uninstall the app. Cancel if an updater moved it.
+**What uses it.** The uninstaller, for a deeper scan. The Cleaner, to list iPhone backups and Safari history. The optional Finder cleanup offer watches for an app moving from an Applications folder into your local Trash. You choose the data to remove and confirm that you intended to uninstall the app. Cancel if an updater moved it.
 
-**If you say no.** The uninstaller still works and scans the places it can reach. It just might not surface files tucked away in protected folders, and the cleanup offer for trashed apps stays off.
+**If you say no.** The uninstaller still works and scans the places it can reach. It just might not surface files tucked away in protected folders, and the cleanup offer for trashed apps stays off. The Cleaner says which of its screens needs it, and the others work without it.
 
 **Optional.** Yes. There is no pop up for Full Disk Access. You add Lusko in System Settings, under Privacy and Security, Full Disk Access, and Lusko opens that pane for you when the feature calls for it.
 

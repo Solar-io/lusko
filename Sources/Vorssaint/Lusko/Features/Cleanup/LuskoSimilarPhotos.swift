@@ -5,8 +5,8 @@
 // Vision feature prints. TEST-LINKED.
 //
 // A distance alone is not safe (two pages of text look alike), so all of these hold: a JPEG, HEIC or TIFF with a camera
-// capture date; taken within ten minutes of every other photo in the group; and close to every one of them, so A-B-C never
-// chains A to C. A photo with a RAW, MOV, AAE or XMP of the same name beside it is left out, so a pair is not broken.
+// capture date; taken within ten minutes of every other photo in the group; close to every one of them, so A-B-C never
+// chains A to C; and not a picture of a page of text. A photo with a RAW, MOV, AAE or XMP of the same name beside it is left out, so a pair is not broken.
 
 import Foundation
 import ImageIO
@@ -27,12 +27,21 @@ struct LuskoSimilarPhotos: Sendable {
                                           "nrw", "orf", "pef", "raf", "raw", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
                                           "mov", "aae", "xmp"]
 
+    /// This many lines, or letters, make a picture a document.
+    static let documentLines = 5
+    static let documentLetters = 80
+    /// This share of a picture in one bright, colourless tone makes it a mostly empty page.
+    static let paperShare = 0.9
+
     var gate: LuskoCleanupGate
     var threshold: Float = Self.threshold
     var info: @Sendable (String) -> LuskoPhotoInfo? = { LuskoSimilarPhotos.info($0) }
     /// The feature print of a photo, or nil when it cannot be read.
     var feature: @Sendable (String) -> AnyObject? = { LuskoSimilarPhotos.featurePrint($0) }
     var distance: @Sendable (AnyObject, AnyObject) -> Float? = { LuskoSimilarPhotos.distance($0, $1) }
+
+    /// A letter, a contract, a recipe: two of them look alike and say different things. Unreadable counts as one.
+    var isDocument: @Sendable (String) -> Bool = { LuskoSimilarPhotos.isDocument($0) }
 
     static func mayBePhoto(_ path: String) -> Bool { extensions.contains((path as NSString).pathExtension.lowercased()) }
 
@@ -82,8 +91,13 @@ struct LuskoSimilarPhotos: Sendable {
             if let best { open[best.group].append(index) } else { open.append([index]) }
         }
         progress(near.count, near.count)
-        return (closed + open).filter { $0.count > 1 }.map { group in
-            LuskoCleanupGroup(rows: group.map { photos[$0] }.sorted(by: Self.better).map(\.row))
+        // Reading text is slow, so only what would be offered is read.
+        return (closed + open).filter { $0.count > 1 }.compactMap { group in
+            let pictures = group.filter { index in
+                !cancel.isCancelled && !autoreleasepool(invoking: { self.isDocument(photos[index].row.path) })
+            }
+            guard pictures.count > 1 else { return nil }
+            return LuskoCleanupGroup(rows: pictures.map { photos[$0] }.sorted(by: Self.better).map(\.row))
         }
     }
 
@@ -138,6 +152,43 @@ struct LuskoSimilarPhotos: Sendable {
         format.dateFormat = "yyyy:MM:dd HH:mm:ss"
         guard let captured = format.date(from: taken) else { return nil }
         return LuskoPhotoInfo(captured: captured, pixels: width * height)
+    }
+
+    static func isDocument(_ path: String) -> Bool {
+        guard let image = thumbnail(path, side: 2048), !isEmptyPage(image) else { return true }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.automaticallyDetectsLanguage = true
+        do { try VNImageRequestHandler(cgImage: image).perform([request]) } catch { return true }
+        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.3 }
+        return lines.count >= documentLines
+            || lines.reduce(0) { $0 + $1.string.filter { $0.isLetter || $0.isNumber }.count } >= documentLetters
+    }
+
+    /// A page with next to nothing on it has too few words to count as text, and two of them look the same. White
+    /// snow or sky keeps enough shading, and a subject enough of the frame, to stay a photo.
+    static func isEmptyPage(_ image: CGImage) -> Bool {
+        let scale = min(1, 512 / Double(max(image.width, image.height)))
+        let width = max(1, Int(Double(image.width) * scale)), height = max(1, Int(Double(image.height) * scale))
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return false }
+        var tones = [Int](repeating: 0, count: 256)
+        for start in stride(from: 0, to: pixels.count, by: 4) {
+            let red = Int(pixels[start]), green = Int(pixels[start + 1]), blue = Int(pixels[start + 2])
+            // Paper may be warm or cool under a lamp; a coloured ground is not paper.
+            if max(red, green, blue) - min(red, green, blue) <= 30 { tones[(red + green + blue) / 3] += 1 }
+        }
+        // The fullest band of 25 tones, bright ones only.
+        let most = (178...231).map { low in tones[low...(low + 24)].reduce(0, +) }.max() ?? 0
+        return Double(most) >= paperShare * Double(width * height)
     }
 
     /// A small upright copy, decoded here and now, on the thread that may not download.

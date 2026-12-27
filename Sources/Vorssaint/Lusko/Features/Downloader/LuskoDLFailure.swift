@@ -19,6 +19,8 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
     case geoBlocked
     case ffmpegMissing
     case unavailable
+    /// The site says the media is DRM protected, which nothing here can or should undo.
+    case drmProtected
     case network
     /// The site answered HTTP 403: it was reached and said no, which is not a connection problem.
     case siteRefused
@@ -57,6 +59,7 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
         case .geoBlocked:     return LuskoDLStrings.geoBlocked
         case .ffmpegMissing:  return LuskoDLStrings.ffmpegMissing
         case .unavailable:    return LuskoDLStrings.unavailable
+        case .drmProtected:   return LuskoDLStrings.drmProtected
         case .network:        return LuskoDLStrings.network
         case .siteRefused:    return LuskoDLStrings.siteRefused
         case .jsRuntimeMissing: return LuskoDLStrings.jsRuntimeMissing
@@ -76,6 +79,8 @@ enum LuskoDLFailure: String, Codable, Equatable, Sendable, CaseIterable {
     // Ordered: first match wins. Lowercased substrings.
     private static let table: [(LuskoDLFailure, [String])] = [
         (.unsupportedURL, ["unsupported url", "is not a valid url", "no suitable extractor"]),
+        // SoundCloud: "ERROR: [soundcloud] 1: This video is DRM protected".
+        (.drmProtected, ["is drm protected"]),
         (.ffmpegMissing, ["ffmpeg not found", "ffmpeg is not installed", "ffprobe and ffmpeg not found",
                           "ffmpeg or avconv", "unable to find ffmpeg"]),
         (.loginRequired, ["sign in to confirm", "login required", "log in", "private video", "this video is private",

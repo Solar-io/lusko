@@ -14,7 +14,7 @@
 //
 // Format versions: 1 carried the Lusko preferences and the config, profile and
 // prompt files. 2 adds the clipboard history (text entries only) and the
-// scratchpad; JotCalc's sheets ride in it too (LuskoJotCalcBackup). `migrations` brings any older payload up to the current version
+// scratchpad; JotCalc's sheets ride in it too (LuskoJotCalcBackup), and meeting notes and transcripts (not audio). `migrations` brings any older payload up to the current version
 // before it is read, so an old export still imports.
 //
 // NEVER in the file: Keychain secrets (they are not read at all), one-time code
@@ -64,6 +64,7 @@ enum LuskoSettingsBundle {
     /// A file that cannot be sanitized is not carried.
     private static let sanitizers: [String: (Data) -> Data?] = [
         "ClipboardHistory.json": LuskoBackupData.portableClipboardHistory,
+        LuskoBackupData.collectionsPath: LuskoBackupData.portableCollections,
         "desk-setups.json": LuskoDeskSetupsStore.portable,
         LuskoJotCalcBackup.mirrorPath: LuskoJotCalcBackup.portable,
     ]
@@ -98,7 +99,7 @@ enum LuskoSettingsBundle {
 
     /// Keys that look like one Mac's own state rather than a setting.
     private static let machineStateKeys = Set<String>([
-        "mixer.update.lastCheck", "mixer.whatsNew.seenBuild", "mixer.launcherCleanup.done",
+        "mixer.update.lastCheck", "mixer.whatsNew.seenBuild", "mixer.launcherCleanup.done", "mixer.update.clearedOldDownloads",
         "mixer.launchers.directory", "mixer.flash.backupFolder", "mixer.writer.pausedUntil",
     ] + LuskoOTPDefaults.backupExcluded + LuskoNightlyBackupDefaults.machineState)  // the OTP lock: an imported backup must never switch it off or lengthen it
     private static let machineWords = ["bookmark", "folder", "directory", "path", "lastcheck", "pauseduntil"]
@@ -139,14 +140,34 @@ enum LuskoSettingsBundle {
         "config.json", "agent-prices.json", "writer/profile-bindings.json", "writer/dictionary.json",
         "ClipboardHistory.json", "Scratchpad.json",  // version 2: sanitized by `sanitizers`
         "desk-setups.json",
+        LuskoBackupData.collectionsPath,  // Clipboard collections, text items only
         LuskoJotCalcBackup.mirrorPath,  // JotCalc's sheets, as a JotCalc backup file
     ]
     private static let filePrefixes = ["filer/prompts/", "writer/profiles/"]
+
+    private static let meetingFiles: Set<String> = [
+        "meeting.json", LuskoMeetingTranscript.fileName, LuskoMeetingNotes.fileName,
+    ]
+
+    /// Where the meetings are. They live in "Lusko" beside the container, not inside it.
+    static func meetingsRoot(container: URL) -> URL {
+        container.deletingLastPathComponent().appendingPathComponent("Lusko/Meetings", isDirectory: true)
+    }
+
+    /// The file on this Mac that a backup's relative path stands for.
+    private static func location(_ relative: String, container: URL) -> URL {
+        guard relative.hasPrefix("meetings/") else { return container.appendingPathComponent(relative) }
+        return meetingsRoot(container: container).appendingPathComponent(String(relative.dropFirst("meetings/".count)))
+    }
 
     static func isIncludedFile(_ relative: String) -> Bool {
         let parts = relative.split(separator: "/", omittingEmptySubsequences: false)
         guard !relative.hasPrefix("/"), !parts.contains(""), !parts.contains("."), !parts.contains("..") else { return false }
         if exactFiles.contains(relative) { return true }
+        // One meeting's text: meetings/<id>/<name>. Its audio never travels.
+        if parts.first == "meetings" {
+            return parts.count == 3 && LuskoMeetingStore.isCreatedID(String(parts[1])) && meetingFiles.contains(String(parts[2]))
+        }
         return relative.hasSuffix(".json") && filePrefixes.contains { relative.hasPrefix($0) }
     }
 
@@ -202,8 +223,16 @@ enum LuskoSettingsBundle {
                 if isIncludedFile(relative) { candidates.append(relative) }
             }
         }
-        for relative in candidates.sorted() {
-            let url = container.appendingPathComponent(relative)
+        let meetings = meetingsRoot(container: container)
+        for id in (try? fileManager.contentsOfDirectory(atPath: meetings.path)) ?? [] {
+            // A linked folder could point anywhere, so only real ones are read.
+            let type = (try? fileManager.attributesOfItem(atPath: meetings.appendingPathComponent(id).path))?[.type]
+            guard type as? FileAttributeType == .typeDirectory else { continue }
+            candidates += meetingFiles.map { "meetings/\(id)/\($0)" }.filter(isIncludedFile)
+        }
+        // Meetings go last, so a large history of them can never crowd settings out of the size limit.
+        for relative in candidates.sorted(by: { ($0.hasPrefix("meetings/") ? 1 : 0, $0) < ($1.hasPrefix("meetings/") ? 1 : 0, $1) }) {
+            let url = location(relative, container: container)
             guard let attributes = try? fileManager.attributesOfItem(atPath: url.path),
                   attributes[.type] as? FileAttributeType == .typeRegular,
                   ((attributes[.size] as? NSNumber)?.intValue ?? Int.max) <= maxFileBytes,
@@ -249,7 +278,19 @@ enum LuskoSettingsBundle {
                 extras.files[relative] = clean
             }
         }
+        dropForeignMeetings(&extras.files)
         return extras
+    }
+
+    /// Removes every file of a meeting whose meeting.json is missing, unreadable or names another id than its
+    /// folder: the app would later write and delete by that id.
+    private static func dropForeignMeetings(_ files: inout [String: Data]) {
+        for relative in files.keys where relative.hasPrefix("meetings/") {
+            let id = String(relative.split(separator: "/")[1])
+            let header = files["meetings/\(id)/meeting.json"]
+                .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+            if header?["id"] as? String != id { files[relative] = nil }
+        }
     }
 
     // MARK: Apply
@@ -265,8 +306,13 @@ enum LuskoSettingsBundle {
         let safety = container.appendingPathComponent("settings-import-backup", isDirectory: true)
             .appendingPathComponent(stamp, isDirectory: true)
         for (relative, data) in extras.files.sorted(by: { $0.key < $1.key }) {
-            let target = container.appendingPathComponent(relative)
-            try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // The store owns collections.json and rewrites it from its database, so restored collections
+            // wait beside it until the Clipboard Organizer next starts and takes them in.
+            let destination = relative == LuskoBackupData.collectionsPath ? LuskoBackupData.pendingCollectionsPath : relative
+            let target = location(destination, container: container)
+            let isMeeting = relative.hasPrefix("meetings/")
+            try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                            attributes: isMeeting ? [.posixPermissions: 0o700] : nil)
             let exists = fileManager.fileExists(atPath: target.path)
             let local = exists ? try? Data(contentsOf: target) : nil
             if exists {
@@ -277,6 +323,8 @@ enum LuskoSettingsBundle {
             }
             let restored = restoreMergers[relative]?(data, local) ?? data
             try restored.write(to: target, options: .atomic)
+            // Meetings are readable by this user only, restored ones included.
+            if isMeeting { try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path) }
         }
         // JotCalc's sheets also have to reach its own storage, the next time it is shown.
         if let sheets = extras.files[LuskoJotCalcBackup.mirrorPath] {

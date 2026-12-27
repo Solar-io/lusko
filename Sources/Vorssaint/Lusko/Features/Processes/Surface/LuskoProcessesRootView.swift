@@ -275,7 +275,7 @@ struct LuskoProcessesRootView: View {
                              id: "processes.action.kill", destructive: true, action: actions.kill)
                     .disabled(!actions.canKill)
                     .opacity(actions.canKill ? 1 : 0.45)
-                    .help(actions.canKill ? "" : LuskoProcessesStrings.protectedHelp)
+                    .help(actions.canKill ? "" : actions.groupKill ? LuskoProcessesStrings.systemGroupHelp : LuskoProcessesStrings.protectedHelp)
             }
         }
         .frame(height: 30)
@@ -360,8 +360,10 @@ struct LuskoProcessesRootView: View {
         let protectedAll = members.allSatisfy { LuskoProcessActions.isProtected($0.facts) }
         let keepsAlive = members.contains { $0.origin.restartsIfQuit }
         let crossesUsers = members.contains { $0.facts.uid != getuid() }
+        var wholeMacOS = false
+        if case .group(let group) = subject { wholeMacOS = !group.allowsGroupKill }
         return LuskoProcessesInspector.Actions(
-            canQuit: canQuit, canKill: !protectedAll, groupKill: members.count > 1,
+            canQuit: canQuit, canKill: !protectedAll && !wholeMacOS, groupKill: members.count > 1,
             quit: {
                 let count = LuskoProcessActions.quit(members)
                 flash(count == 0 ? "Nothing to quit" : "Asked \(subject.name) to quit")

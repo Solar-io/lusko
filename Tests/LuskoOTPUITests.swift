@@ -31,6 +31,7 @@ enum LuskoOTPUITests {
             pastePrefill(suite)
             keyCheck(suite)
             placementOnFirstInstall(suite)
+            encryptedExport(suite)
         }
     }
 
@@ -676,5 +677,57 @@ enum LuskoOTPUITests {
         suite.expect(!LuskoOTPPlacement.placeOnFirstInstall(isInstalled: true, in: e, persistentDomain: other)
                         && LuskoMenuPlacement.mode(for: "otp", in: e) == .off,
                      "place: a profile already stamped is never placed again")
+    }
+}
+
+extension LuskoOTPUITests {
+    @MainActor static func encryptedExport(_ suite: TestSuite) {
+        let rig = Rig(requireUnlock: false); defer { rig.done() }
+        rig.seed("GitHub", "alex@lusko.io")
+        let model = rig.settings()
+        model.reload()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("otp-export-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        model.askExport()
+        model.exportPassphrase = "elevenchars"
+        model.exportRepeat = "elevenchars"
+        suite.expect(!model.exportReady, "export: 11 characters are too few")
+        model.exportPassphrase = "twelve chars"
+        model.exportRepeat = "twelve chars"
+        suite.expect(model.exportReady, "export: 12 characters are enough")
+        model.exportPassphrase = "correct horse"
+        model.exportRepeat = "correct hors"
+        suite.expect(!model.exportReady, "export: two different passphrases are refused")
+        model.exportRepeat = "correct horse"
+        rig.auth.result = .cancelled
+        model.export(to: { url })
+        pump { rig.auth.calls == 1 && !model.authorizing }
+        suite.expect(rig.store.secretReads == 0 && !FileManager.default.fileExists(atPath: url.path),
+                     "export: a refused prompt reads no key and writes nothing, even with the lock off")
+        rig.auth.result = .success
+        model.export(to: { url })
+        pump { !model.exporting && !model.authorizing }
+        let data = (try? Data(contentsOf: url)) ?? Data()
+        let text = String(decoding: data, as: UTF8.self)
+        suite.expect(!data.isEmpty && !text.contains("GitHub") && !text.contains(rfcSeed.base64EncodedString()),
+                     "export: the file holds no readable name or key")
+        suite.expect((try? LuskoOTPExport.open(data, passphrase: "wrong horse")) == nil,
+                     "export: the wrong passphrase opens nothing")
+
+        let second = Rig(requireUnlock: false); defer { second.done() }
+        let other = second.settings()
+        other.reload()
+        other.openAdd()
+        other.openExport(data)
+        other.filePassphrase = "wrong horse"
+        other.submitFilePassphrase()
+        suite.expect(other.addStep == .file && other.addError == LuskoOTPStrings.exportFailure(.cannotOpen),
+                     "export: a wrong passphrase stays on the passphrase step and says why")
+        other.filePassphrase = "correct horse"
+        other.submitFilePassphrase()
+        other.commit()
+        suite.expect(second.store.accounts.map(\.issuer) == ["GitHub"]
+                        && (try? second.store.secret(for: "id-1"))??.bytes == rfcSeed,
+                     "export: the account and its key arrive on the second Mac")
     }
 }

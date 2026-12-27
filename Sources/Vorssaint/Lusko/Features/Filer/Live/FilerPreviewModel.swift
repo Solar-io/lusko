@@ -355,6 +355,7 @@ final class FilerPreviewModel: ObservableObject {
         phase = .idle
         startedAt = nil
         reloadRuns()
+        if result.state == .failed { FilerService.record("A run failed: \(result.reason)") }
         if result.runID != 0 { show(result.runID, keepingLive: result.state != .done) } else { notice = result.reason }
         onRunEnded?()
     }

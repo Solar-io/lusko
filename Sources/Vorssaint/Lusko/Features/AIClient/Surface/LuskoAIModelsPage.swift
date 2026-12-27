@@ -372,14 +372,18 @@ struct LuskoAIModelsPage: View {
     private func status(rows: [LuskoAIToolRowState], proxy: ScrollViewProxy) -> some View {
         let issues = LuskoAIModelsPageState.attention(rows: rows, toolOn: model.isOn)
         let tools = Set(issues.map(\.tool)).count
+        // With no model anywhere there is nothing any tool "may use", whatever their switches say.
+        let noModel = (model.central?.providers.isEmpty ?? true) && !model.onDevice.isReady
+        let fine = tools == 0 && !noModel
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: tools == 0 ? "checkmark.circle" : "exclamationmark.circle")
+                Image(systemName: fine ? "checkmark.circle" : "exclamationmark.circle")
                     .font(.system(size: 15))
-                    .foregroundStyle(tools == 0 ? LuskoTheme.ok : LuskoTheme.warn)
+                    .foregroundStyle(fine ? LuskoTheme.ok : LuskoTheme.warn)
                     .accessibilityHidden(true)
-                Text(LuskoAIModelsPageState.headline(attentionTools: tools, words: words))
-                    .font(.system(size: 13, weight: tools == 0 ? .regular : .semibold))
+                Text(noModel ? LuskoToolWords.text("No model is set up yet. Add one, or download the on-device model.")
+                     : LuskoAIModelsPageState.headline(attentionTools: tools, words: words))
+                    .font(.system(size: 13, weight: fine ? .regular : .semibold))
                     .foregroundStyle(LuskoTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

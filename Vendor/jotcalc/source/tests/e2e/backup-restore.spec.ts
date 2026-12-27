@@ -156,7 +156,7 @@ test.describe('restoring a backup', () => {
     }
     await importFile(page, 'bad.json', Buffer.from(JSON.stringify(damaged)))
     await expect.poll(() => alerts.length).toBe(1)
-    expect(alerts[0]).toBe("Couldn't import bad.json. Sheet 2 has no name or content.")
+    expect(alerts[0]).toBe("Couldn't import bad.json. Sheet 2 has no name or content. Nothing was imported. Choose a file made by Export all… or Export > JSON.")
     await expect(names(page)).toHaveCount(before)
   })
 
@@ -178,7 +178,7 @@ test.describe('restoring a backup', () => {
     const before = await names(page).count()
     await importFile(page, 'groceries.txt', Buffer.from('# groceries\nmilk = 3\n'))
     await expect.poll(() => alerts.length).toBe(1)
-    expect(alerts[0]).toBe("Couldn't import groceries.txt. Only .json files exported from JotCalc can be imported.")
+    expect(alerts[0]).toBe("Couldn't import groceries.txt. Only .json files exported from JotCalc can be imported. Nothing was imported. Choose a file made by Export all… or Export > JSON.")
     await expect(names(page)).toHaveCount(before)
     await expect(page.locator('.ledger-input')).toHaveValue('')
   })
@@ -189,7 +189,7 @@ test.describe('restoring a backup', () => {
     const before = await names(page).count()
     await importFile(page, 'notes.json', Buffer.from('{"hello":"world"}'))
     await expect.poll(() => alerts.length).toBe(1)
-    expect(alerts[0]).toBe("Couldn't import notes.json. This file is not a sheet or backup exported from JotCalc.")
+    expect(alerts[0]).toBe("Couldn't import notes.json. This file is not a sheet or backup exported from JotCalc. Nothing was imported. Choose a file made by Export all… or Export > JSON.")
     await expect(names(page)).toHaveCount(before)
   })
 })

@@ -123,6 +123,42 @@ enum FanControlErrorCode: String, Codable, Equatable, Error, Sendable {
     case controlFailed
 }
 
+enum FanControlAccessState: Equatable, Sendable {
+    case notRegistered
+    case requiresApproval
+    case enabled
+    case unavailable
+}
+
+/// LUSKO: the one button the Fan Control card shows. Every failure that can
+/// pass has one; a Mac with no fan and a build that cannot control fans at all
+/// have nothing to retry.
+enum FanControlCardAction: Equatable {
+    case none, allow, openSettings, returnToSystem, applyManual, applyCurve, retry
+
+    static func resolve(accessState: FanControlAccessState, error: FanControlErrorCode?,
+                        hasFans: Bool, isCooling: Bool, mode: FanControlMode,
+                        curveCanRun: Bool) -> FanControlCardAction {
+        if accessState == .unavailable || error == .noFans { return .none }
+        if error == .alreadyControlled || error == .unsupportedHardware { return .retry }
+        let fallback: FanControlCardAction = error == nil ? .none : .retry
+        guard hasFans else { return fallback }
+        switch accessState {
+        case .notRegistered: return .allow
+        case .requiresApproval: return .openSettings
+        case .unavailable: return .none
+        case .enabled: break
+        }
+        guard error == nil || error == .controlFailed || isCooling else { return fallback }
+        switch mode {
+        case .system: return isCooling ? .returnToSystem : fallback
+        case .manual: return .applyManual
+        // A curve that cannot run leaves its button disabled.
+        case .curve: return curveCanRun || error == nil ? .applyCurve : .retry
+        }
+    }
+}
+
 struct FanControlResponse: Codable, Equatable, Sendable {
     let succeeded: Bool
     let snapshot: FanControlSnapshot

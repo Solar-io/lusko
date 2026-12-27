@@ -103,7 +103,7 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 ### Know what your Mac is doing
 
 - **System monitor.** CPU, GPU, memory, temperatures, battery health and power use, with history graphs and a view of energy-hungry apps.
-- **Fan Control (beta).** Set manual fan speeds or temperature curves and monitor live RPM.
+- **Fan Control (beta).** Set manual fan speeds or temperature curves and monitor live RPM. Setting speeds needs a build signed with a Developer ID, such as the official download.
 - **Menu bar readouts.** Put your chosen readings, usage bars, battery time or fan speed directly in the menu bar.
 - **Network.** See live traffic, session totals and your local IP address, or run a speed test.
 - **Alerts.** Get notified about sustained CPU load, high temperatures, memory pressure, low disk space or low battery.
@@ -149,7 +149,7 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 ### Everyday tools
 
 - **Dynamic Island.** Keep music, notifications, calendars, timers, downloads and everyday controls around the camera cutout, or a simulated one on other Macs, with optional lyrics, a live equalizer and camera preview.
-- **AI agents.** Follow Claude, Codex, OpenCode, GitHub Copilot and Cursor in the Dynamic Island: plan limits where available, tokens, models, projects and live work, with a notice when a long task finishes.
+- **AI agents.** Follow Claude, Codex, OpenCode, GitHub Copilot and Cursor in the Dynamic Island: tokens, models, projects and live work, plan limits for Claude and Codex, with a notice when a long task finishes.
 - **Command Bar.** Search apps, windows, files, clipboard history, snippets and app menu commands from one field. Calculate, convert units, find emoji or run saved scripts.
 - **Quick panel.** Open a floating palette of favorite tools.
 - **Quick toggles.** Switch appearance, hide desktop icons, eject disks, empty the Trash, lock the screen and more.
@@ -172,8 +172,8 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 ### App management
 
 - **App updates.** Check store apps, package-managed apps and supported developer feeds in one list.
-- **Cleaner.** Remove caches, logs and app leftovers, manually or on a schedule. A manual scan can also list duplicate files, similar photos and large and old files in your folders; nothing is ticked for you and the move to the Trash asks first. Undo puts back what you cleaned.
-- **Uninstaller.** Remove apps and review their related caches, preferences and helpers before moving them to the Trash.
+- **Cleaner.** A window of its own, where one scan fills every screen: caches and logs, the Trash, large and old files, duplicates, similar photos, screenshots, iPhone backups, old installers, project folders you can build again, Docker images nothing uses, browser history and tracking cookies, and leftovers of removed apps. You review each job before anything moves, and Undo puts back what went to the Trash. Include and exclude folders and file types with wildcards. The safe part can clean itself on a schedule.
+- **Uninstaller.** Remove apps and review their related caches, preferences and helpers before moving them to the Trash. It is a screen of the Cleaner window.
 - **Homebrew manager.** Search, install and remove formulae and casks without opening a terminal.
 - **Port manager.** Find processes listening on network ports and stop them.
 

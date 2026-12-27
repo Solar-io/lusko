@@ -128,7 +128,7 @@ final class LuskoMegaSetupModel: ObservableObject {
         do {
             try await open(folder)
             trail.append(here)
-        } catch let error as LuskoMegaError { message = LuskoCapturePlusStrings.megaReason(error) } catch {}
+        } catch let error as LuskoMegaError { message = LuskoCapturePlusStrings.megaReason(error) } catch { message = LuskoCapturePlusStrings.megaReason(.server(code: -1)) }
     }
 
     func goUp() async {
@@ -136,7 +136,7 @@ final class LuskoMegaSetupModel: ObservableObject {
         do {
             try await open(parent)
             trail.removeLast()
-        } catch let error as LuskoMegaError { message = LuskoCapturePlusStrings.megaReason(error) } catch {}
+        } catch let error as LuskoMegaError { message = LuskoCapturePlusStrings.megaReason(error) } catch { message = LuskoCapturePlusStrings.megaReason(.server(code: -1)) }
     }
 
     func createFolder() async {

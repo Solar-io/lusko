@@ -5,7 +5,7 @@
 "NSAudioCaptureUsageDescription" = "Lusko usa l'audio di ogni app per regolarne il volume nel mixer, per muovere le barre musicali di Dynamic Island e per includere l'audio del Mac nelle registrazioni dello schermo che avvii. Nulla lascia il tuo Mac. Meeting Notes registra l'audio del Mac mentre registri una riunione; quell'audio resta sul tuo Mac.";
 
 /* macOS Bluetooth permission prompt. */
-"NSBluetoothAlwaysUsageDescription" = "Lusko usa il Bluetooth solo per leggere la batteria delle periferiche connesse. Nulla lascia il tuo Mac.";
+"NSBluetoothAlwaysUsageDescription" = "Lusko usa il Bluetooth per disattivarlo mentre il Mac è in stop e riattivarlo al risveglio, per leggere la batteria dei dispositivi connessi e per mostrare quando si connettono cuffie e altri dispositivi. Nulla lascia il tuo Mac.";
 
 /* macOS Microphone permission prompt. */
 "NSMicrophoneUsageDescription" = "Lusko registra il microfono quando lo attivi per una registrazione dello schermo o registri una voce fuori campo nell’editor video, mentre è in funzione l’indicatore di livello o la prova microfono di 10 secondi di Camera & Mic, oppure mentre Dictation è in ascolto. L’audio resta sul tuo Mac, a meno che sia tu a condividere una registrazione. Lo registra anche mentre registri una riunione con Meeting Notes.";
@@ -14,13 +14,13 @@
 "NSCameraUsageDescription" = "Lusko mostra la fotocamera nella finestra di anteprima che apri, così puoi controllare il tuo aspetto prima di una chiamata. Inoltre Fix my color di Camera & Mic legge brevemente alcuni fotogrammi per correggere il bilanciamento del bianco. Nulla viene registrato e nulla lascia il tuo Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Lusko controlla i metadati locali in Download per esaminare, organizzare o spostare nel Cestino solo i file WhatsApp confermati scelti da te. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui. Durante la scansione elenca anche i duplicati, le foto simili e i file grandi e vecchi che si trovano qui. La barra dei comandi trova i file qui quando lo attivi.";
+"NSDownloadsFolderUsageDescription" = "Lusko usa questa cartella per gli strumenti che attivi o apri, ad esempio per archiviare e organizzare i file. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui. Durante la scansione elenca anche i duplicati, le foto simili e i file grandi e vecchi che si trovano qui. La barra dei comandi trova i file qui quando lo attivi. Dopo un aggiornamento da una versione precedente, Lusko cerca qui una volta le cartelle dei vecchi aggiornamenti e le sposta nel Cestino.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Lusko organizza i download WhatsApp confermati in una cartella di destinazione scelta esplicitamente da te. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui. Durante la scansione elenca anche i duplicati, le foto simili e i file grandi e vecchi che si trovano qui. La barra dei comandi trova i file qui quando lo attivi.";
-"NSDocumentsFolderUsageDescription" = "Lusko organizza i download WhatsApp confermati in una cartella di destinazione scelta esplicitamente da te. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui. Durante la scansione elenca anche i duplicati, le foto simili e i file grandi e vecchi che si trovano qui.";
-"NSNetworkVolumesUsageDescription" = "Lusko organizza i download WhatsApp confermati in una cartella di destinazione scelta esplicitamente da te. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui.";
-"NSRemovableVolumesUsageDescription" = "Lusko organizza i download WhatsApp confermati in una cartella di destinazione scelta esplicitamente da te. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui.";
+"NSDesktopFolderUsageDescription" = "Lusko usa questa cartella per gli strumenti che attivi o apri, ad esempio per archiviare e organizzare i file. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui. Durante la scansione elenca anche i duplicati, le foto simili e i file grandi e vecchi che si trovano qui. La barra dei comandi trova i file qui quando lo attivi.";
+"NSDocumentsFolderUsageDescription" = "Lusko usa questa cartella per gli strumenti che attivi o apri, ad esempio per archiviare e organizzare i file. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui. Durante la scansione elenca anche i duplicati, le foto simili e i file grandi e vecchi che si trovano qui.";
+"NSNetworkVolumesUsageDescription" = "Lusko usa questa cartella per gli strumenti che attivi o apri, ad esempio per archiviare e organizzare i file. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui.";
+"NSRemovableVolumesUsageDescription" = "Lusko usa questa cartella per gli strumenti che attivi o apri, ad esempio per archiviare e organizzare i file. La Pulizia cerca anche gli screenshot dimenticati se li salvi qui. Flash usa una chiavetta USB o una scheda di memoria per scriverla o farne il backup.";
 "NSCalendarsFullAccessUsageDescription" = "Mostra i tuoi prossimi appuntamenti nella parte superiore dello schermo. Gli eventi del calendario restano su questo Mac.";
 
 /* Network Analyzer map, dictation and transcription prompts. */

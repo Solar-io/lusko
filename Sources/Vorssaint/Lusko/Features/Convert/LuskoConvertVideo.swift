@@ -14,7 +14,8 @@ extension LuskoConvertEngine {
     func video(_ job: LuskoConvertJob, _ run: LuskoConvertRun) throws -> Made {
         let ext = job.source.pathExtension.lowercased()
         let native = !LuskoConvertKind.ffmpegOnlyExtensions.contains(ext)
-        if job.format == .webm || !native { return try videoByFFmpeg(job, run) }
+        // The GIF writer on the Mac neither crops nor takes a size to be, so ffmpeg does those.
+        if job.format == .webm || !native || (job.format == .animatedGIF && Self.shaped(job)) { return try videoByFFmpeg(job, run) }
         do {
             return try videoByMacOS(job, run)
         } catch let failure as LuskoConvertFailure {
@@ -42,14 +43,29 @@ extension LuskoConvertEngine {
             try media(run) {
                 $0.compressVideo(inputURL: job.source, outputURL: out,
                                  options: MediaVideoOptions(start: 0, end: 0, quality: 0.75, maxDimension: 7680, fps: 30,
-                                                            keepAudio: true, codec: .h264, sizing: sizing, targetBytes: target))
+                                                            keepAudio: true, codec: .h264, sizing: sizing, targetBytes: target,
+                                                            resolution: job.resolution, crop: job.crop))
             }
         }
-        guard job.format != .animatedGIF, let sound = LuskoConvertMedia.sound(of: job.source) else { return (out, []) }
-        // `avconvert` keeps the first track as it is. Fitting under a size mixes every track down to stereo.
-        let fitted = job.limit != nil
-        return (out, LuskoConvertNote.sound(tracks: sound.tracks.count, firstOnly: !fitted, channels: sound.channels,
-                                            most: fitted ? 2 : sound.channels))
+        guard job.format != .animatedGIF else { return (out, []) }
+        var notes = Self.sizeNote(of: out, from: job.source)
+        if let sound = LuskoConvertMedia.sound(of: job.source) {
+            // `avconvert` keeps the first track as it is. Lusko's own encoder mixes every track down to stereo.
+            let mixed = job.limit != nil || Self.shaped(job)
+            notes += LuskoConvertNote.sound(tracks: sound.tracks.count, firstOnly: !mixed, channels: sound.channels,
+                                            most: mixed ? 2 : sound.channels)
+        }
+        return (out, notes)
+    }
+
+    /// Whether a size or a shape was picked.
+    private static func shaped(_ job: LuskoConvertJob) -> Bool { job.resolution != nil || job.crop != .original }
+
+    /// Said when the copy's picture is not the source's size.
+    private static func sizeNote(of copy: URL, from source: URL) -> [LuskoConvertNote] {
+        guard let made = LuskoConvertMedia.picture(of: copy), let was = LuskoConvertMedia.picture(of: source),
+              made.size != was.size else { return [] }
+        return [.smaller(width: Int(made.size.width), height: Int(made.size.height))]
     }
 
     /// Twelve a second, fewer for a long clip, and none for one too long to be a GIF at all.
@@ -128,12 +144,27 @@ extension LuskoConvertEngine {
             return out
         }
 
+        let source = CGSize(width: probe.width, height: probe.height)
+        let picture = job.crop.size(in: source)
+        let cut = job.crop == .original ? nil : "crop=\(Int(picture.width)):\(Int(picture.height))"
+        func filters(_ size: CGSize) -> String {
+            // Both codecs want even sides.
+            let sides = "scale=\(max(2, Int(size.width) / 2 * 2)):\(max(2, Int(size.height) / 2 * 2))"
+            return [cut, sides].compactMap { $0 }.joined(separator: ",")
+        }
+        /// Nothing where the copy is the source's size.
+        func notes(_ size: CGSize) -> [LuskoConvertNote] {
+            size == source ? [] : [.smaller(width: Int(size.width) / 2 * 2, height: Int(size.height) / 2 * 2)]
+        }
+
         if job.format == .animatedGIF {
             var fps = try Self.gifRate(seconds: max(probe.seconds, 0.1))
-            var width = min(Self.gifWidth, probe.width)
+            let sized = job.resolution?.size(for: picture) ?? picture
+            var width = job.resolution == nil ? min(Self.gifWidth, Int(sized.width)) : Int(sized.width)
             for _ in 0..<MediaSupport.maximumTargetGIFPasses {
-                let filter = "fps=\(Int(fps)),scale=\(width):-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse"
-                let out = try encode(["-an", "-filter_complex", filter, "-loop", "0"])
+                let scale = [cut, "fps=\(Int(fps))", "scale=\(width):-1:flags=lanczos"].compactMap { $0 }.joined(separator: ",")
+                let out = try encode(["-an", "-filter_complex", "\(scale),split[a][b];[a]palettegen[p];[b][p]paletteuse",
+                                      "-loop", "0"])
                 guard let limit = job.limit, Self.size(of: out) > limit else { return (out, []) }
                 guard let smaller = MediaSupport.gifSizePlan(width: width, fps: fps, actualBytes: Int64(Self.size(of: out)),
                                                              targetBytes: Int64(limit)) else { break }
@@ -145,29 +176,33 @@ extension LuskoConvertEngine {
         let webm = job.format == .webm
         let video = webm ? ["-c:v", "libvpx-vp9", "-row-mt", "1", "-deadline", "good", "-cpu-used", "3"]
             : ["-c:v", "libx264", "-preset", "medium", "-movflags", "+faststart"]
-        // Both codecs want even sides, and 4:2:0 is what everything plays. No place or camera is carried over.
+        // 4:2:0 is what everything plays. No place or camera is carried over.
         let common = ["-map", "0:V:0", "-map", "0:a:0?", "-pix_fmt", "yuv420p", "-map_metadata", "-1",
                       "-c:a", webm ? "libopus" : "aac", "-ac", "2"]
-        let notes = LuskoConvertNote.sound(tracks: probe.soundTracks, firstOnly: true, channels: probe.channels, most: 2)
+        let sound = LuskoConvertNote.sound(tracks: probe.soundTracks, firstOnly: true, channels: probe.channels, most: 2)
         guard let limit = job.limit else {
             let quality = webm ? ["-crf", "32", "-b:v", "0"] : ["-crf", "22"]
-            return (try encode(common + video + quality + ["-b:a", "160k", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]), notes)
+            let size = job.resolution?.size(for: picture) ?? picture
+            return (try encode(common + video + quality + ["-b:a", "160k", "-vf", filters(size)]), notes(size) + sound)
         }
-        var scale = 1.0
-        for _ in 0..<MediaVideoTargetEncoder.maximumPasses {
-            guard let plan = MediaSupport.videoSizePlan(targetBytes: Int64(limit), duration: probe.seconds,
-                                                        sourceSize: CGSize(width: probe.width, height: probe.height),
-                                                        frameRate: probe.frameRate, hasAudio: probe.hasSound, scale: scale)
-            else { break }
-            let rate = plan.videoBitRate
-            let sides = "scale=\(max(2, Int(plan.size.width) / 2 * 2)):\(max(2, Int(plan.size.height) / 2 * 2))"
-            let out = try encode(common + video + ["-b:v", "\(rate)", "-maxrate", "\(rate * 6 / 5)", "-bufsize", "\(rate * 2)",
-                                                   "-b:a", "\(max(plan.audioBitRate, 32_000))", "-vf", sides])
-            guard Self.size(of: out) > limit else { return (out, notes) }
-            guard let next = MediaSupport.targetRetryScale(current: scale, actualBytes: Int64(Self.size(of: out)),
-                                                           targetBytes: Int64(limit)) else { break }
-            scale = next
-        }
-        throw LuskoConvertFailure.cannotFit
+        let bytes = Int64(Self.size(of: job.source))
+        let budget = min(Int64(limit), max(1_000_000, bytes * 3 / 2))
+        let found = try MediaSupport.fitVideo(
+            targetBytes: Int64(limit),
+            goalBytes: bytes,
+            plan: { scale in
+                MediaSupport.videoSizePlan(targetBytes: budget, duration: probe.seconds, sourceSize: source,
+                                           frameRate: probe.frameRate, hasAudio: probe.hasSound, scale: scale,
+                                           resolution: job.resolution, crop: job.crop)
+            },
+            encode: { plan, _ in
+                let rate = plan.videoBitRate
+                let out = try encode(common + video + ["-b:v", "\(rate)", "-maxrate", "\(rate * 6 / 5)", "-bufsize", "\(rate * 2)",
+                                                       "-b:a", "\(max(plan.audioBitRate, 32_000))", "-vf", filters(plan.size)])
+                return (out, Int64(Self.size(of: out)))
+            },
+            discard: { try? FileManager.default.removeItem(at: $0) })
+        guard let found else { throw LuskoConvertFailure.cannotFit }
+        return (found.output, notes(found.plan.size) + sound)
     }
 }

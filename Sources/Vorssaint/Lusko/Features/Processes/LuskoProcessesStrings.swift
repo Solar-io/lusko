@@ -167,6 +167,7 @@ enum LuskoProcessesStrings {
 
     static let quit = "Quit"
     static let forceKill = "Force kill"
+    static let systemGroupHelp = "macOS itself can’t be force-killed as a group. Pick a single process inside it."
     static let forceKillGroup = "Force kill group…"
     static let forceKillProcess = "Force kill…"
     static let protectedHelp = "This process keeps macOS or Lusko running and cannot be stopped from here."

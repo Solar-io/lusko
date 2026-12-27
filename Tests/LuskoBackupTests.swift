@@ -11,6 +11,8 @@ import Foundation
 
 enum LuskoBackupTests {
     static func run(_ suite: TestSuite) {
+        meetings(suite)
+        foreignMeetings(suite)
         suite.run("Backup.testExportWipeImportCompare") { roundTrip(suite) }
         suite.run("Backup.testVersionOneExportStillImports") { versionOne(suite) }
         suite.run("Backup.testClipboardKeepsTextOnlyAndNoSecrets") { clipboardRules(suite) }
@@ -38,6 +40,61 @@ enum LuskoBackupTests {
         calendar.timeZone = TimeZone(identifier: "UTC")!
         return calendar
     }()
+
+    /// Meeting text crosses to a second Mac; the audio stays.
+    private static func meetings(_ suite: TestSuite) {
+        let first = temp(), second = temp()
+        defer { try? FileManager.default.removeItem(at: first); try? FileManager.default.removeItem(at: second) }
+        let here = first.appendingPathComponent("cloud.noet.lusko"), there = second.appendingPathComponent("cloud.noet.lusko")
+        let folder = "Lusko/Meetings/20261225-090000-ABC123/"
+        for (name, text) in [("meeting.json", "{\"id\":\"20261225-090000-ABC123\",\"title\":\"Standup\"}"), ("transcript.json", "{\"text\":\"hello\"}"),
+                             ("notes.json", "{\"summary\":\"ship\"}"), ("me.caf", "audio")] {
+            write(Data(text.utf8), first, folder + name)
+        }
+        let files = LuskoSettingsBundle.exportedFiles(container: here)
+        suite.expect(files.keys.filter { $0.hasPrefix("meetings/") }.sorted()
+                        == ["meetings/20261225-090000-ABC123/meeting.json", "meetings/20261225-090000-ABC123/notes.json",
+                            "meetings/20261225-090000-ABC123/transcript.json"],
+                     "backup: meeting details, transcript and notes are carried, never the audio")
+        var extras = LuskoSettingsBundle.Extras()
+        extras.files = files
+        let (defaults, name) = freshDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        do {
+            try LuskoSettingsBundle.apply(extras, to: defaults, domainName: name, container: there)
+        } catch {
+            suite.expect(false, "backup: meetings restore: \(error)")
+        }
+        let restored = read(second, folder + "transcript.json").map { String(decoding: $0, as: UTF8.self) }
+        let mode = (try? FileManager.default.attributesOfItem(atPath: second.appendingPathComponent(folder + "notes.json").path))?[.posixPermissions] as? Int
+        suite.expect(restored?.contains("hello") == true && mode == 0o600,
+                     "backup: a second Mac gets the meeting back, readable by its owner only")
+        suite.expect(!LuskoSettingsBundle.isIncludedFile("meetings/../meeting.json")
+                        && !LuskoSettingsBundle.isIncludedFile("meetings/x/other.json"),
+                     "backup: a file cannot name anything else under meetings")
+    }
+
+    /// A crafted meeting.json cannot point the app outside the meetings folder.
+    private static func foreignMeetings(_ suite: TestSuite) {
+        let root = temp()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = "20261225-090000-ABC123", keep = "keep.txt"
+        let crafted = Data("{\"id\":\"../..\",\"title\":\"x\",\"startedAt\":\"2026-12-25T09:00:00Z\",\"seconds\":1,\"state\":\"recorded\",\"interrupted\":false}".utf8)
+        write(crafted, root, "a/Meetings/\(folder)/meeting.json")
+        write(Data("mine".utf8), root, keep)
+        let store = LuskoMeetingStore(root: root.appendingPathComponent("a/Meetings"))
+        suite.expect(store.list().isEmpty, "meetings: an id that is not the folder's name is not listed")
+        suite.expect((try? store.write(["a": 1], id: "../..", name: "out.json")) == nil && read(root, "out.json") == nil,
+                     "meetings: nothing is written outside the folder")
+        try? store.delete("../..")
+        try? store.delete(folder)
+        suite.expect(read(root, keep) != nil, "meetings: nothing is deleted outside the folder")
+        let payload: [String: Any] = [LuskoSettingsBundle.extrasVersionKey: LuskoSettingsBundle.extrasVersion,
+                                      LuskoSettingsBundle.filesKey: ["meetings/\(folder)/meeting.json": crafted,
+                                                                     "meetings/\(folder)/notes.json": Data("{}".utf8)]]
+        suite.expect(LuskoSettingsBundle.extras(from: payload).files.isEmpty,
+                     "backup: a meeting naming another id is not imported, nor are its files")
+    }
 
     private static func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0, year: Int = 2026) -> Date {
         utc.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!

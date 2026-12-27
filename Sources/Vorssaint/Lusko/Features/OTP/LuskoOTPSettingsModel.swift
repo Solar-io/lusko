@@ -21,6 +21,8 @@ final class LuskoOTPSettingsModel: ObservableObject {
         case choose
         case paste
         case manual
+        /// An export file was chosen; its passphrase is asked.
+        case file
         /// `review` holds what was found so far.
         case review
     }
@@ -68,6 +70,14 @@ final class LuskoOTPSettingsModel: ObservableObject {
     @Published var manualAccount = ""
     @Published var manualKey = ""
     @Published var manualParameters = LuskoOTPParameters.default
+    @Published var filePassphrase = ""
+    private var exportFile: Data?
+
+    // The export sheet's fields.
+    @Published var exporting = false
+    @Published var exportPassphrase = ""
+    @Published var exportRepeat = ""
+    @Published private(set) var exportError: String?
 
     let backend: any LuskoOTPBackend
     private let defaults: UserDefaults
@@ -113,6 +123,7 @@ final class LuskoOTPSettingsModel: ObservableObject {
         accounts = []
         listState = .locked
         notice = nil
+        cancelExport()
         backend.settingsDidDisappear()
     }
 
@@ -258,6 +269,79 @@ final class LuskoOTPSettingsModel: ObservableObject {
         review = nil
         reviewComparedWithStore = true
         pastedLinks = []
+        filePassphrase = ""
+        exportFile = nil
+    }
+
+    /// An export file picked in the add sheet.
+    func openExport(_ data: Data?) {
+        addError = nil
+        guard let data else { addError = LuskoOTPStrings.exportUnreadable; return }
+        if let failure = LuskoOTPExport.check(data) {
+            addError = LuskoOTPStrings.exportFailure(failure)
+            return
+        }
+        exportFile = data
+        filePassphrase = ""
+        addStep = .file
+    }
+
+    func submitFilePassphrase() {
+        guard let exportFile, !filePassphrase.isEmpty else { return }
+        do {
+            let batch = try LuskoOTPExport.open(exportFile, passphrase: filePassphrase)
+            filePassphrase = ""
+            self.exportFile = nil
+            addToReview(batch)
+            addStep = .review
+        } catch {
+            addError = LuskoOTPStrings.exportFailure((error as? LuskoOTPExport.Failure) ?? .failed)
+        }
+    }
+
+    // MARK: Export
+
+    var exportReady: Bool {
+        exportPassphrase.count >= LuskoOTPExport.minimumPassphraseLength && exportPassphrase == exportRepeat
+    }
+
+    func askExport() {
+        cancelExport()
+        notice = nil
+        exporting = true
+    }
+
+    func cancelExport() {
+        exporting = false
+        exportPassphrase = ""
+        exportRepeat = ""
+        exportError = nil
+    }
+
+    /// Authenticates, seals every account and writes where `destination` says. A nil destination writes nothing.
+    func export(to destination: @escaping @MainActor () -> URL?) {
+        guard exportReady, !authorizing else { return }
+        authorizing = true
+        let passphrase = exportPassphrase
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.authorizing = false }
+            do {
+                guard let drafts = try await self.backend.exportDrafts() else {
+                    self.exportError = LuskoOTPStrings.notConfirmed
+                    return
+                }
+                let sealed = try LuskoOTPExport.seal(drafts, passphrase: passphrase)
+                guard let url = destination() else { return }
+                try sealed.write(to: url, options: .atomic)
+                self.cancelExport()
+                self.notice = Notice(text: LuskoOTPStrings.exported(drafts.count), good: true)
+            } catch LuskoOTPStoreError.notFound {
+                self.exportError = LuskoOTPStrings.exportKeyMissing
+            } catch {
+                self.exportError = LuskoOTPStrings.exportNotSaved
+            }
+        }
     }
 
     /// Moves between steps. Choosing again from the first step starts a new review.

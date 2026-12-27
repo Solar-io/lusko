@@ -66,12 +66,12 @@ enum SettingsSectionAnchor: String, CaseIterable, Hashable {
     case windowMaximizer
     // LUSKO: cards Lusko adds to upstream pages, so a search result lands
     // on the card rather than the top of the page (Astra g8zj3).
-    case luskoReport, luskoMenuBarApps, luskoLaunchers
+    case luskoReport, luskoMenuBarApps, luskoLaunchers, luskoMonitorAlerts
 
     var page: SettingsPage {
         switch self {
         case .luskoReport: return .general  // LUSKO: see above
-        case .luskoMenuBarApps, .luskoLaunchers: return .monitor  // LUSKO: see above
+        case .luskoMenuBarApps, .luskoLaunchers, .luskoMonitorAlerts: return .monitor  // LUSKO: see above
         case .panelConfiguration, .mixer, .audioPriority, .musicBlocking,
              .soundOutputSwitcher:
             return .general
@@ -171,9 +171,6 @@ final class SettingsRouter: ObservableObject {
     /// on every `request`, so a stale target from an earlier search can never
     /// leak into a later, unrelated navigation.
     @Published private(set) var pendingFeatureTarget: SettingsFeatureTargetRequest?
-    /// One-shot hint for the Cleaner page's tool switcher, so a panel surface
-    /// can land directly on a specific tool. Consumed and cleared on arrival.
-    @Published var cleanerTool: String?
     /// One-shot hint for the Dynamic Island page, so a section of the island
     /// can open its own options. Consumed and cleared on arrival.
     @Published var notchModule: NotchModule?
@@ -201,6 +198,8 @@ final class SettingsRouter: ObservableObject {
         }
         // Any other request, history included, drops a hint nobody took.
         notchCompanion = false
+        // LUSKO: AI Agents is one section of the Dynamic Island page, not the whole page.
+        if targetFeature == .notchAgents, destination.page == .notch { notchModule = .agents }
         let requestID = UUID()
         let samePage = page == destination.page
         page = destination.page
@@ -256,7 +255,6 @@ final class SettingsRouter: ObservableObject {
         guard let index = historyTarget(step: step, isPageVisible: isPageVisible) else { return }
         historyIndex = index
         isTraversingHistory = true
-        cleanerTool = nil
         notchModule = nil
         let entry = history[index]
         request(entry.destination, sidebarFeature: entry.sidebarFeature)

@@ -86,7 +86,13 @@ final class AppVolumeMixer: ObservableObject {
     @Published private(set) var currentSystemSoundOutputDeviceUID: String?
     @Published private(set) var systemOutputVolume: Double?
     @Published private(set) var systemOutputMuted: Bool?
-    @Published private(set) var outputSwitchError: String?
+    @Published private(set) var outputSwitchError: String? {
+        didSet {  // LUSKO: self-support log
+            if let outputSwitchError, outputSwitchError != oldValue {
+                LuskoAppLog.shared.addOnce("audio", "Switching the sound output failed: \(outputSwitchError)")
+            }
+        }
+    }
     /// Set when tap creation fails with a permission error, so the panel can
     /// point at the System Audio Recording consent.
     @Published private(set) var needsPermission = false
@@ -1764,6 +1770,7 @@ final class AppVolumeMixer: ObservableObject {
                     objects: engine.tappedObjects,
                     outputDeviceUID: engine.outputDeviceUID)
                 let shouldRetry = engineRecovery.recordFailure(id, configuration: configuration)
+                LuskoAppLog.shared.addOnce("audio", "Volume mixer: an app's audio stopped rendering\(shouldRetry ? "; rebuilding." : " again; not rebuilding.")")  // LUSKO
                 if shouldRetry {
                     applyRouting(for: app)
                 }
@@ -2858,7 +2865,9 @@ private final class TapGainEngine: GainEngine {
         let description = CATapDescription(stereoMixdownOfProcesses: objects)
         description.muteBehavior = .mutedWhenTapped
         description.isPrivate = true
-        guard AudioHardwareCreateProcessTap(description, &tapID) == noErr, tapID != 0 else {
+        let tapStatus = AudioHardwareCreateProcessTap(description, &tapID)
+        guard tapStatus == noErr, tapID != 0 else {
+            Self.logFailure("creating the app's audio tap", tapStatus)  // LUSKO
             return nil
         }
         // Started before the aggregate, so its first read runs while the
@@ -2878,8 +2887,9 @@ private final class TapGainEngine: GainEngine {
             ]],
             kAudioAggregateDeviceTapAutoStartKey: true,
         ]
-        guard AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID) == noErr,
-              aggregateID != 0 else {
+        let aggregateStatus = AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID)
+        guard aggregateStatus == noErr, aggregateID != 0 else {
+            Self.logFailure("creating the mixer's private device", aggregateStatus)  // LUSKO
             // Fully initialized from here, so deinit calls stop() too. One
             // stop() tears down once and leaves nothing for the second.
             aggregateID = 0
@@ -2925,6 +2935,7 @@ private final class TapGainEngine: GainEngine {
             guard frames > 0 else { return }
             cycles.increment()
         }) == noErr else {
+            Self.logFailure("attaching the audio renderer", nil)  // LUSKO
             ioProc = nil
             stop()
             return nil
@@ -2936,13 +2947,20 @@ private final class TapGainEngine: GainEngine {
         startWatchingSampleRate()
         levelWatch?.waitForFirstRead()
 
-        guard AudioDeviceStart(aggregateID, ioProc) == noErr else {
+        let startStatus = AudioDeviceStart(aggregateID, ioProc)
+        guard startStatus == noErr else {
+            Self.logFailure("starting the mixer's private device", startStatus)  // LUSKO
             stop()
             return nil
         }
     }
 
     func refreshLevelCompensation(immediately: Bool) { levelWatch?.refresh(immediately: immediately) }
+
+    /// LUSKO: self-support log. No app or device names; a failed build is retried, so repeats are dropped.
+    static func logFailure(_ step: String, _ status: OSStatus?) {
+        LuskoAppLog.shared.addOnce("audio", "Volume mixer: \(step) failed\(status.map { " (OSStatus \($0))" } ?? "").")
+    }
 
     /// Keeps the limiter's recovery honest when the output device changes its
     /// rate under a running engine.
@@ -3131,7 +3149,9 @@ private final class AirPlayGainEngine: GainEngine {
         let description = CATapDescription(stereoMixdownOfProcesses: objects)
         description.muteBehavior = .mutedWhenTapped
         description.isPrivate = true
-        guard AudioHardwareCreateProcessTap(description, &tapID) == noErr, tapID != 0 else {
+        let tapStatus = AudioHardwareCreateProcessTap(description, &tapID)
+        guard tapStatus == noErr, tapID != 0 else {
+            TapGainEngine.logFailure("creating the AirPlay audio tap", tapStatus)  // LUSKO
             return nil
         }
         // Started before the aggregate, so its first read runs while the
@@ -3153,8 +3173,9 @@ private final class AirPlayGainEngine: GainEngine {
             ]],
             kAudioAggregateDeviceTapAutoStartKey: true,
         ]
-        guard AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID) == noErr,
-              aggregateID != 0 else {
+        let aggregateStatus = AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID)
+        guard aggregateStatus == noErr, aggregateID != 0 else {
+            TapGainEngine.logFailure("creating the AirPlay private device", aggregateStatus)  // LUSKO
             // Not fully initialized yet, so no deinit follows: clean up here.
             levelWatch?.stop()
             AudioHardwareDestroyProcessTap(tapID)
@@ -3195,6 +3216,7 @@ private final class AirPlayGainEngine: GainEngine {
         }) == noErr else {
             // Fully initialized from here, so deinit calls stop() again; one
             // stop() tears down once and leaves nothing for the second.
+            TapGainEngine.logFailure("attaching the AirPlay renderer", nil)  // LUSKO
             ioProc = nil
             stop()
             return nil
@@ -3208,6 +3230,7 @@ private final class AirPlayGainEngine: GainEngine {
 
         guard AudioDeviceStart(aggregateID, ioProc) == noErr,
               let registration = AirPlayRouteManager.shared.addAudioStream(appID: appID, buffer: ringBuffer) else {
+            TapGainEngine.logFailure("starting the AirPlay stream", nil)  // LUSKO
             stop()
             return nil
         }

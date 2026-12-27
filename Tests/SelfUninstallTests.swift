@@ -86,6 +86,52 @@ enum SelfUninstallContract {
         static func fanControl(_ language: String) -> FanStrings { FanStrings() }
     }
 
+    /// The Host's Keychain: in memory, and able to refuse a delete.
+    final class Secrets: LuskoSecretServices {
+        var held: Set<String> = ["cloud.noet.lusko.otp", "cloud.noet.lusko.ai",
+                                 "cloud.noet.lusko.mega", "cloud.noet.lusko.cloud"]
+        var refusesDelete = false
+        func mayHold(service: String) -> Bool { held.contains(service) }
+        func deleteAll(service: String) -> Bool {
+            if refusesDelete { return false }
+            if held.remove(service) != nil { events.append("delete secret") }
+            return true
+        }
+    }
+    static var secrets = Secrets()
+    enum AppInfo { static let isDeveloperBuild = false }
+    final class NSAlert {
+        var messageText = ""
+        var informativeText = ""
+        func runModal() { events.append("secrets left alert") }
+    }
+
+    private static func keychainSecrets(_ suite: TestSuite, reset: () -> Void) {
+        func uninstall(deleting: Bool?, refused: Bool = false, stopped: Bool = false) -> Int {
+            reset()
+            tccResetAllowed = !stopped
+            secrets = Secrets()
+            secrets.refusesDelete = refused
+            if let deleting {
+                Host.uninstallCompletely(deletingSecrets: deleting) { _ in }
+            } else {
+                Host.uninstallCompletely { _ in }
+            }
+            DispatchQueue.main.flush()
+            return secrets.held.count
+        }
+        suite.expect(uninstall(deleting: nil) == 4 && !events.contains("delete secret") && events.contains("trash"),
+                     "an uninstall keeps the Keychain secrets unless told otherwise, found \(events)")
+        suite.expect(uninstall(deleting: false) == 4, "keeping them keeps them")
+        suite.expect(uninstall(deleting: true) == 0 && !events.contains("secrets left alert"),
+                     "deleting them on request deletes them, found \(events)")
+        suite.expect(uninstall(deleting: true, stopped: true) == 4,
+                     "an uninstall that stops has deleted no secrets, found \(events)")
+        suite.expect(uninstall(deleting: true, refused: true) == 4 && events.contains("secrets left alert")
+                        && events.last == "trash",
+                     "secrets the Keychain would not delete are reported, found \(events)")
+    }
+
     static func run(_ suite: TestSuite) {
         func reset(allowRule: Bool, spacesRestore: Bool = true) {
             events = []
@@ -225,5 +271,7 @@ enum SelfUninstallContract {
         suite.expect(failure == "stopped"
                         && events == ["suspend", "spaces", "refresh permissions", "resume features", "resume brightness"],
                      "a failed Space restore stops a full uninstall before sleep, the rule or anything else is touched, found \(events)")
+
+        keychainSecrets(suite, reset: { reset(allowRule: true) })
     }
 }

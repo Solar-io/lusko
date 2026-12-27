@@ -10,9 +10,15 @@ import UniformTypeIdentifiers
 /// of chasing 25 live re-syncs. The file itself is built and applied by
 /// `SettingsBackupSupport`, which the unit tests compile.
 enum SettingsBackup {
+    /// LUSKO: what an export came to; a failure says why and what to do.
+    enum ExportOutcome: Equatable {
+        case saved
+        case failed(String)
+    }
+
     /// Shows the save panel and writes the file. nil = user cancelled.
     @discardableResult
-    static func runExportPanel() -> Bool? {
+    static func runExportPanel() -> ExportOutcome? {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "\(AppInfo.name) Settings.plist" // LUSKO: rename, docs/lusko/BRANDING.md
         panel.allowedContentTypes = [.propertyList]
@@ -20,12 +26,17 @@ enum SettingsBackup {
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         ScratchpadService.shared.prepareForSettingsBackup()
-        guard let data = SettingsBackupSupport.exportData() else { return false }
+        guard let data = SettingsBackupSupport.exportData() else {
+            LuskoAppLog.shared.add("backup", "Export failed: \(LuskoStrings.nightlyCouldNotBuild)")
+            return .failed(LuskoStrings.nightlyCouldNotBuild)
+        }
         do {
             try data.write(to: url, options: .atomic)
-            return true
+            LuskoAppLog.shared.add("backup", "Settings exported.")
+            return .saved
         } catch {
-            return false
+            LuskoAppLog.shared.add("backup", "Export to \(url.path) failed: \(error.localizedDescription)")
+            return .failed(LuskoFailureReason.describe(error))
         }
     }
 
@@ -40,18 +51,10 @@ enum SettingsBackup {
         return panel.url
     }
 
-    /// Reads and validates a backup; nil when the file is not one of ours.
-    static func readSettings(at url: URL) -> [String: Any]? {
-        guard let payload = readPayload(at: url) else { return nil }
-        return SettingsBackupSupport.sanitizedSettings(from: payload)
-    }
-
-    /// LUSKO: the Lusko half of a backup (empty for a file without one).
-    static func readLuskoExtras(at url: URL) -> LuskoSettingsBundle.Extras {
-        readPayload(at: url).map(LuskoSettingsBundle.extras(from:)) ?? LuskoSettingsBundle.Extras()
-    }
-
-    private static func readPayload(at url: URL) -> [String: Any]? {
+    /// Reads and validates a backup, or says why it cannot be imported.
+    /// LUSKO: with the Lusko half of the backup (empty for a file without one).
+    static func readBackup(at url: URL)
+        -> Result<(settings: [String: Any], mixer: LuskoSettingsBundle.Extras), LuskoBackupFileFailure> {
         let accessing = url.startAccessingSecurityScopedResource()
         defer {
             if accessing {
@@ -64,29 +67,39 @@ enum SettingsBackup {
         coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &error) { readURL in
             coordinatedData = try? Data(contentsOf: readURL)
         }
-        guard let data = coordinatedData ?? (try? Data(contentsOf: url)),
-              let payload = try? PropertyListSerialization.propertyList(from: data,
-                                                                        options: [],
-                                                                        format: nil) as? [String: Any]
-        else { return nil }
-        return payload
+        let result: Result<[String: Any], LuskoBackupFileFailure>
+        do {
+            result = LuskoBackupFileFailure.payload(from: try coordinatedData ?? Data(contentsOf: url))
+        } catch {
+            result = .failure(.unreadable(LuskoFailureReason.describe(error)))
+        }
+        if case .failure(let failure) = result {
+            LuskoAppLog.shared.add("restore", "Could not import \(url.path): \(failure.message)")
+        }
+        return result.map {
+            (SettingsBackupSupport.sanitizedSettings(from: $0) ?? [:], LuskoSettingsBundle.extras(from: $0))
+        }
     }
 
     /// Replaces the preferences and files with the backup's, then relaunches.
     /// Nothing this session still holds may be written over the restored files on
     /// the way out, so the clipboard history stops persisting before anything is
     /// written, and the scratchpad drops its in-memory document after the write.
-    static func applyAndRelaunch(settings: [String: Any], mixer: LuskoSettingsBundle.Extras = LuskoSettingsBundle.Extras()) {
+    /// LUSKO: returns why the restore failed; on success the app relaunches.
+    static func applyAndRelaunch(settings: [String: Any],
+                                 mixer: LuskoSettingsBundle.Extras = LuskoSettingsBundle.Extras()) -> String? {
         let clipboard = AppFeature.clipboardHistory.isAvailable ? ClipboardHistoryService.shared : nil
         clipboard?.suspendPersistence()
-        guard SettingsBackupSupport.restore(settings: settings, mixer: mixer, into: .standard,
-                                            domainName: Bundle.main.bundleIdentifier,
-                                            container: LuskoConfigPaths.containerURL)
-        else {
+        if let error = SettingsBackupSupport.restoreError(settings: settings, mixer: mixer, into: .standard,
+                                                          domainName: Bundle.main.bundleIdentifier,
+                                                          container: LuskoConfigPaths.containerURL) {
             clipboard?.resumePersistence()
-            return
+            LuskoAppLog.shared.add("restore", "Restore failed: \(error.localizedDescription)")
+            return LuskoStrings.restoreFailed(LuskoFailureReason.describe(error))
         }
+        LuskoAppLog.shared.add("restore", "Settings restored from a backup.")
         ScratchpadService.shared.prepareForSettingsRestore()
         FeatureRuntime.shared.relaunchApp()
+        return nil
     }
 }

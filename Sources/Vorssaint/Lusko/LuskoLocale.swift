@@ -25,6 +25,8 @@ enum LuskoLocale {
 
     /// The name of a sidebar item, or of a Lusko feature, in `language`.
     static func itemTitle(id: String, english: String, language: AppLanguage = language) -> String {
+        // "Lusko noticed" is a phrase rather than a name, and the welcome screen shows it in every language.
+        if id == LuskoNoticedFeature.descriptor.id, let title = LuskoWelcome.noticedTitles[language] { return title }
         guard language == .de, let entry = LuskoGerman.itemTitles[id] else { return english }
         return entry.de
     }

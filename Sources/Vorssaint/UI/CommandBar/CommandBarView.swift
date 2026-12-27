@@ -8,6 +8,7 @@ import SwiftUI
 /// chrome to learn; every row is icon, name in plain words, where it lives,
 /// and its shortcut so the bar teaches the faster way while being used.
 struct CommandBarView: View {
+    @AppStorage(DefaultsKey.commandBarShortcutEnabled) private var shortcutEnabled = false
     /// Short enough to sit on one line, chosen to show three different things
     /// the bar can do that a list of commands would never reveal.
     ///
@@ -1206,6 +1207,17 @@ struct CommandBarView: View {
                                       fallback: .commandBarDefault).displayString)
                 .font(.system(size: 9, weight: .semibold, design: .rounded))
                 .foregroundStyle(.tertiary)
+            if !shortcutEnabled {  // LUSKO: never show a shortcut that does nothing without saying so
+                Text(LuskoStrings.commandBarShortcutOff)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.orange)
+                Button(LuskoStrings.commandBarShortcutTurnOn) {
+                    shortcutEnabled = true
+                    service.syncWithPreferences()
+                }
+                .buttonStyle(.link)
+                .font(.system(size: 9, weight: .semibold))
+            }
             Spacer()
             if service.canOpenActions {
                 Text("⌘K")

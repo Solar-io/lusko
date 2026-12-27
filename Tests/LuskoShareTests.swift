@@ -22,6 +22,8 @@ private final class FakeCloud: LuskoRcTransport {
     /// What was really read for each upload, links followed as rclone would.
     var received: [String] = []
     var copyHangs = false
+    /// What `core/stats` says has gone up, asked each poll.
+    var sentBytes: (() -> Int)?
     var failing: Set<LuskoRcMethod> = []
     private var nextID = 0
 
@@ -52,7 +54,7 @@ private final class FakeCloud: LuskoRcTransport {
             return .object(["jobid": .int(1)])
         case .jobStatus: return .object(["finished": .bool(!copyHangs), "success": .bool(true)])
         case .jobList: return .object(["runningIds": .array([])])
-        case .jobStopGroup, .stats: return .object([:])
+        case .jobStopGroup: return .object([:])
         case .list:
             let under = files.keys.filter { $0.hasPrefix(remote + "/") }
             let subfolders = folders.filter { $0.hasPrefix(remote + "/") }
@@ -77,6 +79,8 @@ private final class FakeCloud: LuskoRcTransport {
         case .publicLink:
             linkLifetime = params["expire"]?.stringValue
             return .object(["url": .string("https://drive.google.com/open?id=abc")])
+        case .stats:
+            return .object(["bytes": .int(sentBytes?() ?? 0)])
         default: return .object([:])
         }
     }
@@ -136,7 +140,7 @@ enum LuskoShareTests {
         let cases: [(String, (TestSuite) -> Void)] = [
             ("paths", paths), ("guardVerdicts", guardVerdicts), ("ledger", ledger), ("damagedLedger", damagedLedger),
             ("shareAndStop", shareAndStop), ("leftAlone", leftAlone), ("interrupted", interrupted),
-            ("cancel", cancel), ("retry", retry), ("expiry", expiry), ("linkFallback", linkFallback),
+            ("cancel", cancel), ("noAnswer", noAnswer), ("stalled", stalled), ("retry", retry), ("expiry", expiry), ("linkFallback", linkFallback),
             ("sources", sources), ("strings", strings), ("emptyFolder", emptyFolder), ("s3Expiry", s3Expiry),
             ("shortLinkEnds", shortLinkEnds), ("shortLinksOff", shortLinksOff), ("display", display),
             ("placement", placement), ("asksFirst", asksFirst), ("askOnlyOnce", askOnlyOnce), ("askShowsWhatIsShared", askShowsWhatIsShared), ("swappedAfterYes", swappedAfterYes),
@@ -663,6 +667,50 @@ enum LuskoShareTests {
         _ = closing.share(quitting.request([quitting.file("a.txt")]))
         suite.expect(quitting.ledger.records().first?.phase == .uploading && quitting.cloud.calls.last == .copyFile,
                      "quitting leaves the record and starts nothing more: \(quitting.cloud.calls)")
+    }
+
+    static func noAnswer(_ suite: TestSuite) {
+        let bench = Bench()
+        let engine = bench.engine()
+        bench.cloud.copyHangs = true
+        bench.cloud.onCopy = { bench.clock.addTimeInterval(121) }
+        let result = engine.share(bench.request([bench.file("a.txt")]))
+        suite.expect(result == .failure(.network), "a server that takes nothing is an error: \(result)")
+        suite.expect(bench.cloud.calls.contains(.jobStopGroup) && !bench.cloud.calls.contains(.list),
+                     "the upload is stopped, and the error does not wait for a clean-up: \(bench.cloud.calls)")
+        suite.expect(bench.ledger.records().first?.phase == .removing && engine.nextWake() != nil,
+                     "the clean-up is left for later")
+
+        var upload = LuskoShareUpload(id: "a", name: "a.txt", accountLabel: "Drive", sent: 0, total: 5)
+        upload.problem = LuskoShareStrings.english.error(.network)
+        suite.expect(upload.stage == .failed("The cloud could not be reached. Check your connection."),
+                     "the row says it failed and why")
+        suite.expect(LuskoShareIcon.make(uploads: [upload], notice: nil, isDropping: false) == .problem,
+                     "and the icon does not go on showing an upload")
+        suite.expect(LuskoShareError.unreadable("Secret.txt").logName == "unreadable", "no file name in the log")
+    }
+
+    /// Some bytes go up, then nothing more.
+    static func stalled(_ suite: TestSuite) {
+        let bench = Bench()
+        let engine = bench.engine()
+        bench.cloud.copyHangs = true
+        var polls = 0
+        var stalledAt: Date?
+        bench.cloud.sentBytes = {
+            polls += 1
+            if polls > 400 { engine.shutdown() }          // a stall that is never noticed ends the test, not the run
+            if polls == 1 { return 0 }                      // before the job starts
+            bench.clock.addTimeInterval(100)
+            if polls <= 4 { return polls - 1 }              // 1, 2, 3 bytes, each within the limit
+            stalledAt = stalledAt ?? bench.clock
+            return 3
+        }
+        let result = engine.share(bench.request([bench.file("a.txt", "hello")]))
+        suite.expect(result == .failure(.network), "an upload that stops part way is an error: \(result)")
+        suite.expect(bench.cloud.calls.contains(.jobStopGroup), "and is stopped")
+        let waited = stalledAt.map { bench.clock.timeIntervalSince($0) } ?? 0
+        suite.expect(waited >= 500 && waited <= 700, "after the stall limit, counted from the last byte: \(waited) s")
     }
 
     static func retry(_ suite: TestSuite) {

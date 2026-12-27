@@ -115,6 +115,9 @@ struct LuskoProcessGroup: Equatable, Sendable, Identifiable {
     /// Largest footprint first.
     let members: [LuskoProcessMember]
 
+    /// The macOS row is hundreds of system processes; killing them together takes the session down with them.
+    var allowsGroupKill: Bool { kind != .macOS }
+
     /// The member whose origin speaks for the group: the largest one that no other member started (the app's
     /// main process, a daemon), else simply the largest.
     var lead: LuskoProcessMember? {

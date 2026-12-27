@@ -63,6 +63,7 @@ struct LuskoDLWindowView: View {
                 } else {
                     list
                 }
+                if page.finishedCount > 0 { clearPastButton }
                 LuskoDLWindowFooter(settings: settings, actions: actions)
             } else {
                 engineMissing
@@ -210,16 +211,28 @@ struct LuskoDLWindowView: View {
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(LuskoTheme.accentInk)
             }
-        case .done:
-            if page.finishedCount > 0 {
-                Button(LuskoDLStrings.clearFinished, action: actions.clearFinished)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(LuskoTheme.accentInk)
-            }
-        case .waiting, .needsYou:
+        case .waiting, .needsYou, .done:
             EmptyView()
         }
+    }
+
+    /// Pinned under the list, so it is in reach however long "Needs you" and "Done" have grown. It only edits the
+    /// list: queued, running and paused downloads stay, and no file is touched.
+    private var clearPastButton: some View {
+        Button(action: actions.clearFinished) {
+            Label(LuskoDLStrings.clearPast, systemImage: "trash")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(LuskoTheme.ink)
+                .frame(maxWidth: .infinity)
+                .frame(height: 36)
+                .luskoCardBackground(radius: 10)
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(LuskoDLStrings.clearPastHelp)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .accessibilityIdentifier("downloader.window.clearPast")
     }
 
     private var emptyView: some View {

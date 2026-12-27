@@ -97,6 +97,14 @@ final class LuskoMountEngine {
         /// Extra `serve/start` parameters (the live checks lengthen the write-back window).
         var extraServeParams: [String: LuskoJSONValue] = [:]
         var tickInterval: TimeInterval = LuskoMountDeadlines.tick
+        /// The end of the helper's log, for why an upload failed. nil reads `rcd.log`.
+        var helperLog: (() -> String)?
+        /// Whether the server at host and port answers. Never blocks the caller.
+        var probe: (String, Int, @escaping (Bool) -> Void) -> Void = { host, port, done in
+            DispatchQueue.global(qos: .utility).async { done(LuskoServerProbe.answers(host: host, port: port)) }
+        }
+        /// The app log. Lines carry no file name, path or upstream text.
+        var log: (String) -> Void = { _ in }
     }
 
     /// Hands out the rc transport. `startIfNeeded` false only reports a running rcd.
@@ -116,6 +124,10 @@ final class LuskoMountEngine {
     private var timer: DispatchSourceTimer?
     /// The strings registered with `LuskoRedaction` for the live MEGA URL (engine queue only).
     private var megaRedaction: [String] = []
+    /// Per account, the failed attempts each queued file had when "Retry" was pressed (engine queue only).
+    private var retried: [String: [Int: Int]] = [:]
+    /// Per account, what asking its server directly has found while uploads run (engine queue only).
+    private var reach: [String: LuskoServerReach] = [:]
 
     /// Called on the engine queue after every snapshot change. Hop threads inside.
     var onChange: ((LuskoMountSnapshot) -> Void)?
@@ -203,6 +215,23 @@ final class LuskoMountEngine {
     /// After "Sign in again": look at every mounted account's sign-in now, not at the next wake.
     func recheckSignIn() {
         queue.async { [self] in refreshAccessLocked() }
+    }
+
+    /// "Retry" on a failing upload: every queued file that is waiting out its delay goes now.
+    func retryUploads(accountID id: String) {
+        queue.sync {
+            guard let record = record(id), case .success(let transport) = provider(false) else { return }
+            let fs = record.fs ?? "mixer-\(id):"
+            guard let items = queuedUploads(transport, fs: fs) else { return }
+            for item in items where !item.uploading && item.tries > 0 {
+                retried[id, default: [:]][item.id] = item.failedAttempts
+                // A time long past: the writeback takes it at once.
+                _ = try? transport.send(LuskoRcRequest(.vfsQueueSetExpiry, [
+                    "fs": .string(fs), "id": .int(item.id), "expiry": .int(-1_000_000_000)]))
+            }
+            reach[id] = nil
+            update(id) { $0.uploadFailure = nil }
+        }
     }
 
     func startWatching() {
@@ -324,7 +353,7 @@ final class LuskoMountEngine {
         var mounted = entry
         mounted.phase = .mounted
         _ = save(mounted)
-        update(id) { $0.status = .mounted; $0.pendingUploads = 0; $0.loginReason = nil }
+        update(id) { $0.status = .mounted; $0.pendingUploads = 0; $0.loginReason = nil; $0.uploadFailure = nil }
         startWatchingLocked()
         return .done
     }
@@ -483,9 +512,12 @@ final class LuskoMountEngine {
             if stats.pending == 0 {
                 stopServerIfSafe(transport, serveID: record.serveID, mountPoint: record.mountPoint)
                 dropRecord(id)
-                update(id) { $0.status = .unmounted; $0.pendingUploads = 0; $0.outOfSpace = false }
+                retried[id] = nil
+                reach[id] = nil
+                update(id) { $0.status = .unmounted; $0.pendingUploads = 0; $0.outOfSpace = false; $0.uploadFailure = nil }
                 return
             }
+            checkUploads(transport, id: id, fs: record.fs ?? "mixer-\(id):", pending: stats.pending)
             markDraining(&record, pending: stats.pending, outOfSpace: stats.outOfSpace)
             if env.now() >= end { return }
             env.sleep(0.25)
@@ -581,6 +613,56 @@ final class LuskoMountEngine {
         return VFSStats(pending: dirty.pending, outOfSpace: disk["outOfSpace"]?.boolValue ?? false)
     }
 
+    private func queuedUploads(_ transport: LuskoRcTransport, fs: String) -> [LuskoUploadQueueItem]? {
+        (try? transport.send(LuskoRcRequest(.vfsQueue, ["fs": .string(fs)]))).map(LuskoUploadQueue.items)
+    }
+
+    /// Sets or clears the snapshot's upload failure. A queue that cannot be read changes nothing.
+    private func checkUploads(_ transport: LuskoRcTransport, id: String, fs: String, pending: Int) {
+        var failure: LuskoCloudUploadFailure?
+        if pending > 0 {
+            guard let items = queuedUploads(transport, fs: fs) else { return }
+            let failing = LuskoUploadQueue.failing(items, retried: retried[id] ?? [:])
+            let started = items.filter { $0.tries > 0 }.count
+            if started > 0 { askServer(transport, id: id, fs: fs) } else { reach[id] = nil }
+            if let first = failing.first {
+                let log = options.helperLog?() ?? LuskoUploadQueue.tail(of: paths.logDirectory + "/rcd.log")
+                let reason = LuskoUploadFailureReason.classify(LuskoUploadQueue.lastError(for: first.name, in: log))
+                failure = LuskoCloudUploadFailure(files: failing.count, reason: reason)
+            } else if started > 0, reach[id]?.isDown == true {
+                failure = LuskoCloudUploadFailure(files: started, reason: .network)
+            }
+        } else {
+            retried[id] = nil
+            reach[id] = nil
+        }
+        if let failure, snapshot(for: id).uploadFailure?.reason != failure.reason {
+            options.log("Upload failing (\(failure.files) file(s)): \(failure.reason.sentence)")
+        }
+        update(id) { $0.uploadFailure = failure }
+    }
+
+    /// rclone takes many minutes to give up on an SFTP server: it retries each connection 10 times inside each
+    /// of 10 copy attempts. So while an upload runs the server is also asked directly. Only what is reported
+    /// changes; the upload itself is left to rclone.
+    private func askServer(_ transport: LuskoRcTransport, id: String, fs: String) {
+        var state = reach[id] ?? LuskoServerReach()
+        let began = env.now()
+        guard !state.isAsking, began.timeIntervalSince(state.askedAt) >= LuskoServerReach.interval else { return }
+        state.askedAt = began
+        reach[id] = state
+        let name = LuskoJSONValue.string(String(fs.prefix { $0 != ":" }))
+        guard let remote = try? transport.send(LuskoRcRequest(.configGet, ["name": name])),
+              remote["type"]?.stringValue == "sftp", let host = remote["host"]?.stringValue else { return }
+        reach[id]?.isAsking = true
+        options.probe(host, remote["port"]?.stringValue.flatMap(Int.init) ?? 22) { [weak self] answered in
+            guard let self else { return }
+            queue.async {
+                self.reach[id]?.record(answered: answered, began: began, now: self.env.now())
+            }
+        }
+    }
+
     static func port(ofAddress addr: String) -> Int? {
         guard let colon = addr.lastIndex(of: ":") else { return nil }
         return Int(addr[addr.index(after: colon)...])
@@ -639,6 +721,7 @@ final class LuskoMountEngine {
                     continue
                 }
                 let stats = vfsStats(transport, fs: record.fs ?? "mixer-\(id):")
+                if let stats { checkUploads(transport, id: id, fs: record.fs ?? "mixer-\(id):", pending: stats.pending) }
                 update(id) {
                     $0.status = .mounted
                     if let stats { $0.pendingUploads = stats.pending; $0.outOfSpace = stats.outOfSpace }

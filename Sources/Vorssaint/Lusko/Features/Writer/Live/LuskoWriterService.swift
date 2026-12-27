@@ -605,11 +605,15 @@ final class LuskoWriterService: ObservableObject {
                                             ownBundleID: Bundle.main.bundleIdentifier ?? "cloud.noet.lusko"))
     }
 
+    /// Publishes only what changed: `strikeAvailability` calls this from view bodies, and publishing the same value
+    /// again redraws the view, which asks again, without end (build 4921 hung on Strike's page).
     func refreshModel() {
-        modelState = LuskoWriterModelStore.state(for: manifest, paths: paths)
-        modelStates = Dictionary(uniqueKeysWithValues: LuskoWriterModelManifest.all.map {
+        let state = LuskoWriterModelStore.state(for: manifest, paths: paths)
+        if modelState != state { modelState = state }
+        let states = Dictionary(uniqueKeysWithValues: LuskoWriterModelManifest.all.map {
             ($0.id, LuskoWriterModelStore.state(for: $0, paths: paths))
         })
+        if modelStates != states { modelStates = states }
     }
 
     func refreshEngine() {

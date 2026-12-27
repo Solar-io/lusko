@@ -150,7 +150,8 @@ struct LuskoShareSettings: View {
     private var shared: some View {
         Section {
             ForEach(state.uploads) { upload in
-                LuskoShareUploadRow(upload: upload, words: words) { actions.cancel(upload.id) }
+                LuskoShareUploadRow(upload: upload, words: words, cancel: { actions.cancel(upload.id) },
+                                                    retry: { actions.retry(upload.id) })
             }
             ForEach(state.shares) { share in
                 LuskoShareRow(share: share, isCopied: state.notice.map { $0.shareID == share.id && $0.tone != .problem } ?? false,

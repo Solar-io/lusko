@@ -718,16 +718,18 @@ enum CommandBarCatalog {
                 id: "action.cleaner",
                 title: s.cleanerName,
                 subtitle: area(.cleaner, under: s.cleanerName),
+                keywords: "\(s.cleanerName) open launch show lusko",
                 icon: .symbol("sparkle"),
-                run: { _ in openSettings(at: .cleaner) }))
+                run: { _ in LuskoAppLaunch.open(AppFeature.cleaner.rawValue) }))
         }
         if AppFeature.uninstaller.isAvailable {
             entries.append(CommandBarEntry(
                 id: "action.uninstaller",
                 title: s.uninstallerName,
                 subtitle: area(.uninstaller, under: s.uninstallerName),
+                keywords: "\(s.uninstallerName) open launch show lusko",
                 icon: .symbol("trash"),
-                run: { _ in openSettings(at: .uninstaller) }))
+                run: { _ in LuskoAppLaunch.open(AppFeature.uninstaller.rawValue) }))
             if UserDefaults.standard.bool(forKey: DefaultsKey.uninstallerCommandBarEnabled) {
                 entries.append(CommandBarEntry(
                     id: "uninstall.browse",

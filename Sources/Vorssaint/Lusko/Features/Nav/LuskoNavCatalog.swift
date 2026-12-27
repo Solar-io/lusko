@@ -161,7 +161,7 @@ enum LuskoNavCatalog {
         item("screenshot", "Screenshot", "camera", .utility, .capture),
         item("screenRecorder", "Screen recorder", "record.circle", .utility, .capture),
         item("screenOCR", "Copy text from screen", "text.viewfinder", .utility, .capture),
-        item("colorPicker", "Color picker", "eyedropper", .utility, .capture),
+        item("colorPicker", "Color picker", "eyedropper", .app, .capture),
         // Windows & Dock
         item("float", "Float", "pip", .app, .windowsDock),
         item("switcher", "Window switcher", "rectangle.on.rectangle", .utility, .windowsDock),

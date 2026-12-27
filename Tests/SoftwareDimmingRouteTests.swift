@@ -20,6 +20,7 @@ enum SoftwareDimmingRouteContract {
     final class Queue {
         var jobs: [() -> Void] = []
         func async(execute action: @escaping () -> Void) { jobs.append(action) }
+        func sync<T>(execute work: () -> T) -> T { work() }
         func drain() { while !jobs.isEmpty { jobs.removeFirst()() } }
     }
     enum DispatchQueue {

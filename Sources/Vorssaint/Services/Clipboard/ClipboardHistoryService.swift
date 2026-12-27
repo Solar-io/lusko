@@ -119,6 +119,8 @@ final class ClipboardHistoryService: ObservableObject {
     private var migrateLegacyBlob = false
     /// Set while a settings import replaces the history file (see `suspendPersistence`).
     private var persistSuspended = false
+    /// LUSKO: the history on disk could not be read and could not be moved aside either.
+    private var unreadableHistoryInPlace = false
 
     private init() {
         load()
@@ -390,6 +392,7 @@ final class ClipboardHistoryService: ObservableObject {
     func clearRecent(_ confirmed: [UUID: Date]) {
         LuskoClipBridge.noteClear(confirmed)  // LUSKO: WP-Q, tells the Clipboard Organizer what was confirmed
         entries.removeAll { !$0.isPinned && confirmed[$0.id] == $0.copiedAt }
+        removeSetAsideHistory()  // LUSKO: Clear reaches the copies that could not be read
         pruneQuickBatchSelection()
         save()
     }
@@ -924,7 +927,9 @@ final class ClipboardHistoryService: ObservableObject {
                                                  imageText: existing.imageText),  // LUSKO
                            source: keepsSource ? existing.sourceBundleID : source)
         } else {
-            guard let name = ClipboardImageStore.store(image.data) else { return }
+            // LUSKO: no history is being written, so no picture is either.
+            guard !persistSuspended, !unreadableHistoryInPlace,
+                  let name = ClipboardImageStore.store(image.data) else { return }
             insertPromoted(ClipboardHistoryEntry(text: "",
                                                  kind: .image,
                                                  imageFile: name,
@@ -1012,6 +1017,14 @@ final class ClipboardHistoryService: ObservableObject {
         save()
     }
 
+    /// LUSKO: the copies `load` moved aside, pictures included.
+    private func removeSetAsideHistory(olderThan cutoff: Date? = nil) {
+        guard let folder = Self.storeURL?.deletingLastPathComponent() else { return }
+        for name in ["ClipboardHistory.json", "ClipboardImages"] {
+            LuskoBackupData.removeAside(named: name, in: folder, olderThan: cutoff)
+        }
+    }
+
     func trimToLimit() {
         let limit = Defaults.sanitizedClipboardHistoryLimit(
             UserDefaults.standard.integer(forKey: DefaultsKey.clipboardHistoryLimit)
@@ -1019,6 +1032,9 @@ final class ClipboardHistoryService: ObservableObject {
         let retentionDays = Defaults.sanitizedClipboardHistoryRetentionDays(
             UserDefaults.standard.integer(forKey: DefaultsKey.clipboardHistoryRetentionDays)
         )
+        if retentionDays > 0 {  // LUSKO: set-aside copies age out with everything else
+            removeSetAsideHistory(olderThan: Date().addingTimeInterval(-Double(retentionDays) * 86_400))
+        }
         let trimmed = ClipboardHistoryEditing.retainedEntries(entries,
                                                               recentLimit: limit,
                                                               retentionDays: retentionDays,
@@ -1101,6 +1117,19 @@ final class ClipboardHistoryService: ObservableObject {
     private func load() {
         let fileData = Self.storeURL.flatMap { Self.storedHistoryData(at: $0) }
         var data = fileData
+        // LUSKO: a history file that is there but cannot be read is kept, with its pictures,
+        // instead of being replaced by the next copy.
+        if let url = Self.storeURL, FileManager.default.fileExists(atPath: url.path),
+           fileData.flatMap({ try? JSONDecoder().decode([ClipboardHistoryEntry].self, from: $0) }) == nil {
+            let kept = LuskoBackupData.setAside([url] + [ClipboardImageStore.directory].compactMap { $0 })
+            unreadableHistoryInPlace = !kept
+            let message = kept
+                ? "Clipboard history could not be read. It was set aside in Lusko's support folder."
+                : "Clipboard history could not be read. New copies are not being saved."
+            LuskoAppLog.shared.add("clipboard", message)
+            DispatchQueue.main.async { QuickToolHUD.show(icon: "exclamationmark.triangle", message: message) }
+            data = nil
+        }
         if data == nil,
            let legacy = UserDefaults.standard.data(forKey: DefaultsKey.clipboardHistoryEntries) {
             data = legacy
@@ -1166,7 +1195,7 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     private func persist() {
-        guard !persistSuspended else { return }
+        guard !persistSuspended, !unreadableHistoryInPlace else { return }
         let snapshot = entries
         let generation = persistenceGeneration
         let retireLegacyBlob = migrateLegacyBlob

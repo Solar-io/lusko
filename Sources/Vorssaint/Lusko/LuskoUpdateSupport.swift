@@ -112,6 +112,62 @@ enum LuskoUpdateSupport {
     static var allowedDownloadHosts: Set<String> { Config.current.allowedDownloadHosts }
     static var allowedPathPrefix: String { Config.current.allowedPathPrefix }
     static let expectedBundleID = "cloud.noet.lusko"
+
+    /// Whether `folder` is an unpacked update the updater may delete: a real folder (not a link), directly inside
+    /// Downloads, named by a version and build that hold nothing but plain characters.
+    static func isDownloadFolderName(_ name: String) -> Bool {
+        name.range(of: #"\ALusko-[0-9A-Za-z.+_]+-build-[0-9]+\z"#, options: .regularExpression) != nil
+    }
+
+    static func isRemovableDownload(_ folder: URL, downloads: URL, fileManager: FileManager = .default) -> Bool {
+        isDownloadFolderName(folder.lastPathComponent)
+            && folder.deletingLastPathComponent().standardizedFileURL.path == downloads.standardizedFileURL.path
+            && (try? fileManager.attributesOfItem(atPath: folder.path))?[.type] as? FileAttributeType == .typeDirectory
+    }
+
+    /// Set once the leftovers of older updaters have been looked for. Machine state, not registered.
+    static let oldDownloadsClearedKey = "mixer.update.clearedOldDownloads"
+
+    /// The unpacked updates that updaters up to build 4845 left in Downloads: `Lusko-<version>-build-<n>` holding
+    /// nothing but the Lusko.app of exactly that version and build, no newer than the app now running (a newer one is
+    /// a download not installed yet). Anything a person added to or changed in such a folder keeps it.
+    static func staleDownloadFolders(in downloads: URL, runningBuild: Int, runningApp: URL,
+                                     fileManager: FileManager = .default) throws -> [URL] {
+        let running = runningApp.resolvingSymlinksInPath().path + "/"
+        return try fileManager.contentsOfDirectory(atPath: downloads.path).sorted().compactMap { name -> URL? in
+            let folder = downloads.appendingPathComponent(name, isDirectory: true)
+            let app = folder.appendingPathComponent("Lusko.app")
+            guard isRemovableDownload(folder, downloads: downloads, fileManager: fileManager),
+                  !running.hasPrefix(folder.resolvingSymlinksInPath().path + "/"),
+                  let contents = try? fileManager.contentsOfDirectory(atPath: folder.path),
+                  contents.filter({ $0 != ".DS_Store" }) == ["Lusko.app"],
+                  (try? fileManager.attributesOfItem(atPath: app.path))?[.type] as? FileAttributeType == .typeDirectory,
+                  let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+                    as? [String: Any],
+                  info["CFBundleIdentifier"] as? String == expectedBundleID,
+                  let version = info["CFBundleShortVersionString"] as? String,
+                  let build = runningBuildNumber(infoDictionary: info), build <= runningBuild,
+                  name == "Lusko-\(version)-build-\(build)" else { return nil }
+            return folder
+        }
+    }
+
+    /// Once per Mac: moves those folders to the Trash. A Mac that never checked for an update never downloaded one,
+    /// so Downloads is not read there (reading it can raise macOS's folder permission question). `lastCheck` is the
+    /// value from before this launch's own check. An unreadable Downloads is tried again at the next launch.
+    static func clearOldDownloads(in downloads: URL, runningBuild: Int, runningApp: URL, lastCheck: Date?,
+                                  defaults: UserDefaults = .standard, fileManager: FileManager = .default,
+                                  trash: (URL) throws -> Void) {
+        guard !defaults.bool(forKey: oldDownloadsClearedKey) else { return }
+        if lastCheck != nil {
+            guard let folders = try? staleDownloadFolders(in: downloads, runningBuild: runningBuild,
+                                                          runningApp: runningApp, fileManager: fileManager)
+            else { return }
+            for folder in folders { try? trash(folder) }
+        }
+        defaults.set(true, forKey: oldDownloadsClearedKey)
+    }
+
     static var expectedTeamID: String { Config.current.teamID }
     /// The feed is a few hundred bytes; anything bigger is not our feed.
     static let maxFeedBytes = 64 * 1024

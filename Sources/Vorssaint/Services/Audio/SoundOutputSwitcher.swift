@@ -49,6 +49,7 @@ final class SoundOutputSwitcher: ObservableObject {
     func switchToNextOutput() -> Bool {
         let ok = AppVolumeMixer.shared.switchToNextSoundOutput(in: selectedDeviceUIDs())
         lastSwitchFailed = !ok
+        if !ok { LuskoAppLog.shared.add("audio", "Output switcher: could not switch to the next output.") }  // LUSKO
         return ok
     }
 
@@ -92,6 +93,7 @@ final class SoundOutputSwitcher: ObservableObject {
             hotKeyRef = nil
             registeredShortcut = nil
             registrationFailed = true
+            LuskoAppLog.shared.addOnce("audio", "Output switcher: the shortcut could not be registered (OSStatus \(status)).")  // LUSKO
         }
     }
 

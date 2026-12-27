@@ -340,14 +340,24 @@ extension LuskoClipService: LuskoClipSettingsActions {
         }
     }
 
-    func importCollections(from url: URL, completion: @escaping (LuskoClipImportedCollections?) -> Void) {
-        guard let engine, let store = engine.store else { return completion(nil) }
+    func importCollections(from url: URL, completion: @escaping (LuskoClipImportedCollections?, String?) -> Void) {
+        guard let engine, let store = engine.store else { return completion(nil, LuskoClipStrings.importNotRunning) }
         engine.queue.async {
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? .max
-            let count = size <= Self.largestImport ? (try? Data(contentsOf: url)).flatMap { try? store.importCollections($0) } : nil
+            var imported: LuskoClipImportedCollections?
+            var reason: String?
+            if ((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) > Self.largestImport {
+                reason = LuskoClipStrings.importTooLarge
+            } else {
+                do {
+                    let data = try Data(contentsOf: url)
+                    imported = try? store.importCollections(data)  // not our file: the page's own sentence says so
+                } catch {
+                    reason = LuskoClipStrings.importFailedBecause(error.localizedDescription)
+                }
+            }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.refreshStatus() }
-                completion(count)
+                completion(imported, reason)
             }
         }
     }

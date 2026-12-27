@@ -57,12 +57,15 @@
       "id": "yt-dlp",
       "name": "yt-dlp",
       "kind": "program",
-      "licence": "Unlicense",
+      "licence": "GPL-3.0-or-later",
+      "licenceNote": "yt-dlp itself is Unlicense; the shipped PyInstaller build bundles mutagen (GPL-2.0-or-later)",
+      "sourceOffer": "https://github.com/Solar-io/lusko/releases/tag/third-party-sources-1",
       "paths": [
         "Vendor/ytdlp/"
       ],
       "licenceFiles": [
         "LICENSES/yt-dlp-Unlicense.txt",
+        "LICENSE",
         "Vendor/ytdlp/licenses/yt-dlp-NOTICE.txt"
       ],
       "source": "https://github.com/yt-dlp/yt-dlp, pinned in Vendor/ytdlp/PIN"
@@ -87,7 +90,7 @@
         "LICENSE",
         "Vendor/ytdlp/licenses/ffmpeg-NOTICE.txt"
       ],
-      "sourceOffer": "https://ffmpeg.martin-riedl.de and https://ffmpeg.org/download.html; builds pinned in Vendor/ytdlp/PIN"
+      "sourceOffer": "https://github.com/Solar-io/lusko/releases/tag/third-party-sources-1; builds pinned in Vendor/ytdlp/PIN"
     },
     {
       "id": "e2fsprogs",
@@ -101,11 +104,21 @@
         "LICENSES/GPL-2.0.txt",
         "LICENSES/e2fsprogs-NOTICE.txt"
       ],
-      "sourceOffer": "unmodified upstream tarball named in Vendor/e2fsprogs/PIN (URL and SHA-256)"
+      "sourceOffer": "https://github.com/Solar-io/lusko/releases/tag/third-party-sources-1; unmodified upstream tarball named in Vendor/e2fsprogs/PIN"
     },
     {
       "id": "qwen3-model",
       "name": "Qwen3-4B-Instruct-2507",
+      "kind": "program",
+      "licence": "Apache-2.0",
+      "licenceFiles": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "source": "downloaded on request, pinned in Sources/Vorssaint/Lusko/Features/Writer/LuskoWriterModelManifest.swift"
+    },
+    {
+      "id": "qwen35-model",
+      "name": "Qwen3.5-4B",
       "kind": "program",
       "licence": "Apache-2.0",
       "licenceFiles": [

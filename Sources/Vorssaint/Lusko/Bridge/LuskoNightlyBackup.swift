@@ -100,35 +100,39 @@ final class LuskoNightlyBackup: ObservableObject {
             defaults.object(forKey: LuskoNightlyBackupDefaults.retentionKey) == nil
                 ? nil : defaults.integer(forKey: LuskoNightlyBackupDefaults.retentionKey))
         Task.detached(priority: .utility) {
-            let succeeded = Self.writeBackup(to: destination, keep: keep, at: when)
-            await MainActor.run { LuskoNightlyBackup.shared.finish(succeeded: succeeded, at: when) }
+            let failure = Self.writeBackup(to: destination, keep: keep, at: when)
+            await MainActor.run { LuskoNightlyBackup.shared.finish(failure: failure, at: when) }
         }
     }
 
-    /// Nonisolated: builds the file and writes it. Returns false, and writes nothing,
-    /// when the file cannot be built; a write failure also returns false.
-    private nonisolated static func writeBackup(to folder: URL, keep: Int, at when: Date) -> Bool {
-        guard let data = SettingsBackupSupport.exportData() else { return false }
+    /// Nonisolated: builds the file and writes it. Returns why it failed, or nil.
+    private nonisolated static func writeBackup(to folder: URL, keep: Int, at when: Date) -> String? {
+        guard let data = SettingsBackupSupport.exportData() else {
+            LuskoAppLog.shared.add("backup", "Backup failed: \(LuskoStrings.nightlyCouldNotBuild)")
+            return LuskoStrings.nightlyCouldNotBuild
+        }
         do {
             try LuskoNightlyBackupSupport.write(
                 data, named: LuskoNightlyBackupSupport.fileName(for: when), in: folder, keep: keep)
-            return true
+            LuskoAppLog.shared.add("backup", "Backup written to \(folder.path).")
+            return nil
         } catch {
-            return false
+            LuskoAppLog.shared.add("backup", "Backup to \(folder.path) failed: \(error.localizedDescription)")
+            return LuskoFailureReason.describe(error)
         }
     }
 
-    private func finish(succeeded: Bool, at when: Date) {
+    private func finish(failure: String?, at when: Date) {
         running = false
         let defaults = UserDefaults.standard
-        if succeeded {
+        if let failure {
+            lastError = LuskoStrings.nightlyFailed(failure)
+            defaults.set(lastError, forKey: LuskoNightlyBackupDefaults.lastErrorKey)
+        } else {
             lastSuccess = when
             lastError = nil
             defaults.set(when.timeIntervalSince1970, forKey: LuskoNightlyBackupDefaults.lastSuccessKey)
             defaults.removeObject(forKey: LuskoNightlyBackupDefaults.lastErrorKey)
-        } else {
-            lastError = LuskoStrings.nightlyFailed
-            defaults.set(LuskoStrings.nightlyFailed, forKey: LuskoNightlyBackupDefaults.lastErrorKey)
         }
     }
 
@@ -176,10 +180,11 @@ struct LuskoNightlyBackupSection: View {
                     Text(LuskoStrings.nightlyNever)
                 }
             }
-            if backup.lastError != nil {
-                Text(LuskoStrings.nightlyFailed)
+            if let error = backup.lastError {
+                Text(error)
                     .font(.caption)
                     .foregroundStyle(.orange)
+                    .textSelection(.enabled)
             }
             Button {
                 backup.backUpNow()

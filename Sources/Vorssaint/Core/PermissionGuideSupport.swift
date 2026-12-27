@@ -19,10 +19,42 @@ enum PermissionGuideSupport {
 
     /// Seconds in System Settings before "already on?" advice about an old entry is worth showing.
     static let staleAfter: TimeInterval = 12
+    /// The override flow takes several screens, so the old-entry advice waits longer there.
+    static let overrideStaleAfter: TimeInterval = 120
     /// Seconds without System Settings ever opening before the card takes that as a refusal and leaves.
     static let refusalAfter: TimeInterval = 30
     /// At least the card's height with the stale-entry advice showing.
     static let grownHeight: CGFloat = 260
+
+    /// From macOS 27.3 Accessibility is granted on "System & App Protection Override": an empty list, a
+    /// sheet, Apple's warning and a password. 27.2 and earlier still have a list with a switch.
+    static func usesProtectionOverride(_ version: OperatingSystemVersion) -> Bool {
+        version.majorVersion > 27 || (version.majorVersion == 27 && version.minorVersion >= 3)
+    }
+
+    static var usesProtectionOverride: Bool { usesProtectionOverride(ProcessInfo.processInfo.operatingSystemVersion) }
+
+    /// The override card is narrow and tall, to fit beside the sheets on a small screen.
+    static let overrideCardWidth: CGFloat = 230
+    /// Half the width of the column, centred on the System Settings window, that its sheets and their
+    /// buttons occupy (Override System Protections, Allow, sit at the sheet's left edge).
+    static let sheetHalfWidth: CGFloat = 270
+
+    /// Like `cardOrigin`, but the card must stay off every button of the flow: beside the window if there is
+    /// room, otherwise at the screen edge that is clear of the sheets, over the window's margin.
+    static func overrideCardOrigin(card: CGSize, visible: CGRect, settings: CGRect?) -> CGPoint {
+        let margin: CGFloat = 20, gap: CGFloat = 12, edge: CGFloat = 8
+        let corner = CGPoint(x: visible.maxX - card.width - margin, y: visible.maxY - card.height - margin)
+        guard let settings, CGRect(origin: corner, size: card).intersects(settings) else { return corner }
+        let beside = [settings.maxX + gap, settings.minX - gap - card.width]
+        if let x = beside.first(where: { $0 >= visible.minX && $0 + card.width <= visible.maxX }) {
+            return CGPoint(x: x, y: corner.y)
+        }
+        let right = visible.maxX - edge - card.width, left = visible.minX + edge
+        let rightOverlap = settings.midX + sheetHalfWidth - right
+        let leftOverlap = left + card.width - (settings.midX - sheetHalfWidth)
+        return CGPoint(x: rightOverlap <= max(0, leftOverlap) ? right : left, y: corner.y)
+    }
 
     /// Where the card goes, in screen coordinates with the origin at the bottom left. The top right corner, unless System
     /// Settings is there: its switches are at the window's right edge, so the card moves beside or under the window, and on a
@@ -44,8 +76,9 @@ enum PermissionGuideSupport {
         return settingsRunning ? .inSettings : .awaitingAnswer
     }
 
-    static func showsStaleHint(phase: Phase, secondsInSettings: TimeInterval) -> Bool {
-        phase == .inSettings && secondsInSettings >= staleAfter
+    static func showsStaleHint(phase: Phase, secondsInSettings: TimeInterval,
+                               after: TimeInterval = staleAfter) -> Bool {
+        phase == .inSettings && secondsInSettings >= after
     }
 
     static func shouldGiveUp(phase: Phase, secondsAwaiting: TimeInterval) -> Bool {

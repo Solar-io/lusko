@@ -7,6 +7,9 @@ import AppKit
 // It is first, before any of the app's own start-up work.
 if CommandLine.arguments.contains(FilerOCRHelper.flag) { FilerOCRHelperLoop.runAndExit() }
 
+// LUSKO: a reset asked for in Settings happens here, before anything reads or writes preferences or files.
+LuskoSelfSupport.performPendingReset()
+
 // LUSKO: copy a Lusko install's data to the Lusko identity before anything reads it (docs/lusko/BRANDING.md §9).
 LuskoMigration.runAtLaunch()
 

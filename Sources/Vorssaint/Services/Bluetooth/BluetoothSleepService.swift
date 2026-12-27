@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import AppKit
+import CoreBluetooth
 import IOKit
 
 /// Switches Bluetooth off while the Mac sleeps, so a closed laptop in a bag
@@ -14,7 +15,7 @@ import IOKit
 /// back on the next launch instead of staying dark.
 ///
 /// Nothing runs while the feature is off: no observers, no polling, no cost.
-final class BluetoothSleepService {
+final class BluetoothSleepService: NSObject, ObservableObject, CBCentralManagerDelegate {
     static let shared = BluetoothSleepService()
 
     /// A Bluetooth controller is soldered in or it is not; the answer cannot
@@ -28,8 +29,23 @@ final class BluetoothSleepService {
     }()
 
     private var observers: [NSObjectProtocol] = []
+    /// The person refused Bluetooth access, so the switch does nothing until they allow it.
+    @Published private(set) var accessRefused = false
+    /// Exists only while macOS is asking for access.
+    private var accessRequest: CBCentralManager?
 
-    private init() {}
+    private lazy var cycle = BluetoothSleepCycle(environment: .init(
+        mayUse: { CBManager.authorization == .allowedAlways },
+        isPoweredOn: { BluetoothSleepService.isPoweredOn },
+        setPowered: { BluetoothSleepService.setPowered($0) },
+        owesRestore: { UserDefaults.standard.bool(forKey: DefaultsKey.bluetoothSleepRestorePending) },
+        setOwesRestore: { UserDefaults.standard.set($0, forKey: DefaultsKey.bluetoothSleepRestorePending) },
+        restoresOnWake: { UserDefaults.standard.bool(forKey: DefaultsKey.bluetoothSleepRestoreOnWake) },
+        now: { Date().timeIntervalSinceReferenceDate }))
+
+    private override init() {
+        super.init()
+    }
 
     func syncWithPreferences() {
         guard Self.isSupported else { return }
@@ -38,10 +54,13 @@ final class BluetoothSleepService {
         // app quit) while it slept. The debt is paid before anything else,
         // and paid even when the feature has since been switched off, so
         // nothing Vorssaint took away is ever kept.
-        restoreIfOwed()
+        cycle.didWake()
         if AppFeature.bluetoothSleep.isAvailable,
            UserDefaults.standard.bool(forKey: DefaultsKey.bluetoothSleepEnabled) {
             start()
+            // Asked here, with the person at the Mac, and at launch for a switch already on.
+            askForAccess()
+            refreshAccess()
         } else {
             stop()
         }
@@ -53,11 +72,11 @@ final class BluetoothSleepService {
         observers = [
             center.addObserver(forName: NSWorkspace.willSleepNotification,
                                object: nil, queue: .main) { [weak self] _ in
-                self?.macWillSleep()
+                self?.cycle.willSleep()
             },
             center.addObserver(forName: NSWorkspace.didWakeNotification,
                                object: nil, queue: .main) { [weak self] _ in
-                self?.restoreIfOwed()
+                self?.cycle.didWake()
             },
         ]
     }
@@ -69,24 +88,26 @@ final class BluetoothSleepService {
         observers = []
     }
 
-    private func macWillSleep() {
-        let defaults = UserDefaults.standard
-        let plan = BluetoothSleepSupport.sleepPlan(
-            isPoweredOn: Self.isPoweredOn,
-            restoresOnWake: defaults.bool(forKey: DefaultsKey.bluetoothSleepRestoreOnWake))
-        defaults.set(plan.owesRestore, forKey: DefaultsKey.bluetoothSleepRestorePending)
-        if plan.powersOff { Self.setPowered(false) }
+    // MARK: Access
+
+    func refreshAccess() {
+        let refused = CBManager.authorization == .denied || CBManager.authorization == .restricted
+        if refused != accessRefused { accessRefused = refused }
     }
 
-    private func restoreIfOwed() {
-        let defaults = UserDefaults.standard
-        let restores = BluetoothSleepSupport.restores(
-            owesRestore: defaults.bool(forKey: DefaultsKey.bluetoothSleepRestorePending),
-            isPoweredOn: Self.isPoweredOn)
-        // The debt is settled either way: Bluetooth the user switched on
-        // themselves cancels it instead of waiting for the next sleep.
-        defaults.set(false, forKey: DefaultsKey.bluetoothSleepRestorePending)
-        if restores { Self.setPowered(true) }
+    /// Making a central manager raises the question without blocking; the controller calls block.
+    private func askForAccess() {
+        guard CBManager.authorization == .notDetermined, accessRequest == nil else { return }
+        accessRequest = CBCentralManager(delegate: self, queue: .main,
+                                         options: [CBCentralManagerOptionShowPowerAlertKey: false])
+    }
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        guard CBManager.authorization != .notDetermined else { return }
+        accessRequest = nil
+        refreshAccess()
+        // An answer, however late, can only pay a restore. It never switches Bluetooth off.
+        cycle.restoreIfOwed()
     }
 
     // MARK: Controller power

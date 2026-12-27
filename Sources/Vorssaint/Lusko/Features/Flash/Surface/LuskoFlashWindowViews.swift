@@ -93,8 +93,15 @@ struct LuskoFlashWindowView: View {
             Spacer(minLength: 0)
             HStack(alignment: .top, spacing: 12) {
                 FlashTile(symbol: "externaldrive.badge.xmark", tint: LuskoFlashPalette.caution)
-                Text(text).font(.system(size: 13)).foregroundStyle(LuskoTheme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(text).font(.system(size: 13)).foregroundStyle(LuskoTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let move = actions.moveToApplications {
+                        Button(LuskoFlashStrings.moveToApplications, action: move)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("flash.moveToApplications")
+                    }
+                }
                 Spacer(minLength: 0)
             }
             .padding(18)

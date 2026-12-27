@@ -7,6 +7,8 @@ distributed under the GNU General Public License, version 3 or later
 (https://www.gnu.org/licenses/gpl-3.0.txt). Lusko itself is GPL-3.0-or-later; see the LICENSE file
 of the Lusko source.
 
-The corresponding source code, the exact build configuration (`ffmpeg -version` prints it) and the
-build scripts are available from https://ffmpeg.martin-riedl.de and https://ffmpeg.org/download.html.
+The corresponding source code (FFmpeg and every library built into these two programs) and the build script
+are downloadable at no charge from
+https://github.com/Solar-io/lusko/releases/tag/third-party-sources-1
+`ffmpeg -version` prints the build configuration.
 FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.

@@ -46,8 +46,7 @@ final class FeatureRuntime: ObservableObject {
     /// quitting flushes the clipboard history and every other pending write
     /// first: a reopen that arrives while the app is still here does nothing,
     /// and the restart ends as a plain quit.
-    func relaunchApp() {
-        let path = Bundle.main.bundlePath
+    func relaunchApp(at path: String = Bundle.main.bundlePath, arguments: [String] = []) {
         // Its own session: the reopen fires after we terminate, so the child
         // has to outlive the session it was started from. It gives up if we
         // are somehow still here after twenty seconds, so a quit that never
@@ -58,13 +57,17 @@ final class FeatureRuntime: ObservableObject {
                 sleep 0.2
                 waited=$((waited + 1))
             done
-            kill -0 "$1" 2>/dev/null || /usr/bin/open "$2"
+            kill -0 "$1" 2>/dev/null && exit 0
+            app="$2"
+            shift 2
+            [ "$#" -gt 0 ] && exec /usr/bin/open "$app" --args "$@"
+            exec /usr/bin/open "$app"
             """
         let pid = String(ProcessInfo.processInfo.processIdentifier)
         // Nothing is quit until the helper is running: without it, terminating
         // would close the app instead of restarting it.
         guard (try? DetachedProcess.spawn(
-            "/bin/sh", ["-c", script, "vorssaint-relaunch", pid, path])) != nil
+            "/bin/sh", ["-c", script, "vorssaint-relaunch", pid, path] + arguments)) != nil
         else { return }
         NSApp.terminate(nil)
     }

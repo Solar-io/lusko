@@ -2832,6 +2832,22 @@ enum NotchAgentTests {
                         && AgentClaudeAppUsage.limits(from: samples, now: now, sessionStart: at("2026-09-23T13:40:00Z"))?
                         .windows.first?.resetsAt == at("2026-09-23T19:05:00Z"),
                      "Claude Code's first request places the session only inside the gap the readings leave")
+        // The card either has a date for the week or says why it has none.
+        let week = reading!.windows.last!
+        suite.expect(AgentLimitSupport.resetIsUnrecorded(week, in: reading)
+                        && !AgentLimitSupport.resetIsUnrecorded(reading!.windows.first!, in: reading),
+                     "a week the app has no renewal for is marked as not recorded")
+        let renewal = at("2026-09-29T12:00:00Z")
+        let account = AgentLimits(provider: .claude, windows: [
+            AgentLimitWindow(id: "claude.sd", kind: .weekly, minutes: 10_080, scope: nil, usedPercent: 30, resetsAt: renewal)],
+            observedAt: at("2026-09-23T09:00:00Z"), source: .account)
+        let filled = AgentClaudeAppUsage.withRenewals(reading!, from: account)
+        suite.expect(filled.windows.last?.resetsAt == renewal && filled.windows.last?.usedPercent == 42
+                        && filled.windows.first == reading?.windows.first && filled.observedAt == reading?.observedAt,
+                     "an older account reading lends the week its renewal and nothing else")
+        suite.expect(!AgentLimitSupport.resetIsUnrecorded(filled.windows.last!, in: filled)
+                        && AgentClaudeAppUsage.withRenewals(reading!, from: nil) == reading,
+                     "with a date there is nothing to explain, and without an account reading nothing changes")
         // Readings hours apart leave the start anywhere between them, and the
         // first one above zero is only the latest it can have been.
         let slept = AgentClaudeAppUsage.samples(from: history([
@@ -3254,6 +3270,10 @@ enum NotchAgentTests {
             let lists = [copy.hubDescription, copy.settingsDescription, copy.empty, FeatureStrings.notchEditor(language).agentsSummary]
             suite.expect(lists.allSatisfy { $0.components(separatedBy: "Cursor").count == 2 },
                          "each provider list names Cursor once in \(language.rawValue)")
+            // Only Claude and Codex have a limit reader, so every description that lists the five names them again for limits.
+            suite.expect([copy.hubDescription, FeatureStrings.notchEditor(language).agentsSummary].allSatisfy {
+                $0.components(separatedBy: "Claude").count == 3 && $0.components(separatedBy: "Codex").count == 3
+            }, "plan limits are promised for Claude and Codex only in \(language.rawValue)")
         }
         let english = Locale(identifier: "en_US")
         let portuguese = Locale(identifier: "pt_BR")

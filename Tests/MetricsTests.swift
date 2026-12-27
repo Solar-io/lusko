@@ -164,6 +164,7 @@ struct MetricsTests {
                 BrightnessKeyRoutingTests.run(suite)
             }),
             ("software-dimming", { SoftwareDimmingRouteTests.run { suite.expect($0, $1) } }),
+            ("brightness-hang", { BrightnessHangTests.run { suite.expect($0, $1) } }),  // LUSKO: a monitor that never answers DDC
             ("capture", { ScreenshotSelectionRefreshContract.run(suite) }),
             ("keyboard", {
                 KeyboardFeatureTests.run(suite)
@@ -210,12 +211,12 @@ struct MetricsTests {
                 CleanerEligibilityTests.run(suite)
                 CleanerLastRunContract.run(suite)
                 CleanerScanFlowTests.run(suite)
-                CleanerLayoutTests.run(suite)
             }),
             ("uninstaller", {
                 UninstallerFlowTests.run(suite)
                 UninstallerCommandBarCleanupTests.run(suite)
                 SelfUninstallContract.run(suite)
+                LuskoUninstallSweepTests.run(suite)  // LUSKO: nothing private is left
             }),
             ("force-quit", { ProcessForceQuitTests.run(suite) }),
             ("launcher", { QuickLauncherContract.run(suite) }),
@@ -334,6 +335,7 @@ struct MetricsTests {
             ("lusko-clip-ai-strike", { LuskoClipAIStrikeTests.run(suite) }),  // LUSKO: WP-Q Q5, `--test-suite=lusko-clip-ai-strike` runs Strike's on-device model as the one extra clipboard AI provider
             // LUSKO: IA restructure T0 pre-registers one suite per track; each track fills in only its own file.
             ("lusko-settings-bundle", { LuskoSettingsBundleTests.run(suite) }),  // LUSKO: settings export/import extras, --test-suite=lusko-settings-bundle runs the round trip, rejection and secrets checks
+            ("lusko-selfsupport", { LuskoSelfSupportTests.run(suite) }),  // LUSKO: failure reasons, app log, reset to a clean start
             ("lusko-backup", { LuskoBackupTests.run(suite) }),  // LUSKO: export-wipe-import-compare, the version 1 fixture, clipboard rules, nightly backup retention and schedule, --test-suite=lusko-backup
             ("lusko-nav-foundation", { LuskoNavFoundationTests.run(suite) }),  // LUSKO: IA T0, `--test-suite=lusko-nav-foundation` runs the catalog, placement, migration and backup keys
             ("lusko-nav", { LuskoNavTests.run(suite) }),  // LUSKO: IA track A, `--test-suite=lusko-nav`
@@ -343,6 +345,7 @@ struct MetricsTests {
             ("lusko-time-zones", { LuskoTimeZonesTests.run(suite) }),  // LUSKO: `--test-suite=lusko-time-zones` runs Time Zones: city search, rows, clock changes, the typed time and the meeting finder
             ("lusko-l10n", { LuskoLocaleTests.run(suite) }),  // LUSKO: Astra kzdss, `--test-suite=lusko-l10n` runs Lusko's German: every string filled, names current, the live switch
             ("lusko-app-window", { LuskoAppWindowTests.run(suite) }),  // LUSKO: IA track B, `--test-suite=lusko-app-window`
+            ("lusko-color-picker", { LuskoColorPickerTests.run(suite) }),
             ("lusko-monitor", { LuskoMonitorTests.run(suite) }),  // LUSKO: IA track C, `--test-suite=lusko-monitor`
             ("lusko-monitor-wall", { LuskoMonitorWallTests.run(suite) }),  // LUSKO: apps redesign, `--test-suite=lusko-monitor-wall` runs System Monitor's card wall and the dropdown's six cards
             ("lusko-net-analyzer", { LuskoNetAnalyzerTests.run(suite) }),  // LUSKO: `--test-suite=lusko-net-analyzer` runs the Network Analyzer: netstat and nettop parsing on real captures, rows, filters, the country table, the resolver's limits and the poll loop
@@ -350,6 +353,11 @@ struct MetricsTests {
             ("lusko-filer-ondevice", { LuskoFilerOnDeviceTests.run(suite) }),  // LUSKO: `--test-suite=lusko-filer-ondevice` runs Filer on Strike's on-device model: the option, its config and First Run, the fitting to a 4096-token window, and no pictures
             ("lusko-cleanup", { LuskoCleanupTests.run(suite) }),  // LUSKO: cleanup scan, `--test-suite=lusko-cleanup` runs the gate, walk, Trash pass and Undo on scratch folders
             ("lusko-trash-cleanup", { LuskoTrashCleanupTests.run(suite) }),  // LUSKO: Trash leftovers review, `--test-suite=lusko-trash-cleanup` runs the removal gate
+            ("lusko-cleaner-engine", { LuskoCleanerEngineTests.run(suite) }),  // LUSKO: Cleaner engine and rules
+            ("lusko-cleaner-finders", { LuskoCleanerFindersTests.run(suite) }),  // LUSKO: Cleaner finders, `--test-suite=lusko-cleaner-finders`
+            ("lusko-cleaner", { LuskoCleanerContractTests.run(suite) }),  // LUSKO: Cleaner window, `--test-suite=lusko-cleaner`
+            ("lusko-cleaner-window", { LuskoCleanerWindowTests.run(suite) }),  // LUSKO: `--test-suite=lusko-cleaner-window` runs what stands under the Cleaner window's screens
+            ("lusko-cleaner-apps", { LuskoCleanerAppsTests.run(suite) }),  // LUSKO: `--test-suite=lusko-cleaner-apps` runs what stands under Uninstall, Startup and Disk Usage in Cleaner
         ]
         var selected = Set<String>()
         var listOnly = false

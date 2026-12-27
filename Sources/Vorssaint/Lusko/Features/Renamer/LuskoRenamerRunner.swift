@@ -32,6 +32,12 @@ struct LuskoRenamerFailure: Equatable {
     let rolledBack: Bool
     /// Steps that could not be put back: the item is now at `from`, and belongs at `to`.
     let stuck: [LuskoRenamerMove]
+    /// Why, without any file name, for the app log.
+    let cause: String
+
+    var logLine: String {
+        "\(cause) " + (rolledBack ? "No names are left changed." : "\(stuck.count) item(s) could not be put back.")
+    }
 }
 
 enum LuskoRenamerOutcome: Equatable {
@@ -45,7 +51,8 @@ enum LuskoRenamerRunner {
                     tempName: () -> String = defaultTempName) -> LuskoRenamerOutcome {
         guard plan.canRun else {
             return .failed(LuskoRenamerFailure(message: LuskoToolWords.text("The preview has problems, so nothing was renamed."),
-                                               rolledBack: true, stuck: []))
+                                               rolledBack: true, stuck: [],
+                                               cause: "The preview had problems."))
         }
         return run(levels: plan.levels, fileSystem: fileSystem, now: now, tempName: tempName)
     }
@@ -64,6 +71,8 @@ enum LuskoRenamerRunner {
     // MARK: Core
 
     private struct Step { let from: String; let to: String }
+    /// `message` names the items, for the window; `cause` does not, for the log.
+    private struct Problem { let message: String; let cause: String }
 
     private static func run(levels: [[LuskoRenamerMove]], fileSystem fs: LuskoRenamerFileSystem, now: Date,
                             tempName: () -> String) -> LuskoRenamerOutcome {
@@ -80,24 +89,24 @@ enum LuskoRenamerRunner {
     }
 
     /// Why this group cannot be done now, or nil. Touches nothing.
-    private static func refusal(for level: [LuskoRenamerMove], fs: LuskoRenamerFileSystem) -> String? {
+    private static func refusal(for level: [LuskoRenamerMove], fs: LuskoRenamerFileSystem) -> Problem? {
         var seenSources: Set<String> = []
         var seenTargets: Set<String> = []
         var leaving: Set<LuskoRenamerFileID> = []
         for move in level {
             guard let id = fs.fileID(atPath: move.from) else {
-                return String(format: LuskoToolWords.text("%@ is no longer there."), name(move.from))
+                return Problem(message: String(format: LuskoToolWords.text("%@ is no longer there."), name(move.from)), cause: "An item was no longer there.")
             }
-            if !seenSources.insert(move.from).inserted { return String(format: LuskoToolWords.text("%@ is listed twice."), name(move.from)) }
+            if !seenSources.insert(move.from).inserted { return Problem(message: String(format: LuskoToolWords.text("%@ is listed twice."), name(move.from)), cause: "An item was listed twice.") }
             leaving.insert(id)
         }
         for move in level {
             let targetKey = LuskoRenamerPlanner.key(parent(move.to)) + "\u{0}" + LuskoRenamerPlanner.key(name(move.to))
             if !seenTargets.insert(targetKey).inserted {
-                return String(format: LuskoToolWords.text("Two items would both be named %@."), name(move.to))
+                return Problem(message: String(format: LuskoToolWords.text("Two items would both be named %@."), name(move.to)), cause: "Two items would have had the same name.")
             }
             if let other = fs.fileID(atPath: move.to), other != fs.fileID(atPath: move.from), !leaving.contains(other) {
-                return String(format: LuskoToolWords.text("%@ already exists, and nothing is replaced."), name(move.to))
+                return Problem(message: String(format: LuskoToolWords.text("%@ already exists, and nothing is replaced."), name(move.to)), cause: "A new name was already taken.")
             }
         }
         return nil
@@ -105,7 +114,7 @@ enum LuskoRenamerRunner {
 
     /// Makes one group of renames. Returns the failure message, or nil when all went through.
     private static func apply(_ level: [LuskoRenamerMove], fs: LuskoRenamerFileSystem, journal: inout [Step],
-                              tempName: () -> String) -> String? {
+                              tempName: () -> String) -> Problem? {
         let sources = Set(level.map { pathKey($0.from) })
         let targets = Set(level.map { pathKey($0.to) })
         var direct: [LuskoRenamerMove] = []
@@ -120,13 +129,16 @@ enum LuskoRenamerRunner {
             }
         }
 
-        func step(_ from: String, _ to: String) -> String? {
+        func step(_ from: String, _ to: String) -> Problem? {
             do {
                 try fs.move(from: from, to: to)
                 journal.append(Step(from: from, to: to))
                 return nil
             } catch {
-                return String(format: LuskoToolWords.text("Could not rename %@ to %@: %@"), name(from), name(to), describe(error))
+                // A system error code's own words name no file; other descriptions can quote one.
+                let cause = (error as? LuskoRenamerFSError)?.text ?? "\((error as NSError).domain) \((error as NSError).code)"
+                return Problem(message: String(format: LuskoToolWords.text("Could not rename %@ to %@: %@"), name(from), name(to), describe(error)),
+                               cause: "A rename failed: \(cause).")
             }
         }
 
@@ -136,7 +148,7 @@ enum LuskoRenamerRunner {
         return nil
     }
 
-    private static func rollBack(_ journal: [Step], because reason: String, fs: LuskoRenamerFileSystem)
+    private static func rollBack(_ journal: [Step], because problem: Problem, fs: LuskoRenamerFileSystem)
         -> LuskoRenamerOutcome {
         var stuck: [LuskoRenamerMove] = []
         for step in journal.reversed() {
@@ -146,11 +158,12 @@ enum LuskoRenamerRunner {
                 stuck.append(LuskoRenamerMove(from: step.to, to: step.from))
             }
         }
+        let reason = problem.message
         let message = journal.isEmpty ? String(format: LuskoToolWords.text("%@ Nothing was renamed."), reason)
             : stuck.isEmpty
             ? String(format: LuskoToolWords.text("%@ Everything was put back as it was."), reason)
             : String(format: LuskoToolWords.text("%@ Putting things back failed for %@ item(s); they are listed so you can fix them."), reason, "\(stuck.count)")
-        return .failed(LuskoRenamerFailure(message: message, rolledBack: stuck.isEmpty, stuck: stuck))
+        return .failed(LuskoRenamerFailure(message: message, rolledBack: stuck.isEmpty, stuck: stuck, cause: problem.cause))
     }
 
     // MARK: Paths

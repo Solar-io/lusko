@@ -94,6 +94,8 @@ struct LuskoShareStrings: Equatable, Sendable {
             return t("Your cloud storage is full.", "Dein Cloud-Speicher ist voll.")
         case .busy:
             return t("The provider is busy. Try again in a while.", "Der Anbieter ist ausgelastet. Versuche es später erneut.")
+        case .refused:
+            return t("The server did not accept the upload.", "Der Server hat den Upload nicht angenommen.")
         case .denied:
             return t("This account does not allow that.", "Dieses Konto erlaubt das nicht.")
         case .noLink:
@@ -130,6 +132,8 @@ extension LuskoShareStrings {
     var preparing: String { t("Reading the files…", "Dateien werden gelesen…") }
     var linking: String { t("Finishing…", "Wird abgeschlossen…") }
     func sent(_ sent: String, of total: String) -> String { t("\(sent) of \(total)", "\(sent) von \(total)") }
+    var retry: String { t("Retry", "Erneut versuchen") }
+    func uploadFailed(_ why: String) -> String { t("Upload failed. \(why)", "Upload fehlgeschlagen. \(why)") }
     var cancelUpload: String { t("Cancel upload", "Upload abbrechen") }
 
     var copyLink: String { t("Copy Link", "Link kopieren") }

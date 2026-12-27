@@ -438,7 +438,7 @@ enum RecorderTimeMapTests {
         base.backdrop = ""
         base.showsPointer = false
         base.zoomEnabled = false
-        base.quality = RecorderSupport.Quality.high.rawValue
+        base.quality = RecorderSupport.Quality.current.rawValue
 
         // Blue, then the private part at 4x, red at half speed, the private
         // part again, green sped up, and a slowed piece from inside the
@@ -569,7 +569,7 @@ enum RecorderTimeMapTests {
         base.backdrop = ""
         base.showsPointer = false
         base.zoomEnabled = false
-        base.quality = RecorderSupport.Quality.high.rawValue
+        base.quality = RecorderSupport.Quality.current.rawValue
         base.blurs = [RecorderBlurRegion(start: 0.5, end: 1, rect: CGRect(x: 0, y: 0, width: 1, height: 1))]
 
         guard let split = base.splitting(part: 0, at: 0.75, duration: 2)?.splitting(part: 1, at: 1.25, duration: 2),
@@ -675,7 +675,7 @@ enum RecorderTimeMapTests {
         base.backdrop = ""
         base.showsPointer = false
         base.zoomEnabled = false
-        base.quality = RecorderSupport.Quality.high.rawValue
+        base.quality = RecorderSupport.Quality.current.rawValue
         base.openingFade = 0.4
         base.closingFade = 0.4
 
@@ -775,7 +775,7 @@ enum RecorderTimeMapTests {
         base.backdrop = ""
         base.showsPointer = false
         base.zoomEnabled = false
-        base.quality = RecorderSupport.Quality.high.rawValue
+        base.quality = RecorderSupport.Quality.current.rawValue
         guard let split = base.splitting(part: 0, at: 2, duration: 8)?.splitting(part: 1, at: 6, duration: 8),
               let faster = split.speeding(part: 1, to: 2, duration: 8) else {
             suite.expect(false, "the middle of an eight second recording takes a speed of its own")

@@ -150,13 +150,19 @@ enum SettingsSearchSupport {
     /// Settings sidebar search and the Command Bar so neither duplicates the
     /// other's fallback logic.
     static func route(for item: SettingsSearchItem,
-                       isAvailable: (AppFeature) -> Bool = { $0.isAvailable })
+                       isAvailable: (AppFeature) -> Bool = { $0.isAvailable },
+                       agentsShow: () -> Bool = { NotchAgentSupport.isEnabled() })
         -> (destination: FeatureSettingsDestination, targetFeature: AppFeature?) {
         if let feature = item.feature {
+            // LUSKO: AI Agents that are not showing (not added, or added and switched off) go to their Add button.
+            if feature == .notchAgents, !agentsShow() {
+                return (FeatureSettingsDestination(.features), feature)
+            }
             guard isAvailable(feature) || leadsToVisiblePage(item, isAvailable: isAvailable) else {
                 return (FeatureSettingsDestination(.features), feature)
             }
-            if item.destination.page == .features {
+            // LUSKO: AI Agents keeps its name on the way, so the island opens its section and not the layout.
+            if item.destination.page == .features || feature == .notchAgents {
                 return (item.destination, feature)
             }
             return (item.destination, nil)
@@ -177,12 +183,13 @@ enum SettingsSearchSupport {
     }
 
     static func route(for suggestion: SettingsSearchSuggestion,
-                      isAvailable: (AppFeature) -> Bool = { $0.isAvailable })
+                      isAvailable: (AppFeature) -> Bool = { $0.isAvailable },
+                      agentsShow: () -> Bool = { NotchAgentSupport.isEnabled() })
         -> (destination: FeatureSettingsDestination, targetFeature: AppFeature?) {
         if let feature = suggestion.featureHubTarget {
             return (FeatureSettingsDestination(.features), feature)
         }
-        return route(for: suggestion.item, isAvailable: isAvailable)
+        return route(for: suggestion.item, isAvailable: isAvailable, agentsShow: agentsShow)
     }
 
     /// Case-, diacritic- and width-insensitive containment: "métr" finds
@@ -229,7 +236,8 @@ enum SettingsSearchSupport {
     static func groupedMatchingItems(query: String,
                                      items: [SettingsSearchItem],
                                      isAvailable: (AppFeature) -> Bool = { $0.isAvailable },
-                                     hubListsOnlyUninstalled: Bool = false)
+                                     hubListsOnlyUninstalled: Bool = false,
+                                     agentsShow: () -> Bool = { NotchAgentSupport.isEnabled() })
         -> [SettingsSearchGroup] {
         let foldedQuery = fold(query)
         guard !foldedQuery.isEmpty else { return [] }
@@ -264,7 +272,7 @@ enum SettingsSearchSupport {
         var pageOrder: [SettingsPage] = []
 
         for item in matchingItems(query: query, items: navigableItems) {
-            let page = route(for: item, isAvailable: isAvailable).destination.page
+            let page = route(for: item, isAvailable: isAvailable, agentsShow: agentsShow).destination.page
             guard let pageItem = pageItems[page] else { continue }
             if builders[page] == nil {
                 builders[page] = SearchGroupBuilder(pageItem: pageItem)
@@ -285,6 +293,8 @@ enum SettingsSearchSupport {
                     let keywordFeature = item.keywordFeatures.indices.contains(index)
                         ? item.keywordFeatures[index] : nil
                     if let keywordFeature, !isAvailable(keywordFeature) { continue }
+                    // LUSKO: hidden AI Agents are one result, the one with the Add button.
+                    if keywordFeature == .notchAgents, page != .features, !agentsShow() { continue }
                     // LUSKO: the page's own name as a row under itself is the
                     // page row twice; it is the page that matched.
                     if fold(keyword) == fold(pageItem.title) {
@@ -381,6 +391,7 @@ enum SettingsSearchSupport {
                            screenshot.previewFocusToggle, screenshot.confirmationPreviewToggle,
                            screenshot.confirmationPreviewDurationLabel,
                            screenshot.pinButton, screenshot.toolPixelate, screenshot.toolBlur,
+                           FeatureStrings.recentCaptures(language).title,  // LUSKO
                            screenshot.toolArrow, screenshot.addToShelfToggle]),
             (.screenRecorder, [recorder.pageTitle, recorder.startButton,
                                recorder.systemAudioToggle, recorder.microphoneToggle,

@@ -3809,3 +3809,37 @@ mark.match {
     padding: 4px 16px 16px;
   }
 }
+
+/* ── Failures, the app log and Start clean ──────────────────────────────── */
+
+.boot-failure {
+  max-width: 520px;
+  margin: 15vh auto 0;
+  padding: 0 24px;
+  line-height: 1.5;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-log-text {
+  max-height: 40vh;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.dialog-button.danger,
+.failure-text {
+  color: var(--error);
+}

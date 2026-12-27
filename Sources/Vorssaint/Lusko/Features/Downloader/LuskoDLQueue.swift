@@ -67,6 +67,8 @@ struct LuskoDLFileStore: LuskoDLStore {
     static let currentVersion = 1
 
     let path: String
+    /// Tells the person when the file could not be read; the app shows and logs the sentence.
+    var notice: @Sendable (String) -> Void = { _ in }
 
     func load() -> [LuskoDLJob] {
         guard let data = FileManager.default.contents(atPath: path) else { return [] }
@@ -76,7 +78,9 @@ struct LuskoDLFileStore: LuskoDLStore {
             return envelope.jobs
         }
         let aside = path + ".corrupt-\(Int(Date().timeIntervalSince1970))"
-        try? FileManager.default.moveItem(atPath: path, toPath: aside)
+        let kept = (try? FileManager.default.moveItem(atPath: path, toPath: aside)) != nil
+        notice(kept ? "The download list could not be read. It was set aside as \((aside as NSString).lastPathComponent)."
+                    : "The download list could not be read.")
         return []
     }
 

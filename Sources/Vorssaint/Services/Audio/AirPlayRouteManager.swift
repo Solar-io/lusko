@@ -445,6 +445,7 @@ final class AirPlayRouteManager: NSObject, ObservableObject {
     func reportStreamingFailure() {
         dispatchPrecondition(condition: .onQueue(.main))
         streamingFailedFor = cachedSpeakerName ?? ""
+        LuskoAppLog.shared.addOnce("audio", "AirPlay: streaming to the speaker failed; apps play on the Mac until it is picked again.")  // LUSKO
         refreshActiveDevice()
     }
 

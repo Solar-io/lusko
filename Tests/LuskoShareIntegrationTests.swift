@@ -18,11 +18,12 @@ private final class MemoryKeychain: LuskoCloudKeychainStoring {
 enum LuskoShareIntegrationTests {
     static func run(_ suite: TestSuite) {
         guard let setup = ProcessInfo.processInfo.environment["LUSKO_SHARE_IT"]?.components(separatedBy: "|"),
-              setup.count == 5 else {
+              setup.count == 8 else {
             suite.skip("needs the servers: Tests/LuskoShareIntegration.sh")
             return
         }
         do { try check(suite, setup) } catch { suite.expect(false, "the check threw: \(error)") }
+        do { try failingUploads(suite, setup) } catch { suite.expect(false, "the failing-upload check threw: \(error)") }
     }
 
     private static func check(_ suite: TestSuite, _ setup: [String]) throws {
@@ -181,4 +182,188 @@ enum LuskoShareIntegrationTests {
         let after = fetch(live.record.bestLink!).0
         check(after == 404 || after == 410, "its short link is dead (\(after))")
     }
+
+    /// Uploads that really fail: a mounted account whose server refuses writes, and a share to a port nothing
+    /// listens on. Both must say so, and Retry must go through once the server takes the file.
+    private static func failingUploads(_ suite: TestSuite, _ setup: [String]) throws {
+        func check(_ condition: Bool, _ what: String) {
+            print((condition ? "ok    " : "FAIL  ") + what)
+            suite.expect(condition, what)
+        }
+        let work = setup[0], helper = setup[1], serverRclone = setup[5], port = setup[6], deadPort = setup[7]
+        let manager = FileManager.default
+        for folder in ["dav", "mnt", "u"] {
+            try manager.createDirectory(atPath: work + "/" + folder, withIntermediateDirectories: true)
+        }
+        func serve(readOnly: Bool) throws -> Process {
+            let server = Process()
+            server.executableURL = URL(fileURLWithPath: serverRclone)
+            server.arguments = ["serve", "webdav", work + "/dav", "--addr", "127.0.0.1:" + port,
+                                "--config", work + "/none.conf", "--dir-cache-time", "0"]
+                + (readOnly ? ["--read-only"] : [])
+            server.standardOutput = FileHandle.nullDevice
+            server.standardError = FileHandle.nullDevice
+            try server.run()
+            Thread.sleep(forTimeInterval: 0.5)
+            return server
+        }
+        var server = try serve(readOnly: true)
+        defer { server.terminate() }
+
+        let paths = LuskoCloudPaths.make(variant: .developer, home: work + "/u")!
+        let supervisor = LuskoRcloneSupervisor(
+            paths: paths, helper: .available(path: helper), keychain: MemoryKeychain(),
+            randomBytes: { count in (0..<count).map { _ in UInt8.random(in: .min ... .max) } })
+        defer { _ = supervisor.stop(force: true) }
+        func transport() throws -> LuskoRcTransport {
+            guard case .success(let rc) = supervisor.ensureRunning() else { throw LuskoShareError.helper }
+            return (rc as! LuskoUnixSocketTransport).withTimeout(30)
+        }
+        func webdav(_ name: String, _ url: String) throws {
+            _ = try transport().send(LuskoRcRequest(.configCreate, [
+                "name": .string(name), "type": .string("webdav"),
+                "parameters": .object(["url": .string(url), "vendor": .string("other")])]))
+        }
+        try webdav("refusing", "http://127.0.0.1:" + port)
+
+        let mountPoint = work + "/mnt/Box"
+        let system = IntegrationSystem()
+        var options = LuskoMountEngine.Options()
+        var lines: [String] = []
+        options.log = { lines.append($0) }
+        let engine = LuskoMountEngine(
+            paths: paths, store: system, runner: system, environment: system,
+            transport: { _ in (try? transport()).map { .success($0) } ?? .failure(.helperUnavailable) }, options: options)
+        defer { _ = engine.unmount(accountID: "box", force: true); engine.stopWatching() }
+        var request = LuskoMountRequest(accountID: "box", mountPoint: mountPoint)
+        request.fs = "refusing:"
+        check(engine.mount(request) == .done, "the account mounts")
+        try Data("hello".utf8).write(to: URL(fileURLWithPath: mountPoint + "/private-name.txt"))
+
+        func wait(_ seconds: TimeInterval, _ done: () -> Bool) -> Bool {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end {
+                engine.tick()
+                if done() { return true }
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+            return false
+        }
+        func failure() -> LuskoCloudUploadFailure? { engine.snapshot(for: "box").uploadFailure }
+        check(wait(60) { failure() != nil }, "a server that refuses the write shows as failing")
+        check(failure()?.files == 1 && engine.snapshot(for: "box").chip() == .uploadFailing(1), "one file, and the chip says so")
+        check(!lines.isEmpty && !lines.joined().contains("private-name"), "logged without the file name: \(lines)")
+
+        server.terminate()
+        server.waitUntilExit()
+        server = try serve(readOnly: false)
+        engine.retryUploads(accountID: "box")
+        check(failure() == nil, "Retry clears the failure")
+        // The delay after several failures is far longer than this: only Retry gets the file there now.
+        check(wait(10) { engine.snapshot(for: "box").pendingUploads == 0 }, "and the retried upload goes through")
+        check(manager.fileExists(atPath: work + "/dav/private-name.txt"), "the file reached the server")
+
+        try silentSFTP(suite, serverRclone: serverRclone, port: deadPort, work: work, engine: engine,
+                       transport: transport)
+
+        try webdav("lusko-dead", "http://127.0.0.1:" + deadPort)
+        var account = LuskoCloudAccount(id: "dead", label: "Dead", type: .s3, mountName: "Dead")
+        account.createdAt = "2026-01-01T00:00:00Z"
+        _ = try transport().send(LuskoRcRequest(.configCreate, [
+            "name": .string(account.remote), "type": .string("s3"),
+            "parameters": .object(["provider": .string("Other"), "access_key_id": .string("k"),
+                                   "secret_access_key": .string("s"), "endpoint": .string("http://127.0.0.1:" + deadPort),
+                                   "force_path_style": .string("true")])]))
+        let share = LuskoShareEngine(.init(
+            transport: transport, accounts: { [account] },
+            ledger: LuskoShareLedger(path: paths.supportDirectory + "/share-ledger.json"),
+            stagingDirectory: paths.supportDirectory + "/share-staging", wantsShortLinks: { false }, pollInterval: 0.1))
+        let file = URL(fileURLWithPath: work + "/u/share.txt")
+        try Data("hello".utf8).write(to: file)
+        let began = Date()
+        let result = share.share(LuskoShareRequest(urls: [file], accountID: "dead", expiry: .never, zip: false, bucket: "box"))
+        check(result == .failure(.network), "a share to a dead server fails as unreachable: \(result)")
+        check(Date().timeIntervalSince(began) < 60, "and soon: \(Int(Date().timeIntervalSince(began))) s")
+    }
+}
+
+private extension LuskoShareIntegrationTests {
+    /// A mounted SFTP account whose server goes away: rclone needs minutes to fail one try, Lusko must not.
+    static func silentSFTP(_ suite: TestSuite, serverRclone: String, port: String, work: String,
+                           engine: LuskoMountEngine, transport: () throws -> LuskoRcTransport) throws {
+        try FileManager.default.createDirectory(atPath: work + "/sftp", withIntermediateDirectories: true)
+        let server = Process()
+        server.executableURL = URL(fileURLWithPath: serverRclone)
+        server.arguments = ["serve", "sftp", work + "/sftp", "--addr", "127.0.0.1:" + port, "--user", "u",
+                            "--pass", "p", "--config", work + "/none.conf"]
+        server.standardOutput = FileHandle.nullDevice
+        server.standardError = FileHandle.nullDevice
+        try server.run()
+        defer { server.terminate() }
+        Thread.sleep(forTimeInterval: 1)
+        _ = try transport().send(LuskoRcRequest(.configCreate, [
+            "name": .string("sftpbox"), "type": .string("sftp"),
+            "parameters": .object(["host": .string("127.0.0.1"), "port": .string(port), "user": .string("u"),
+                                   "pass": .string("p")]),
+            "opt": .object(["obscure": .bool(true), "nonInteractive": .bool(true)])]))
+        let mountPoint = work + "/mnt/Sftp"
+        var request = LuskoMountRequest(accountID: "sftp", mountPoint: mountPoint)
+        request.fs = "sftpbox:"
+        let mounted = engine.mount(request) == .done
+        suite.expect(mounted, "the SFTP account mounts")
+        defer { _ = engine.unmount(accountID: "sftp", force: true) }
+        guard mounted else { return }
+        _ = try FileManager.default.contentsOfDirectory(atPath: mountPoint)
+        server.terminate()
+        server.waitUntilExit()
+        try Data("hello".utf8).write(to: URL(fileURLWithPath: mountPoint + "/late.txt"))
+        let began = Date()
+        while Date().timeIntervalSince(began) < 90, engine.snapshot(for: "sftp").uploadFailure == nil {
+            engine.tick()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        let took = Int(Date().timeIntervalSince(began))
+        print("SFTP server gone: reported after \(took) s")
+        suite.expect(engine.snapshot(for: "sftp").uploadFailure?.reason == .network && took < 60,
+                     "a gone SFTP server is reported in under a minute: \(took) s")
+    }
+}
+
+/// The real mount table and `mount_nfs`, with the mount state in memory.
+private final class IntegrationSystem: LuskoCommandRunning, LuskoMountEnvironment, LuskoMountStateStoring {
+    private var state = LuskoCloudStateFile()
+
+    func load() -> LuskoCloudStateFile? { state }
+    func update(_ change: (inout LuskoCloudStateFile) -> Void) -> Bool { change(&state); return true }
+
+    func run(_ argv: [String], deadline: TimeInterval) -> LuskoCommandResult {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: argv[0])
+        // Kept out of the Finder sidebar of the machine that runs the check.
+        process.arguments = argv[0].hasSuffix("mount_nfs") ? ["-o", "nobrowse"] + argv.dropFirst() : Array(argv.dropFirst())
+        do { try process.run() } catch { return .init(exit: nil, timedOut: false, output: "") }
+        let end = Date().addingTimeInterval(deadline)
+        while process.isRunning && Date() < end { Thread.sleep(forTimeInterval: 0.05) }
+        if process.isRunning { process.terminate(); return .init(exit: nil, timedOut: true, output: "") }
+        return .init(exit: process.terminationStatus, timedOut: false, output: "")
+    }
+
+    func mountTable() -> [String] {
+        var buffer: UnsafeMutablePointer<statfs>?
+        let count = getmntinfo(&buffer, MNT_NOWAIT)
+        guard count > 0, let buffer else { return [] }
+        return (0..<Int(count)).map { index in
+            withUnsafeBytes(of: buffer[index].f_mntonname) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
+        }
+    }
+    func inspect(mountPoint: String) -> LuskoMountPointFacts { .absent }
+    func createMountPoint(_ path: String) -> Bool { ensureDirectory(path) }
+    func ensureDirectory(_ path: String) -> Bool {
+        (try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)) != nil
+    }
+    func isPortFree(_ port: Int) -> Bool { true }
+    var uid: UInt32 { getuid() }
+    var gid: UInt32 { getgid() }
+    func now() -> Date { Date() }
+    func sleep(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 }

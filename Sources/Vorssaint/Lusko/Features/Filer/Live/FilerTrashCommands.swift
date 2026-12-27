@@ -38,6 +38,7 @@ extension FilerService {
             await MainActor.run { [weak self] in
                 guard let self else { return }
                 self.applyBusy = false
+                if let line = FilerLog.apply(result) { LuskoAppLog.shared.add("filer", "Move to Trash: \(line)") }
                 for fileID in result.moved { try? store.closeProposal(fileID: fileID, state: "moved") }
                 for (fileID, why) in result.refused.merging(result.failed, uniquingKeysWith: { first, _ in first }) { if let proposal = byFile[fileID] { store.setProposalProblem(id: proposal, words: why) } }
                 var text = result.moved.isEmpty ? LuskoToolWords.text("Nothing was moved to the Trash.") : String(format: result.moved.count == 1 ? LuskoToolWords.text("Moved %@ to the Trash. History can put it back.") : LuskoToolWords.text("Moved %@ to the Trash. History can put them back."), Self.files(result.moved.count))

@@ -134,5 +134,13 @@ enum LuskoFlashStrings {
     static var notInApplications: String {
         LuskoToolWords.text("Flash only runs from an app in /Applications, where an administrator controls who can change it.")
     }
+    static var moveToApplications: String { LuskoToolWords.text("Copy to Applications and Reopen") }
+    static var copyingToApplications: String { LuskoToolWords.text("Copying Lusko to Applications…") }
+    static var alreadyInApplications: String {
+        LuskoToolWords.text("There is already a Lusko in Applications. Quit this one and open that one.")
+    }
+    static var copyToApplicationsFailed: String {
+        LuskoToolWords.text("Lusko could not copy itself to Applications. Drag it there in Finder, then open that copy.")
+    }
     static var busy: String { LuskoToolWords.text("A flash is already running.") }
 }

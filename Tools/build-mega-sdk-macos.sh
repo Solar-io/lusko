@@ -36,6 +36,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SDK_SRC="${REPO_ROOT}/Vendor/mega-sdk"
+# The SDK commit Lusko links. The public source export has no submodule, so it is named here too.
+SDK_URL="${LUSKO_MEGA_SDK_URL:-https://github.com/meganz/sdk.git}"
+SDK_COMMIT="${LUSKO_MEGA_SDK_COMMIT:-1e3d0604209e0de53236a4312d485f672c4a8082}"
 
 FORCE=false
 BINDINGS_ONLY=false
@@ -58,9 +61,19 @@ die() { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 [[ "$(uname -s)-$(uname -m)" == "Darwin-arm64" ]] || die "macOS arm64 host required"
 [[ -f "${SDK_SRC}/CMakeLists.txt" ]] || {
   [[ "${CACHED_ONLY}" == true ]] && exit 1
-  log "Initialising submodule Vendor/mega-sdk"
-  git -C "${REPO_ROOT}" submodule update --init Vendor/mega-sdk
+  if [[ -n "$(git -C "${REPO_ROOT}" ls-files -s Vendor/mega-sdk 2>/dev/null | grep '^160000' || true)" ]]; then
+    log "Initialising submodule Vendor/mega-sdk"
+    git -C "${REPO_ROOT}" submodule update --init Vendor/mega-sdk
+  else
+    log "Fetching the MEGA SDK at ${SDK_COMMIT}"
+    git clone --no-checkout "${SDK_URL}" "${SDK_SRC}"
+    git -C "${SDK_SRC}" -c advice.detachedHead=false checkout -q "${SDK_COMMIT}"
+  fi
 }
+# A submodule bump that forgets the line above would publish source that builds a different SDK.
+GITLINK="$(git -C "${REPO_ROOT}" ls-files -s Vendor/mega-sdk 2>/dev/null | awk '$1 == "160000" {print $2}')"
+[[ -z "${GITLINK}" || "${GITLINK}" == "${SDK_COMMIT}" || -n "${LUSKO_MEGA_SDK_COMMIT:-}" ]] \
+  || die "Vendor/mega-sdk is pinned at ${GITLINK} but SDK_COMMIT says ${SDK_COMMIT}"
 for tool in cmake ninja libtool git pkg-config automake autoconf clang++; do
   command -v "${tool}" >/dev/null || die "missing tool: ${tool} (brew install cmake ninja automake autoconf autoconf-archive libtool pkg-config)"
 done

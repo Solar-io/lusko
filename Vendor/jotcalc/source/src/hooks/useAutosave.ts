@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useDocumentStore } from '../state/documentStore'
 import { hasUnsavedChanges, saveIfChanged } from '../state/sheetSession'
 import type { SaveState } from '../lib/saveStatus'
+import { failureReason } from '../lib/failure'
+import type { Failure } from '../lib/failure'
 import { hasCalculatedValue, usage } from '../services/usage'
 
 /** Quiet time after the last keystroke before the sheet is written. */
@@ -16,8 +18,9 @@ const AUTOSAVE_DELAY_MS = 400
  * watched with a store subscription rather than an effect per keystroke, and
  * a pending save is flushed when the page is hidden (tab switch, close).
  */
-export function useAutosave(): { saveState: SaveState; online: boolean } {
+export function useAutosave(): { saveState: SaveState; saveFailure: Failure | null; online: boolean } {
   const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [failure, setFailure] = useState<Failure | null>(null)
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
 
   useEffect(() => {
@@ -37,7 +40,10 @@ export function useAutosave(): { saveState: SaveState; online: boolean } {
           // so the results here are the ones the user just typed.
           if (wasEdited && hasCalculatedValue(useDocumentStore.getState().results)) usage.calculationRun()
         },
-        () => setSaveState('error'),
+        (error) => {
+          setFailure(failureReason(error))
+          setSaveState('error')
+        },
       )
     }
 
@@ -83,5 +89,5 @@ export function useAutosave(): { saveState: SaveState; online: boolean } {
     }
   }, [])
 
-  return { saveState, online }
+  return { saveState, saveFailure: saveState === 'error' ? failure : null, online }
 }

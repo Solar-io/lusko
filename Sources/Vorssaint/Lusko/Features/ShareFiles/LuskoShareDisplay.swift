@@ -41,7 +41,7 @@ struct LuskoShareItem: Identifiable, Equatable {
 }
 
 struct LuskoShareUpload: Identifiable, Equatable {
-    enum Stage: Equatable { case preparing, sending(Double), linking }
+    enum Stage: Equatable { case preparing, sending(Double), linking, failed(String) }
 
     let id: String
     let name: String
@@ -49,8 +49,11 @@ struct LuskoShareUpload: Identifiable, Equatable {
     var sent: Int64 = 0
     /// 0 while the files are being read or zipped.
     var total: Int64 = 0
+    /// Why it failed, in the person's words. The row stays, with Retry, until it is dismissed.
+    var problem: String?
 
     var stage: Stage {
+        if let problem { return .failed(problem) }
         guard total > 0 else { return .preparing }
         return sent >= total ? .linking : .sending(Double(max(0, sent)) / Double(total))
     }
@@ -100,6 +103,8 @@ enum LuskoShareIcon: Equatable {
 
     static func make(uploads: [LuskoShareUpload], notice: LuskoShareNotice.Tone?, isDropping: Bool) -> LuskoShareIcon {
         if isDropping { return .dropping }
+        let failed = uploads.contains { $0.problem != nil }
+        let uploads = uploads.filter { $0.problem == nil }
         if !uploads.isEmpty {
             let total = uploads.reduce(0) { $0 + $1.total }
             guard total > 0 else { return .uploading(step: nil) }
@@ -109,7 +114,7 @@ enum LuskoShareIcon: Equatable {
         switch notice {
         case .copied: return .copied
         case .problem: return .problem
-        case .done, nil: return .idle
+        case .done, nil: return failed ? .problem : .idle
         }
     }
 }

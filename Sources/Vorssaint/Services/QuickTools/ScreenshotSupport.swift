@@ -170,7 +170,10 @@ enum ScreenshotSupport {
         isAvailable(selected.feature)
     }
 
-    static func selectionDimAlpha(notchControls: Bool, isFrozen: Bool, isDragging: Bool) -> CGFloat {
+    static func selectionDimAlpha(notchControls: Bool, isFrozen: Bool, isDragging: Bool,
+                                  isPickingColor: Bool = false) -> CGFloat {
+        // A dimmed screen reads grey where the loupe says white.
+        if isPickingColor { return 0 }
         if notchControls { return isDragging ? 0.18 : 0 }
         return isFrozen ? 0.22 : 0.18
     }
@@ -2195,6 +2198,8 @@ enum ScreenshotSupport {
     /// The magnifier square on screen, in view points. Big enough that each
     /// sampled pixel becomes a readable grid cell at every zoom level.
     static let captureLoupeFrameSide: CGFloat = 132
+    /// The color picker's loupe is larger, so twice the pixels still read one by one.
+    static let colorPickerLoupeFrameSide: CGFloat = 176
 
     static func captureLoupeInitialZoom(rememberLast: Bool,
                                         defaultZoom: CGFloat,
@@ -2276,9 +2281,11 @@ enum ScreenshotSupport {
     /// Sampled source pixels per side. Always an odd whole number, never
     /// below three, so the pixel under the pointer is a real middle cell
     /// that the grid can outline instead of a boundary between two cells.
-    static func captureLoupeSampleSide(zoom: CGFloat) -> CGFloat {
+    /// `pointScale` keeps the area covered the same size on screen: thirteen
+    /// pixels of a Retina display are only 6.5 points, less than a letter.
+    static func captureLoupeSampleSide(zoom: CGFloat, pointScale: CGFloat = 1) -> CGFloat {
         let clamped = min(max(zoom, captureLoupeMinZoom), captureLoupeMaxZoom)
-        let raw = captureLoupeBaseSampleSide / clamped
+        let raw = captureLoupeBaseSampleSide * max(pointScale, 1) / clamped
         let odd = 2 * (raw / 2).rounded(.down) + 1
         return max(captureLoupeMinSampleSide, odd)
     }

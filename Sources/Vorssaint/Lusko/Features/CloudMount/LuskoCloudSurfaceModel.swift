@@ -42,6 +42,7 @@ struct LuskoCloudTag: Equatable, Sendable {
 enum LuskoCloudAction: Equatable, Sendable {
     case signInAgain
     case unmountAnyway
+    case retryUpload
     case restart
     /// Opens the provider's own website (quota). Only for providers that have one.
     case openProvider(URL)
@@ -52,6 +53,7 @@ enum LuskoCloudAction: Equatable, Sendable {
         switch self {
         case .signInAgain:        return LuskoCloudMountStrings.signInAgain
         case .unmountAnyway:      return LuskoCloudMountStrings.unmountAnyway
+        case .retryUpload:        return LuskoCloudSurfaceStrings.retry
         case .restart:            return LuskoCloudMountStrings.restart
         case .openProvider:       return LuskoCloudSurfaceStrings.openWebsite
         case .showConfigInFinder: return LuskoCloudSurfaceStrings.showInFinder
@@ -221,6 +223,12 @@ enum LuskoCloudSurfaceStrings {
     static let tagUnmounting = "Unmounting"
     static let tagOffline = "Offline"
     static let tagSignedOut = "Signed out"
+    static let tagUploadFailing = "Upload failing"
+    static let retry = "Retry"
+    static func uploadFailing(_ count: Int, _ reason: LuskoUploadFailureReason) -> String {
+        (count == 1 ? "1 file is not uploading. " : "\(count) files are not uploading. ")
+            + reason.sentence + " The changes are still saved on this Mac."
+    }
     static let tagStorageFull = "Storage full"
     static let tagSlowed = "Slowed down"
     static let tagQuota = "Quota reached"
@@ -364,6 +372,7 @@ enum LuskoCloudSurface {
         case .mounted:                  return LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagMounted, tone: .positive)
         case .notMounted:               return LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagNotMounted, tone: .neutral)
         case .uploading(let n):         return LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagUploading(n), tone: .progress)
+        case .uploadFailing:            return LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagUploadFailing, tone: .critical)
         case .finishingUploads(let n):  return LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagFinishing(n), tone: .progress)
         case .offline:                  return LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagOffline, tone: .caution)
         case .signedOut:                return LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagSignedOut, tone: .critical)
@@ -388,6 +397,7 @@ enum LuskoCloudSurface {
         input.offline = facts.networkOffline || snapshot.status == .reconnecting
         input.pendingUploads = snapshot.pendingUploads
         if case .finishingUploads(let n) = snapshot.status { input.pendingUploads = max(n, snapshot.pendingUploads) }
+        input.failingUploads = snapshot.uploadFailure?.files ?? 0
         input.loginReason = snapshot.loginReason
         input.storageFull = snapshot.outOfSpace
         input.transferQuota = snapshot.transferQuota
@@ -419,6 +429,9 @@ enum LuskoCloudSurface {
             detail = snapshot.status == .reconnecting ? LuskoCloudSurfaceStrings.reconnecting
                                                       : LuskoCloudSurfaceStrings.offline
             tone = .caution
+        case .uploadFailing(let n):
+            detail = LuskoCloudSurfaceStrings.uploadFailing(n, snapshot.uploadFailure?.reason ?? .rejected)
+            tone = .critical; action = .retryUpload; attention = true
         case .uploading:
             // The tag says it, and the headline counts every file; no third copy.
             break
@@ -438,7 +451,7 @@ enum LuskoCloudSurface {
         case .unmounting:
             tag = LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagUnmounting, tone: .progress)
             busy = true
-        case .failed(let failure) where !attention && chip != .stopped:
+        case .failed(let failure) where (!attention || action == .retryUpload) && chip != .stopped:
             // A sign-in, quota or crash problem outranks the last operation's failure.
             if failure == .busy {
                 tag = LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagInUse, tone: .caution)
@@ -447,7 +460,7 @@ enum LuskoCloudSurface {
                 detail = failure.message; tone = .critical
             }
             attention = true
-            if mounted { action = .unmountAnyway }
+            action = mounted ? .unmountAnyway : nil
         default:
             break
         }
@@ -549,7 +562,9 @@ enum LuskoCloudSurface {
                 : (pending > 0 ? LuskoCloudSurfaceStrings.keepRunning : nil),
             rows: rows,
             pendingUploads: pending,
-            panelTag: pending > 0 ? LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagUploading(pending), tone: .progress) : nil,
+            panelTag: rows.contains { $0.action == .retryUpload }
+                ? LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagUploadFailing, tone: .critical)
+                : (pending > 0 ? LuskoCloudTag(text: LuskoCloudSurfaceStrings.tagUploading(pending), tone: .progress) : nil),
             showsFirstUseExplainer: rows.isEmpty && facts.availability != .helperMissing,
             canAddAccount: facts.availability == .ready
                 && facts.accounts.count < LuskoCloudMountConfig.maxAccounts)

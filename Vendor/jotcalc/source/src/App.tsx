@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { flushSync } from 'react-dom'
 import clsx from 'clsx'
@@ -19,6 +19,12 @@ import { WhatsNewDialog } from './components/WhatsNewDialog'
 import { DisclaimerDialog } from './components/DisclaimerDialog'
 import { UpdateNotice } from './components/UpdateNotice'
 import { FolderBackupNotice } from './components/FolderBackup'
+import { AppLogDialog } from './components/AppLogDialog'
+import { StartCleanDialog } from './components/StartCleanDialog'
+import { BootFailure, SaveFailedNotice } from './components/Failures'
+import { failureReason } from './lib/failure'
+import type { Failure } from './lib/failure'
+import { logEvent } from './services/appLog'
 import { useAppHeight } from './hooks/useAppHeight'
 import { useAutosave } from './hooks/useAutosave'
 import { useFolderBackup } from './hooks/useFolderBackup'
@@ -69,11 +75,15 @@ function App() {
   const launchReleases = useWhatsNewOnLaunch()
   // First run: the notice about using the app, once. Its effect runs after What's new's, so it wins.
   const closeDisclaimer = useDisclaimerOnFirstRun(launchReleases.length > 0)
-  const { saveState, online } = useAutosave()
+  const { saveState, saveFailure, online } = useAutosave()
   useFolderBackup()
   const updateAvailable = useUpdateAvailable()
+  const [bootFailure, setBootFailure] = useState<Failure | null>(null)
   useEffect(() => {
-    void bootSession()
+    bootSession().catch((error) => {
+      logEvent('error', 'Could not open the sheets:', error)
+      setBootFailure(failureReason(error))
+    })
   }, [])
 
   // The summary sheet exists only on a phone. A window widened past the
@@ -94,6 +104,22 @@ function App() {
   const insert = (text: string) => ledgerApiRef.current?.insert(text)
   const goToLine = (line: number) => ledgerApiRef.current?.goToLine(line)
   const showSheetList = isPhone && mobileView === 'sheets'
+
+  const supportDialogs = (
+    <>
+      {overlay === 'app-log' && <AppLogDialog onClose={closeOverlay} returnFocus={editorElement} />}
+      {overlay === 'start-clean' && <StartCleanDialog onClose={closeOverlay} returnFocus={editorElement} />}
+    </>
+  )
+  // Nothing to edit: typing into a sheet that can never be saved would lose it.
+  if (bootFailure) {
+    return (
+      <>
+        <BootFailure {...bootFailure} />
+        {supportDialogs}
+      </>
+    )
+  }
 
   return (
     <div className={clsx('app-shell', !isPhone && sidebarHidden && 'sidebar-hidden')}>
@@ -137,6 +163,7 @@ function App() {
         </div>
         {updateAvailable && <UpdateNotice onUpdate={() => window.location.reload()} />}
         <FolderBackupNotice />
+        {saveFailure && <SaveFailedNotice {...saveFailure} />}
         {isPhone ? (
           <>
             <TotalBar onOpen={() => useUiStore.getState().openOverlay('summary-sheet')} />
@@ -192,6 +219,7 @@ function App() {
         aria-hidden
         onChange={onFileChosen}
       />
+      {supportDialogs}
       <KeyboardLayer actions={actions} />
     </div>
   )

@@ -1,3 +1,20 @@
 # Placeholder userinfo in a comment, not a credential
 d9c3fffcf7236029b9b4ccab13e2b508b8406571:scripts/release/betterleaks.toml:generic-credential-uri:27
 5c8a678ef0ef4a8845b07c304db6ba29a3b932bc:scripts/release/betterleaks.toml:generic-credential-uri:22
+# Translated UI text "Enter your Mac password" (ja, zh), not a credential
+07eea653aa0cee63f4cd079e0a35ab7f514d1569:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:274
+07eea653aa0cee63f4cd079e0a35ab7f514d1569:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:296
+07eea653aa0cee63f4cd079e0a35ab7f514d1569:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:318
+07eea653aa0cee63f4cd079e0a35ab7f514d1569:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:340
+21804104874af924a020d89380531816cd7a4fcf:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:274
+21804104874af924a020d89380531816cd7a4fcf:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:296
+21804104874af924a020d89380531816cd7a4fcf:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:318
+21804104874af924a020d89380531816cd7a4fcf:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:340
+abde20178561edb7910718954775e61a426adda2:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:286
+abde20178561edb7910718954775e61a426adda2:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:309
+abde20178561edb7910718954775e61a426adda2:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:332
+abde20178561edb7910718954775e61a426adda2:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:355
+39afa308f65b9088ffbe326fd1f3630366249278:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:354
+39afa308f65b9088ffbe326fd1f3630366249278:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:383
+39afa308f65b9088ffbe326fd1f3630366249278:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:412
+39afa308f65b9088ffbe326fd1f3630366249278:Sources/Vorssaint/Core/PermissionGuideStrings.swift:generic-password:441

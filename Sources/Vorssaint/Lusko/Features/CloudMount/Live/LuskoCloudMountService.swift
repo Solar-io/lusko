@@ -98,6 +98,8 @@ final class LuskoCloudMountService: ObservableObject {
             return nil
             #endif
         })
+        var options = LuskoMountEngine.Options()
+        options.log = { LuskoAppLog.shared.addOnce("cloud", $0) }
         let engine = LuskoMountEngine(
             paths: paths,
             store: LuskoCloudStateStore(path: paths.stateFile),
@@ -113,7 +115,7 @@ final class LuskoCloudMountService: ObservableObject {
                 }
                 if let transport = supervisor.currentTransport() { return .success(transport) }
                 return .failure(.helperUnavailable)
-            }, mega: megaHost)
+            }, mega: megaHost, options: options)
         engine.onChange = { [weak self] snapshot in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.publish(snapshot) } }
         }
@@ -128,6 +130,12 @@ final class LuskoCloudMountService: ObservableObject {
         let parked = built?.state == .parked
         return (snapshots[accountID] ?? LuskoMountSnapshot(accountID: accountID))
             .chip(helperParked: parked, offline: networkOffline)
+    }
+
+    /// "Retry" on an account whose uploads keep failing.
+    func retryUploads(accountID: String) {
+        guard let engine = engine() else { return }
+        work.async { engine.retryUploads(accountID: accountID) }
     }
 
     /// Mounts an account from `config.json`. `completion` runs on the main queue.

@@ -189,7 +189,7 @@ enum LuskoDLDiagnosticsTests {
             suite.expect(!LuskoDLCookieFallback.shouldRetryWithoutCookies(failure: failure, browser: nil),
                          "\(name): \(failure) with no browser never retries")
         }
-        suite.expect(LuskoDLFailure.allCases.count == 13, "\(name): (guard) the failure list still has 13 members, so a new one is classified here")
+        suite.expect(LuskoDLFailure.allCases.count == 14, "\(name): (guard) the failure list still has 14 members, so a new one is classified here")
     }
 
     private static func testDetailCompose(_ suite: TestSuite) {

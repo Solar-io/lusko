@@ -16,6 +16,7 @@
 // and republishing on all of them would redraw the panel constantly for
 // reasons that have nothing to do with it.
 
+import AppKit
 import Combine
 import Foundation
 
@@ -64,5 +65,16 @@ final class LuskoPanelVisibility: ObservableObject {
                 defaults.object(forKey: section.visibilityKey) as? Bool ?? true
         }
         return built
+    }
+}
+
+/// Which clicks inside Lusko put the menu panel away. The panel is `.applicationDefined`, so nothing closes
+/// it by itself, and it stayed on top of whatever Lusko window the person had gone on to use.
+enum LuskoPanelDismiss {
+    /// For a click in one of Lusko's windows other than the panel itself: an ordinary one is titled and
+    /// not an `NSPanel`. Alerts, file pickers, the panel's own popovers and the status items are panels or
+    /// untitled, and belong to what the panel is doing.
+    static func clickCloses(styleMask: NSWindow.StyleMask, isPanel: Bool) -> Bool {
+        styleMask.contains(.titled) && !isPanel
     }
 }

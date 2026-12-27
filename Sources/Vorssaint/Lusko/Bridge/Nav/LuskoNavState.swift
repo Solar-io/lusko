@@ -151,6 +151,15 @@ enum LuskoNavFeatures {
         FeatureRuntime.shared.setAvailable([feature], true)
     }
 
+    /// One click from nothing to AI Agents on screen: adds what is missing and turns on what is off.
+    @MainActor
+    static func addAgents() {
+        let missing = [AppFeature.notch, .notchAgents].filter { !$0.isAvailable }
+        if !missing.isEmpty { FeatureRuntime.shared.setAvailable(missing, true) }
+        NotchAgentSupport.switchOn()
+        NotchService.shared.syncWithPreferences()
+    }
+
     @MainActor
     static func uninstall(_ item: LuskoNavItem) {
         let features = LuskoNavModel.uninstallFeatures(for: item, isAvailable: isAvailable)

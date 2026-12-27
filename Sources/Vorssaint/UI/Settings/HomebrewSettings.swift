@@ -194,6 +194,10 @@ struct HomebrewSettings: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        } else if homebrew.outdatedCheckFailed {  // LUSKO
+            Label(LuskoStrings.brewCheckFailed, systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(.orange)
         } else if homebrew.outdatedCount > 0 {
             HStack(spacing: 8) {
                 Label("\(l10n.s.homebrewUpdates) \(homebrew.outdatedCount)", systemImage: "arrow.up.circle.fill")

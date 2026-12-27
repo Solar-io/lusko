@@ -61,6 +61,8 @@ enum LuskoFloatProbe {
     /// The system prompt for Accessibility. Only ever called from an explicit
     /// user click on a float (a click that needs it), never speculatively.
     static func requestAccessibility() {
+        // macOS 27.3 shows no prompt for the request below; the shared path opens the page and the steps.
+        if PermissionGuideSupport.usesProtectionOverride { return Permissions.shared.requestAccessibility() }
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
     }

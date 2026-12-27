@@ -138,6 +138,21 @@ final class LuskoConfigStore {
     /// watcher and the settings UI hang off.
     var onExternalChange: (() -> Void)?
 
+    /// Told why a write did not land. Autosave has no caller to hand the outcome to.
+    var onSaveFailed: ((String) -> Void)?
+
+    /// Told that the file could not be read, with the line when the parser gave one.
+    var onLoadFailed: ((String) -> Void)?
+    private var hasLoaded = false
+
+    /// What to say about a file that could not be read.
+    var loadFailureNotice: String? {
+        guard let loadFailure else { return nil }
+        let text = "\(loadFailure)"
+        let line = text.range(of: #"line \d+"#, options: .regularExpression).map { " (\(text[$0]))" } ?? ""
+        return "\(fileURL.lastPathComponent) has an error\(line). Your last good settings are being used."
+    }
+
     private let log = Logger(subsystem: LuskoConfigPaths.logSubsystem, category: "config")
     private let isEphemeral: Bool
     private var isDirty = false
@@ -185,6 +200,7 @@ final class LuskoConfigStore {
     }
 
     private func load() {
+        defer { hasLoaded = true }
         loadFailure = nil
         preservedAt = nil
         var found: [LuskoConfigProblem] = []
@@ -219,6 +235,19 @@ final class LuskoConfigStore {
             loadFailure = error
             log.error("config load failed: \(String(describing: error), privacy: .public)")
 
+            // A file broken while Lusko runs changes nothing: what was loaded stays in use, and the file stays
+            // where it is for the person to fix. The old stamp makes every save a conflict, so it is not written over.
+            if hasLoaded {
+                found = document.problems
+                found.append(LuskoConfigProblem(
+                    scope: fileURL.lastPathComponent, severity: .error,
+                    detail: "\(error). Lusko is still using your last good settings and has not written over "
+                        + "your file. Fix it and Lusko reads it again."))
+                finishLoad(with: found)
+                if let notice = loadFailureNotice { onLoadFailed?(notice) }
+                return
+            }
+
             // ORDER IS LOAD-BEARING. The file we could not read is moved out of
             // the way BEFORE anything may write, under a name that is never a
             // save target. A later save therefore cannot overwrite it — and
@@ -230,13 +259,19 @@ final class LuskoConfigStore {
             // quieter data loss.
             preservedAt = preserveUnreadableFile()
 
-            document = LuskoConfigDocument()
+            // The copy from before the last save keeps sites and tools working while the file is fixed.
+            let backup = preservedAt.flatMap { _ in try? Data(contentsOf: fileURL.appendingPathExtension("bak")) }
+            document = backup.flatMap { try? LuskoConfigDocument(serialized: $0) } ?? LuskoConfigDocument()
             expectedStamp = LuskoFileStamp.of(fileURL)
+            if document != LuskoConfigDocument() {
+                isDirty = true
+                _ = writeNow(allowingExternalChanges: false)
+            }
 
             if let preservedAt {
                 found.append(LuskoConfigProblem(
                     scope: fileURL.lastPathComponent, severity: .error,
-                    detail: "\(error). Lusko started with default settings and did NOT "
+                    detail: "\(error). Lusko started with the last good copy, or default settings, and did NOT "
                         + "overwrite your file — the original is beside it, named "
                         + "\(preservedAt.lastPathComponent). Fix it and rename it back "
                         + "to \(fileURL.lastPathComponent), or delete it."))
@@ -389,15 +424,23 @@ final class LuskoConfigStore {
             try writeAtomically(document.serialized())
             expectedStamp = LuskoFileStamp.of(fileURL)
             isDirty = false
-            problems.removeAll { $0.scope == LuskoConfigStore.conflictScope }
+            problems.removeAll { $0.scope == LuskoConfigStore.conflictScope || $0.scope == LuskoConfigStore.saveScope }
             publishProblems()
             return .written
         } catch {
             log.error("config save failed: \(String(describing: error), privacy: .public)")
+            LuskoAppLog.shared.add("settings", "Saving \(fileURL.lastPathComponent) failed: \(error.localizedDescription)")
+            problems.removeAll { $0.scope == LuskoConfigStore.saveScope }
+            problems.append(LuskoConfigProblem(
+                scope: LuskoConfigStore.saveScope, severity: .error,
+                detail: "Your last change is not saved: \(error.localizedDescription)"))
+            publishProblems()
+            onSaveFailed?(error.localizedDescription)
             return .failed(String(describing: error))
         }
     }
 
+    static let saveScope = "config.json (save)"
     static let conflictScope = "config.json (concurrent write)"
 
     private func noteConflict() {

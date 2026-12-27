@@ -185,7 +185,8 @@ final class ScreenCaptureService: ObservableObject {
     /// Opens the same chooser from every feature surface. A feature-specific
     /// button merely picks the initial mode; the person can switch before
     /// selecting anything.
-    func capture(initial preferred: ScreenCaptureTool? = nil, fromShortcut: Bool = false) {
+    func capture(initial preferred: ScreenCaptureTool? = nil, fromShortcut: Bool = false,
+                 showsMenu: Bool? = nil) {
         let recorder = ScreenRecorderService.shared
         if preferred == .recording, AppFeature.screenRecorder.isAvailable,
            recorder.stopOrCancelActiveCapture() {
@@ -225,7 +226,7 @@ final class ScreenCaptureService: ObservableObject {
             return
         }
 
-        let showsCaptureMenu = selected.showsCaptureMenu(fromShortcut: fromShortcut)
+        let showsCaptureMenu = showsMenu ?? selected.showsCaptureMenu(fromShortcut: fromShortcut)
         let delay = selected == .screenshot
             ? ScreenshotSupport.sanitizedDelay(
                 UserDefaults.standard.integer(forKey: DefaultsKey.screenshotDelay))
@@ -465,6 +466,7 @@ final class ScreenCaptureService: ObservableObject {
         case .failed:
             showFailure(for: selected)
         }
+        if selected == .color { ColorSamplerService.shared.pickEnded() }
     }
 
     private func showFailure(for tool: ScreenCaptureTool) {

@@ -93,6 +93,7 @@ final class PreciseVolumeRollerService: ObservableObject {
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
             tapFailed = true
+            LuskoAppLog.shared.addOnce("audio", "Precise volume roller: the volume keys could not be watched (event tap refused).")  // LUSKO
             return
         }
 

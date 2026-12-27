@@ -22,6 +22,8 @@ final class ScreenshotSelectionController {
         let scale: CGFloat
         /// The captured area in Cocoa global coordinates.
         let anchorRect: CGRect
+        /// LUSKO: its entry in Recent captures, so Bin and a covered-up export can remove it.
+        var recentID: UUID? = nil
     }
 
     /// What the caller wants out of the same gesture. The screenshot tool
@@ -1535,7 +1537,8 @@ private final class ScreenshotOverlayView: NSView, LuskoKeyHandling {  // LUSKO:
         // Keep selection feedback, without the initial full-screen dim/tint.
         let notchChooser = screenCaptureOptions?.controlsInNotch == true
         let dimAlpha = ScreenshotSupport.selectionDimAlpha(notchControls: notchChooser,
-                                                          isFrozen: frozenImage != nil, isDragging: isDragging)
+                                                          isFrozen: frozenImage != nil, isDragging: isDragging,
+                                                          isPickingColor: controller.isPickingColor)
         context.setFillColor(CGColor(gray: 0, alpha: dimAlpha))
         if selection.width > 0, selection.height > 0 {
             context.beginPath()
@@ -1569,7 +1572,7 @@ private final class ScreenshotOverlayView: NSView, LuskoKeyHandling {  // LUSKO:
                              zoom: controller.loupeZoom)
         }
 
-        if let ghostRect, dragOrigin == nil, selection == .zero {
+        if let ghostRect, dragOrigin == nil, selection == .zero, !controller.isPickingColor {
             drawGhost(context, rect: ghostRect)
         }
     }
@@ -1637,14 +1640,17 @@ private final class ScreenshotOverlayView: NSView, LuskoKeyHandling {  // LUSKO:
             fromView: point,
             viewSize: bounds.size,
             imageSize: imageSize)
-        let sampleSide = ScreenshotSupport.captureLoupeSampleSide(zoom: zoom)
+        let pickingColor = controller?.isPickingColor == true
+        let sampleSide = ScreenshotSupport.captureLoupeSampleSide(
+            zoom: zoom, pointScale: pickingColor ? panel?.pixelScale ?? 1 : 1)
         let source = ScreenshotSupport.cropLoupeSampleRect(
             around: pixelPoint,
             imageSize: imageSize,
             sideLength: sampleSide)
         guard let sample = image.cropping(to: source) else { return }
 
-        let side = ScreenshotSupport.captureLoupeFrameSide
+        let side = pickingColor ? ScreenshotSupport.colorPickerLoupeFrameSide
+            : ScreenshotSupport.captureLoupeFrameSide
         let infoHeight: CGFloat = 24
         let infoGap: CGFloat = 6
         let block = captureLoupeFrame(
@@ -1712,6 +1718,11 @@ private final class ScreenshotOverlayView: NSView, LuskoKeyHandling {  // LUSKO:
         context.restoreGState()
 
         context.saveGState()
+        // LUSKO: a dark edge under the white one; the color picker does not dim, so white would vanish on white.
+        context.addPath(path)
+        context.setStrokeColor(CGColor(gray: 0, alpha: 0.4))
+        context.setLineWidth(3.5)
+        context.strokePath()
         context.addPath(path)
         context.setStrokeColor(CGColor(gray: 1, alpha: 0.95))
         context.setLineWidth(1.5)

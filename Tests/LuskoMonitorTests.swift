@@ -288,6 +288,10 @@ enum LuskoMonitorTests {
         let downloaderOpens: (String) -> Bool = { $0 == "downloader" }
         suite.expect(LuskoMenuRows.action(for: "downloader", canOpen: downloaderOpens) == .openApp,
                      "\(n): an app with a window opens it")
+        suite.expect(LuskoMenuRows.action(for: "cleaner", canOpen: { _ in true }) == .tool(.cleaner),
+                     "\(n): Cleaner shows its panel, which leads into its window")
+        suite.expect(LuskoMenuRows.action(for: "uninstaller", canOpen: { _ in true }) == .openApp,
+                     "\(n): the Uninstaller goes straight to its screen")
         suite.expect(LuskoMenuRows.action(for: "cloudMount", canOpen: { $0 == "cloudMount" }) == .section("mixer.panel/cloudMount"),
                      "\(n): a utility with a card still drills in")
         suite.expect(LuskoMenuRows.hasInlineSwitch("keepAwake", action: .section("keepAwake"))

@@ -56,6 +56,8 @@ extension FilerService {
             if !run.folder.isEmpty { workbench?.chooseFolder(run.folder) }
             if !run.output.isEmpty { workbench?.chooseOutput(run.output) }
         }
+        // The model the provider step said "is set up" is the one Workbench runs; it may still hold the on-device one from before any was added.
+        if providerSummary.ready, let confirmed = effectiveConfig.ai.textProvider { workbench?.chooseProvider(confirmed) }
         firstRun = nil
         FilerNavigation.shared.page = landing
     }

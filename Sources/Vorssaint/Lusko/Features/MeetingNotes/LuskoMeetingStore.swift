@@ -32,6 +32,14 @@ struct LuskoMeetingStore: Sendable {
         return LuskoMeetingStore(root: support.appendingPathComponent("Lusko/Meetings", isDirectory: true))
     }
 
+    /// A name that stays inside the meetings folder. An id also arrives from files a backup restored.
+    static func isSafeID(_ id: String) -> Bool { !id.isEmpty && !id.hasPrefix(".") && !id.contains("/") }
+
+    /// The shape `create` gives an id: yyyyMMdd-HHmmss-XXXXXX.
+    static func isCreatedID(_ id: String) -> Bool {
+        id.range(of: "^[0-9]{8}-[0-9]{6}-[0-9A-F]{6}\\z", options: .regularExpression) != nil
+    }
+
     func folder(_ id: String) -> URL { root.appendingPathComponent(id, isDirectory: true) }
     func audio(_ id: String, _ track: LuskoMeetingTrack) -> URL { folder(id).appendingPathComponent(track.fileName) }
     func file(_ id: String, _ name: String) -> URL { folder(id).appendingPathComponent(name) }
@@ -55,7 +63,12 @@ struct LuskoMeetingStore: Sendable {
 
     func save(_ meeting: LuskoMeeting) throws { try write(meeting, id: meeting.id, name: "meeting.json") }
 
-    func meeting(_ id: String) -> LuskoMeeting? { read(LuskoMeeting.self, id: id, name: "meeting.json") }
+    /// The folder's name is the meeting's id: a file that says otherwise is not a meeting, so its id can
+    /// never send a write or a delete somewhere else.
+    func meeting(_ id: String) -> LuskoMeeting? {
+        guard let found = read(LuskoMeeting.self, id: id, name: "meeting.json"), found.id == id else { return nil }
+        return found
+    }
 
     /// Newest first.
     func list() -> [LuskoMeeting] {
@@ -76,6 +89,7 @@ struct LuskoMeetingStore: Sendable {
     }
 
     func deleteAudio(_ id: String) throws {
+        guard Self.isSafeID(id) else { return }
         for track in LuskoMeetingTrack.allCases where FileManager.default.fileExists(atPath: audio(id, track).path) {
             try FileManager.default.removeItem(at: audio(id, track))
         }
@@ -99,6 +113,7 @@ struct LuskoMeetingStore: Sendable {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(value)
+        guard Self.isSafeID(id) else { throw CocoaError(.fileWriteInvalidFileName) }
         let temporary = file(id, "." + name + ".new")
         try? FileManager.default.removeItem(at: temporary)
         guard FileManager.default.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]),
@@ -106,7 +121,7 @@ struct LuskoMeetingStore: Sendable {
     }
 
     func read<T: Decodable>(_ type: T.Type, id: String, name: String) -> T? {
-        guard !id.isEmpty, !id.hasPrefix("."), !id.contains("/"), let data = try? Data(contentsOf: file(id, name)) else { return nil }
+        guard Self.isSafeID(id), let data = try? Data(contentsOf: file(id, name)) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try? decoder.decode(type, from: data)

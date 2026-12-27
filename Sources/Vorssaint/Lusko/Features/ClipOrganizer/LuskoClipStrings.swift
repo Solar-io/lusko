@@ -308,6 +308,9 @@ enum LuskoClipStrings {
     }
     static let exportFailed = "The collections could not be written to that file."
     static let importFailed = "That file could not be read as exported collections."
+    static let importTooLarge = "That file is too large to be exported collections."
+    static let importNotRunning = "Nothing was imported: the Clipboard Organizer is not running. Turn it on, then try again."
+    static func importFailedBecause(_ reason: String) -> String { "Nothing was imported. \(reason)" }
     static let exportFileName = "Clipboard Organizer collections.json"
 
     static let aiToggle = "Suggest collections with AI"

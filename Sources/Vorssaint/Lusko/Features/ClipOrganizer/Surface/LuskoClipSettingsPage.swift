@@ -25,7 +25,7 @@ protocol LuskoClipSettingsActions: AnyObject {
     func removeFormatting(completion: @escaping (Int) -> Void)
     func eraseEverything(completion: @escaping (Int) -> Void)
     func exportCollections(to url: URL, completion: @escaping (Bool) -> Void)
-    func importCollections(from url: URL, completion: @escaping (LuskoClipImportedCollections?) -> Void)
+    func importCollections(from url: URL, completion: @escaping (LuskoClipImportedCollections?, String?) -> Void)
     func aiSettingsChanged()
 }
 
@@ -427,8 +427,8 @@ struct LuskoClipSettingsForm: View {
         panel.beginOnKeyWindow { response in
             guard response == .OK, let url = panel.url else { return }
             MainActor.assumeIsolated {
-                actions.importCollections(from: url) { result in
-                    collectionsNote = result.map(LuskoClipStrings.imported) ?? LuskoClipStrings.importFailed
+                actions.importCollections(from: url) { result, reason in
+                    collectionsNote = result.map(LuskoClipStrings.imported) ?? reason ?? LuskoClipStrings.importFailed
                 }
             }
         }

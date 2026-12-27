@@ -46,6 +46,7 @@ extension LuskoShareActions {
             openSettings: { LuskoShareFlow.openSettings() },
             dismissNotice: { service.dismissNotice() },
             cancel: { service.cancel($0) },
+            retry: { service.retry($0) },
             copy: { service.copyLink($0) },
             shorten: { service.getShortLink($0) },
             setExpiry: { service.setExpiry($0, $1) },

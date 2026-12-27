@@ -10,6 +10,10 @@ import Foundation
 
 enum LuskoProcessesTests {
     static func run(_ suite: TestSuite) {
+        for (kind, allowed) in [(LuskoGroupKind.macOS, false), (.app, true)] {
+            let group = LuskoProcessGroup(id: "g", name: "g", kind: kind, rule: .macOS, bundlePath: nil, members: [])
+            suite.expect(group.allowsGroupKill == allowed, "group kill: macOS refused, apps allowed (\(kind))")
+        }
         suite.run("LuskoProcessesTests.testTopParserReadsUnitsAndHeader") { testTopParser(suite) }
         suite.run("LuskoProcessesTests.testTopParserRefusesGarbage") { testTopGarbage(suite) }
         suite.run("LuskoProcessesTests.testLaunchctlServiceList") { testServiceList(suite) }

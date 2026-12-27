@@ -56,7 +56,7 @@ enum LuskoAppWindows {
         case .ownWindow:
             guard let spec = windowSpec(id: id) else { return nil }
             return LuskoAppLaunch.Action(opening: .window, isAvailable: available) {
-                onMain { LuskoAppWindow.controller(for: spec).show() }
+                onMain { if !openInCleaner(id) { LuskoAppWindow.controller(for: spec).show() } }
             }
         case .existingWindow:
             guard let open = existingWindow(id: id) else { return nil }
@@ -65,6 +65,17 @@ enum LuskoAppWindows {
             guard let run = overlayAction(id: id) else { return nil }
             return LuskoAppLaunch.Action(opening: .overlay, isAvailable: available) { onMain(run) }
         }
+    }
+
+    /// Cleaner and the Uninstaller are one window. With Cleaner turned off, the Uninstaller has a window of its own.
+    private static func openInCleaner(_ id: String) -> Bool {
+        guard AppFeature.cleaner.isAvailable else { return false }
+        switch id {
+        case "cleaner": LuskoCleanerWindow.shared.show()
+        case "uninstaller": LuskoCleanerWindow.shared.open(.uninstall(nil))
+        default: return false
+        }
+        return true
     }
 
     private static func windowSpec(id: String) -> LuskoAppWindowSpec? {
@@ -78,10 +89,11 @@ enum LuskoAppWindows {
     private static func content(id: String) -> (@MainActor () -> AnyView)? {
         switch id {
         case "mediaTools": return { AnyView(MediaSettings()) }
-        case "cleaner": return { AnyView(CleanerSettings()) }
+        case "cleaner": return { LuskoCleanerWindow.shared.spec.content() }
         case "uninstaller": return { AnyView(UninstallerView()) }
         case "homebrew": return { AnyView(HomebrewSettings()) }
         case "appUpdates": return { AnyView(AppUpdatesSettings()) }
+        case "colorPicker": return { AnyView(LuskoColorPickerView()) }
         default:
             guard let surface = LuskoRegistry.appSurface(forID: id) else { return nil }
             return { surface.appView() }

@@ -72,6 +72,7 @@ struct MonitorSettings: View {
                     groupHeading(FeatureStrings.monitorLayout(l10n.language).shared, symbol: "slider.horizontal.3")
                     readingsCard
                     alertsCard
+                        .settingsSectionAnchor(.luskoMonitorAlerts, cornerRadius: 16)  // LUSKO: search lands here
                 }
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)

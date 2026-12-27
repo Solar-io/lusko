@@ -3,7 +3,17 @@ import type { SheetRecord } from './db'
 /** What a backup file's `app` field says: this app's name, or the one it had before the rename. */
 const BACKUP_APP_NAMES = ['jotcalc', 'solve']
 
-export class ImportFileError extends Error {}
+const CHOOSE_ANOTHER = 'Nothing was imported. Choose a file made by Export all… or Export > JSON.'
+
+/** Why a file was refused (`message`), and what to do about it (`next`). */
+export class ImportFileError extends Error {
+  readonly next: string
+
+  constructor(message: string, next: string = CHOOSE_ANOTHER) {
+    super(message)
+    this.next = next
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -44,7 +54,12 @@ export function parseBackup(text: string): SheetRecord[] | null {
   const appKnown = typeof data.app === 'string' && BACKUP_APP_NAMES.includes(data.app)
   if (data.kind !== 'backup' && !(appKnown && 'sheets' in data)) return null
   if (!appKnown || data.kind !== 'backup') throw new ImportFileError('This backup is not from JotCalc.')
-  if (data.version !== 1) throw new ImportFileError('This backup is from a version JotCalc cannot read.')
+  if (data.version !== 1) {
+    throw new ImportFileError(
+      'This backup is from a version JotCalc cannot read.',
+      'Nothing was imported. Reload the page to get the latest version, then import it again.',
+    )
+  }
   if (!Array.isArray(data.sheets)) throw new ImportFileError('This backup has no sheets in it.')
   return data.sheets.map(sheetFromBackup)
 }

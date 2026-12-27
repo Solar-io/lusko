@@ -201,9 +201,9 @@ struct LuskoWriterPanelModel: Equatable {
 
         if let fix = input.lastFix, input.enabled {
             model.lastFix = LastFixCard(
-                title: LuskoWriterStrings.hudFixed(fix.line),
-                before: LuskoWriterStrings.hudExcerpt(fix.before),
-                after: LuskoWriterStrings.hudExcerpt(fix.line),
+                title: LuskoWriterStrings.hudFixed(fix.line, from: fix.before),
+                before: LuskoWriterStrings.hudExcerpt(LuskoWriterStrings.changedPart(of: fix.before, from: fix.line)),
+                after: LuskoWriterStrings.hudExcerpt(LuskoWriterStrings.changedPart(of: fix.line, from: fix.before)),
                 canUndo: input.undoAvailable,
                 addWords: LuskoWriterDictionaryOffer.candidates(changedWords: fix.changedWords, dictionary: input.dictionary),
                 kind: LuskoWriterStrings.fixKind((LuskoWriterAlignment.edits(from: fix.before, to: fix.line) ?? []).map(\.kind)),

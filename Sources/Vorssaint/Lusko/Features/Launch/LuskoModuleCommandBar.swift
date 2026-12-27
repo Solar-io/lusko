@@ -32,9 +32,10 @@ enum LuskoModuleCommandBar {
     }
 
     /// App items that already have their own start row in the bar (Float's picker, the clipboard window,
-    /// the scratchpad, the Converter), so a second "Open" row would only duplicate it. Ask AI has no window at all: it runs
+    /// the scratchpad, the Converter, Cleaner and its Uninstaller), so a second "Open" row would only duplicate it. Ask AI has no window at all: it runs
     /// on the selection hotkey, so an "Open" row would open nothing.
-    static let coveredElsewhere: Set<String> = ["float", "clipboardHistory", "scratchpad", "dictation", "askAI", "meetingNotes", "convert"]
+    static let coveredElsewhere: Set<String> = ["float", "clipboardHistory", "scratchpad", "dictation", "askAI", "meetingNotes", "convert",
+                                               "cleaner", "uninstaller"]
 
     /// App-like items that are not `.app` in the nav catalog but register an open action.
     static let extraAppIDs = ["systemMonitor"]

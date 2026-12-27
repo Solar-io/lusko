@@ -6,7 +6,7 @@ import Foundation
 import HIDEventSystem
 
 enum MouseAccelerationRecovery {
-    private static let journalName = "MouseAccelerationRecovery.json"
+    static let journalName = "MouseAccelerationRecovery.json"  // LUSKO: not private, a reset keeps this file
 
     static func restorePending() -> Bool {
         guard let journal = loadJournal() else { return false }

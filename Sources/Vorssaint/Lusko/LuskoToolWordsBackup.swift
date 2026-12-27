@@ -235,6 +235,14 @@ extension LuskoToolWords {
         "Renamed %d items.": "%d Objekte umbenannt.",
         "Restored 1 name.": "1 Name wiederhergestellt.",
         "Restored %d names.": "%d Namen wiederhergestellt.",
+        "Not ready.": "Nicht bereit.",
+        "Strike needs a %@ download before its model can fix anything.":
+            "Strike braucht einen Download von %@, bevor das Modell etwas korrigieren kann.",
+        "System Monitor alerts": "Warnungen der Systemüberwachung",
+        "No model is set up yet. Add one, or download the on-device model.":
+            "Noch ist kein Modell eingerichtet. Füge eines hinzu oder lade das Modell für diesen Mac.",
+        "The undo history could not be saved, so this will not survive a restart. %@":
+            "Der Rückgängig-Verlauf ließ sich nicht sichern und übersteht keinen Neustart. %@",
         "Undo the last rename (1 item)": "Das letzte Umbenennen rückgängig machen (1 Objekt)",
         "Undo the last rename (%d items)": "Das letzte Umbenennen rückgängig machen (%d Objekte)",
         "The find pattern is not valid: %@": "Das Suchmuster ist ungültig: %@",

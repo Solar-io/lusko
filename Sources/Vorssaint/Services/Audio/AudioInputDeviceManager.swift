@@ -27,7 +27,13 @@ final class AudioInputDeviceManager: ObservableObject {
     @Published private(set) var effectiveInputDeviceUID: String?
     @Published private(set) var inputVolume: Double?
     @Published private(set) var preferredUnavailable = false
-    @Published private(set) var lastError: String?
+    @Published private(set) var lastError: String? {
+        didSet {  // LUSKO: self-support log
+            if let lastError, lastError != oldValue {
+                LuskoAppLog.shared.addOnce("audio", "Changing the sound input failed: \(lastError)")
+            }
+        }
+    }
 
     private var listenerInstalled = false
     /// Stored so stop() can remove the HAL listeners when the mixer leaves

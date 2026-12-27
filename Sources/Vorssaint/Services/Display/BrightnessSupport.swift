@@ -62,6 +62,14 @@ enum BrightnessSupport {
     static let writeCycles = 2
     static let retryAttempts = 4
     static let replyLength = 11
+    /// A monitor that answers is done well inside this. One that does not can
+    /// hold each I2C call for seconds, so past it no further call is started.
+    /// A call already running cannot be interrupted.
+    static let ddcTimeBudget: TimeInterval = 1
+
+    static func ddcBudgetSpent(since start: DispatchTime, now: DispatchTime = .now()) -> Bool {
+        Double(now.uptimeNanoseconds - start.uptimeNanoseconds) / 1e9 >= ddcTimeBudget
+    }
 
     /// Discovery keeps the normal number of reply chances. Every attempt but
     /// the last sends one request before its read, so the read and retry

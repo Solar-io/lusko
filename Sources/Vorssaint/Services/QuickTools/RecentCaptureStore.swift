@@ -189,3 +189,41 @@ final class RecentCaptureStore {
         return values.isRegularFile == true && values.isSymbolicLink != true
     }
 }
+
+extension RecentCaptureStore {
+    /// LUSKO: the "Recent captures" switch. Off means nothing is recorded, not only that the shortcut is off.
+    /// On unless someone turned it off.
+    static func keepsHistory(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: DefaultsKey.recentCapturesKeepHistory) as? Bool ?? true
+    }
+
+    /// LUSKO: whether anything may read the list. While the history is off, only someone who was asked at the
+    /// switch keeps it on show: a restore or any other quiet path leaves the files on disk and lists nothing.
+    /// The choice lasts until the history is on again.
+    static func isListed(_ defaults: UserDefaults = .standard) -> Bool {
+        guard keepsHistory(defaults) else { return defaults.bool(forKey: DefaultsKey.recentCapturesKeptByChoice) }
+        defaults.removeObject(forKey: DefaultsKey.recentCapturesKeptByChoice)
+        return true
+    }
+}
+
+extension RecentCaptureStore {
+    /// LUSKO: screenshots held only here or also saved elsewhere. Switching the history off asks about these.
+    var screenshotCount: Int { entries.filter { $0.kind == .screenshot }.count }
+
+    /// LUSKO: empties the list on the person's say-so, moving each screenshot to the Trash. A recording's
+    /// file is wherever they saved it and is not touched. A screenshot that cannot be moved stays in the
+    /// list; false then, or when the history cannot be read or written.
+    func moveToTrash(_ trash: (URL) throws -> Void = {
+        try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+    }) -> Bool {
+        guard loadIfNeeded() else { return false }
+        var stayed: [RecentCaptureEntry] = []
+        for entry in entries {
+            guard let url = entry.screenshotURL(in: directoryURL), Self.isRegularFile(url) else { continue }
+            do { try trash(url) } catch { stayed.append(entry) }
+        }
+        entries = stayed
+        return persist() && stayed.isEmpty
+    }
+}

@@ -84,6 +84,8 @@ enum CleanerPolicy {
         // A localization name is not evidence of disposable data. Keep the
         // leftover exclusion when the same entry is visited as caches or logs.
         if lowered.hasSuffix(".localized") { return true }
+        // LUSKO: its own logs, caches and support folder, which a clean (the automatic one too) must leave alone.
+        if lowered == "lusko" || lowered.hasPrefix("luskodeveloper") || lowered.hasPrefix("cloud.noet.lusko") { return true }
         return hiddenCachePrefixes.contains { lowered.hasPrefix($0.lowercased()) }
     }
 

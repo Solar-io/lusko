@@ -17,7 +17,7 @@ struct ScreenRecordingCaptureSettings: View {
     @AppStorage(DefaultsKey.recorderPrompterTextSize) private var prompterTextSize = 28.0
     @AppStorage(DefaultsKey.recorderCountdown) private var countdown = 3
     @AppStorage(DefaultsKey.recorderQuality) private var qualityRaw =
-        RecorderSupport.Quality.balanced.rawValue
+        RecorderSupport.Quality.current.rawValue
     @AppStorage(DefaultsKey.recorderFrameRate) private var frameRate = 60
     @AppStorage(DefaultsKey.recorderSystemAudio) private var systemAudio = true
     @AppStorage(DefaultsKey.recorderMicrophone) private var microphone = false
@@ -194,10 +194,14 @@ struct ScreenRecordingCaptureSettings: View {
                 if showsMoreOptions {
                     Group {
                         VStack(alignment: .leading, spacing: 4) {
-                            Picker(strings.qualityLabel, selection: $qualityRaw) {
-                                Text(strings.qualitySmall).tag(RecorderSupport.Quality.small.rawValue)
-                                Text(strings.qualityBalanced).tag(RecorderSupport.Quality.balanced.rawValue)
-                                Text(strings.qualityHigh).tag(RecorderSupport.Quality.high.rawValue)
+                            // No recording to measure here, so every size is listed; one a recording
+                            // is not bigger than leaves it as it is.
+                            Picker(strings.qualityLabel, selection: Binding(
+                                get: { RecorderSupport.sanitizedQuality(qualityRaw) },
+                                set: { qualityRaw = $0.rawValue })) {
+                                ForEach(RecorderSupport.Quality.allCases, id: \.self) { quality in
+                                    Text(quality.resolution?.name ?? strings.qualityCurrent).tag(quality)
+                                }
                             }
                             Text(strings.qualityCaption)
                                 .font(.caption)

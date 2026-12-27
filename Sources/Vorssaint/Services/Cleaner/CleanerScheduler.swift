@@ -23,6 +23,10 @@ final class CleanerScheduler: ObservableObject {
 
     private init() {}
 
+    /// LUSKO: its own, so results held on screen neither stop a scheduled pass nor get wiped by it.
+    private let cleaner = JunkCleaner()
+    private let journal = LuskoCleanerJournal.standard  // LUSKO
+
     func syncWithPreferences() {
         let frequency = CleanerSchedule.Frequency.sanitized(
             UserDefaults.standard.string(forKey: DefaultsKey.cleanerScheduleFrequency) ?? "off")
@@ -120,8 +124,9 @@ final class CleanerScheduler: ObservableObject {
     /// One automatic pass: scan, clean exactly what the scan pre checked
     /// (the safe groups), record the outcome, leave the tool idle again.
     private func runAutomaticCleanup() {
-        let cleaner = JunkCleaner.shared
-        guard cleaner.phase == .idle, runObserver == nil else {
+        let cleaner = self.cleaner
+        // LUSKO: only a removal in progress makes it wait; results held on screen do not.
+        guard cleaner.phase == .idle, runObserver == nil, JunkCleaner.shared.phase != .cleaning else {
             // The user is in the middle of a manual session: their review
             // wins. Try again in ten minutes instead of losing the day.
             schedule(at: Date().addingTimeInterval(600))
@@ -141,7 +146,7 @@ final class CleanerScheduler: ObservableObject {
                     // The scan pre checks exactly the safe groups; an
                     // automatic run takes that selection as is.
                     if cleaner.selectedCount > 0 {
-                        cleaner.cleanSelected(escalate: false)
+                        cleanScanned(cleaner)  // LUSKO
                     } else {
                         self.finishRun(freed: 0, failed: 0)
                     }
@@ -158,9 +163,17 @@ final class CleanerScheduler: ObservableObject {
         cleaner.scan(attended: false)
     }
 
+    // LUSKO: what an automatic pass moves is in the Cleaner's Undo like any other cleanup.
+    private func cleanScanned(_ cleaner: JunkCleaner) {
+        cleaner.scheduledRecord = journal.newRecord(job: .junk).record
+        cleaner.cleanSelected(escalate: false)
+    }
+
     private func finishRun(freed: Int64, failed: Int) {
         runObserver = nil
-        JunkCleaner.shared.reset()
+        cleaner.reset()  // LUSKO
+        journal.trim()  // LUSKO
+        NotificationCenter.default.post(name: LuskoCleanerJournal.changed, object: nil)  // LUSKO
         let defaults = UserDefaults.standard
         defaults.set(Date().timeIntervalSince1970, forKey: DefaultsKey.cleanerLastAutoRun)
         defaults.set(freed, forKey: DefaultsKey.cleanerLastAutoFreed)

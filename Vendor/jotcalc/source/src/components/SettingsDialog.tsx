@@ -451,6 +451,19 @@ function SettingsPanel({ actions, onClose }: Omit<SettingsDialogProps, 'open'>) 
               Refresh now
             </button>
           </div>
+          <div className="settings-data-row">
+            <div className="settings-data-text">
+              <div className="settings-data-title">Start clean</div>
+              <div className="settings-data-note">Delete every sheet and setting. You can export a backup first.</div>
+            </div>
+            <button
+              type="button"
+              className="dialog-button"
+              onClick={() => useUiStore.getState().openOverlay('start-clean')}
+            >
+              Start clean…
+            </button>
+          </div>
         </section>
 
         <section className="settings-section" aria-labelledby={`${titleId}-about`}>
@@ -480,6 +493,15 @@ function SettingsPanel({ actions, onClose }: Omit<SettingsDialogProps, 'open'>) 
             </div>
             <button type="button" className="dialog-button" onClick={actions.showTerms}>
               Read
+            </button>
+          </div>
+          <div className="settings-data-row">
+            <div className="settings-data-text">
+              <div className="settings-data-title">App log</div>
+              <div className="settings-data-note">Errors and events on this device. No sheet text.</div>
+            </div>
+            <button type="button" className="dialog-button" onClick={() => useUiStore.getState().openOverlay('app-log')}>
+              View log
             </button>
           </div>
           {reportAvailable() && (

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lusko
 //
-// Renamer: batch rename files and folders with a live preview and a one-click undo of the last batch.
+// Renamer: batch rename files and folders with a live preview and a one-click undo, batch by batch.
 // The descriptor, the strings and the persisted undo record.
 //
 // Ships ON by default: it needs no permission and does nothing until a batch is run. `settingsPageID` is a
@@ -28,35 +28,71 @@ enum LuskoRenamerFeature: LuskoFeatureKind {
         isInstanced: false)
 }
 
-/// The last batch, kept on disk so Undo still works after the app restarts. One record: a new batch replaces it.
+/// Every batch not yet undone, kept on disk so Undo still works after the app restarts. Newest last.
 struct LuskoRenamerUndoStore {
+    static let limit = 50
     let fileURL: URL
 
-    func load() -> LuskoRenamerRecord? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(LuskoRenamerRecord.self, from: data)
+    /// The batch Undo would reverse.
+    func load() -> LuskoRenamerRecord? { (try? all())?.last }
+
+    /// Why the history on disk cannot be read, or nil. For the app log.
+    func readProblem() -> String? {
+        do { _ = try all(); return nil } catch { return error.localizedDescription }
     }
 
+    /// Adds a batch. A history that cannot be read is kept beside the new one, never written over.
     func save(_ record: LuskoRenamerRecord) throws {
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(record).write(to: fileURL, options: .atomic)
+        let batches: [LuskoRenamerRecord]
+        do {
+            batches = try all()
+        } catch {
+            guard LuskoBackupData.setAside([fileURL]) else { throw error }
+            batches = []
+        }
+        try write(Array((batches + [record]).suffix(Self.limit)))
+    }
+
+    /// Drops this batch, once it has been undone. A batch that was never stored leaves the others alone.
+    func remove(_ record: LuskoRenamerRecord) throws {
+        var batches = try all()
+        // The stored date is kept to the second, so the moves are what identify a batch.
+        guard let index = batches.lastIndex(where: {
+            $0.levels == record.levels && abs($0.date.timeIntervalSince(record.date)) < 1
+        }) else { return }
+        batches.remove(at: index)
+        if batches.isEmpty { clear() } else { try write(batches) }
     }
 
     func clear() {
         try? FileManager.default.removeItem(at: fileURL)
     }
+
+    /// Empty only when there is no file. Throws when there is one and it cannot be read.
+    private func all() throws -> [LuskoRenamerRecord] {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
+        let data = try Data(contentsOf: fileURL)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let batches = try? decoder.decode([LuskoRenamerRecord].self, from: data) { return batches }
+        // Earlier builds wrote one batch on its own.
+        return [try decoder.decode(LuskoRenamerRecord.self, from: data)]
+    }
+
+    private func write(_ batches: [LuskoRenamerRecord]) throws {
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(batches).write(to: fileURL, options: .atomic)
+    }
 }
 
 enum LuskoRenamerStrings {
     static let title = "Renamer"
-    static let summary = "Renames many files and folders at once: find and replace, add text, numbering, case and dates, with a preview before anything changes and an undo for the last batch."
+    static let summary = "Renames many files and folders at once: find and replace, add text, numbering, case and dates, with a preview before anything changes and undo, batch by batch."
 
     static let openWindow = "Open Renamer"
-    static var settingsNote: String { LuskoToolWords.text("Renamer keeps extensions unless you turn on \"Include the extension\" in the window. Nothing changes on disk until you press Rename, and the last batch can be undone.") }
+    static var settingsNote: String { LuskoToolWords.text("Renamer keeps extensions unless you turn on \"Include the extension\" in the window. Nothing changes on disk until you press Rename, and each batch can be undone, newest first.") }
 
     static var addFiles: String { LuskoToolWords.text("Add Files...") }
     static var addFolderContents: String { LuskoToolWords.text("Add Folder Contents...") }
@@ -127,6 +163,9 @@ enum LuskoRenamerStrings {
 
     static func renamed(_ count: Int) -> String { count == 1 ? LuskoToolWords.text("Renamed 1 item.") : String(format: LuskoToolWords.text("Renamed %d items."), count) }
     static func undone(_ count: Int) -> String { count == 1 ? LuskoToolWords.text("Restored 1 name.") : String(format: LuskoToolWords.text("Restored %d names."), count) }
+    static func undoNotKept(_ reason: String) -> String {
+        String(format: LuskoToolWords.text("The undo history could not be saved, so this will not survive a restart. %@"), reason)
+    }
     static func undoAvailable(_ count: Int) -> String {
         count == 1 ? LuskoToolWords.text("Undo the last rename (1 item)") : String(format: LuskoToolWords.text("Undo the last rename (%d items)"), count)
     }

@@ -108,7 +108,14 @@ final class LuskoShareLedger {
     let path: String
     private let lock = NSLock()
 
-    init(path: String) { self.path = path }
+    /// Tells the person when the file could not be read; the app shows and logs the sentence.
+    private let notice: @Sendable (String) -> Void
+    private var toldUnreadable = false
+
+    init(path: String, notice: @escaping @Sendable (String) -> Void = { _ in }) {
+        self.path = path
+        self.notice = notice
+    }
 
     var exists: Bool { FileManager.default.fileExists(atPath: path) }
 
@@ -147,8 +154,13 @@ final class LuskoShareLedger {
               let version = object["version"] as? Int, let shares = object["shares"] as? [Any] else {
             // Unreadable as a whole: set it aside, never overwrite it.
             let aside = path + ".damaged-" + String(Int(Date().timeIntervalSince1970))
-            try? FileManager.default.moveItem(atPath: path, toPath: aside)
-            return Contents()
+            if (try? FileManager.default.moveItem(atPath: path, toPath: aside)) != nil {
+                notice("The list of shared links could not be read. It was set aside as \((aside as NSString).lastPathComponent).")
+                return Contents()
+            }
+            if !toldUnreadable { notice("The list of shared links could not be read. New links cannot be saved.") }
+            toldUnreadable = true
+            return nil
         }
         guard version <= Self.version else { return nil }
         var contents = Contents()

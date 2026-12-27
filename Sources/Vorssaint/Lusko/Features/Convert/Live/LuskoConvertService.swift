@@ -28,6 +28,8 @@ struct LuskoConvertItem: Identifiable, Equatable {
     let url: URL
     let kind: LuskoConvertKind
     var state = State.waiting
+    /// A video's picture, once read. Nil for the rest, and for what macOS does not read.
+    var picture: LuskoConvertMedia.Picture?
 
     var isDone: Bool { if case .done = state { return true } else { return false } }
 }
@@ -90,9 +92,30 @@ final class LuskoConvertService: ObservableObject {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), !folder.boolValue,
                let kind = LuskoConvertKind.of(url) {
-                items.append(LuskoConvertItem(url: url, kind: kind))
+                let item = LuskoConvertItem(url: url, kind: kind)
+                items.append(item)
+                if kind == .video { read(item) }
             } else {
                 refusal = words.notTaken(url.lastPathComponent)
+            }
+        }
+    }
+
+    /// Reads a video aside, so its row can say what it is and what it will become.
+    private func read(_ item: LuskoConvertItem) {
+        let id = item.id, url = item.url
+        DispatchQueue.global(qos: .userInitiated).async {
+            var picture = LuskoConvertMedia.picture(of: url)
+            if picture == nil, let probe = LuskoConvertEngine.app.ffmpeg?.probe(url), probe.hasPicture {
+                picture = LuskoConvertMedia.Picture(size: CGSize(width: probe.width, height: probe.height), seconds: probe.seconds,
+                                                    frameRate: probe.frameRate, hasSound: probe.hasSound,
+                                                    bytes: LuskoConvertEngine.size(of: url))
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let index = self.items.firstIndex(where: { $0.id == id }) else { return }
+                    self.items[index].picture = picture
+                }
             }
         }
     }
@@ -196,6 +219,8 @@ final class LuskoConvertService: ObservableObject {
             for item in single where !flag.isSet {
                 report([item.id], .working(0))
                 let job = LuskoConvertJob(source: item.url, format: options.format(for: item.kind), limit: options.limit,
+                                          resolution: item.kind == .video ? options.resolution : nil,
+                                          crop: item.kind == .video ? options.crop : .original,
                                           folder: folder(item.url), word: word)
                 finish([item.id], engine.convert(job, progress: progress([item.id]), isCancelled: { flag.isSet }))
             }

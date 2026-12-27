@@ -11,9 +11,11 @@ import Foundation
 
 enum LuskoDiskUsageTests {
     static func run(_ suite: TestSuite) {
+        suite.expect(LuskoDU.sizeOnDisk(length: 536_870_912_000, blocks: 32) == 16_384, "disk usage: a sparse file counts its blocks")
+        suite.expect(LuskoDU.sizeOnDisk(length: 10, blocks: 8) == 10, "disk usage: a small file counts its length")
         suite.run("LuskoDiskUsageTests.testScanTotalsMatchTheTree") { totals(suite) }
         suite.run("LuskoDiskUsageTests.testSymlinksAreNeverFollowedOrCounted") { symlinks(suite) }
-        suite.run("LuskoDiskUsageTests.testHardLinksAndSparseFilesAreLogicalBytes") { hardLinksAndSparse(suite) }
+        suite.run("LuskoDiskUsageTests.testHardLinksCountPerPathAndSparseFilesByDiskSpace") { hardLinksAndSparse(suite) }
         suite.run("LuskoDiskUsageTests.testPermissionDeniedFolderIsSkippedAndNamed") { permissionDenied(suite) }
         suite.run("LuskoDiskUsageTests.testDeepFoldersRollUpIntoTheDepthLimit") { depthRollUp(suite) }
         suite.run("LuskoDiskUsageTests.testProtectedFoldersAreNotOpenedUnlessScannedDirectly") { protectedFolders(suite) }
@@ -112,7 +114,7 @@ enum LuskoDiskUsageTests {
         close(fd)
         let r = scan(root)
         suite.expect(r.tree.files == 3, "three paths: \(r.tree.files)")
-        suite.expect(r.tree.bytes == 1_048_576 + 200, "a hard link counts once per path, a sparse file its apparent size: \(r.tree.bytes)")
+        suite.expect(r.tree.bytes == 200, "a hard link counts once per path, a sparse file only what it takes on disk: \(r.tree.bytes)")
     }
 
     private static func permissionDenied(_ suite: TestSuite) {

@@ -322,6 +322,15 @@ enum LuskoAIModelsPageTests {
 
     private static func search(_ suite: TestSuite) {
         let n = "AIModels.search"
+        // The words for trouble lead to Settings > Advanced, where backup, reset and uninstall are.
+        let advanced = LuskoSearchTerms.attach([
+            SettingsSearchItem(id: .page(.advanced), destination: FeatureSettingsDestination(.advanced), title: "Advanced",
+                               icon: "wrench.and.screwdriver"),
+        ])
+        for query in ["backup", "export", "reset", "uninstall"] {
+            let groups = SettingsSearchSupport.groupedMatchingItems(query: query, items: advanced, isAvailable: { _ in true })
+            suite.expect(groups.map(\.pageItem.title) == ["Advanced"], "\(n): \(query) finds Advanced")
+        }
         // The tool pages' "Change model" button (Filer, Clipboard Organizer track) opens `.mixer("aiModels")`.
         suite.expect(LuskoAIModelsPageState.pageID == "aiModels", "\(n): the page answers the id the tool pages open")
         let original = L10n.shared.language

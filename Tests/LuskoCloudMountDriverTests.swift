@@ -35,6 +35,10 @@ enum LuskoCloudMountDriverTests {
         suite.run("DriverUnmount.testBusyIsReportedAndForceIsExplicit") { testBusyThenForce(suite) }
         suite.run("DriverUnmount.testServerNeverStoppedUnderLiveMount") { testNoStopUnderLiveMount(suite) }
         suite.run("DriverUnmount.testDirtyCacheKeepsTheServer") { testDirtyKeepsServer(suite) }
+        suite.run("DriverUpload.testFailingUploadIsSaidAndRetried") { testFailingUpload(suite) }
+        suite.run("DriverUpload.testSilentSFTPServerIsSaid") { testSilentSFTPServer(suite) }
+        suite.run("DriverUpload.testServerProbe") { testServerProbe(suite) }
+        suite.run("DriverUpload.testFailureReasons") { testUploadFailureReasons(suite) }
         suite.run("DriverRecovery.testStaleMountRevivedOnRecordedPort") { testReviveOnRecordedPort(suite) }
         suite.run("DriverRecovery.testTakenPortForcesUnmount") { testTakenPort(suite) }
         suite.run("DriverRecovery.testRecordsThatAreNotMounted") { testUnmountedRecords(suite) }
@@ -59,6 +63,11 @@ enum LuskoCloudMountDriverTests {
         var queued = 0
         var inProgress = 0
         var outOfSpace = false
+        /// `vfs/queue`, and the items `vfs/queue-set-expiry` was called for.
+        var queue: [LuskoJSONValue] = []
+        var expired: [Int] = []
+        /// What `config/get` says of the remote.
+        var remote: [String: LuskoJSONValue] = ["type": .string("dropbox")]
         var facts: [String: LuskoMountPointFacts] = [:]
         var rcDown = false
         var helperFailure: LuskoMountFailure?
@@ -160,6 +169,13 @@ enum LuskoCloudMountDriverTests {
                     "uploadsQueued": .int(world.queued),
                     "uploadsInProgress": .int(world.inProgress),
                     "outOfSpace": .bool(world.outOfSpace)])])
+            case .configGet:
+                return .object(world.remote)
+            case .vfsQueue:
+                return .object(["queue": .array(world.queue)])
+            case .vfsQueueSetExpiry:
+                world.expired.append(request.params["id"]?.intValue ?? -1)
+                return .object([:])
             case .about:
                 if let error = world.aboutError { throw error }
                 return .object([:])
@@ -588,6 +604,183 @@ enum LuskoCloudMountDriverTests {
         let serversBefore = again.servers.count
         suite.expect(mounted(again, again1) && again.servers.count == serversBefore && serversBefore == 1,
                      "\(name): remount reuses the draining server: \(again.events)")
+    }
+
+    // MARK: Failing uploads
+
+    private static func queued(tries: Int, uploading: Bool = false) -> LuskoJSONValue {
+        .object(["name": .string("Tax 2026.pdf"), "id": .int(7), "tries": .int(tries), "uploading": .bool(uploading)])
+    }
+
+    private static func testFailingUpload(_ suite: TestSuite) {
+        let name = "DriverUpload.testFailingUploadIsSaidAndRetried"
+        let world = World()
+        var lines: [String] = []
+        var options = LuskoMountEngine.Options()
+        options.helperLog = {
+            "2026/12/25 19:30:29 ERROR : Tax 2026.pdf: vfs cache: failed to upload try #3, will retry in 8s: "
+                + "vfs cache: failed to transfer file from cache to remote: dial tcp 10.0.0.1:443: connect: connection refused\n"
+        }
+        options.log = { lines.append($0) }
+        let engine = makeEngine(world, options: options)
+        _ = mounted(world, engine)
+        world.queued = 1
+        func row() -> LuskoCloudAccountRow {
+            var account = LuskoCloudAccount(id: "dropbox", label: "Dropbox", type: .dropbox, mountName: "Dropbox")
+            account.createdAt = "2026-01-01T00:00:00Z"
+            var facts = LuskoCloudSurfaceFacts()
+            facts.accounts = [account]
+            facts.snapshots = engine.snapshots()
+            return LuskoCloudSurface.page(facts).rows[0]
+        }
+
+        world.queue = [queued(tries: 2, uploading: true)]
+        engine.tick()
+        suite.expect(row().tag.text == "Uploading 1", "\(name): one failed try is not yet failing: \(row().tag.text)")
+
+        world.queue = [queued(tries: 5)]
+        engine.tick()
+        suite.expect(engine.snapshot(for: "dropbox").uploadFailure == LuskoCloudUploadFailure(files: 1, reason: .network),
+                     "\(name): five failed tries are a failure")
+        suite.expect(row().tag.text == "Upload failing" && row().tag.tone == .critical, "\(name): the tag says so")
+        suite.expect(row().detail == "1 file is not uploading. The server cannot be reached. The changes are still saved on this Mac.",
+                     "\(name): and why: \(row().detail ?? "nil")")
+        suite.expect(row().action == .retryUpload && row().action?.title == "Retry" && row().needsAttention,
+                     "\(name): and offers Retry")
+        engine.tick()
+        suite.expect(lines == ["Upload failing (1 file(s)): The server cannot be reached."],
+                     "\(name): logged once, without a file name: \(lines)")
+
+        engine.retryUploads(accountID: "dropbox")
+        suite.expect(world.expired == [7], "\(name): Retry uploads the waiting file now: \(world.expired)")
+        suite.expect(row().tag.text == "Uploading 1", "\(name): and the row goes back to uploading")
+        world.queue = [queued(tries: 6, uploading: true)]
+        engine.tick()
+        suite.expect(row().action != .retryUpload, "\(name): quiet while the retry runs")
+        world.queue = [queued(tries: 6)]
+        engine.tick()
+        suite.expect(row().action == .retryUpload, "\(name): and failing again when the retry fails")
+
+        // Unmounted with the file still here: the drain says the same.
+        _ = engine.unmount(accountID: "dropbox")
+        suite.expect(row().tag.text == "Upload failing" && row().action == .retryUpload,
+                     "\(name): a draining account says it too: \(row().tag.text)")
+
+        world.queued = 0; world.queue = []
+        engine.tick()
+        suite.expect(engine.snapshot(for: "dropbox").uploadFailure == nil && row().action == nil,
+                     "\(name): an empty queue clears it")
+    }
+
+    /// rclone is still on its first try, so only asking the server can tell.
+    private static func testSilentSFTPServer(_ suite: TestSuite) {
+        let name = "DriverUpload.testSilentSFTPServerIsSaid"
+        let world = World()
+        world.remote = ["type": .string("sftp"), "host": .string("files.example.com"), "port": .string("2222")]
+        var answering = false
+        var asked: [String] = []
+        var options = LuskoMountEngine.Options()
+        options.helperLog = { "" }
+        options.probe = { host, port, done in asked.append("\(host):\(port)"); done(answering) }
+        let engine = makeEngine(world, options: options)
+        _ = mounted(world, engine)
+        world.queued = 1
+        world.queue = [queued(tries: 1, uploading: true)]
+        /// The engine's own 2 s tick. Returns the seconds until `done`, giving up at 120.
+        func seconds(until done: () -> Bool) -> Int {
+            for tick in 0..<60 {
+                engine.tick()
+                if done() { return tick * 2 }
+                world.clock.addTimeInterval(2)
+            }
+            return 120
+        }
+        func failure() -> LuskoCloudUploadFailure? { engine.snapshot(for: "dropbox").uploadFailure }
+
+        let took = seconds { failure() != nil }
+        suite.expect(took >= 20 && took <= 35, "\(name): said in about S3's time, not after a blip: \(took) s")
+        suite.expect(failure() == LuskoCloudUploadFailure(files: 1, reason: .network), "\(name): unreachable")
+        suite.expect(asked.first == "files.example.com:2222", "\(name): the account's own server: \(asked.first ?? "-")")
+
+        answering = true
+        suite.expect(seconds { failure() == nil } <= 10, "\(name): an answer clears it")
+        // A slow upload to a server that answers is never called failing.
+        suite.expect(seconds { failure() != nil } == 120, "\(name): slow is not failing")
+
+        answering = false
+        suite.expect(seconds { failure() != nil } < 120, "\(name): failing again")
+        engine.retryUploads(accountID: "dropbox")
+        engine.tick()
+        suite.expect(failure() == nil, "\(name): Retry starts the count again")
+
+        world.remote = ["type": .string("s3")]
+        engine.retryUploads(accountID: "dropbox")
+        asked = []
+        suite.expect(seconds { failure() != nil } == 120 && asked.isEmpty, "\(name): only SFTP is asked")
+    }
+
+    private static func testServerProbe(_ suite: TestSuite) {
+        let name = "DriverUpload.testServerProbe"
+        /// A loopback listener; the kernel completes connections whether or not they are accepted.
+        func listener() -> (fd: Int32, port: Int) {
+            let fd = socket(AF_INET, SOCK_STREAM, 0)
+            var address = sockaddr_in()
+            address.sin_family = sa_family_t(AF_INET)
+            address.sin_addr.s_addr = inet_addr("127.0.0.1")
+            var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+            withUnsafeMutablePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    _ = bind(fd, $0, length)
+                    _ = listen(fd, 4)
+                    _ = getsockname(fd, $0, &length)
+                }
+            }
+            return (fd, Int(UInt16(bigEndian: address.sin_port)))
+        }
+        let server = listener()
+        defer { close(server.fd) }
+        suite.expect(!LuskoServerProbe.answers(host: "127.0.0.1", port: server.port, timeout: 1),
+                     "\(name): a server that never speaks does not answer")
+
+        let speaking = listener()
+        defer { close(speaking.fd) }
+        DispatchQueue.global().async {
+            // The accept waits at most 10 s, so this cannot outlive a probe that never connects.
+            var waiting = pollfd(fd: speaking.fd, events: Int16(POLLIN), revents: 0)
+            guard poll(&waiting, 1, 10_000) == 1 else { return }
+            let client = accept(speaking.fd, nil, nil)
+            _ = "SSH-2.0-test\r\n".withCString { write(client, $0, strlen($0)) }
+            usleep(500_000)
+            close(client)
+        }
+        suite.expect(LuskoServerProbe.answers(host: "127.0.0.1", port: speaking.port, timeout: 5),
+                     "\(name): a banner is an answer")
+
+        let gone = listener()
+        close(gone.fd)
+        let began = Date()
+        suite.expect(!LuskoServerProbe.answers(host: "127.0.0.1", port: gone.port, timeout: 5),
+                     "\(name): a refused port does not answer")
+        suite.expect(Date().timeIntervalSince(began) < 3, "\(name): and says so at once")
+    }
+
+    private static func testUploadFailureReasons(_ suite: TestSuite) {
+        let cases: [(String, LuskoUploadFailureReason)] = [
+            ("Put \"https://x\": dial tcp: lookup x: no such host", .network),
+            ("x509: certificate signed by unknown authority", .certificate),
+            ("couldn't connect SSH: ssh: handshake failed: ssh: unable to authenticate", .signIn),
+            ("api error InvalidAccessKeyId: 403", .signIn),
+            ("api error AccessDenied: Access Denied", .permission),
+            ("sftp: \"Permission denied\" (SSH_FX_PERMISSION_DENIED)", .permission),
+            ("write: no space left on device", .storageFull),
+            ("429 Too Many Requests", .busy),
+            ("unchunked simple update failed: Not Found: 404 Not Found", .rejected),
+            ("", .rejected),
+        ]
+        for (text, reason) in cases {
+            let got = LuskoUploadFailureReason.classify(text)
+            suite.expect(got == reason, "DriverUpload.testFailureReasons: \(text) is \(got), not \(reason)")
+        }
     }
 
     // MARK: Recovery

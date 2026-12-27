@@ -278,6 +278,7 @@ enum DefaultsKey {
     static let cleanerLastAutoFailed = "cleanerLastAutoFailed"          // Int items left in place
     static let cleanerScreenshotAgeDays = "cleanerScreenshotAgeDays"    // Int, 0 = off
     static let cleanerLooksInFiles = "cleanerLooksInFiles"              // LUSKO: the cleanup scan of the person's files
+    static let cleanerRules = "cleanerRules"                            // LUSKO: JSON LuskoCleanerRules, "" = defaults
     // Confirmed WhatsApp downloads in the top level of ~/Downloads.
     static let whatsAppDownloadsEnabled = "whatsAppDownloadsEnabled"
     static let whatsAppDownloadsAutomaticEnabled = "whatsAppDownloadsAutomaticEnabled"
@@ -612,6 +613,7 @@ enum DefaultsKey {
     static let colorPickerShortcut = "colorPickerShortcut"
     static let colorPickerFormat = "colorPickerFormat"       // hex | rgb | hsl | swiftui
     static let colorPickerBareHex = "colorPickerBareHex"     // copy HEX without the leading #
+    static let colorPickerHistory = "colorPickerHistory"     // LUSKO: picked colors, "#RRGGBB", newest first
     static let screenOCRShortcutEnabled = "screenOCRShortcutEnabled"
     static let screenOCRShortcut = "screenOCRShortcut"
     static let screenOCRRemoveLineBreaks = "screenOCRRemoveLineBreaks"
@@ -699,6 +701,8 @@ enum DefaultsKey {
     static let screenshotFullScreenShortcut = "screenshotFullScreenShortcut"
     static let screenshotLastCaptureShortcutEnabled = "screenshotLastCaptureShortcutEnabled"
     static let screenshotLastCaptureShortcut = "screenshotLastCaptureShortcut"
+    static let recentCapturesKeepHistory = "recentCapturesKeepHistory"  // LUSKO
+    static let recentCapturesKeptByChoice = "recentCapturesKeptByChoice"  // LUSKO: not registered, so never in a backup
     static let recentCapturesShortcutEnabled = "recentCapturesShortcutEnabled"
     static let recentCapturesShortcut = "recentCapturesShortcut"
     static let screenshotClipboardShortcutEnabled = "screenshotClipboardShortcutEnabled"
@@ -1430,6 +1434,7 @@ enum Defaults {
         DefaultsKey.cleanerLastAutoFailed: 0,
         DefaultsKey.cleanerScreenshotAgeDays: CleanerPolicy.defaultScreenshotAgeDays,
         DefaultsKey.cleanerLooksInFiles: true,  // LUSKO
+        DefaultsKey.cleanerRules: "",  // LUSKO
         DefaultsKey.whatsAppDownloadsEnabled: false,
         DefaultsKey.whatsAppDownloadsAutomaticEnabled: false,
         DefaultsKey.whatsAppDownloadsCategories: "image,video,audio",
@@ -1864,6 +1869,7 @@ enum Defaults {
         DefaultsKey.colorPickerShortcut: GlobalShortcut.colorPickerDefault.storageValue,
         DefaultsKey.colorPickerFormat: "hex",
         DefaultsKey.colorPickerBareHex: false,
+        DefaultsKey.colorPickerHistory: [String](),
         DefaultsKey.screenOCRShortcutEnabled: false,
         DefaultsKey.screenOCRShortcut: GlobalShortcut.screenOCRDefault.storageValue,
         DefaultsKey.screenOCRRemoveLineBreaks: false,
@@ -1921,7 +1927,7 @@ enum Defaults {
         DefaultsKey.recorderShortcutEnabled: false,
         DefaultsKey.recorderShortcut: GlobalShortcut.screenRecorderDefault.storageValue,
         DefaultsKey.recorderCountdown: 3,
-        DefaultsKey.recorderQuality: RecorderSupport.Quality.balanced.rawValue,
+        DefaultsKey.recorderQuality: RecorderSupport.Quality.current.rawValue,
         DefaultsKey.recorderFrameRate: 60,
         DefaultsKey.recorderSystemAudio: true,
         DefaultsKey.recorderMicrophone: false,
@@ -1949,6 +1955,7 @@ enum Defaults {
         DefaultsKey.screenshotFullScreenShortcut: GlobalShortcut.screenshotFullScreenDefault.storageValue,
         DefaultsKey.screenshotLastCaptureShortcutEnabled: false,
         DefaultsKey.screenshotLastCaptureShortcut: GlobalShortcut.screenshotLastCaptureDefault.storageValue,
+        DefaultsKey.recentCapturesKeepHistory: true,  // LUSKO
         DefaultsKey.recentCapturesShortcutEnabled: false,
         DefaultsKey.recentCapturesShortcut: GlobalShortcut.recentCapturesDefault.storageValue,
         DefaultsKey.screenshotClipboardShortcutEnabled: false,

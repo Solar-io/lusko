@@ -1895,9 +1895,25 @@ enum UpdateFeatureTests {
         suite.expect(externalCandidates == [onlineApps[0]],
                "store receipts and package-managed paths never reach the online catalog source")
 
+        // LUSKO: an app with its own feed (Rectangle) leads to the maker's page, not back into the old version.
+        let rectangle = AppUpdatesSupport.InstalledApp(name: "Rectangle", bundleID: "com.example.rectangle",
+            path: "/Applications/Rectangle.app", version: "1.0", isFromAppStore: false)
+        let rectangleEntry = AppUpdatesSupport.CatalogEntry(token: "rectangle", version: "2.0", appNames: ["Rectangle.app"],
+            bundleIDs: [rectangle.bundleID], minimumOSVersions: [], exactOSVersions: [], hasUnsupportedOSConstraint: false,
+            homepage: "https://example.com/rectangle/")
+        let pages = AppUpdatesSupport.onlineCatalogFindings(apps: [rectangle], catalog: [rectangleEntry],
+                                                            operatingSystemVersion: "15.7").pages
+        let feedRow = AppUpdatesSupport.Item(id: "onlineCatalog:\(rectangle.path)", source: .onlineCatalog,
+            name: "Rectangle", installedVersion: "1.0", latestVersion: "2.0", token: nil, bundlePath: rectangle.path,
+            storePage: nil, bundleID: rectangle.bundleID)
+        suite.expect(AppUpdatesSupport.withMakerPages([feedRow], pages).first?.storePage == "https://example.com/rectangle/",
+               "a feed update is given the maker's page")
+        suite.expect(AppUpdatesSupport.withMakerPages([feedRow], [:]) == [feedRow],
+               "with no page known the row is left as it was")
+
         // Catalog numbering that the bundle does not share (#3198, #3230).
         func catalogFinding(_ version: String, build: String = "", catalog: String)
-            -> (items: [AppUpdatesSupport.Item], checkedPaths: Set<String>, uncomparableApps: [AppUpdatesSupport.InstalledApp]) {
+            -> (items: [AppUpdatesSupport.Item], checkedPaths: Set<String>, uncomparableApps: [AppUpdatesSupport.InstalledApp], pages: [String: String]) {
             let app = AppUpdatesSupport.InstalledApp(name: "Client", bundleID: "com.example.client",
                 path: "/Applications/Client.app", version: version, isFromAppStore: false, buildVersion: build)
             let entry = AppUpdatesSupport.CatalogEntry(token: "client", version: catalog, appNames: ["Client.app"],

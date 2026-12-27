@@ -91,9 +91,29 @@ enum LuskoWebDataStores {
     /// the question a test can ask without a WebKit store to destroy — and it
     /// is the question that actually matters: deleting the wrong jar signs the
     /// user out with nothing to say why.
-    static func orphans(onDisk: [UUID], records: [LuskoWebAppRecord]) -> [UUID] {
-        let known = Set(records.flatMap { $0.environments.compactMap(\.dataStoreIdentifier) })
+    static func orphans(onDisk: [UUID], records: [LuskoWebAppRecord], kept: Set<UUID> = []) -> [UUID] {
+        let known = Set(records.flatMap { $0.environments.compactMap(\.dataStoreIdentifier) }).union(kept)
         return onDisk.filter { !known.contains($0) }
+    }
+
+    /// Jars named in a settings file Lusko could not read. A site lost to a broken file was not removed by
+    /// the person, so its sign-in stays.
+    static func namedInUnreadableFiles(beside config: URL) -> Set<UUID> {
+        let folder = config.deletingLastPathComponent()
+        let prefix = "\(config.lastPathComponent).unreadable-"
+        var found = Set<UUID>()
+        let pattern = try? NSRegularExpression(pattern: "[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}")
+        var files = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .filter { $0.hasPrefix(prefix) }
+        files.append(config.lastPathComponent)  // broken while running, and not moved
+        for name in files {
+            guard let text = try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8) else { continue }
+            if name == config.lastPathComponent, (try? LuskoConfigDocument(serialized: Data(text.utf8))) != nil { continue }
+            for match in pattern?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? [] {
+                if let range = Range(match.range, in: text), let id = UUID(uuidString: String(text[range])) { found.insert(id) }
+            }
+        }
+        return found
     }
 
     /// How many jars the configured records are using right now.
@@ -107,7 +127,8 @@ enum LuskoWebDataStores {
         result.keptInUse = inUseCount(records: records)
 
         let onDisk = await listIdentifiers()
-        for identifier in orphans(onDisk: onDisk, records: records) {
+        let kept = namedInUnreadableFiles(beside: LuskoConfigStore.shared.fileURL)
+        for identifier in orphans(onDisk: onDisk, records: records, kept: kept) {
             do {
                 // Per the WebKit announcement this FAILS if a live WKWebView
                 // still uses the store, so the caller must have torn views down

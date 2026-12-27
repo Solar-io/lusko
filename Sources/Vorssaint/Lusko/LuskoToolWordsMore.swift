@@ -17,8 +17,8 @@ import Foundation
 extension LuskoToolWords {
     static let moreGerman: [String: String] = [
         // Renamer and Disk Usage: How it works. The Renamer names its controls by their German labels (`LuskoToolWordsBackup`).
-        "Renamer keeps extensions unless you turn on \"Include the extension\" in the window. Nothing changes on disk until you press Rename, and the last batch can be undone.":
-            "Umbenennen behält Dateiendungen, außer du schaltest im Fenster „Dateiendung einbeziehen“ ein. Auf dem Datenträger ändert sich nichts, bis du auf „Umbenennen“ drückst, und der letzte Stapel lässt sich rückgängig machen.",
+        "Renamer keeps extensions unless you turn on \"Include the extension\" in the window. Nothing changes on disk until you press Rename, and each batch can be undone, newest first.":
+            "Umbenennen behält Dateiendungen, außer du schaltest im Fenster „Dateiendung einbeziehen“ ein. Auf dem Datenträger ändert sich nichts, bis du auf „Umbenennen“ drückst, und jeder Stapel lässt sich rückgängig machen, der neueste zuerst.",
         "Disk Usage only reads file sizes. Scanning Home leaves out Desktop, Documents, Downloads and other protected folders so macOS does not ask for access; scan one of them directly to include it. Moving an item to the Trash always asks first and can be undone from the Trash.":
             "Speicherbelegung liest nur Dateigrößen. Beim Scannen des Home-Ordners werden Schreibtisch, Dokumente, Downloads und andere geschützte Ordner ausgelassen, damit macOS nicht nach Zugriff fragt; scanne einen davon direkt, um ihn einzubeziehen. Ein Objekt in den Papierkorb zu legen, fragt immer zuerst nach und lässt sich aus dem Papierkorb wieder zurücklegen.",
 

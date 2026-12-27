@@ -23,6 +23,7 @@
 // Expected values are HARDCODED. An assertion written in terms of the constant
 // it pins passes whatever that constant becomes and therefore pins nothing.
 
+import AppKit
 import Foundation
 
 // MARK: - Fixtures
@@ -96,6 +97,16 @@ enum LuskoPanelTests {
         theUnclaimedRecorder(suite)
         integrityGuard(suite)
         theLiveRegistry(suite)
+        clicksThatPutThePanelAway(suite)
+    }
+
+    /// The panel stayed on top of Lusko's own windows.
+    private static func clicksThatPutThePanelAway(_ suite: TestSuite) {
+        suite.expect(LuskoPanelDismiss.clickCloses(styleMask: [.titled, .closable, .resizable], isPanel: false),
+                     "a click in one of Lusko's windows closes the panel")
+        suite.expect(!LuskoPanelDismiss.clickCloses(styleMask: [.borderless], isPanel: false)
+                        && !LuskoPanelDismiss.clickCloses(styleMask: [.titled], isPanel: true),
+                     "menus, popovers, status items, alerts and pickers leave the panel alone")
     }
 
     // MARK: - The crux: a layout saved by the enum decodes intact

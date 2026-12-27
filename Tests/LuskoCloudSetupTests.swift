@@ -251,6 +251,14 @@ enum LuskoCloudSetupTests {
         var newline = sftpInput(); newline.fields["pass"] = "a\nb"
         suite.expect(issues(newline) == [.fieldInvalid("pass")], "\(name): a control character in a secret is refused")
 
+        var otherPort = sftpInput(); otherPort.fields["port"] = "2222"
+        suite.expect(issues(otherPort).isEmpty, "\(name): SFTP takes a port: \(issues(otherPort))")
+        suite.expect(LuskoCloudSetupForm.createParameters(for: otherPort, client: LuskoCloudClientResolver.resolve(kind: .sftp, userSupplied: nil, build: nil))["port"]
+                     == .string("2222"), "\(name): and rclone is given it")
+        var badPort = sftpInput(); badPort.fields["port"] = "70000"
+        suite.expect(issues(badPort) == [.fieldInvalid("port")], "\(name): 70000 is not a port")
+        suite.expect(LuskoCloudSetupCopy.field("port", kind: .sftp).placeholder == "22", "\(name): default 22")
+
         var noLabel = s3Input(); noLabel.label = "   "
         suite.expect(issues(noLabel) == [.labelMissing], "\(name): a blank label is refused")
         var longLabel = s3Input(); longLabel.label = String(repeating: "a", count: 81)

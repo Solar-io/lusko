@@ -59,6 +59,9 @@ struct LuskoNavPageHeader: View {
     @ObservedObject private var state = LuskoNavState.shared
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var permissions = Permissions.shared
+    @ObservedObject private var superKey = SuperKeyService.shared
+    @ObservedObject private var bluetooth = BluetoothSleepService.shared
     private let padPlace = LuskoPadPlaceReader()
     @State private var confirmingUninstall = false
     @State private var switchOn = false
@@ -244,11 +247,25 @@ struct LuskoNavPageHeader: View {
         !LuskoBuildAvailability.canRunHere(item.id)
     }
 
+    /// A grant the tool needs and does not have. Only the two macOS lets an app read back.
+    private var missesPermission: Bool {
+        let needed = AppFeature(rawValue: item.primary)?.permissions ?? []
+        return (needed.contains(.accessibility) && !permissions.accessibility)
+            || (needed.contains(.screenRecording) && !permissions.screenRecording)
+    }
+
+    private var notReady: Bool {
+        LuskoNavHealth.isNotReady(itemID: item.id, missesPermission: missesPermission,
+                                  superKeyFailure: superKey.mappingFailure,
+                                  bluetoothRefused: bluetooth.accessRefused)
+    }
+
     private var statusSymbol: (name: String, color: Color) {
         if item.kind == .utility, let on = LuskoNavFeatures.switchState(for: item), !on {
             return ("pause.circle", LuskoTheme.muted)
         }
         if unavailableInBuild { return ("exclamationmark.triangle", LuskoTheme.warn) }
+        if notReady { return ("exclamationmark.triangle", LuskoTheme.warn) }
         if isScratchpad { return (padPlace.place.symbolName, LuskoTheme.accentInk) }
         if item.isApp { return ("macwindow", LuskoTheme.accentInk) }
         return ("checkmark.circle", LuskoTheme.ok)
@@ -260,6 +277,10 @@ struct LuskoNavPageHeader: View {
         let needs = LuskoNavFeatures.needsText(for: item)
         let needsSentence = needs == words.noPermissions ? "" : " \(needs)."
         if unavailableInBuild { return words.statusUnavailable }
+        if notReady, LuskoNavFeatures.switchState(for: item) != false {
+            return LuskoNavHealth.notReadyText(LuskoToolWords.text("Not ready."), needsSentence: needsSentence,
+                                               missesPermission: missesPermission)
+        }
         switch item.kind {
         case .monitor:
             return words.statusMonitor + needsSentence

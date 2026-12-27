@@ -65,6 +65,7 @@ enum LuskoFilerTests {
         suite.expect(s5a == LuskoFilerNotesTests.caseNames.count, "\(t): the synced note cases ran")
         let direct = LuskoFilerSyncDirectTests.run(suite)
         suite.expect(direct == LuskoFilerSyncDirectTests.caseNames.count, "\(t): the sync server direct upload cases ran")
+        FilerFirstRunFinishTests.run(suite)
         let s10 = LuskoFilerFirstRunTests.run(suite)
         suite.expect(s10 == LuskoFilerFirstRunTests.caseNames.count, "\(t): the First Run and Library cases ran")
         if SyncServiceHarness.skipped == 0 {

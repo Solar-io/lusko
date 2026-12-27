@@ -131,6 +131,7 @@ struct FilerSyncSection: View {
                 account = try await FilerService.syncSignIn(config: config)
                 checked = nil
             } catch {
+                FilerService.record("Signing in to the sync server failed: \((error as? FilerSyncFailure)?.words ?? error.localizedDescription)")
                 signInNote = ((error as? FilerSyncFailure)?.words ?? FilerSyncFailure.refused("the sign-in did not finish").words)
             }
             signingIn = false

@@ -16,7 +16,7 @@ export type Shortcut = { key: string; mod?: boolean; shift?: boolean }
 
 export type ExportFormat = 'csv' | 'json' | 'html'
 export type ThemeChoice = 'light' | 'dark' | 'auto'
-export type OverlayName = null | 'palette' | 'settings' | 'summary-sheet' | 'whats-new' | 'disclaimer'
+export type OverlayName = null | 'palette' | 'settings' | 'summary-sheet' | 'whats-new' | 'disclaimer' | 'app-log' | 'start-clean'
 
 export type CommandActions = {
   newSheet: () => void | Promise<void>

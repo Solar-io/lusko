@@ -13,7 +13,7 @@ enum LuskoOTPLockEvent: Equatable, CaseIterable {
 
 /// Actions that may ask for a fresh authentication.
 enum LuskoOTPGuardedAction: Equatable, CaseIterable {
-    case turnOffLock, lengthenWindow, deleteAccount, editAccount, reveal, addAccount
+    case turnOffLock, lengthenWindow, deleteAccount, editAccount, reveal, addAccount, exportAccounts
 }
 
 struct LuskoOTPLockPolicy: Equatable {
@@ -48,7 +48,7 @@ struct LuskoOTPLockPolicy: Equatable {
     /// Whether `action` must be preceded by an authentication of its own, even while unlocked.
     func needsFreshAuthentication(_ action: LuskoOTPGuardedAction, now: Date) -> Bool {
         switch action {
-        case .turnOffLock, .lengthenWindow, .deleteAccount: return true
+        case .turnOffLock, .lengthenWindow, .deleteAccount, .exportAccounts: return true
         case .editAccount: return settings.requireUnlock
         case .reveal: return !isUnlocked(now: now)
         case .addAccount: return false

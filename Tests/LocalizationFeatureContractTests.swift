@@ -421,6 +421,20 @@ enum LocalizationFeatureContractTests {
                                      encoding: .utf8)) ?? ""
             return organizerFolderPromptKeys.allSatisfy(value.contains)
         }, "every localization explains custom organizer folder access")
+        // macOS asks this the moment Flash lists a stick, so the question has to say why.
+        let removableKey = "NSRemovableVolumesUsageDescription"
+        suite.expect((infoPlist?[removableKey] as? String ?? "")
+                   .hasSuffix("Flash uses a USB stick or memory card to write it or back it up."),
+               "the removable drive question names Flash")
+        suite.expect(localizedInfoPlists.allSatisfy { folder in
+            (NSDictionary(contentsOfFile: "Resources/\(folder)/InfoPlist.strings")?[removableKey] as? String)?
+                .contains("Flash") == true
+        }, "every language's removable drive question names Flash")
+        // Bluetooth is asked for once, so the question has to cover every use of it.
+        let bluetoothPrompt = infoPlist?["NSBluetoothAlwaysUsageDescription"] as? String ?? ""
+        suite.expect(["sleeps", "battery level", "headphones"].allSatisfy(bluetoothPrompt.contains)
+                        && !bluetoothPrompt.contains("only"),
+               "the Bluetooth question names the sleep switch, device batteries and connections")
         // What the bundle says it speaks and what it ships have to be the same
         // list: a language declared without its folder makes the system offer
         // the app in it and then show every permission prompt in English.

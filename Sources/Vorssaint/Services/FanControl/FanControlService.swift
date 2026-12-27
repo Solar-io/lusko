@@ -6,18 +6,24 @@ import Foundation
 import ServiceManagement
 
 final class FanControlService: ObservableObject {
-    enum AccessState: Equatable {
-        case notRegistered
-        case requiresApproval
-        case enabled
-        case unavailable
-    }
+    typealias AccessState = FanControlAccessState
 
     static let shared = FanControlService()
 
     @Published private(set) var accessState: AccessState = .notRegistered
     @Published private(set) var snapshot: FanControlSnapshot = .empty
-    @Published private(set) var error: FanControlErrorCode?
+    @Published private(set) var error: FanControlErrorCode? {
+        didSet {  // LUSKO: self-support log
+            if let error, error != oldValue { Self.log("Fan control failed: \(error.rawValue)") }
+        }
+    }
+
+    /// LUSKO: how long a helper request may go unanswered before it counts as
+    /// failed. Well past the helper's own slowest write and verify.
+    private static let replyTimeout: TimeInterval = 30
+
+    /// LUSKO: self-support log. The one-second heartbeat repeats a failure, so repeats are dropped.
+    private static func log(_ message: String) { LuskoAppLog.shared.addOnce("fans", message) }
     @Published private(set) var isWorking = false
 
     private let probeQueue = DispatchQueue(label: "com.vorssaint.fan-control.probe",
@@ -30,6 +36,14 @@ final class FanControlService: ObservableObject {
     private var requestGeneration = 0
     private var tickCount = 0
     private var registrationAttemptedVersion: String?
+    /// LUSKO: the helper swap is waiting for the old one to hand the fans back,
+    /// and how many times in a row that one has not answered at all.
+    private var replacementHeld = false
+    private var unansweredRestores = 0
+    /// LUSKO: the last request the helper got went unanswered, and Try Again then
+    /// asked for it to be registered again.
+    private var helperUnanswered = false
+    private var reregisterHelper = false
     private var observingWorkspace = false
 
     private static var appService: SMAppService {
@@ -92,6 +106,28 @@ final class FanControlService: ObservableObject {
         }
     }
 
+    /// LUSKO: the card's Try Again. Drops what the last attempt left behind (the
+    /// connection, the hardware reader, the once-per-build helper swap) and asks
+    /// again from the start.
+    func retry() {
+        guard !isWorking else { return }
+        // LUSKO: macOS can call the helper allowed and still be unable to start it,
+        // which asking again never ends. It is registered again, by the same rules
+        // as an outdated one: a pending restore is asked for first.
+        refreshAccessState()
+        if accessState == .enabled, helperUnanswered { reregisterHelper = true }
+        connection?.invalidate()
+        connection = nil
+        requestGeneration += 1
+        requestInFlight = false
+        registrationAttemptedVersion = nil
+        replacementHeld = false
+        probeQueue.async { self.probeHardware = nil }
+        error = nil
+        refresh()
+        startTimerIfNeeded()
+    }
+
     func authorize() {
         refreshAccessState()
         switch accessState {
@@ -115,9 +151,13 @@ final class FanControlService: ObservableObject {
                     requestStatus()
                 }
             } catch {
+                Self.log("Registering the fan helper: \(error.localizedDescription)")  // LUSKO
                 isWorking = false
                 refreshAccessState()
                 if accessState == .requiresApproval {
+                    // LUSKO: registered and waiting: approving it must not count as an update.
+                    UserDefaults.standard.set(Self.helperVersion,
+                                              forKey: DefaultsKey.fanControlHelperVersion)
                     SMAppService.openSystemSettingsLoginItems()
                 } else {
                     self.error = .helperUnavailable
@@ -188,7 +228,7 @@ final class FanControlService: ObservableObject {
         let generation = beginRequest()
         isWorking = true
         startTimerIfNeeded()
-        send { proxy, reply in proxy.restoreAutomatic(withReply: reply) } completion: { response in
+        send(handsBack: true) { proxy, reply in proxy.restoreAutomatic(withReply: reply) } completion: { response in
             guard self.finishRequest(generation) else { return }
             self.isWorking = false
             guard let response else {
@@ -208,6 +248,7 @@ final class FanControlService: ObservableObject {
                         UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlHelperVersion)
                         self.refreshAccessState()
                     } catch {
+                        Self.log("Removing the fan helper: \(error.localizedDescription)")  // LUSKO
                         self.error = .helperUnavailable
                     }
                 }
@@ -222,7 +263,7 @@ final class FanControlService: ObservableObject {
     }
 
     private func restoreBeforeTermination() {
-        send { proxy, reply in proxy.restoreAutomatic(withReply: reply) } completion: { response in
+        send(handsBack: true) { proxy, reply in proxy.restoreAutomatic(withReply: reply) } completion: { response in
             if let response, response.succeeded, !response.snapshot.isCooling {
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlRecoveryNeeded)
             }
@@ -249,7 +290,7 @@ final class FanControlService: ObservableObject {
     static func restoreRegistrationAfterFailedRemoval() -> Bool {
         let service = appService
         if service.status == .notRegistered || service.status == .notFound {
-            try? service.register()
+            do { try service.register() } catch { log("Restoring the fan helper: \(error.localizedDescription)") }  // LUSKO
         }
         let status = service.status
         if status == .enabled || status == .requiresApproval {
@@ -272,17 +313,19 @@ final class FanControlService: ObservableObject {
     static func restoreAndUnregisterForRemoval() -> Bool {
         let service = appService
         guard service.status == .enabled else {
-            guard service.status != .notRegistered else { return true }
+            // LUSKO: a Mac that never used fan control reports `.notFound`, which cannot be unregistered.
+            guard service.status != .notRegistered, service.status != .notFound else { return true }
             // A pending recovery keeps the daemon deliberately: it is the only
             // thing that can put the fans back. Still not a clean detach.
             guard !UserDefaults.standard.bool(forKey: DefaultsKey.fanControlRecoveryNeeded)
             else { return false }
             return unregisterForRemoval(service)
         }
+        guard let requirement = FanControlIdentifiers.helperCodeRequirement else { return false }  // LUSKO
         let connection = NSXPCConnection(machServiceName: FanControlIdentifiers.helperID,
                                          options: .privileged)
         connection.remoteObjectInterface = NSXPCInterface(with: FanControlXPCProtocol.self)
-        connection.setCodeSigningRequirement(FanControlIdentifiers.helperCodeRequirement)
+        connection.setCodeSigningRequirement(requirement)
         let semaphore = DispatchSemaphore(value: 0)
         let resultLock = NSLock()
         var restored = false
@@ -303,7 +346,10 @@ final class FanControlService: ObservableObject {
         }
         _ = semaphore.wait(timeout: .now() + 20)
         connection.invalidate()
-        guard resultLock.withLock({ restored }) else { return false }
+        guard resultLock.withLock({ restored }) else {
+            log("The fan helper did not confirm automatic control, so it was not removed.")  // LUSKO
+            return false
+        }
         return unregisterForRemoval(service)
     }
 
@@ -312,6 +358,7 @@ final class FanControlService: ObservableObject {
             try service.unregister()
             return true
         } catch {
+            log("Removing the fan helper: \(error.localizedDescription)")  // LUSKO
             return false
         }
     }
@@ -382,25 +429,38 @@ final class FanControlService: ObservableObject {
                 return
             }
             self.apply(response)
-            // Any decoded reply proves that the installed helper speaks this
-            // protocol, even when the hardware itself is unsupported.
-            UserDefaults.standard.set(Self.helperVersion,
-                                      forKey: DefaultsKey.fanControlHelperVersion)
+            // LUSKO: a reply does not say which build answered, so only registering
+            // records the helper's version.
             if response.succeeded, !response.snapshot.isCooling {
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlRecoveryNeeded)
             }
         }
     }
 
-    private func send(_ operation: @escaping (FanControlXPCProtocol, @escaping (Data) -> Void) -> Void,
+    private func send(handsBack: Bool = false,
+                      _ operation: @escaping (FanControlXPCProtocol, @escaping (Data) -> Void) -> Void,
                       completion: @escaping (FanControlResponse?) -> Void) {
         var finished = false
-        let finish: (FanControlResponse?) -> Void = { response in
+        var timeout: DispatchWorkItem?
+        let finish: (FanControlResponse?) -> Void = { [weak self] response in
             DispatchQueue.main.async {
                 guard !finished else { return }
                 finished = true
+                if response != nil {  // LUSKO: it can be reached after all
+                    self?.helperUnanswered = false
+                    self?.reregisterHelper = false
+                    self?.unansweredRestores = 0
+                }
+                timeout?.cancel()
+                timeout = nil
                 completion(response)
             }
+        }
+        // LUSKO: while a helper swap is held, the old helper is only ever asked to
+        // hand the fans back. Unheard from otherwise, it does that by itself.
+        guard handsBack || !replacementHeld else {
+            finish(nil)
+            return
         }
         guard let proxy = proxy(errorHandler: { [weak self] failedConnection in
             DispatchQueue.main.async {
@@ -408,12 +468,26 @@ final class FanControlService: ObservableObject {
                     failedConnection.invalidate()
                     self?.connection = nil
                 }
+                self?.helperUnanswered = true
                 finish(nil)
             }
         }) else {
             finish(nil)
             return
         }
+        // LUSKO: a helper that never answers would leave the card waiting for good.
+        // Only the connection this request went out on: there may be a newer one by then.
+        let used = connection
+        let expiry = DispatchWorkItem { [weak self] in
+            guard !finished else { return }
+            Self.log("The fan helper did not answer in time.")
+            used?.invalidate()
+            if self?.connection === used { self?.connection = nil }
+            self?.helperUnanswered = true
+            finish(nil)
+        }
+        timeout = expiry
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.replyTimeout, execute: expiry)
         operation(proxy) { data in
             finish(FanControlIPC.decode(data))
         }
@@ -421,10 +495,11 @@ final class FanControlService: ObservableObject {
 
     private func proxy(errorHandler: @escaping (NSXPCConnection) -> Void) -> FanControlXPCProtocol? {
         if connection == nil {
+            guard let requirement = FanControlIdentifiers.helperCodeRequirement else { return nil }  // LUSKO
             let connection = NSXPCConnection(machServiceName: FanControlIdentifiers.helperID,
                                              options: .privileged)
             connection.remoteObjectInterface = NSXPCInterface(with: FanControlXPCProtocol.self)
-            connection.setCodeSigningRequirement(FanControlIdentifiers.helperCodeRequirement)
+            connection.setCodeSigningRequirement(requirement)
             connection.interruptionHandler = { [weak self, weak connection] in
                 DispatchQueue.main.async {
                     guard let connection, self?.connection === connection else { return }
@@ -442,7 +517,10 @@ final class FanControlService: ObservableObject {
             self.connection = connection
         }
         guard let connection else { return nil }
-        return connection.remoteObjectProxyWithErrorHandler { _ in errorHandler(connection) }
+        return connection.remoteObjectProxyWithErrorHandler { failure in
+            Self.log("The fan helper did not answer: \(failure.localizedDescription)")  // LUSKO
+            errorHandler(connection)
+        }
             as? FanControlXPCProtocol
     }
 
@@ -465,7 +543,8 @@ final class FanControlService: ObservableObject {
 
     private func apply(_ response: FanControlResponse) {
         snapshot = response.snapshot
-        error = response.error
+        // LUSKO: a held swap keeps Try Again on the card whatever the old helper says.
+        error = replacementHeld ? .helperUnavailable : response.error
     }
 
     private func beginRequest() -> Int {
@@ -483,6 +562,11 @@ final class FanControlService: ObservableObject {
     // MARK: - Registration and local reads
 
     private func refreshAccessState() {
+        // LUSKO: without a signing team there is nothing to approve or register.
+        guard FanControlIdentifiers.helperCodeRequirement != nil else {
+            accessState = .unavailable
+            return
+        }
         switch Self.appService.status {
         case .notRegistered: accessState = .notRegistered
         case .enabled: accessState = .enabled
@@ -498,34 +582,102 @@ final class FanControlService: ObservableObject {
     /// is registered again. This runs once per app build and only when the user
     /// opens an already-authorized Fan Control surface.
     private func replaceRegistrationIfNeeded() -> Bool {
+        // LUSKO: no recorded version counts as old. Builds that trusted only the
+        // upstream team never recorded one, and their helper has to go.
         let installed = UserDefaults.standard.string(forKey: DefaultsKey.fanControlHelperVersion) ?? ""
         let current = Self.helperVersion
-        guard !installed.isEmpty, installed != current,
-              registrationAttemptedVersion != current,
-              !UserDefaults.standard.bool(forKey: DefaultsKey.fanControlRecoveryNeeded) else { return false }
+        guard !isWorking, installed != current || reregisterHelper else { return false }
+        // LUSKO: while held, nothing else asks the old helper: a status reply would
+        // clear the error and record that helper as the current one.
+        guard registrationAttemptedVersion != current else { return replacementHeld }
         registrationAttemptedVersion = current
+        replacementHeld = false
         isWorking = true
+        guard UserDefaults.standard.bool(forKey: DefaultsKey.fanControlRecoveryNeeded) else {
+            replaceRegistration(current)
+            return true
+        }
+        // LUSKO: the old helper is asked to hand the fans back first, and is kept
+        // until it confirms. One that has not answered twice in a row (the second
+        // time after Try Again) is replaced anyway, or a dead one would stay for
+        // good: unregistering stops it, and it restores on the way out. The
+        // recovery flag stays set until the new helper confirms.
+        let generation = beginRequest()
+        send(handsBack: true) { proxy, reply in proxy.restoreAutomatic(withReply: reply) } completion: { response in
+            guard self.finishRequest(generation) else {
+                self.isWorking = false
+                self.registrationAttemptedVersion = nil  // LUSKO: superseded, so still to be done
+                return
+            }
+            if let response, response.succeeded, !response.snapshot.isCooling {
+                self.unansweredRestores = 0
+                UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlRecoveryNeeded)
+                self.replaceRegistration(current)
+                return
+            }
+            if let response {
+                self.unansweredRestores = 0
+                self.apply(response)
+            } else {
+                self.unansweredRestores += 1
+                if self.unansweredRestores >= 2 {
+                    self.unansweredRestores = 0
+                    self.replaceRegistration(current)
+                    return
+                }
+            }
+            self.isWorking = false
+            self.replacementHeld = true
+            self.error = .helperUnavailable
+        }
+        return true
+    }
+
+    private func replaceRegistration(_ current: String) {
+        connection?.invalidate()
+        connection = nil
+        // LUSKO: macOS may never call back; stop waiting so Try Again appears.
+        let expiry = DispatchWorkItem {
+            Self.log("Replacing the fan helper: macOS did not answer.")
+            self.isWorking = false
+            self.error = .helperUnavailable
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.replyTimeout, execute: expiry)
         Self.appService.unregister { error in
             DispatchQueue.main.async {
+                expiry.cancel()
                 guard error == nil else {
+                    Self.log("Replacing the fan helper: \(error?.localizedDescription ?? "unknown error")")  // LUSKO
                     self.isWorking = false
                     self.error = .helperUnavailable
                     return
                 }
+                self.helperUnanswered = false
+                self.reregisterHelper = false
                 do {
                     try Self.appService.register()
                     UserDefaults.standard.set(current, forKey: DefaultsKey.fanControlHelperVersion)
                     self.isWorking = false
                     self.refreshAccessState()
-                    if self.accessState == .enabled { self.requestStatus() }
+                    guard self.accessState == .enabled else { return }
+                    // LUSKO: a swap forced past a silent helper still owes a restore.
+                    if UserDefaults.standard.bool(forKey: DefaultsKey.fanControlRecoveryNeeded) {
+                        self.restoreAutomatic()
+                    } else {
+                        self.requestStatus()
+                    }
                 } catch {
+                    Self.log("Replacing the fan helper: \(error.localizedDescription)")  // LUSKO
                     self.isWorking = false
                     self.refreshAccessState()
-                    self.error = .helperUnavailable
+                    if self.accessState == .requiresApproval {
+                        UserDefaults.standard.set(current, forKey: DefaultsKey.fanControlHelperVersion)
+                    } else {
+                        self.error = .helperUnavailable
+                    }
                 }
             }
         }
-        return true
     }
 
     private func refreshLocalProbe() {
@@ -584,7 +736,8 @@ final class FanControlService: ObservableObject {
 
     private func restoreThenUnregister() {
         refreshAccessState()
-        guard accessState != .notRegistered else { return }
+        guard accessState != .notRegistered,
+              FanControlIdentifiers.helperCodeRequirement != nil else { return }
         if accessState != .enabled {
             guard !UserDefaults.standard.bool(forKey: DefaultsKey.fanControlRecoveryNeeded) else {
                 error = .authorizationRequired
@@ -595,13 +748,14 @@ final class FanControlService: ObservableObject {
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlHelperVersion)
                 refreshAccessState()
             } catch {
+                Self.log("Removing the fan helper: \(error.localizedDescription)")  // LUSKO
                 self.error = .helperUnavailable
             }
             return
         }
         let generation = beginRequest()
         isWorking = true
-        send { proxy, reply in proxy.restoreAutomatic(withReply: reply) } completion: { response in
+        send(handsBack: true) { proxy, reply in proxy.restoreAutomatic(withReply: reply) } completion: { response in
             guard self.finishRequest(generation) else { return }
             self.isWorking = false
             guard let response, response.succeeded, !response.snapshot.isCooling else { return }
@@ -615,6 +769,7 @@ final class FanControlService: ObservableObject {
                 UserDefaults.standard.removeObject(forKey: DefaultsKey.fanControlHelperVersion)
                 self.refreshAccessState()
             } catch {
+                Self.log("Removing the fan helper: \(error.localizedDescription)")  // LUSKO
                 self.error = .helperUnavailable
             }
             self.stopIdleWorkIfPossible()

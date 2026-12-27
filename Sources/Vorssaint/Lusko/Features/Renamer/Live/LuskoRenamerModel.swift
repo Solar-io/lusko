@@ -31,7 +31,11 @@ final class LuskoRenamerModel: ObservableObject {
             .appendingPathComponent("last-batch.json")
         store = LuskoRenamerUndoStore(fileURL: url)
         lastRecord = store.load()
+        if let problem = store.readProblem() { Self.log("The undo history could not be read: \(problem)") }
     }
+
+    /// Self-support log. Never a file name from the list.
+    private static func log(_ message: String) { LuskoAppLog.shared.add("renamer", message) }
 
     // MARK: Items
 
@@ -52,9 +56,12 @@ final class LuskoRenamerModel: ObservableObject {
 
     /// Adds what is directly inside a folder (not hidden items).
     func addContents(of folder: URL) {
-        let urls = (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
-        add(urls: urls)
+        do {
+            add(urls: try FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]))
+        } catch {
+            Self.log("A folder could not be listed (\((error as NSError).domain) \((error as NSError).code)).")
+        }
     }
 
     func remove(path: String) {
@@ -82,7 +89,8 @@ final class LuskoRenamerModel: ObservableObject {
         var error: NSDictionary?
         guard let script = NSAppleScript(source: source) else { return }
         let result = script.executeAndReturnError(&error)
-        if error != nil {
+        if let error {
+            Self.log("Reading the Finder selection failed (AppleScript error \(error[NSAppleScript.errorNumber] ?? "unknown")).")
             show(LuskoRenamerStrings.finderFailed, isError: true)
             return
         }
@@ -136,19 +144,31 @@ final class LuskoRenamerModel: ObservableObject {
         switch outcome {
         case .done(let record):
             if undoing {
-                store.clear()
-                lastRecord = nil
-                show(LuskoRenamerStrings.undone(record.count), isError: false)
+                // `record` is the reversal; the stored batch is the one that was offered.
+                var failure: String?
+                if let undone = lastRecord {
+                    do { try store.remove(undone) } catch { failure = error.localizedDescription }
+                    if let failure { Self.log("The undo history could not be updated: \(failure)") }
+                }
+                // Never offer the batch just undone again, even if the file still lists it.
+                lastRecord = failure == nil ? store.load() : nil
+                show(failure.map(LuskoRenamerStrings.undoNotKept) ?? LuskoRenamerStrings.undone(record.count),
+                     isError: failure != nil)
                 items = items.compactMap { Self.item(atPath: $0.path) }
             } else {
-                try? store.save(record)
+                var failure: String?
+                do { try store.save(record) } catch { failure = error.localizedDescription }
+                if let failure { Self.log("The undo history could not be saved: \(failure)") }
                 lastRecord = record
-                show(LuskoRenamerStrings.renamed(record.count), isError: false)
-                // The list now shows the renamed items, so the rules can be run again or undone.
+                show(failure.map(LuskoRenamerStrings.undoNotKept) ?? LuskoRenamerStrings.renamed(record.count),
+                     isError: failure != nil)
+                // The rules are spent: left in place, Rename would stay armed and apply them twice.
+                rules = LuskoRenamerRules()
                 let moved = Dictionary(uniqueKeysWithValues: record.levels.flatMap { $0 }.map { ($0.from, $0.to) })
                 items = items.compactMap { Self.item(atPath: moved[$0.path] ?? $0.path) }
             }
         case .failed(let failure):
+            Self.log("\(undoing ? "Undo" : "Rename"): \(failure.logLine)")
             var text = failure.message
             if !failure.stuck.isEmpty {
                 text += "\n" + failure.stuck.map { String(format: LuskoToolWords.text("%@ should be %@"), $0.from, $0.to) }.joined(separator: "\n")

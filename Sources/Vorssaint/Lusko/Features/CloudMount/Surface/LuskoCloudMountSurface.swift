@@ -179,6 +179,8 @@ final class LuskoCloudMountLive: ObservableObject, LuskoCloudSetupDriving {
         switch action {
         case .signInAgain:
             if let id { signInAgain(id) }
+        case .retryUpload:
+            if let id { service.retryUploads(accountID: id) }
         case .unmountAnyway:
             if let id { service.unmount(accountID: id, force: true) { [weak self] _ in self?.touch() } }
         case .restart:

@@ -66,7 +66,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ExternalQuitHandler.shared.install()  // LUSKO: an open sheet must not cancel an outside quit
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {  // LUSKO: after a quit that finished a recording
+            ScreenRecorderService.shared.reportRecordingSavedOnQuit()
+        }
+        LuskoConfigStore.shared.onLoadFailed = {  // LUSKO: a typo in config.json is said out loud
+            QuickToolHUD.show(icon: "exclamationmark.triangle", message: $0, showsFullMessage: true)
+        }
+        if let notice = LuskoConfigStore.shared.loadFailureNotice {
+            QuickToolHUD.show(icon: "exclamationmark.triangle", message: notice, showsFullMessage: true)
+        }
         LuskoCloudShare.start()  // LUSKO: cloud share has no server; both share preferences stay off, before any UI reads them
+        LuskoConfigStore.shared.onSaveFailed = {  // LUSKO: autosave has no one else to tell
+            QuickToolHUD.show(icon: "exclamationmark.triangle", message: "Settings not saved. \($0)")
+        }
         NSApp.setActivationPolicy(.accessory)
         // Before any window exists, so nothing is ever built with the wrong
         // appearance and then repainted.
@@ -198,6 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
         UpdateService.shared.startAutomaticChecks()
         LuskoUpdateService.shared.startAutomaticChecks()  // LUSKO: our own lusko.io feed check; upstream's above stays dead (LuskoBuild.selfUpdateDisabled)
+        LuskoAppLog.shared.add("app", "Lusko \(AppInfo.version) started.")  // LUSKO: self-support log
         MainActor.assumeIsolated { LuskoNightlyBackup.shared.start() }  // LUSKO: one local settings backup a day, on a background queue; the check runs in the timer, never on a launch path
         NotificationCenter.default.addObserver(self, selector: #selector(appBecameActive),
                                                name: NSApplication.didBecomeActiveNotification, object: nil)
@@ -269,7 +282,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                                   previewVersion: stablePreview == nil ? nil : SupportUpdateIntroInfo.releaseVersion)
                 return
             }
+            // LUSKO: `--preview-cleaner [state]`: Cleaner's new window in one of LuskoCleanerPreview's states, or `live`.
+            if let flag = CommandLine.arguments.firstIndex(of: "--preview-cleaner") {
+                MainActor.assumeIsolated { LuskoCleanerWindow.preview(CommandLine.arguments.dropFirst(flag + 1).first ?? "overview") }
+                return
+            }
             #endif
+            // LUSKO: a copy that relaunched itself (Flash's move to Applications) puts the same window back.
+            if let id = LuskoAppLaunch.requestedID(in: CommandLine.arguments) { LuskoAppLaunch.open(id) }
             MainActor.assumeIsolated { LuskoWhatsNewController.shared.prepareAtLaunch() }  // LUSKO: before onboarding, so a clean install records its build (docs/lusko/WHATS-NEW.md)
             if !defaults.bool(forKey: DefaultsKey.hasOnboarded) {
                 guard !skipStartupWindows else { return }
@@ -1030,9 +1050,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             self.closePopover(reason: .outsideClick)
         }
 
-        // Local events cover our own Settings window. Keep Settings + panel open
-        // when they sit side by side for live reordering, but close the panel if it
-        // overlaps Settings and the user clicks Settings to get it out of the way.
+        // Local events cover our own windows: a click in any of them puts the panel away.
         popoverLocalDismissMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] event in
@@ -1066,12 +1084,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     private func shouldDismissPopover(forLocalEvent event: NSEvent) -> Bool {
         guard !PanelInteractionState.shared.preventsPopoverDismissal else { return false }
-        guard let settingsWindow,
-              event.windowNumber == settingsWindow.windowNumber && event.windowNumber > 0,
-              let popoverFrame = popover.contentViewController?.view.window?.frame else {
-            return false
-        }
-        return settingsWindow.frame.intersects(popoverFrame)
+        guard let window = NSApp.window(withWindowNumber: event.windowNumber),
+              window !== popover.contentViewController?.view.window else { return false }
+        return LuskoPanelDismiss.clickCloses(styleMask: window.styleMask, isPanel: window is AppKit.NSPanel)
     }
 
     private func handlePopoverKeyDown(_ event: NSEvent) -> NSEvent? {
@@ -1540,8 +1555,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     @objc private func menuOpenUninstaller() {
-        SettingsRouter.shared.page = .uninstaller
-        openSettingsWindow()
+        LuskoAppLaunch.open(AppFeature.uninstaller.rawValue)
     }
 
     /// Opens the Uninstaller already reviewing `appURL`. When `select` says
@@ -1552,8 +1566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         guard AppFeature.uninstaller.isAvailable,
               uninstaller.select(appURL: appURL, trashMove: trashMove) || (trashMove == nil && uninstaller.isRemoving)
         else { return }
-        SettingsRouter.shared.page = .uninstaller
-        openSettingsWindow()
+        LuskoAppLaunch.open(AppFeature.uninstaller.rawValue)
     }
 
     @objc private func menuOpenShelf() {
@@ -1676,8 +1689,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     // MARK: - Windows
 
     func openSettingsWindow() {
-        // Intentionally does NOT close the panel: the panel uses applicationDefined
-        // dismissal, so it stays open beside Settings for a live preview.
+        // Does not close the panel itself (applicationDefined dismissal): a caller that
+        // means to leave the panel closes it, and so does a click in the window.
         // Capture the destination before activation changes the key window.
         let targetScreen = (popover.isShown
             ? popoverAnchor?.screen ?? popover.contentViewController?.view.window?.screen

@@ -37,7 +37,10 @@ struct FanControlSection: View {
                                   temperatureUnit: displayTemperatureUnit,
                                   authorize: service.authorize,
                                   applyConfiguration: service.applyConfiguration,
-                                  stopCooling: service.returnToSystem)
+                                  stopCooling: service.returnToSystem,
+                                  tryAgainLabel: FeatureStrings.luskoNav(l10n.language).tryAgain,
+                                  helperNotWorking: FeatureStrings.luskoNav(l10n.language).fanHelperNotWorking,
+                                  retry: service.retry)
                 .panelCard()
                 .onAppear { service.panelDidAppear() }
                 .onDisappear { service.panelDidDisappear() }
@@ -87,6 +90,9 @@ struct FanControlCardContent: View {
     let authorize: () -> Void
     let applyConfiguration: (FanControlConfiguration) -> Void
     let stopCooling: () -> Void
+    let tryAgainLabel: String
+    let helperNotWorking: String
+    let retry: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -249,47 +255,41 @@ struct FanControlCardContent: View {
 
     @ViewBuilder
     private var action: some View {
-        if error == .noFans || error == .unsupportedHardware || error == .alreadyControlled {
+        switch FanControlCardAction.resolve(accessState: accessState, error: error,
+                                            hasFans: !snapshot.fans.isEmpty,
+                                            isCooling: snapshot.isCooling, mode: mode,
+                                            curveCanRun: curveCanRun) {
+        case .none:
             EmptyView()
-        } else if accessState == .notRegistered, !snapshot.fans.isEmpty {
-            Button(strings.allowControl, action: authorize)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity)
-        } else if accessState == .requiresApproval, !snapshot.fans.isEmpty {
-            Button(strings.openSettings, action: authorize)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity)
-        } else if accessState == .enabled, controlsCanAppear {
-            switch mode {
-            case .system:
-                if snapshot.isCooling {
-                    Button(strings.returnToSystem, action: stopCooling)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                        .disabled(isWorking)
-                        .frame(maxWidth: .infinity)
-                }
-            case .manual:
-                Button(strings.applyManual) {
-                    coolingLevel = selectedCoolingLevel
-                    applyConfiguration(.manual(level: selectedCoolingLevel))
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+        case .allow:
+            actionButton(strings.allowControl, action: authorize)
+        case .openSettings:
+            actionButton(strings.openSettings, action: authorize)
+        case .returnToSystem:
+            actionButton(strings.returnToSystem, action: stopCooling)
                 .disabled(isWorking)
-                .frame(maxWidth: .infinity)
-            case .curve:
-                Button(strings.applyCurve) {
-                    applyConfiguration(.curve(curves))
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .disabled(isWorking || !curveCanRun)
-                .frame(maxWidth: .infinity)
+        case .applyManual:
+            actionButton(strings.applyManual) {
+                coolingLevel = selectedCoolingLevel
+                applyConfiguration(.manual(level: selectedCoolingLevel))
             }
+            .disabled(isWorking)
+        case .applyCurve:
+            actionButton(strings.applyCurve) {
+                applyConfiguration(.curve(curves))
+            }
+            .disabled(isWorking || !curveCanRun)
+        case .retry:
+            actionButton(tryAgainLabel, action: retry)
+                .disabled(isWorking)
         }
+    }
+
+    private func actionButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .frame(maxWidth: .infinity)
     }
 
     private var statusText: String {
@@ -318,7 +318,9 @@ struct FanControlCardContent: View {
         switch error {
         case .alreadyControlled: return strings.alreadyControlled
         case .unsupportedHardware: return strings.unsupported
-        case .helperUnavailable: return strings.helperUnavailable
+        // LUSKO: once allowed, asking for Login Items would be wrong.
+        case .helperUnavailable:
+            return accessState == .enabled ? helperNotWorking : strings.helperUnavailable
         case .controlFailed: return strings.failed
         case .authorizationRequired: return strings.approvalCaption
         case .noFans, .none: break

@@ -584,9 +584,9 @@ struct RecorderEditorView: View {
 
         Menu {
             Picker(strings.qualityLabel, selection: qualityBinding) {
-                Text(strings.qualitySmall).tag(RecorderSupport.Quality.small.rawValue)
-                Text(strings.qualityBalanced).tag(RecorderSupport.Quality.balanced.rawValue)
-                Text(strings.qualityHigh).tag(RecorderSupport.Quality.high.rawValue)
+                ForEach(model.qualityChoices, id: \.self) { quality in
+                    Text(quality.resolution?.name ?? strings.qualityCurrent).tag(quality.rawValue)
+                }
             }
             .pickerStyle(.inline)
         } label: {
@@ -711,7 +711,8 @@ struct RecorderEditorView: View {
     }
 
     private var qualityBinding: Binding<String> {
-        Binding(get: { model.document.quality },
+        // A size this picture is not bigger than shows as what it does: Current.
+        Binding(get: { model.quality.rawValue },
                 set: { value in
                     var next = model.document
                     next.quality = value
@@ -720,11 +721,7 @@ struct RecorderEditorView: View {
     }
 
     private var qualityTitle: String {
-        switch model.document.resolvedQuality {
-        case .small: return strings.qualitySmall
-        case .balanced: return strings.qualityBalanced
-        case .high: return strings.qualityHigh
-        }
+        model.quality.resolution?.name ?? strings.qualityCurrent
     }
 
     /// What this preset actually produces for THIS recording. A file size

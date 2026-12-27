@@ -433,6 +433,8 @@ enum LuskoDLTests {
             ("", .other),
             // A 403 means the site was reached and refused; it is not a connection problem.
             ("ERROR: unable to download video data: HTTP Error 403: Forbidden", .siteRefused),
+            ("ERROR: [soundcloud] 2336757725: This video is DRM protected", .drmProtected),
+            ("WARNING: [youtube] x: Some tv client https formats have been skipped as they are DRM protected.\nERROR: [youtube] x: Requested format is not available", .other),
             ("WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default\nERROR: unable to download video data: HTTP Error 403: Forbidden", .jsRuntimeMissing),
             ("WARNING: [youtube] x: n challenge solving failed: Some formats may be missing\nERROR: [youtube] x: Requested format is not available", .jsRuntimeMissing),
             ("WARNING: [youtube] No supported JavaScript runtime could be found\nERROR: [youtube] x: Video unavailable", .unavailable),
@@ -482,6 +484,8 @@ enum LuskoDLTests {
         }
         suite.expect(Set(LuskoDLFailure.allCases.map(\.reason)).count == LuskoDLFailure.allCases.count, "\(name): every reason is distinct")
         suite.expect(LuskoDLFailure.geoBlocked.reason == "This video is not available in your region.", "\(name): pinned wording")
+        suite.expect(LuskoDLFailure.drmProtected.reason == "This is protected (DRM), so Lusko cannot download it."
+                        && !LuskoDLFailure.drmProtected.isRetryable, "\(name): DRM is named, and no retry is offered")
     }
 
     // MARK: - Probe

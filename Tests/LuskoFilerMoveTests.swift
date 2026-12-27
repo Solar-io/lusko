@@ -141,6 +141,8 @@ enum LuskoFilerMoveTests {
         let result = e.applier.apply([item(request(e, x, folder: "")), item(request(e, y, folder: "", name: "Y.TXT")), item(request(e, z, folder: "Docs", name: "z.txt"))], grant: grant, title: "t", source: "test")
         suite.expect(result.moved.isEmpty, "nothing moved onto an existing name, in either case: \(result)")
         suite.expect(result.refused[x.id] == FilerPlanner.nameTaken && result.refused[z.id] == FilerPlanner.nameTaken, "the answer says why, in words: \(result.refused)")
+        let line = FilerLog.apply(result) ?? ""
+        suite.expect(line == "3 file(s) did not move. \(FilerPlanner.nameTaken)", "the log counts them and says why once: \(line)")
         suite.expect((try? String(contentsOfFile: e.out.path + "/x.txt", encoding: .utf8)) == "THE ORIGINAL THAT MUST SURVIVE", "the file that was there still has its bytes")
         suite.expect((try? String(contentsOfFile: e.out.path + "/y.txt", encoding: .utf8)) == "ANOTHER THAT MUST SURVIVE", "also when the name differs only in case")
         suite.expect((try? String(contentsOfFile: e.out.path + "/Docs/z.txt", encoding: .utf8)) == "A THIRD THAT MUST SURVIVE", "and one inside a folder")

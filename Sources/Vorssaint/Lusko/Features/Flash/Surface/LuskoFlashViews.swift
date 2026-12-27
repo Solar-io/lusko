@@ -76,6 +76,8 @@ struct LuskoFlashActions {
     // Page
     var setMode: (FlashPageMode) -> Void = { _ in }
     var showLog: () -> Void = {}
+    /// Present only while Flash is unavailable because the app is outside /Applications.
+    var moveToApplications: (() -> Void)? = nil
     // URL source and clone
     var openURL: () -> Void = {}
     var closeURL: () -> Void = {}
@@ -402,7 +404,13 @@ struct LuskoFlashPageView: View {
     private func unavailableCard(_ text: String) -> some View {
         HStack(spacing: 10) {
             FlashTile(symbol: "externaldrive.badge.xmark", tint: LuskoFlashPalette.caution)
-            Text(text).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(text).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+                if let move = actions.moveToApplications {
+                    Button(LuskoFlashStrings.moveToApplications, action: move)
+                        .buttonStyle(.borderedProminent)
+                }
+            }
         }
     }
 

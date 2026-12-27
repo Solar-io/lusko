@@ -291,6 +291,8 @@ struct LuskoMenuList: View {
         // The hosted tool's own page, or the general one.
         SettingsRouter.shared.page = PanelInteractionState.shared.hostedSettingsPage ?? .general
         appDelegate()?.openSettingsWindow()
+        // The panel floats above every window, this one included.
+        appDelegate()?.closePopover()
     }
 }
 

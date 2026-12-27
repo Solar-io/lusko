@@ -30,6 +30,8 @@ enum LuskoDLStrings {
     static let engineMissingTitle = "Downloads are unavailable in this build"
     static let engineMissingDetail = "This copy of Lusko was built without yt-dlp and ffmpeg, so it cannot download. Install a full build of Lusko to use the Downloader."
     static let clearFinished = "Clear finished"
+    static let clearPast = "Clear past downloads"
+    static let clearPastHelp = "Takes finished and failed downloads off this list. Your downloaded files stay."
     static let openSettings = "Settings…"
     static let defaultsSection = "Defaults"
     static let queueSection = "Downloads"
@@ -109,6 +111,7 @@ enum LuskoDLStrings {
     static let ffmpegMissing = "Lusko's ffmpeg helper could not be found, so the video could not be merged."
     static let unavailable = "This video has been removed or is no longer available."
     static let engineMissing = "The download engine is not installed in this build."
+    static let drmProtected = "This is protected (DRM), so Lusko cannot download it."
     static let other = "The download failed."
 
     // Input rejections

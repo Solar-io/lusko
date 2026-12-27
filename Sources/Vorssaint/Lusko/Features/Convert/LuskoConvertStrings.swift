@@ -57,6 +57,38 @@ struct LuskoConvertStrings: Equatable, Sendable {
           "WAV, AIFF und FLAC behalten den Ton vollständig und lassen sich nicht auf eine Größe bringen. M4A, MP3 und Opus schon.")
     }
 
+    var resolution: String { t("Resolution", "Auflösung") }
+    var automatic: String { t("Automatic", "Automatisch") }
+    var currentSize: String { t("Current", "Aktuell") }
+    var crop: String { t("Crop", "Zuschneiden") }
+
+    func cropName(_ crop: MediaCrop) -> String {
+        switch crop {
+        case .original: return t("None", "Nicht")
+        case .wide: return "16:9"
+        case .classic: return "4:3"
+        case .square: return "1:1"
+        case .tall: return "9:16"
+        }
+    }
+
+    /// The line under a video that has not been converted: what it is, then what it will be.
+    func expectation(_ picture: LuskoConvertMedia.Picture, _ expected: LuskoConvertExpectation?) -> String {
+        let now = "\(Int(picture.size.width)) × \(Int(picture.size.height)) · \(size(picture.bytes))"
+        switch expected {
+        case nil: return now
+        case .exact(let width, let height, nil): return "\(now) → \(width) × \(height)"
+        case .exact(let width, let height, let limit?):
+            return "\(now) → \(width) × \(height), " + t("up to \(size(limit))", "höchstens \(size(limit))")
+        case .atLeast(let width, let height, let limit):
+            return "\(now) → "
+                + t("\(width) × \(height) or sharper, up to \(size(limit))",
+                    "\(width) × \(height) oder schärfer, höchstens \(size(limit))")
+        case .cannotFit:
+            return "\(now) → " + t("too long to fit that size", "zu lang für diese Größe")
+        }
+    }
+
     var saveTo: String { t("Save to", "Sichern in") }
     var beside: String { t("Next to the original", "Neben dem Original") }
     var oneFolder: String { t("One folder", "Ein Ordner") }

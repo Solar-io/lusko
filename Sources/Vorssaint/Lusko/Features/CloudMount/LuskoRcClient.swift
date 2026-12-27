@@ -23,6 +23,7 @@ enum LuskoRcMethod: String, CaseIterable, Sendable {
     case list = "operations/list"
     case configCreate = "config/create"
     case configUpdate = "config/update"
+    case configGet = "config/get"
     case configDelete = "config/delete"
     case configProviders = "config/providers"
     case oauthStatus = "config/oauthstatus"
@@ -35,6 +36,8 @@ enum LuskoRcMethod: String, CaseIterable, Sendable {
     case serveTypes = "serve/types"
     case vfsStats = "vfs/stats"
     case vfsForget = "vfs/forget"
+    case vfsQueue = "vfs/queue"
+    case vfsQueueSetExpiry = "vfs/queue-set-expiry"
     // Share Files. No purge and no recursive delete is nameable here.
     case copyFile = "operations/copyfile"
     case deleteFile = "operations/deletefile"
@@ -105,7 +108,7 @@ struct LuskoRcError: Error, Equatable, Sendable {
         }
         // Quota and not-found text is matched on the error field as well. An echoed
         // `input` must not decide the class.
-        if errorText.range(of: #"quota|storage full|insufficient storage"#,
+        if errorText.range(of: #"quota|storage full|insufficient storage|no space left"#,
                            options: [.regularExpression, .caseInsensitive]) != nil {
             return LuskoRcError(code: .quota, status: 507, loginReason: nil)
         }
@@ -113,7 +116,7 @@ struct LuskoRcError: Error, Equatable, Sendable {
                                             options: [.regularExpression, .caseInsensitive]) != nil {
             return LuskoRcError(code: .notFound, status: 404, loginReason: nil)
         }
-        if status == 403 || errorText.range(of: #"permission denied|access denied|forbidden"#,
+        if status == 403 || errorText.range(of: #"permission denied|access ?denied|forbidden|read.only file ?system"#,
                                             options: [.regularExpression, .caseInsensitive]) != nil {
             return LuskoRcError(code: .writeDenied, status: 403, loginReason: nil)
         }
@@ -147,7 +150,7 @@ struct LuskoRcError: Error, Equatable, Sendable {
         if matches(#"no such host|connection refused|network is unreachable|i/o timeout|TLS handshake|connection reset|dial tcp|context deadline exceeded"#) {
             return .network
         }
-        if matches(#"couldn't login:|login with previous auth keys failed|failed to authenticate|401 Unauthorized"#) {
+        if matches(#"couldn't login:|login with previous auth keys failed|failed to authenticate|401 Unauthorized|ssh: unable to authenticate"#) {
             return .badCredentials
         }
         return nil

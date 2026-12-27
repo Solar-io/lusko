@@ -26,6 +26,7 @@ enum LuskoWriterTests {
 
     static func run(_ suite: TestSuite) {
         let t = "LuskoWriterTests"
+        StrikeModelRefreshTests.run(suite)
         suite.run("\(t).testSentenceSegmentation") { sentenceSegmentation(suite) }
         suite.run("\(t).testWords") { words(suite) }
         suite.run("\(t).testProtectedSpanKinds") { protectedSpanKinds(suite) }

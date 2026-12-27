@@ -324,6 +324,8 @@ private struct NotchAgentLimitsCard: View {
                               systemImage: "arrow.clockwise")
                             .labelStyle(NotchAgentInlineLabel())
                             .foregroundStyle(.secondary)
+                    } else if AgentLimitSupport.resetIsUnrecorded(window, in: limits) {
+                        Text(text.resetUnrecorded).foregroundStyle(.tertiary)
                     }
                 }
                 .font(.system(size: 9.5))
@@ -367,6 +369,8 @@ private struct NotchAgentLimitsCard: View {
         if let resets = AgentLimitSupport.displayedReset(window, now: now) {
             parts.append(resets.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)))
             if window.estimatedResetsAt != nil { parts.append(text.estimated) }
+        } else if AgentLimitSupport.resetIsUnrecorded(window, in: limits) {
+            parts.append(text.resetUnrecordedHelp)
         }
         if let observed = limits?.observedAt, now.timeIntervalSince(observed) > 600 {
             parts.append(text.updated(observed.formatted(.relative(presentation: .named).locale(locale))))

@@ -403,8 +403,8 @@ enum LuskoLaunchTests {
         "action.module.clipboardOrganizer", "action.module.writer", "action.module.folderRules",
         "action.module.flash", "action.module.renamer", "action.module.diskUsage", "action.module.downloader", "action.module.player",
         "action.module.editFile", "action.module.mediaTools", "action.module.capturePlus", "action.module.measure",
-        "action.module.systemMonitor", "action.module.appUpdates", "action.module.homebrew",
-        "action.module.uninstaller", "action.module.cleaner", "action.module.jotCalc",
+        "action.module.colorPicker", "action.module.systemMonitor", "action.module.appUpdates", "action.module.homebrew",
+        "action.module.jotCalc",
         "action.module.cloudMount", "action.module.cameraMic", "action.module.processes",
     ]
 
@@ -428,7 +428,7 @@ enum LuskoLaunchTests {
         suite.expect(byID["action.module.cloudMount"]?.title == "Open Cloud Mount", "Cloud Mount has a row")
         suite.expect(byID["action.module.cameraMic"]?.title == "Open Camera & Mic", "Camera & Mic has a row")
         suite.expect(byID["action.module.processes"]?.title == "Open Processes", "Processes has a row")
-        for covered in ["float", "clipboardHistory", "scratchpad"] {
+        for covered in ["float", "clipboardHistory", "scratchpad", "cleaner", "uninstaller"] {
             suite.expect(byID["action.module.\(covered)"] == nil, "\(covered) keeps its existing start row, no duplicate")
         }
     }
@@ -484,8 +484,8 @@ enum LuskoLaunchTests {
         }
         suite.expect(openedTools == ["cloudMount", "cameraMic", "processes"], "tool rows open their tool (got \(openedTools))")
         suite.expect(openedApps == ["clipboardOrganizer", "writer", "folderRules", "flash", "renamer", "diskUsage", "downloader", "player",
-                                    "editFile", "mediaTools", "capturePlus", "measure", "systemMonitor", "appUpdates",
-                                    "homebrew", "uninstaller", "cleaner", "jotCalc"],
+                                    "editFile", "mediaTools", "capturePlus", "measure", "colorPicker", "systemMonitor", "appUpdates",
+                                    "homebrew", "jotCalc"],
                      "app rows open their own item (got \(openedApps))")
         // Through the real registry: a row's route runs the registered action once, and an unavailable item is refused.
         let id = "measure"

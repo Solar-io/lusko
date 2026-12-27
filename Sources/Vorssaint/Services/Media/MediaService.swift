@@ -18,6 +18,12 @@ struct MediaVideoOptions: Equatable {
     var codec: MediaVideoCodec
     var sizing: MediaSizingMode = .resolution
     var targetBytes: Int64 = 0
+    /// Nil leaves the size to the sizing mode.
+    var resolution: MediaResolution?
+    var crop: MediaCrop = .original
+
+    /// `avconvert` only takes its own presets, so these go through the encoder that takes a size.
+    var needsOwnEncoder: Bool { sizing == .targetSize || resolution != nil || crop != .original }
 }
 
 struct MediaGIFOptions: Equatable {
@@ -282,8 +288,17 @@ final class MediaService: ObservableObject {
                                               assetDuration: metadata.duration)
         guard trim.duration > 0 else { throw MediaFailureBox(.unsupported) }
 
-        switch options.sizing {
-        case .resolution:
+        if options.needsOwnEncoder {
+            let whole = fileSize(inputURL)
+            try encodeVideoToTargetSize(asset: asset,
+                                        geometry: metadata.geometry,
+                                        sourceBytes: Int64(Double(whole) * min(1, trim.duration / max(0.001, metadata.duration))),
+                                        stagedOutputURL: stagedOutputURL,
+                                        trim: trim,
+                                        options: options,
+                                        operationID: operationID,
+                                        token: token)
+        } else {
             try convertVideo(inputURL: inputURL,
                              stagedOutputURL: stagedOutputURL,
                              trim: trim,
@@ -292,14 +307,6 @@ final class MediaService: ObservableObject {
                              started: started,
                              operationID: operationID,
                              token: token)
-        case .targetSize:
-            try encodeVideoToTargetSize(asset: asset,
-                                        geometry: metadata.geometry,
-                                        stagedOutputURL: stagedOutputURL,
-                                        trim: trim,
-                                        targetBytes: options.targetBytes,
-                                        operationID: operationID,
-                                        token: token)
         }
 
         try commit(stagedOutputURL, at: outputURL, operationID: operationID, token: token)
@@ -383,9 +390,10 @@ final class MediaService: ObservableObject {
 
     private func encodeVideoToTargetSize(asset: AVAsset,
                                          geometry: VideoGeometry?,
+                                         sourceBytes: Int64,
                                          stagedOutputURL: URL,
                                          trim: MediaTrimRange,
-                                         targetBytes: Int64,
+                                         options: MediaVideoOptions,
                                          operationID: UUID,
                                          token: MediaCancellationToken) throws {
         guard let geometry else { throw MediaFailureBox(.noVideoTrack) }
@@ -394,13 +402,17 @@ final class MediaService: ObservableObject {
                                                     audioTracks: geometry.audioTracks,
                                                     naturalSize: geometry.naturalSize,
                                                     preferredTransform: geometry.preferredTransform,
-                                                    frameRate: geometry.frameRate)
+                                                    frameRate: geometry.frameRate,
+                                                    bitRate: geometry.bitRate,
+                                                    bytes: sourceBytes)
         var publishedPercent = -1
         do {
             _ = try MediaVideoTargetEncoder.encode(
                 source: source,
                 trim: trim,
-                targetBytes: targetBytes,
+                targetBytes: options.sizing == .targetSize ? options.targetBytes : nil,
+                resolution: options.resolution,
+                crop: options.crop,
                 destination: stagedOutputURL,
                 isCancelled: { token.isCancelled },
                 progress: { value in
@@ -1017,6 +1029,7 @@ final class MediaService: ObservableObject {
         let naturalSize: CGSize
         let preferredTransform: CGAffineTransform
         let frameRate: Double
+        let bitRate: Double
     }
 
     private struct VideoMetadata {
@@ -1041,6 +1054,7 @@ final class MediaService: ObservableObject {
             let preferredTransform = try await track.load(.preferredTransform)
             let frameRate = Double(try await track.load(.nominalFrameRate))
             let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+            let bitRate = Double(try await track.load(.estimatedDataRate))
             let transformed = CGRect(origin: .zero, size: naturalSize).applying(preferredTransform)
             let displaySize = CGSize(width: abs(transformed.width), height: abs(transformed.height))
             return VideoMetadata(duration: duration,
@@ -1049,7 +1063,8 @@ final class MediaService: ObservableObject {
                                                          audioTracks: audioTracks,
                                                          naturalSize: naturalSize,
                                                          preferredTransform: preferredTransform,
-                                                         frameRate: frameRate))
+                                                         frameRate: frameRate,
+                                                         bitRate: bitRate))
         }
     }
 

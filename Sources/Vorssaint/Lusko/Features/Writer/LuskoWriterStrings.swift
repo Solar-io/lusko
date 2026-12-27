@@ -190,6 +190,7 @@ enum LuskoWriterStrings {
         case .instructionTooLong:
             return String(format: LuskoToolWords.text("Not saved: keep it to %d characters. Your last one is kept until then."), LuskoWriterProfile.maxInstruction)
         case .markup: return LuskoToolWords.text("Not saved: remove the < and > signs. Your last one is kept until then.")
+        case .notSaved: return LuskoToolWords.text("Not saved: the file could not be written. Check free disk space, then edit again.")
         default: return LuskoToolWords.text("Not saved. Your last instruction is kept.")
         }
     }
@@ -460,7 +461,10 @@ enum LuskoWriterStrings {
 
     // Return-time HUD (WPW-5)
     /// "Fixed: What does this do?" with the line cut to a readable length (never the whole message).
-    static func hudFixed(_ line: String) -> String { String(format: LuskoToolWords.text("Fixed: %@"), hudExcerpt(line)) }
+    /// `before` is the text as typed: a fix can sit well above the end of a message, and the tail alone would call an untouched sentence fixed.
+    static func hudFixed(_ line: String, from before: String? = nil) -> String {
+        String(format: LuskoToolWords.text("Fixed: %@"), hudExcerpt(before.map { changedPart(of: line, from: $0) } ?? line))
+    }
     static var hudAskDetail: String { LuskoToolWords.text("Return to send \u{00B7} \u{2318}Z to revert") }
     static var hudSentDetail: String { LuskoToolWords.text("Sent with the fix") }
     static var hudRevertDetail: String { LuskoToolWords.text("\u{2318}Z to revert") }
@@ -482,6 +486,25 @@ enum LuskoWriterStrings {
     /// The rewrite offer's second line: "⌥⇥ to accept · keep typing to dismiss" (design section 2.1, with the configured key).
     static func hudOfferDetail(key: String) -> String {
         key.isEmpty ? LuskoToolWords.text("Keep typing to dismiss") : String(format: LuskoToolWords.text("%@ to accept \u{00B7} keep typing to dismiss"), key)
+    }
+
+    /// The sentences of `line` that differ from `other`; a long one is cut just past the change, for `hudExcerpt` to cut the front of.
+    static func changedPart(of line: String, from other: String) -> String {
+        let new = Array(line), old = Array(other)
+        guard new != old, !new.isEmpty else { return line }
+        var head = 0, tail = 0
+        while head < min(new.count, old.count), new[head] == old[head] { head += 1 }
+        while tail < min(new.count, old.count) - head, new[new.count - 1 - tail] == old[old.count - 1 - tail] { tail += 1 }
+        let changeStart = min(head, new.count - 1)
+        let changeEnd = max(changeStart + 1, new.count - tail)
+        func endsSentence(_ i: Int) -> Bool {
+            new[i].isNewline || (".!?".contains(new[i]) && (i + 1 == new.count || new[i + 1].isWhitespace))
+        }
+        let start = (0..<changeStart).last(where: endsSentence).map { $0 + 1 } ?? 0
+        let end = ((changeEnd - 1)..<new.count).first(where: endsSentence).map { $0 + 1 } ?? new.count
+        let cut = min(end, max(changeEnd + 20, start + 59))
+        let part = String(new[start..<cut]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return cut < end ? part + "\u{2026}" : part
     }
 
     static func hudExcerpt(_ line: String, limit: Int = 60) -> String {

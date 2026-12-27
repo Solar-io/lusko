@@ -27,6 +27,7 @@ struct LuskoShareActions {
     var openSettings: () -> Void = {}
     var dismissNotice: () -> Void = {}
     var cancel: (String) -> Void = { _ in }
+    var retry: (String) -> Void = { _ in }
     var copy: (String) -> Void = { _ in }
     var shorten: (String) -> Void = { _ in }
     var setExpiry: (String, LuskoShareExpiry) -> Void = { _, _ in }
@@ -142,7 +143,8 @@ struct LuskoSharePanel: View {
                     section(words.uploadingHeader) {
                         ForEach(state.uploads) { upload in
                             divided(upload.id != state.uploads.first?.id) {
-                                LuskoShareUploadRow(upload: upload, words: words) { actions.cancel(upload.id) }
+                                LuskoShareUploadRow(upload: upload, words: words, cancel: { actions.cancel(upload.id) },
+                                                    retry: { actions.retry(upload.id) })
                             }
                         }
                     }

@@ -107,20 +107,60 @@ private struct RecentCapturesShortcutRows: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var service = RecentCaptureService.shared
     @AppStorage(DefaultsKey.recentCapturesShortcutEnabled) private var enabled = false
+    @AppStorage(DefaultsKey.recentCapturesKeepHistory) private var keeps = true  // LUSKO
+
+    @State private var askingAboutKept = false  // LUSKO
+    @State private var trashFailed = false  // LUSKO
+
+    /// LUSKO: with screenshots in the list, the switch stays on until the person says what happens to them.
+    private var keepsAfterAsking: Binding<Bool> {
+        Binding(get: { keeps }, set: { on in
+            if !on && service.screenshotCount() > 0 { askingAboutKept = true } else { keeps = on }
+        })
+    }
+
+    /// LUSKO: the answer to the question, which is what keeps the rest on show with the history off.
+    private func switchOffAsChosen() {
+        keeps = false
+        UserDefaults.standard.set(true, forKey: DefaultsKey.recentCapturesKeptByChoice)
+    }
 
     var body: some View {
         let role = GlobalShortcutRole.recentCaptures
-        Toggle(role.title(l10n.s), isOn: $enabled)
-            .onChange(of: enabled) { _, _ in
+        Toggle(role.title(l10n.s), isOn: keepsAfterAsking)  // LUSKO: the history itself, not only its shortcut
+            .onChange(of: keeps) { _, _ in
                 service.syncWithPreferences()
             }
-        ShortcutPreferenceRow(role: role, isEnabled: enabled) {
-            service.syncWithPreferences()
-        }
-        if enabled, service.shortcutRegistrationFailed {
-            Text(l10n.s.shortcutUnavailable)
-                .font(.caption)
-                .foregroundStyle(.orange)
+            .alert(LuskoStrings.recentCapturesOffTitle, isPresented: $askingAboutKept) {
+                Button(LuskoStrings.recentCapturesOffKeep) { switchOffAsChosen() }
+                    .keyboardShortcut(.defaultAction)
+                Button(LuskoStrings.recentCapturesOffTrash, role: .destructive) {
+                    switchOffAsChosen()
+                    service.moveToTrash { moved in trashFailed = !moved }
+                }
+                Button(l10n.s.uninstallerCancel, role: .cancel) {}
+            } message: {
+                Text(LuskoStrings.recentCapturesOffBody)
+            }
+            .alert(LuskoStrings.recentCapturesTrashFailed, isPresented: $trashFailed) {
+                Button("OK", role: .cancel) {}
+            }
+        Text(LuskoStrings.recentCapturesKeepHint)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        if keeps {
+            Toggle(LuskoStrings.recentCapturesShortcutToggle, isOn: $enabled)
+                .onChange(of: enabled) { _, _ in
+                    service.syncWithPreferences()
+                }
+            ShortcutPreferenceRow(role: role, isEnabled: enabled) {
+                service.syncWithPreferences()
+            }
+            if enabled, service.shortcutRegistrationFailed {
+                Text(l10n.s.shortcutUnavailable)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
         }
     }
 }

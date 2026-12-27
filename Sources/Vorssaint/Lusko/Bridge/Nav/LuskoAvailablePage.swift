@@ -25,6 +25,11 @@ struct LuskoAvailablePage: View {
     /// Items and add-ons added on this visit. Their rows stay where they were as
     /// an "Added" row with Open and Undo (Astra tzqz7), until the page is left.
     @State private var added: [String] = []
+    /// Arrived looking for AI Agents while they were not showing: their Add button leads the page.
+    @State private var agentsAsked = false
+    @State private var agentsAdded = false
+    /// Arrived looking for something this Mac cannot run (Fan Control without fans): it has no row, so say why.
+    @State private var blocked: AppFeature?
 
     private var hub: FeatureHubStrings { FeatureStrings.hub(l10n.language) }
     private var words: LuskoSettingsStrings { .for(l10n.language) }
@@ -42,6 +47,10 @@ struct LuskoAvailablePage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     header(count: count)
                     if features.needsRestartToUnload { restartNotice.padding(.top, 14) }
+                    if agentsAsked { agentsCard.padding(.top, 14) }
+                    if let blocked, let reason = blocked.installBlockedReason {
+                        blockedCard(blocked, reason: reason).padding(.top, 14)
+                    }
 
                     sectionTitle(words.bundlesTitle, caption: words.bundlesCaption)
                     LuskoAdaptiveGrid(minimum: 200) {
@@ -64,7 +73,8 @@ struct LuskoAvailablePage: View {
                                 categoryCard(title: words.format(parent.kind == .monitor ? words.parentTabsFormat
                                                                                          : words.parentExtensionsFormat,
                                                                  parent.title)) {
-                                    ForEach(members, id: \.self) { member in memberRow(member, parent: parent) }
+                                    ForEach(members.filter { !agentsAsked || $0 != AppFeature.notchAgents.rawValue },
+                                            id: \.self) { member in memberRow(member, parent: parent) }
                                 }
                             }
                         }
@@ -82,7 +92,7 @@ struct LuskoAvailablePage: View {
             }
             .onAppear { takeFeatureTarget(proxy) }
             .onChange(of: router.requestID) { _, _ in takeFeatureTarget(proxy) }
-            .onDisappear { added = [] }
+            .onDisappear { added = []; agentsAsked = false; agentsAdded = false; blocked = nil }
         }
         .alert(hub.presetBatteryName, isPresented: $confirmingBattery) {
             Button(hub.presetConfirmApply) {
@@ -139,6 +149,74 @@ struct LuskoAvailablePage: View {
         .padding(12)
         .luskoCardBackground(radius: LuskoTheme.cardRadius)
     }
+
+    // MARK: AI Agents
+
+    @ViewBuilder
+    private var agentsCard: some View {
+        let feature = AppFeature.notchAgents
+        let id = feature.rawValue
+        let island = LuskoNavFeatures.title(ofFeature: AppFeature.notch.rawValue)
+        HStack(spacing: 12) {
+            LuskoUtilityGlyph(symbolName: feature.symbolName)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(LuskoNavFeatures.title(ofFeature: id))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(LuskoTheme.ink)
+                Text(agentsAdded ? words.format(words.addedToFormat, island) : feature.hubDescription(hub))
+                    .font(.system(size: 12))
+                    .foregroundStyle(agentsAdded ? LuskoTheme.ok : LuskoTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            if agentsAdded {
+                Button(words.open) { router.request(feature.settingsDestination, targetFeature: feature) }
+                    .buttonStyle(LuskoPillButtonStyle(small: true))
+                    .fixedSize()
+                    .accessibilityIdentifier("lusko.available.open.\(id)")
+            } else {
+                Button(l10n.s.urlCleanerRulesAddButton) {
+                    LuskoNavFeatures.addAgents()
+                    agentsAdded = true
+                }
+                .buttonStyle(.luskoProminent)
+                .fixedSize()
+                .disabled(!LuskoNavFeatures.isSupported(AppFeature.notch.rawValue))
+                .accessibilityIdentifier("lusko.available.add.\(id)")
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .luskoCardBackground(radius: LuskoTheme.cardRadius)
+        .id(Self.agentsCardID)
+    }
+
+    private static let agentsCardID = "agentsCard"
+
+    // MARK: Not on this Mac
+
+    private func blockedCard(_ feature: AppFeature, reason: String) -> some View {
+        HStack(spacing: 12) {
+            LuskoUtilityGlyph(symbolName: feature.symbolName)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(LuskoNavFeatures.title(ofFeature: feature.rawValue))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(LuskoTheme.ink)
+                Text(reason)
+                    .font(.system(size: 12))
+                    .foregroundStyle(LuskoTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .luskoCardBackground(radius: LuskoTheme.cardRadius)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("lusko.available.blocked.\(feature.rawValue)")
+        .id(Self.blockedCardID)
+    }
+
+    private static let blockedCardID = "blockedCard"
 
     // MARK: Bundles
 
@@ -284,7 +362,13 @@ struct LuskoAvailablePage: View {
             addedRow(id: member, title: LuskoNavFeatures.title(ofFeature: member), icon: icon,
                      where: words.format(words.addedToFormat, parent.title),
                      short: words.format(words.addedToFormat, parent.title),
-                     open: { LuskoNavRoute.open(parent) },
+                     open: {
+                         if let feature, feature == .notchAgents {
+                             router.request(feature.settingsDestination, targetFeature: feature)
+                         } else {
+                             LuskoNavRoute.open(parent)
+                         }
+                     },
                      undo: { LuskoNavFeatures.setMember(member, installed: false) })
         } else {
             availableRow(id: member, title: LuskoNavFeatures.title(ofFeature: member), icon: icon,
@@ -451,6 +535,25 @@ struct LuskoAvailablePage: View {
     private func takeFeatureTarget(_ proxy: ScrollViewProxy) {
         guard let target = router.pendingFeatureTarget else { return }
         router.consumeFeatureTarget(id: target.id)
+        blocked = target.feature.installBlockedReason == nil ? nil : target.feature
+        if blocked != nil {
+            DispatchQueue.main.async {
+                withAnimation(scrollRevealAnimation(.easeInOut(duration: 0.2))) {
+                    proxy.scrollTo(Self.blockedCardID, anchor: .top)
+                }
+            }
+            return
+        }
+        if target.feature == .notchAgents, !NotchAgentSupport.isEnabled() {
+            agentsAsked = true
+            agentsAdded = false
+            DispatchQueue.main.async {
+                withAnimation(scrollRevealAnimation(.easeInOut(duration: 0.2))) {
+                    proxy.scrollTo(Self.agentsCardID, anchor: .top)
+                }
+            }
+            return
+        }
         guard let item = LuskoNavCatalog.item(forFeature: target.feature.rawValue) else { return }
         let rowID: String
         if LuskoNavModel.isInstalled(item, isAvailable: LuskoNavFeatures.isAvailable) {

@@ -86,7 +86,7 @@ enum RecorderExportRenderingTests {
             doc.backdrop = ""
             doc.showsPointer = false
             doc.zoomEnabled = false
-            doc.quality = RecorderSupport.Quality.high.rawValue
+            doc.quality = RecorderSupport.Quality.current.rawValue
             doc.blurs = [RecorderBlurRegion(start: scenario.blurStart, end: scenario.blurEnd,
                                              rect: CGRect(x: 0, y: 0, width: 1, height: 1))]
             if hasCuts {

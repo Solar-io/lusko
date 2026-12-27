@@ -28,6 +28,9 @@ struct LuskoConvertOptions: Equatable, Sendable {
     var formats: [LuskoConvertKind: LuskoConvertFormat] = [:]
     /// The size limit in MB; zero for none.
     var megabytes = 0.0
+    /// For videos: the size to make them, nil for Lusko to choose, and the shape to cut out.
+    var resolution: MediaResolution?
+    var crop = MediaCrop.original
     var place = LuskoEditFilePlace.beside
     var folder = ""
     var onePDF = false
@@ -42,6 +45,8 @@ struct LuskoConvertOptions: Equatable, Sendable {
 
 enum LuskoConvertDefaults {
     static let megabytesKey = "mixer.convert.limitMB"
+    static let resolutionKey = "mixer.convert.videoResolution"
+    static let cropKey = "mixer.convert.videoCrop"
     static let placeKey = "mixer.convert.saveTo"
     static let folderKey = "mixer.convert.folder"
     static let onePDFKey = "mixer.convert.onePDF"
@@ -50,11 +55,11 @@ enum LuskoConvertDefaults {
     static func formatKey(_ kind: LuskoConvertKind) -> String { "mixer.convert.format.\(kind.rawValue)" }
 
     static var allKeys: [String] {
-        [megabytesKey, placeKey, folderKey, onePDFKey, pagesKey, placedKey] + LuskoConvertKind.allCases.map(formatKey)
+        [megabytesKey, resolutionKey, cropKey, placeKey, folderKey, onePDFKey, pagesKey, placedKey] + LuskoConvertKind.allCases.map(formatKey)
     }
 
     static var registered: [String: Any] {
-        var values: [String: Any] = [megabytesKey: 0.0, placeKey: LuskoEditFilePlace.beside.rawValue, folderKey: "",
+        var values: [String: Any] = [megabytesKey: 0.0, resolutionKey: "", cropKey: MediaCrop.original.rawValue, placeKey: LuskoEditFilePlace.beside.rawValue, folderKey: "",
                                      onePDFKey: false, pagesKey: LuskoConvertPDFFormat.pdf.rawValue, placedKey: false]
         for kind in LuskoConvertKind.allCases { values[formatKey(kind)] = LuskoConvertFormat.starting(for: kind).rawValue }
         return values
@@ -69,6 +74,8 @@ enum LuskoConvertDefaults {
         }
         let megabytes = defaults.double(forKey: megabytesKey)
         options.megabytes = LuskoConvertLimit.bytes(megabytes: megabytes) == nil ? 0 : megabytes
+        options.resolution = defaults.string(forKey: resolutionKey).flatMap(MediaResolution.init)
+        options.crop = defaults.string(forKey: cropKey).flatMap(MediaCrop.init) ?? options.crop
         options.place = defaults.string(forKey: placeKey).flatMap(LuskoEditFilePlace.init) ?? options.place
         options.folder = defaults.string(forKey: folderKey) ?? options.folder
         options.onePDF = defaults.bool(forKey: onePDFKey)
@@ -80,6 +87,8 @@ enum LuskoConvertDefaults {
     static func save(_ options: LuskoConvertOptions, _ defaults: UserDefaults = .standard) {
         for kind in LuskoConvertKind.allCases { defaults.set(options.format(for: kind).rawValue, forKey: formatKey(kind)) }
         defaults.set(options.megabytes, forKey: megabytesKey)
+        defaults.set(options.resolution?.rawValue ?? "", forKey: resolutionKey)
+        defaults.set(options.crop.rawValue, forKey: cropKey)
         defaults.set(options.place.rawValue, forKey: placeKey)
         defaults.set(options.folder, forKey: folderKey)
         defaults.set(options.onePDF, forKey: onePDFKey)

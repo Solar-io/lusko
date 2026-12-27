@@ -16,6 +16,8 @@ enum LuskoCloudChip: Equatable, Sendable {
     case mounted
     /// Mounted, with this many files waiting to upload.
     case uploading(Int)
+    /// This many files keep failing to upload.
+    case uploadFailing(Int)
     /// Not mounted, but dirty writes remain from an earlier session (§6.5).
     case finishingUploads(Int)
     case offline
@@ -37,6 +39,7 @@ enum LuskoCloudChip: Equatable, Sendable {
 struct LuskoCloudStatusInput: Equatable, Sendable {
     var mounted = false
     var pendingUploads = 0
+    var failingUploads = 0
     var offline = false
     var loginReason: LuskoCloudLoginReason?
     /// From `vfs/stats` `outOfSpace`, or a provider quota error.
@@ -63,6 +66,7 @@ enum LuskoCloudStatus {
         }
         if input.storageFull { return .storageFull }
         if input.transferQuota { return .quotaReached }
+        if input.failingUploads > 0 { return .uploadFailing(input.failingUploads) }
         guard input.mounted else {
             return input.pendingUploads > 0 ? .finishingUploads(input.pendingUploads) : .notMounted
         }

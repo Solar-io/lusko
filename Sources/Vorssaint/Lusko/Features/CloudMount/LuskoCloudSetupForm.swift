@@ -151,7 +151,7 @@ enum LuskoCloudSetupForm {
             return matches(value, #"^[A-Za-z0-9.:\-\[\]]{1,253}$"#)
         case (.sftp, "key_file"):
             return value.hasPrefix("/") || value.hasPrefix("~/")
-        case (.ftp, "port"):
+        case (.sftp, "port"), (.ftp, "port"):
             // 1 to 65535. rc takes it as text, so it is checked as a number here.
             guard matches(value, #"^[0-9]{1,5}$"#), let port = Int(value) else { return false }
             return (1...65535).contains(port)

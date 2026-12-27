@@ -451,7 +451,9 @@ final class ScreenshotService: ObservableObject {
         // The island's companion blinks hard, as a flash, if it is there to see.
         NotchService.shared.reactMascot(.flash, patience: 1)
         preview?.close()
-        RecentCaptureService.shared.recordScreenshot(capture)
+        var capture = capture
+        capture.recentID = RecentCaptureService.shared.recordScreenshot(capture)
+        latestRecentID = capture.recentID
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: DefaultsKey.screenshotCopyToClipboard) {
             autoCopy(capture)
@@ -484,6 +486,13 @@ final class ScreenshotService: ObservableObject {
     private func discardLatestCapture(_ latestCapture: UUID?) {
         guard let latestCapture, latestCapture == latestCaptureToken else { return }
         withholdLatestCapture()
+    }
+
+    /// LUSKO: a binned or covered-up capture leaves nothing behind that still shows it.
+    func forget(recentID: UUID?) {
+        guard let recentID else { return }
+        RecentCaptureService.shared.remove(id: recentID)
+        if recentID == latestRecentID { withholdLatestCapture() }
     }
 
     /// A discarded preview cancels only its capture, including a copy still
@@ -522,6 +531,8 @@ final class ScreenshotService: ObservableObject {
     /// A new capture becomes the latest one: a pending shortcut upload of the
     /// one before loses its claim, and the new one is kept, untouched so far,
     /// for the shortcuts that reopen or upload it.
+    private var latestRecentID: UUID?
+
     private func beginLatestCapture(_ capture: ScreenshotSelectionController.Capture) {
         invalidateLatestCaptureUploads()
         latestCaptureToken = UUID()
@@ -589,6 +600,7 @@ final class ScreenshotService: ObservableObject {
                         }
                     }
                     self.unshelve(latestCapture)
+                    self.forget(recentID: capture.recentID)
                     self.discardLatestCapture(latestCapture)
                     return [.discard]
                 }

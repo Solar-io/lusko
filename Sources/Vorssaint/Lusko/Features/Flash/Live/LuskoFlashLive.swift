@@ -28,6 +28,10 @@ final class LuskoFlashLive: ObservableObject {
     @Published private(set) var revision = 0
     @Published private(set) var options: FlashOptions
     @Published private(set) var unavailable: String?
+    @Published private(set) var canMoveToApplications = false
+    /// What the move button last had to say; it stands in for the not-in-Applications sentence.
+    private var moveNote: String?
+    private var movingToApplications = false
     @Published private(set) var mode: FlashPageMode = .write
     @Published private(set) var url = FlashURLDraft()
     @Published private(set) var disks = FlashDisksState()
@@ -196,9 +200,42 @@ final class LuskoFlashLive: ObservableObject {
     func recheckHelper() {
         let helperPath = self.helperPath, bundle = Bundle.main.bundleURL.path, runner = self.runner
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let reason = FlashHelperPreflight.message(FlashHelperPreflight.check(
-                helperPath: helperPath, bundlePath: bundle, requireApplications: true, runner: runner))
-            DispatchQueue.main.async { self?.unavailable = reason }
+            let check = FlashHelperPreflight.check(
+                helperPath: helperPath, bundlePath: bundle, requireApplications: true, runner: runner)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let outside = check == .notInApplications
+                self.canMoveToApplications = outside
+                self.unavailable = (outside ? self.moveNote : nil) ?? FlashHelperPreflight.message(check)
+            }
+        }
+    }
+
+    /// Copies Lusko to /Applications and reopens it from there. This copy stays where it is, and one
+    /// already in Applications is never replaced.
+    func moveToApplications() {
+        guard !movingToApplications else { return }
+        movingToApplications = true
+        moveNote = LuskoFlashStrings.copyingToApplications
+        unavailable = moveNote
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let outcome = DiskImageInstallerService.copyRunningAppToApplications()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.movingToApplications = false
+                switch outcome {
+                case .installed(let url):
+                    // The new copy opens Flash again: the person asked for Flash, not an empty desktop.
+                    FeatureRuntime.shared.relaunchApp(at: url.path, arguments: LuskoAppLaunch.arguments(opening: "flash"))
+                    return
+                case .alreadyThere(let url):
+                    self.moveNote = LuskoFlashStrings.alreadyInApplications
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                case .failed:
+                    self.moveNote = LuskoFlashStrings.copyToApplicationsFailed
+                }
+                self.unavailable = self.moveNote
+            }
         }
     }
 
@@ -283,6 +320,7 @@ final class LuskoFlashLive: ObservableObject {
         a.chooseCloneSource = { [weak self] id in self?.coordinator.chooseCloneSource(drive: id) }
         a.backup = backupActions()
         a.disks = diskActions()
+        if canMoveToApplications { a.moveToApplications = { [weak self] in self?.moveToApplications() } }
         return a
     }
 

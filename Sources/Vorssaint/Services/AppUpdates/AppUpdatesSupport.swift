@@ -80,6 +80,8 @@ enum AppUpdatesSupport {
         let minimumOSVersions: [String]
         let exactOSVersions: [String]
         let hasUnsupportedOSConstraint: Bool
+        /// LUSKO: where the maker offers the new version.
+        var homepage: String? = nil
     }
 
     // MARK: - Update rules
@@ -510,7 +512,8 @@ enum AppUpdatesSupport {
                 bundleIDs: bundleIDs,
                 minimumOSVersions: constraints[">="] ?? [],
                 exactOSVersions: constraints["=="] ?? [],
-                hasUnsupportedOSConstraint: constraints.keys.contains { $0 != ">=" && $0 != "==" })
+                hasUnsupportedOSConstraint: constraints.keys.contains { $0 != ">=" && $0 != "==" },
+                homepage: raw.homepage)
         }
     }
 
@@ -708,7 +711,7 @@ enum AppUpdatesSupport {
                                       catalog: [CatalogEntry],
                                       operatingSystemVersion: String,
                                       ignoredTokens: Set<String> = [])
-        -> (items: [Item], checkedPaths: Set<String>, uncomparableApps: [InstalledApp]) {
+        -> (items: [Item], checkedPaths: Set<String>, uncomparableApps: [InstalledApp], pages: [String: String]) {
         var entriesByName: [String: [CatalogEntry]] = [:]
         var entriesByID: [String: [CatalogEntry]] = [:]
         for entry in catalog where !ignoredTokens.contains(entry.token) {
@@ -724,6 +727,7 @@ enum AppUpdatesSupport {
 
         var checkedPaths = Set<String>()
         var uncomparableApps: [InstalledApp] = []
+        var pages: [String: String] = [:]  // LUSKO: the maker's page of each matched app, by path
         let items = apps.compactMap { app -> Item? in
             let installedName = URL(fileURLWithPath: app.path).lastPathComponent
             let named = entriesByName[installedName] ?? []
@@ -731,6 +735,8 @@ enum AppUpdatesSupport {
                 ? entriesByID[app.bundleID] ?? []
                 : named.filter { $0.bundleIDs.isEmpty || $0.bundleIDs.contains(app.bundleID) }
             guard matches.count == 1, let entry = matches.first else { return nil }
+            let page = entry.homepage.flatMap { $0.hasPrefix("https://") ? $0 : nil }
+            pages[app.path] = page
             guard !isUncomparable(entry.version),
                   isCompatible(entry,
                                operatingSystemVersion: operatingSystemVersion) else { return nil }
@@ -754,10 +760,10 @@ enum AppUpdatesSupport {
                         latestVersion: latest,
                         token: nil,
                         bundlePath: app.path,
-                        storePage: nil,
+                        storePage: page,
                         bundleID: app.bundleID)
         }
-        return (items, checkedPaths, uncomparableApps)
+        return (items, checkedPaths, uncomparableApps, pages)
     }
 
     private static func isCompatible(_ entry: CatalogEntry,
@@ -787,9 +793,10 @@ enum AppUpdatesSupport {
         let version: String
         let artifacts: [RawCatalogArtifact]
         let dependsOn: RawCatalogDependencies?
+        var homepage: String?
 
         enum CodingKeys: String, CodingKey {
-            case token, version, artifacts
+            case token, version, artifacts, homepage
             case dependsOn = "depends_on"
         }
     }
@@ -852,6 +859,17 @@ enum AppUpdatesSupport {
 
     /// One list for the panel: apps that can be updated on the spot first,
     /// then store and online findings, each group alphabetical.
+    /// LUSKO: a row found in an app's own update feed has no page to go to, and opening the app shows the old
+    /// version without a word. The catalog's page for the same app is where the new one is.
+    static func withMakerPages(_ items: [Item], _ pages: [String: String]) -> [Item] {
+        items.map { item in
+            guard item.storePage == nil, let page = item.bundlePath.flatMap({ pages[$0] }) else { return item }
+            return Item(id: item.id, source: item.source, name: item.name, installedVersion: item.installedVersion,
+                        latestVersion: item.latestVersion, token: item.token, bundlePath: item.bundlePath,
+                        storePage: page, bundleID: item.bundleID)
+        }
+    }
+
     static func merged(_ groups: [Item]...) -> [Item] {
         var seen = Set<String>()
         let all = groups.flatMap { $0 }.filter { seen.insert($0.id).inserted }

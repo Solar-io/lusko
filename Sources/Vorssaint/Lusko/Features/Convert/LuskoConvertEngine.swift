@@ -17,6 +17,10 @@ struct LuskoConvertJob: Equatable, Sendable {
     var format: LuskoConvertFormat
     /// The copy must be this many bytes or fewer. Nil for no limit.
     var limit: Int?
+    /// Video only: the size picked. Nil leaves it to Lusko.
+    var resolution: MediaResolution?
+    /// Video only: the shape cut from the middle of the picture.
+    var crop = MediaCrop.original
     /// Where the copy goes. Nil for beside the source.
     var folder: URL?
     /// What tells a copy apart when its plain name is taken, in the person's language.

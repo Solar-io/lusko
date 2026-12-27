@@ -39,7 +39,7 @@ struct LuskoCleanupRecord: Sendable {
         let folder = url.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if FileManager.default.fileExists(atPath: url.path) { return FileManager.default.isWritableFile(atPath: url.path) }
-        return FileManager.default.isWritableFile(atPath: folder.path)
+        return FilerDiscovery.isDirectory(folder.path) && FileManager.default.isWritableFile(atPath: folder.path)
     }
 
     /// Writes the whole record, replacing what was there.
@@ -102,10 +102,12 @@ struct LuskoCleanupCleanerPass {
         return (path, LuskoRuleLiveProbe().fileKey(path))
     }
 
-    mutating func moved(_ place: (from: String, fileKey: String?), to: URL?, bytes: Int64) {
+    /// False when the record would not take it.
+    @discardableResult
+    mutating func moved(_ place: (from: String, fileKey: String?), to: URL?, bytes: Int64) -> Bool {
         guard let to, !writeFailed else {
             note.unrecorded += 1
-            return
+            return to == nil
         }
         let entry = LuskoCleanupMoved(from: place.from, to: to.path, fileKey: place.fileKey, bytes: bytes)
         // The first item that moves replaces the last pass's record.
@@ -114,8 +116,13 @@ struct LuskoCleanupCleanerPass {
         } else {
             writeFailed = true
             note.unrecorded += 1
+            return false
         }
+        return true
     }
+
+    /// The one the record refused was put back where it was.
+    mutating func returned() { note.unrecorded -= 1 }
 
     mutating func movedByAdministrator() { note.administrator += 1 }
 
@@ -175,6 +182,8 @@ struct LuskoCleanupTrash: Sendable {
     var gate: LuskoCleanupGate
     var record: LuskoCleanupRecord
     var mover: any FilerMoving = FilerMover()
+    /// A finder's own last question, asked with the gate's.
+    var allows: @Sendable (String) -> Bool = { _ in true }
     /// The whole file's hash, or nil when it cannot all be read.
     var hash: @Sendable (String) -> String? = { LuskoCleanupHash.full($0, cancel: LuskoDUCancel()) }
 
@@ -246,6 +255,10 @@ struct LuskoCleanupTrash: Sendable {
             }
             if case .failure(let why) = gate.check(row.path, expected: row.identity) {
                 leave(.refused(why))
+                continue
+            }
+            if !allows(row.path) {
+                leave(.refused(.changed))
                 continue
             }
             if let group = step.group, !isSame(row, groups[group].sha) {

@@ -30,6 +30,7 @@ enum MenuPanelRecoveryTests {
         var frame: CGRect
         var screen: NSScreen? = NSScreen.screens.first
         var windowNumber = 71
+        var styleMask: AppKit.NSWindow.StyleMask = [.titled]
         var alphaValue = 1.0
         var ignoresMouseEvents = false
         var contentView: View? = View()
@@ -109,6 +110,8 @@ enum MenuPanelRecoveryTests {
         var currentEvent: NSEvent?
         var keyWindow: NSWindow?
         var modalWindow: NSWindow?
+        var windows: [NSWindow] = []
+        func window(withWindowNumber number: Int) -> NSWindow? { windows.first { $0.windowNumber == number } }
         func activate(ignoringOtherApps: Bool) { NSWorkspace.shared.frontmostApplication = NSRunningApplication.current }
     }
     final class NSRunningApplication {
@@ -494,27 +497,30 @@ enum MenuPanelRecoveryTests {
             let sideSettings = NSWindow(CGRect(x: 50, y: 100, width: 400, height: 400))
             sideSettings.windowNumber = 88
             host.settingsWindow = sideSettings
-            let sideEvent = event(window: 88)!
-            expect(!host.shouldDismissPopover(forLocalEvent: sideEvent),
-                   "side-by-side Settings window does not dismiss the live preview panel")
+            expect(host.shouldDismissPopover(forLocalEvent: event(window: 88)!) == false,
+                   "a click the app cannot place in a window leaves the panel")
+            NSApp.windows = [sideSettings]
+            expect(host.shouldDismissPopover(forLocalEvent: event(window: 88)!),
+                   "a click in Settings beside the panel dismisses it")
 
-            let overlappingSettings = NSWindow(CGRect(x: 500, y: 500, width: 400, height: 400))
-            overlappingSettings.windowNumber = 89
-            host.settingsWindow = overlappingSettings
+            let flash = NSWindow(CGRect(x: 500, y: 500, width: 400, height: 400))
+            flash.windowNumber = 89
+            NSApp.windows = [sideSettings, flash]
             let overlapEvent = event(window: 89)!
             expect(host.shouldDismissPopover(forLocalEvent: overlapEvent),
-                   "overlapping Settings window dismisses the panel")
+                   "a click in any other Lusko window dismisses the panel")
 
             PanelInteractionState.shared.viewKeepsPopoverOpen = true
             expect(!host.shouldDismissPopover(forLocalEvent: overlapEvent),
-                   "dismissal protection keeps panel open even when Settings window overlaps")
+                   "dismissal protection keeps the panel open over a Lusko window")
             PanelInteractionState.shared.viewKeepsPopoverOpen = false
 
             PanelInteractionState.shared.isPresentingPopoverModal = true
             expect(!host.shouldDismissPopover(forLocalEvent: overlapEvent),
-                   "modal presentation keeps panel open even when Settings window overlaps")
+                   "modal presentation keeps the panel open over a Lusko window")
             PanelInteractionState.shared.isPresentingPopoverModal = false
 
+            NSApp.windows.append(host.popover.contentViewController!.view.window!)
             let popoverEvent = event(window: 71)!
             expect(!host.shouldDismissPopover(forLocalEvent: popoverEvent),
                    "interaction with the panel itself does not dismiss the popover")

@@ -23,5 +23,10 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <https://unlicense.org/>
 
+The text above covers yt-dlp's own code. The macOS build Lusko ships also bundles GPL code (mutagen,
+GPL-2.0-or-later), so that build as a whole is distributed under the GNU General Public License, version 3
+or later (https://www.gnu.org/licenses/gpl-3.0.txt). Its corresponding source is downloadable at no charge from
+https://github.com/Solar-io/lusko/releases/tag/third-party-sources-1
+
 The release bundles Python and other libraries. Their licences are in THIRD_PARTY_LICENSES.txt,
 copied next to this file.

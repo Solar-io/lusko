@@ -173,6 +173,8 @@ enum LuskoCloudSetupCopy {
             return LuskoCloudFieldCopy(label: "Application key", placeholder: "Required", choices: [])
         case (.ftp, "host"):
             return LuskoCloudFieldCopy(label: "Host", placeholder: "ftp.example.com", choices: [])
+        case (.sftp, "port"):
+            return LuskoCloudFieldCopy(label: "Port", placeholder: "22", choices: [])
         case (.ftp, "port"):
             return LuskoCloudFieldCopy(label: "Port", placeholder: "21", choices: [])
         case (.ftp, "tls"):

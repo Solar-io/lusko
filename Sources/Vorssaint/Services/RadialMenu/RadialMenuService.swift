@@ -780,8 +780,8 @@ final class RadialMenuService: ObservableObject {
             case .cameraPreview: CameraPreviewService.shared.show()
             case .scratchpad: ScratchpadService.shared.show()
             case .shelf: ShelfService.shared.summon()
-            case .cleaner: Self.openSettings(at: .cleaner)
-            case .uninstaller: Self.openSettings(at: .uninstaller)
+            case .cleaner: LuskoAppLaunch.open(AppFeature.cleaner.rawValue)
+            case .uninstaller: LuskoAppLaunch.open(AppFeature.uninstaller.rawValue)
             case .appUpdates:
                 AppUpdatesService.shared.check()
                 Self.openSettings(at: .appUpdates)

@@ -72,6 +72,7 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
         return   // the no-rclone variant never checks for, downloads or installs an update
         #endif
         guard !AppInfo.isDeveloperBuild else { return }
+        clearOldDownloads()
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             self?.checkIfDue()
         }
@@ -81,6 +82,20 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
         timer.tolerance = 60 * 5
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+
+    /// Builds up to 4845 installed an update and left its unpacked copy in Downloads.
+    private func clearOldDownloads() {
+        guard let build = runningBuild,
+              let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return }
+        let app = Bundle.main.bundleURL
+        let checked = lastChecked
+        Task.detached(priority: .utility) {
+            LuskoUpdateSupport.clearOldDownloads(in: downloads, runningBuild: build, runningApp: app,
+                                                 lastCheck: checked) {
+                try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+            }
+        }
     }
 
     private func checkIfDue() {
@@ -342,6 +357,9 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
         let folderName = "Lusko-\(feed.version)-build-\(feed.buildNumber)"
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+        guard LuskoUpdateSupport.isDownloadFolderName(folderName) else {
+            return .failure(Failure(message: "The update's version is not one Lusko can use."))
+        }
         let folder = downloads.appendingPathComponent(folderName)
         let app = folder.appendingPathComponent("Lusko.app")
         return await Task.detached(priority: .userInitiated) { () -> Result<URL, Failure> in
@@ -424,14 +442,20 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
         mv "$old" "$trash" || { open "$old"; exit 1; }
         if /usr/bin/ditto "$new" "$old"; then
             open "$old"
+            # The unpacked download has done its job. $4 is set only for a folder the updater may delete.
+            [ -n "$4" ] && [ ! -L "$4" ] && rm -rf "$4"
         else
             rm -rf "$old"; mv "$trash" "$old"; open "$old"
         fi
         """
+        let unpacked = newApp.deletingLastPathComponent()
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        let spent = downloads.map { LuskoUpdateSupport.isRemovableDownload(unpacked, downloads: $0) } == true
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
         process.arguments = ["/bin/sh", "-c", script, "lusko-update",
-                             String(ProcessInfo.processInfo.processIdentifier), newApp.path, installed.path]
+                             String(ProcessInfo.processInfo.processIdentifier), newApp.path, installed.path,
+                             spent ? unpacked.path : ""]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice

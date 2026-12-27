@@ -33,6 +33,31 @@ enum LuskoConvertMedia {
         return end ?? nil
     }
 
+    /// A video's picture, as it is shown.
+    struct Picture: Equatable, Sendable {
+        var size: CGSize
+        var seconds: Double
+        var frameRate: Double
+        var hasSound: Bool
+        var bytes: Int
+    }
+
+    /// Nil without a picture track, or when macOS does not read the file.
+    static func picture(of url: URL) -> Picture? {
+        let asset = AVURLAsset(url: url)
+        let found: Picture?? = try? wait {
+            guard let track = try await asset.loadTracks(withMediaType: .video).first else { return nil }
+            let natural = try await track.load(.naturalSize), turn = try await track.load(.preferredTransform)
+            let shown = CGRect(origin: .zero, size: natural).applying(turn)
+            return Picture(size: CGSize(width: abs(shown.width), height: abs(shown.height)),
+                           seconds: try await asset.load(.duration).seconds,
+                           frameRate: Double(try await track.load(.nominalFrameRate)),
+                           hasSound: !(try await asset.loadTracks(withMediaType: .audio)).isEmpty,
+                           bytes: LuskoConvertEngine.size(of: url))
+        }
+        return found ?? nil
+    }
+
     struct Sound {
         var asset: AVURLAsset
         var tracks: [AVAssetTrack]

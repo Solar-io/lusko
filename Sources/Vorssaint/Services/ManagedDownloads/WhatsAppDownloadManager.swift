@@ -287,7 +287,9 @@ final class WhatsAppDownloadManager: ObservableObject {
         let isInManagedLocation = allowsDescendants
             ? WhatsAppDownloadSupport.isDescendant(standardizedURL, of: standardizedRoot)
             : WhatsAppDownloadSupport.isDirectChild(standardizedURL, of: standardizedRoot)
+        // LUSKO: asked at the scan and again before the Trash call, so an excluded download is never listed or removed.
         guard isInManagedLocation,
+              LuskoCleanerRuleSet.saved()?.permits(standardizedURL.path) == true,
               !WhatsAppDownloadSupport.isIncompleteFile(extension: standardizedURL.pathExtension),
               let values = try? standardizedURL.resourceValues(forKeys: resourceKeys),
               values.isRegularFile == true,

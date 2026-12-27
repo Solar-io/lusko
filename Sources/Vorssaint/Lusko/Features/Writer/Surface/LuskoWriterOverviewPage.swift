@@ -27,11 +27,31 @@ struct LuskoWriterOverviewPage: View {
     private func content(_ model: LuskoWriterPanelModel) -> some View {
         LuskoWriterPageColumn {
             topRow(model)
+            if service.strikeAvailability == .notDownloaded { downloadCard }
             fixCard(model)
             if let notice = service.panelNotice { LuskoWriterCaption(notice).padding(.horizontal, 2) }
             health(model)
             LuskoAIModelLineView(tool: .strike, identifier: "strike.model")
             if let card = model.hostTypingCard { LuskoWriterHostTypingCard(card: card) }
+        }
+    }
+
+    // MARK: the model it cannot work without
+
+    private var downloadCard: some View {
+        LuskoWriterGroup {
+            HStack(spacing: 12) {
+                Text(String(format: LuskoToolWords.text("Strike needs a %@ download before its model can fix anything."),
+                            ByteCountFormatter.string(fromByteCount: service.manifest.sizeBytes, countStyle: .file)))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if service.isDownloading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button(LuskoWriterStrings.modelDownload) { service.startDownload() }.buttonStyle(.luskoProminent)
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
         }
     }
 

@@ -196,18 +196,45 @@ struct LuskoDiskUsageWindowView: View {
         }
     }
 
-    private var selectedItem: LuskoDUItem? {
-        guard let rel = model.selection, let tree = model.tree else { return nil }
-        let rows = LuskoDU.tableRows(tree: tree, topFiles: model.topFiles, rel: model.drill, expanded: model.expanded, sort: model.sort)
+    private var selectedItem: LuskoDUItem? { model.selectedItem }
+}
+
+extension LuskoDiskUsageModel {
+    /// What is picked in the table or the columns, as an item.
+    var selectedItem: LuskoDUItem? {
+        guard let rel = selection, let tree else { return nil }
+        let rows = LuskoDU.tableRows(tree: tree, topFiles: topFiles, rel: drill, expanded: expanded, sort: sort)
         if let row = rows.first(where: { $0.item.rel == rel }) { return row.item }
-        let cols = LuskoDU.columns(tree: tree, topFiles: model.topFiles, rel: model.drill, path: model.columnPath)
+        let cols = LuskoDU.columns(tree: tree, topFiles: topFiles, rel: drill, path: columnPath)
         return cols.flatMap(\.items).first { $0.rel == rel }
     }
 }
 
+/// How the charts are coloured inside Cleaner: the steps of its file map, the biggest folder strongest and paler from the
+/// middle outward, instead of a hue per folder. The colours come from the theme, so the charts change with it.
+struct LuskoDiskUsageTint {
+    let fills: [Color]
+    let inks: [Color]
+    /// "Other", and files too small to draw.
+    let rest: Color
+    let restInk: Color
+    let edge: Color
+    let picked: Color
+
+    /// Nil for the rest.
+    func shade(rank: Int, level: Int, item: LuskoDUItem) -> Int? {
+        if item.kind == .other || item.kind == .rest { return nil }
+        let first = rank < fills.count - 1 ? fills.count - 1 - rank : rank % 2
+        return max(0, first - (level - 1))
+    }
+
+    func fill(_ shade: Int?) -> Color { shade.map { fills[$0] } ?? rest }
+    func ink(_ shade: Int?) -> Color { shade.map { inks[$0] } ?? restInk }
+}
+
 // MARK: - Item actions
 
-private struct LuskoDiskUsageItemMenu: View {
+struct LuskoDiskUsageItemMenu: View {
     let model: LuskoDiskUsageModel
     let item: LuskoDUItem
 
@@ -238,8 +265,10 @@ private final class LuskoDiskUsageChartCache {
     var rects: [LuskoDURect] = []
 }
 
-private struct LuskoDiskUsageChartView: View {
+struct LuskoDiskUsageChartView: View {
     @ObservedObject var model: LuskoDiskUsageModel
+    /// Cleaner's colours instead of the window's: see `LuskoDiskUsageTint`.
+    var tint: LuskoDiskUsageTint?
     @State private var cache = LuskoDiskUsageChartCache()
     @State private var hoverRel: String?
     @State private var hoverText = ""
@@ -250,7 +279,13 @@ private struct LuskoDiskUsageChartView: View {
                 let size = geo.size
                 let _ = refresh(size)
                 Canvas { context, canvasSize in
-                    if model.mode == .ring { drawRing(context, canvasSize) } else { drawTreemap(context, canvasSize) }
+                    if let tint {
+                        if model.mode == .ring { drawTintedRing(context, canvasSize, tint) } else { drawTintedTreemap(context, tint) }
+                    } else if model.mode == .ring {
+                        drawRing(context, canvasSize)
+                    } else {
+                        drawTreemap(context, canvasSize)
+                    }
                 }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
@@ -258,7 +293,8 @@ private struct LuskoDiskUsageChartView: View {
                     case .active(let point):
                         let item = item(at: point, size: size)
                         hoverRel = item?.rel
-                        hoverText = item.map { describe($0, of: parentBytes(of: $0)) } ?? ""
+                        // The middle of the ring is the folder itself, which Cleaner names above.
+                        hoverText = item.map { $0.name.isEmpty && tint != nil ? "" : describe($0, of: parentBytes(of: $0)) } ?? ""
                     case .ended:
                         hoverRel = nil; hoverText = ""
                     }
@@ -348,6 +384,70 @@ private struct LuskoDiskUsageChartView: View {
         return path
     }
 
+    /// The names on the slices and the size in the middle, in Cleaner's colours.
+    private func drawTintedRing(_ context: GraphicsContext, _ size: CGSize, _ tint: LuskoDiskUsageTint) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        func outline(_ arc: LuskoDUArc) -> Path {
+            polygon(center: center, inner: arc.inner, outer: arc.outer, start: arc.start, end: min(arc.end, arc.start + Double.pi * 1.9999))
+        }
+        for arc in cache.arcs where arc.level > 0 {
+            context.fill(outline(arc), with: .color(tint.fill(tint.shade(rank: arc.branch, level: arc.level, item: arc.item))))
+            context.stroke(outline(arc), with: .color(tint.edge), lineWidth: 1.5)
+        }
+        // Over its neighbours, or they cover half of the line.
+        for arc in cache.arcs where arc.level > 0 && (arc.item.rel == hoverRel || arc.item.rel == model.selection) {
+            context.stroke(outline(arc), with: .color(tint.picked), lineWidth: 2.5)
+        }
+        // A name follows its band and stays inside it; one that would be cut to a stub is left to the table and the line below.
+        let half = 7.0
+        for arc in LuskoDULayout.labelled(cache.arcs) {
+            let r = arc.inner + half + 2, reach = arc.outer - 2, top = r + half
+            guard reach > top else { continue }
+            let sides = arc.end - arc.start < .pi ? 2 * (r - half) * tan((arc.end - arc.start) / 2) : .infinity
+            let fit = Int((min(2 * (reach * reach - top * top).squareRoot(), sides) - 4) / 6.4)
+            let whole = arc.item.name.count <= fit
+            guard whole || fit >= 8 else { continue }
+            let mid = (arc.start + arc.end) / 2
+            var turned = context
+            turned.translateBy(x: center.x + cos(mid) * r, y: center.y + sin(mid) * r)
+            // Along the band, never upside down.
+            turned.rotate(by: .radians(sin(mid) > 0 ? mid - .pi / 2 : mid + .pi / 2))
+            turned.draw(Text(verbatim: whole ? arc.item.name : arc.item.name.prefix(fit - 1) + "…").font(.system(size: 11, weight: .medium))
+                .foregroundColor(tint.ink(tint.shade(rank: arc.branch, level: arc.level, item: arc.item))), at: .zero)
+        }
+        // The page says it large; here only while it fits the hole.
+        if let root = cache.arcs.first {
+            let size = LuskoDU.formatSize(root.item.bytes)
+            if Double(size.count) * 6.6 < 2 * root.outer - 4 {
+                context.draw(Text(verbatim: size).font(.system(size: 12, weight: .semibold)).foregroundColor(tint.picked), at: center)
+            }
+        }
+    }
+
+    private func drawTintedTreemap(_ context: GraphicsContext, _ tint: LuskoDiskUsageTint) {
+        var rank = -1
+        for (index, rect) in cache.rects.enumerated() where rect.level > 0 {
+            if rect.level == 1 { rank += 1 }
+            let r = CGRect(x: rect.x, y: rect.y, width: rect.w, height: rect.h).insetBy(dx: 0.75, dy: 0.75)
+            guard r.width > 0, r.height > 0 else { continue }
+            let on = rect.item.rel == hoverRel || rect.item.rel == model.selection
+            let path = Path(roundedRect: r, cornerRadius: min(4, min(r.width, r.height) / 3))
+            let shade = tint.shade(rank: rank, level: rect.level, item: rect.item)
+            context.fill(path, with: .color(tint.fill(shade)))
+            context.stroke(path, with: .color(on ? tint.picked : tint.edge), lineWidth: on ? 2.5 : 1)
+            // What is in a folder follows it and covers it, name and all.
+            let leaf = index + 1 >= cache.rects.count || cache.rects[index + 1].level <= rect.level
+            if leaf, rect.w > 74, rect.h > 24 {
+                var clipped = context
+                clipped.clip(to: Path(r.insetBy(dx: 5, dy: 2)))
+                let fit = max(4, Int((r.width - 12) / 6.6)), name = rect.item.name
+                clipped.draw(Text(verbatim: name.count <= fit ? name : name.prefix(fit - 1) + "…")
+                                .font(.system(size: 11.5, weight: .medium)).foregroundColor(tint.ink(shade)),
+                             at: CGPoint(x: r.minX + 6, y: r.minY + 5), anchor: .topLeading)
+            }
+        }
+    }
+
     private func drawRing(_ context: GraphicsContext, _ size: CGSize) {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         for arc in cache.arcs {
@@ -390,8 +490,11 @@ private struct LuskoDiskUsageChartView: View {
 
 // MARK: - Table
 
-private struct LuskoDiskUsageTableView: View {
+struct LuskoDiskUsageTableView: View {
     @ObservedObject var model: LuskoDiskUsageModel
+    /// Cleaner's larger rows. It also leaves the count of files out where names need the room.
+    var roomy = false
+    var showsFiles = true
 
     var body: some View {
         let rows = model.tree.map {
@@ -401,7 +504,7 @@ private struct LuskoDiskUsageTableView: View {
             HStack(spacing: 8) {
                 header(LuskoDiskUsageStrings.colName, .name).frame(maxWidth: .infinity, alignment: .leading)
                 header(LuskoDiskUsageStrings.colSize, .size).frame(width: 78, alignment: .trailing)
-                header(LuskoDiskUsageStrings.colFiles, .files).frame(width: 64, alignment: .trailing)
+                if showsFiles { header(LuskoDiskUsageStrings.colFiles, .files).frame(width: 64, alignment: .trailing) }
                 Text(LuskoDiskUsageStrings.colShare).frame(width: 50, alignment: .trailing)
             }
             .font(.system(size: 11, weight: .semibold))
@@ -458,11 +561,13 @@ private struct LuskoDiskUsageTableView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(LuskoDU.formatSize(item.bytes)).frame(width: 78, alignment: .trailing)
-            Text(LuskoDU.fmtCount(item.files)).frame(width: 64, alignment: .trailing).foregroundStyle(LuskoTheme.muted)
+            if showsFiles {
+                Text(LuskoDU.fmtCount(item.files)).frame(width: 64, alignment: .trailing).foregroundStyle(LuskoTheme.muted)
+            }
             Text(String(format: "%.1f%%", locale: MetricFormat.locale, share * 100)).frame(width: 50, alignment: .trailing).foregroundStyle(LuskoTheme.muted)
         }
-        .font(.system(size: 12))
-        .padding(.horizontal, 12).padding(.vertical, 5)
+        .font(.system(size: roomy ? 13 : 12))
+        .padding(.horizontal, 12).padding(.vertical, roomy ? 7 : 5)
         .background(selected ? LuskoTheme.accentSoft : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { drill(item) }
@@ -492,7 +597,7 @@ private struct LuskoDiskUsageTableView: View {
 
 // MARK: - Columns
 
-private struct LuskoDiskUsageColumnsView: View {
+struct LuskoDiskUsageColumnsView: View {
     @ObservedObject var model: LuskoDiskUsageModel
 
     var body: some View {

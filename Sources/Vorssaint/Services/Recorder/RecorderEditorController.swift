@@ -740,14 +740,28 @@ final class RecorderEditorModel: ObservableObject, BackdropEditing {
     }
 
     /// The size the current preset will write, for THIS recording.
-    var exportSize: CGSize {
+    /// The whole picture, background included, before any size is picked.
+    private var exportCanvas: CGSize {
         guard sourceSize.width > 0 else { return .zero }
         let style = document.resolvedBackdrop
         let padding = style.kind == .none ? 0 : style.padding * 0.18
-        let canvas = RecorderSupport.canvasSize(source: stageSize,
-                                                padding: padding,
-                                                aspect: document.resolvedAspect,
-                                                cropsToAspect: style.kind == .none)
+        return RecorderSupport.canvasSize(source: stageSize,
+                                          padding: padding,
+                                          aspect: document.resolvedAspect,
+                                          cropsToAspect: style.kind == .none)
+    }
+
+    /// Current, and the standard sizes below this picture.
+    var qualityChoices: [RecorderSupport.Quality] { RecorderSupport.Quality.choices(for: exportCanvas) }
+
+    /// The size in force.
+    var quality: RecorderSupport.Quality {
+        qualityChoices.contains(document.resolvedQuality) ? document.resolvedQuality : .current
+    }
+
+    var exportSize: CGSize {
+        let canvas = exportCanvas
+        guard canvas.width > 0 else { return .zero }
         return RecorderSupport.outputSize(source: canvas, quality: document.resolvedQuality)
     }
 

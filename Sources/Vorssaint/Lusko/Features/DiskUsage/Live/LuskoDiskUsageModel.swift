@@ -15,6 +15,16 @@ enum LuskoDUViewMode: String, CaseIterable { case ring, treemap, columns }
 @MainActor
 final class LuskoDiskUsageModel: ObservableObject {
     static let shared = LuskoDiskUsageModel()
+    /// The one inside Cleaner: a scan of its own that leaves out what Cleaner's rules exclude.
+    static let cleaner = LuskoDiskUsageModel(followsRules: true)
+
+    let followsRules: Bool
+    /// The rules of the scan on the screen.
+    private(set) var rules: LuskoCleanerRules?
+    /// Saved rules that cannot be read stop every scan until they are fixed.
+    @Published private(set) var rulesBroken = false
+
+    init(followsRules: Bool = false) { self.followsRules = followsRules }
 
     @Published private(set) var root: String?
     @Published private(set) var isRunning = false
@@ -64,6 +74,21 @@ final class LuskoDiskUsageModel: ObservableObject {
 
     func scan(path: String) {
         stop()
+        var options = LuskoDUScanOptions()
+        if followsRules {
+            let saved = LuskoCleanerRuleSet.saved()
+            rulesBroken = saved == nil
+            guard let saved else { close(); return }
+            rules = saved.rules
+            options.leavesOut = LuskoDURules.leavesOut(saved, root: path)
+            // With Full Disk Access nothing asks, so the totals can be the whole truth.
+            options.opensProtected = Permissions.shared.fullDiskAccess
+            // Without it, looking in here makes macOS ask for the photo library.
+            options.alsoClosed = ["Library/Photos"]
+            // The user data volume holds the home folder under a longer path; its protected folders stay closed there too.
+            let volume = "/System/Volumes/Data"
+            if path == volume || path.hasPrefix(volume + "/") { options.home = volume + NSHomeDirectory() }
+        }
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else {
             error = LuskoDiskUsageStrings.notAccessible(path)
@@ -79,7 +104,7 @@ final class LuskoDiskUsageModel: ObservableObject {
         let flag = LuskoDUCancel()
         cancel = flag
         Task.detached(priority: .utility) { [weak self] in
-            let scanner = LuskoDUScanner(root: path, cancel: flag) { progress in
+            let scanner = LuskoDUScanner(root: path, options: options, cancel: flag) { progress in
                 Task { @MainActor [weak self] in self?.apply(progress: progress, generation: mine) }
             }
             let finished = scanner.run()
@@ -88,6 +113,17 @@ final class LuskoDiskUsageModel: ObservableObject {
     }
 
     func rescan() { if let root { scan(path: root) } }
+    func clearMessage() { message = nil }
+
+    /// Back to choosing a place.
+    func close() {
+        stop()
+        generation += 1
+        isRunning = false
+        root = nil; result = nil; partial = nil; error = nil; message = nil
+        history.reset("")
+        selection = nil; columnPath = []; expanded = []; expandedOther = []; trashed = []
+    }
 
     func stop() {
         cancel?.cancel()
@@ -173,6 +209,27 @@ final class LuskoDiskUsageModel: ObservableObject {
         alert.addButton(withTitle: LuskoDiskUsageStrings.trashButton)
         alert.addButton(withTitle: LuskoDiskUsageStrings.cancel)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard followsRules else { trash(item, root: root); return }
+        // The rules are asked again just before the move: what they keep is never removed, nor a folder around it.
+        guard let saved = LuskoCleanerRuleSet.saved() else {
+            rulesBroken = true
+            return
+        }
+        let path = absolutePath(item.rel), isFolder = item.kind == .dir
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let kept = LuskoDURules.keeps(saved, path, isFolder: isFolder)
+            await self?.finishTrash(item, root: root, kept: kept)
+        }
+    }
+
+    private func finishTrash(_ item: LuskoDUItem, root: String, kept: Bool) {
+        guard root == self.root else { return }
+        guard kept else { trash(item, root: root); return }
+        message = LuskoCleanerAppsStrings.localized(L10n.shared.language).kept.replacingOccurrences(of: "%@", with: item.name)
+        messageIsError = true
+    }
+
+    private func trash(_ item: LuskoDUItem, root: String) {
         switch LuskoDUTrash.moveToTrash(rel: item.rel, root: root, confirmed: true) {
         case .success:
             trashed.append((item.rel, item.kind == .dir))

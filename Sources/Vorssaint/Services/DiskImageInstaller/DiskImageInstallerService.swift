@@ -426,6 +426,18 @@ final class DiskImageInstallerService {
         NonModalAlert.present(alert) { _ in completion() }
     }
 
+    /// The running app into /Applications, held to the same checks as an app installed from a disk
+    /// image. Blocks while it copies and verifies; call off the main thread.
+    static func copyRunningAppToApplications() -> DiskImageInstallerSupport.SelfInstallOutcome {
+        DiskImageInstallerSupport.installCopy(
+            of: Bundle.main.bundleURL,
+            into: URL(fileURLWithPath: "/Applications", isDirectory: true),
+            fileManager: .default,
+            // Without the quarantine flag, for the reason given in `install`.
+            copy: { run("/usr/bin/ditto", arguments: ["--rsrc", "--extattr", "--acl", "--noqtn", $0.path, $1.path]).status == 0 },
+            accepts: { validBundle(at: $0) && gatekeeperAccepts($0) })
+    }
+
     private static func validBundle(at appURL: URL) -> Bool {
         guard let bundle = Bundle(url: appURL),
               let executableURL = bundle.executableURL,

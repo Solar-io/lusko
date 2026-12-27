@@ -24,6 +24,7 @@ struct EnergySettings: View {
     @AppStorage(DefaultsKey.extraBrightnessLevel) private var extraBrightnessLevel = 100
     @AppStorage(DefaultsKey.bluetoothSleepEnabled) private var bluetoothSleepEnabled = false
     @AppStorage(DefaultsKey.bluetoothSleepRestoreOnWake) private var bluetoothSleepRestoreOnWake = true
+    @ObservedObject private var bluetoothSleep = BluetoothSleepService.shared
     @AppStorage(DefaultsKey.defaultDuration) private var defaultDuration = 0
     @AppStorage(DefaultsKey.batteryLimit) private var batteryLimit = 10
     @AppStorage(DefaultsKey.keepAwakeAutoStart) private var keepAwakeAutoStart = false
@@ -456,6 +457,15 @@ struct EnergySettings: View {
                             BluetoothSleepService.shared.syncWithPreferences()
                         }
                 }
+                if bluetoothSleepEnabled, bluetoothSleep.accessRefused {
+                    SettingsRow(symbol: "exclamationmark.triangle", title: strings.accessRefused) {
+                        Button(strings.openAccessSettings) {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    }
+                }
                 if bluetoothSleepEnabled {
                     SettingsRow(symbol: "arrow.counterclockwise", title: strings.restoreToggle,
                                 caption: strings.restoreCaption) {
@@ -468,6 +478,11 @@ struct EnergySettings: View {
                     EmptyView()
                 }
             }
+        }
+        // Allowing it happens in System Settings, so look again on the way back.
+        .onAppear { bluetoothSleep.refreshAccess() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            bluetoothSleep.refreshAccess()
         }
     }
 

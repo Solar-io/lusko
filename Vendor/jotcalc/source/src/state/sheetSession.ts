@@ -1,6 +1,7 @@
 import { BOOT_SHEET_ID, useDocumentStore } from './documentStore'
 import { useSheetsStore } from './sheetsStore'
 import { db } from '../services/db'
+import { logEvent } from '../services/appLog'
 import type { SheetRecord } from '../services/db'
 import { planBackupRestore } from '../services/backupRestore'
 import { createSheet, deleteSheet, loadSheets, saveSheet, toggleFavorite } from '../services/sheets'
@@ -31,6 +32,8 @@ import type { ExportFormat } from '../lib/commands'
 const persisted = new Map<string, string>()
 /** Sheets deleted this session: a save still in flight must not bring one back. */
 const deleted = new Set<string>()
+/** Writes still in flight, by sheet id. */
+const pending = new Map<string, Promise<void>>()
 
 const snapshot = (name: string, content: string) => `${name}\u0000${content}`
 
@@ -87,22 +90,45 @@ export async function saveIfChanged(): Promise<'saved' | 'unchanged'> {
   if (sheetId === NO_SHEET || deleted.has(sheetId)) return 'unchanged'
   const name = sheetName || UNTITLED
   const key = snapshot(name, content)
-  if (persisted.get(sheetId) === key) return 'unchanged'
+  if (persisted.get(sheetId) === key) {
+    // Already on its way: a caller about to leave the sheet needs to know if it fails.
+    await pending.get(sheetId)
+    return 'unchanged'
+  }
 
   const stored = useSheetsStore.getState().sheets.find((sheet) => sheet.id === sheetId)
   const record: SheetRecord = { ...stored, id: sheetId, name, content, updatedAt: Date.now() }
   const previous = persisted.get(sheetId)
   persisted.set(sheetId, key)
+  const write = saveSheet(record)
+  pending.set(sheetId, write)
   try {
-    await saveSheet(record)
+    await write
   } catch (error) {
+    logEvent('error', 'Save failed:', error)
     // Let the next attempt retry.
     if (previous === undefined) persisted.delete(sheetId)
     else persisted.set(sheetId, previous)
     throw error
+  } finally {
+    if (pending.get(sheetId) === write) pending.delete(sheetId)
   }
   if (!deleted.has(sheetId)) useSheetsStore.getState().upsertSheet(record)
   return 'saved'
+}
+
+/** True while the open document is not yet safely in storage. */
+export function mustSaveFirst(): boolean {
+  return pending.has(useDocumentStore.getState().sheetId) || hasUnsavedChanges()
+}
+
+/**
+ * Before the editor shows something else: wait until the open sheet is stored.
+ * Rejects when it can't be, and the caller then stays on the sheet, so the edit
+ * is not lost. With nothing to save it does not wait at all.
+ */
+export async function saveBeforeLeaving(): Promise<void> {
+  while (mustSaveFirst()) await saveIfChanged()
 }
 
 /**
@@ -118,18 +144,30 @@ export async function bootSession(): Promise<void> {
   if (open) show(open)
 }
 
-/** Open a sheet from the list. Unsaved edits on the current sheet are written first. */
-export function openSheet(id: string): boolean {
-  const next = useSheetsStore.getState().sheets.find((sheet) => sheet.id === id)
-  if (!next) return false
+/**
+ * Open a sheet from the list. Unsaved edits on the current sheet are written
+ * first; false (and no change) when they can't be. With nothing to save the
+ * sheet is shown before this returns.
+ */
+export async function openSheet(id: string): Promise<boolean> {
+  const find = () => useSheetsStore.getState().sheets.find((sheet) => sheet.id === id)
+  if (!find()) return false
   if (useDocumentStore.getState().sheetId === id) return true
-  void saveIfChanged().catch(() => {})
+  if (mustSaveFirst()) {
+    try {
+      await saveBeforeLeaving()
+    } catch {
+      return false
+    }
+  }
+  const next = find()
+  if (!next) return false
   show(next)
   return true
 }
 
 export async function newSheet(): Promise<SheetRecord> {
-  void saveIfChanged().catch(() => {})
+  if (mustSaveFirst()) await saveBeforeLeaving()
   const created = await createSheet(UNTITLED)
   useSheetsStore.getState().upsertSheet(created)
   show(created)
@@ -191,7 +229,7 @@ export async function importText(text: string, fileName: string): Promise<{ id: 
     return { id: doc.sheetId, created: false }
   }
 
-  void saveIfChanged().catch(() => {})
+  await saveBeforeLeaving()
   const created = await createSheet(name)
   const record: SheetRecord = { ...created, name, content, updatedAt: Date.now() }
   await saveSheet(record)
@@ -209,7 +247,7 @@ export async function importText(text: string, fileName: string): Promise<{ id: 
 export async function restoreBackup(
   incoming: readonly SheetRecord[],
 ): Promise<{ added: number; updated: number; skipped: number }> {
-  await saveIfChanged().catch(() => {})
+  await saveBeforeLeaving()
   const plan = planBackupRestore(liveSheets(), incoming)
   if (plan.toWrite.length > 0) {
     await db.sheets.bulkPut(plan.toWrite)
@@ -249,5 +287,6 @@ export function exportAll(): void {
 /** Test seam: forget what was loaded and deleted (each test starts a clean session). */
 export function resetSessionForTests(): void {
   persisted.clear()
+  pending.clear()
   deleted.clear()
 }

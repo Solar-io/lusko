@@ -51,12 +51,12 @@ enum RecorderFeatureTests {
                "microphone recording is optional and ships off")
         suite.expect(Defaults.registeredDefaults[DefaultsKey.recorderSharingEnabled] as? Bool == true,
                "temporary recording links stay visible but do nothing until explicitly used")
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.recorderQuality] as? String == "balanced"
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.recorderQuality] as? String == "current"
                 && Defaults.registeredDefaults[DefaultsKey.recorderFrameRate] as? Int == 60
                 && Defaults.registeredDefaults[DefaultsKey.recorderCountdown] as? Int == 3
                 && Defaults.registeredDefaults[DefaultsKey.recorderAutomaticZoom] as? Bool == true
                 && Defaults.registeredDefaults[DefaultsKey.recorderOpenEditor] as? Bool == true,
-               "the recorder ships balanced, smooth, with automatic zooms, a short countdown and the editor on")
+               "the recorder ships at Current, smooth, with automatic zooms, a short countdown and the editor on")
         suite.expect(ScreenshotSupport.countdownRingProgress(elapsed: 0) == 1
                 && ScreenshotSupport.countdownRingProgress(elapsed: 0.46) == 0.5
                 && ScreenshotSupport.countdownRingProgress(elapsed: 0.92) == 0,
@@ -281,34 +281,41 @@ enum RecorderFeatureTests {
                 && RecorderSupport.sanitizedFrameRate(30) == 30
                 && RecorderSupport.sanitizedFrameRate(144) == 60,
                "an unknown frame rate falls back to the smooth default")
-        suite.expect(RecorderSupport.sanitizedQuality("high") == .high
-                && RecorderSupport.sanitizedQuality("nonsense") == .balanced
-                && RecorderSupport.sanitizedQuality(nil) == .balanced,
-               "an unknown quality falls back to balanced")
+        suite.expect(RecorderSupport.sanitizedQuality("p720") == .p720
+                && RecorderSupport.sanitizedQuality("nonsense") == .current
+                && RecorderSupport.sanitizedQuality(nil) == .current,
+               "an unknown size falls back to Current")
+        suite.expect(RecorderSupport.sanitizedQuality("high") == .current
+                && RecorderSupport.sanitizedQuality("balanced") == .current
+                && RecorderSupport.sanitizedQuality("small") == .p1080,
+               "choices saved under the earlier names are kept")
 
-        let smallSize = RecorderSupport.outputSize(source: CGSize(width: 2940, height: 1912),
-                                                   quality: .small)
-        suite.expect(smallSize == CGSize(width: 1470, height: 956),
-               "the small preset halves the picture and stays on even pixels")
-        suite.expect(RecorderSupport.outputSize(source: CGSize(width: 2940, height: 1912), quality: .high)
-                == CGSize(width: 2940, height: 1912),
-               "the high preset keeps every pixel")
-        suite.expect(RecorderSupport.outputSize(source: CGSize(width: 2940, height: 1912), quality: .balanced)
-                == CGSize(width: 2940, height: 1912),
-               "the default preset keeps every pixel too, so text stays as sharp as on screen")
-        let highRate = RecorderSupport.averageBitRate(width: 2940, height: 1912, fps: 60,
-                                                      quality: .high)
-        let balancedRate = RecorderSupport.averageBitRate(width: 2940, height: 1912, fps: 60,
-                                                          quality: .balanced)
-        let smallRate = RecorderSupport.averageBitRate(width: 1470, height: 956, fps: 60,
-                                                       quality: .small)
-        suite.expect(highRate > balancedRate && balancedRate > smallRate,
-               "the presets differ by bits, and only the small one by pixels")
-        suite.expect(RecorderSupport.averageBitRate(width: 64, height: 64, fps: 30, quality: .small)
+        // solar.io's recording: wide as 4K, shorter than it.
+        let widePicture = CGSize(width: 3840, height: 1976)
+        suite.expect(RecorderSupport.Quality.choices(for: widePicture) == [.current, .p1080, .p720, .p480],
+               "only the sizes below the picture are offered")
+        suite.expect(RecorderSupport.Quality.choices(for: CGSize(width: 5120, height: 2880))
+                == [.current, .p2160, .p1080, .p720, .p480], "a 5K picture can step down to 4K")
+        suite.expect(RecorderSupport.Quality.choices(for: CGSize(width: 640, height: 360)) == [.current],
+               "a picture under 480p has only itself")
+        suite.expect(RecorderSupport.outputSize(source: widePicture, quality: .current) == widePicture,
+               "Current keeps every pixel")
+        suite.expect(RecorderSupport.outputSize(source: widePicture, quality: .p1080) == CGSize(width: 2098, height: 1080),
+               "1080p keeps the shape and lands on 1080 lines")
+        suite.expect(RecorderSupport.outputSize(source: widePicture, quality: .p720) == CGSize(width: 1398, height: 720),
+               "720p keeps the shape")
+        suite.expect(RecorderSupport.outputSize(source: CGSize(width: 1080, height: 1920), quality: .p720)
+                == CGSize(width: 720, height: 1280), "a portrait picture is named by its shorter side")
+        suite.expect(RecorderSupport.outputSize(source: CGSize(width: 1280, height: 720), quality: .p1080)
+                == CGSize(width: 1280, height: 720), "nothing is scaled up")
+        let currentRate = RecorderSupport.averageBitRate(width: 3840, height: 1976, fps: 30, quality: .current)
+        let smallerRate = RecorderSupport.averageBitRate(width: 2098, height: 1080, fps: 30, quality: .p1080)
+        suite.expect(currentRate > smallerRate, "a smaller size asks for fewer bits")
+        suite.expect(RecorderSupport.averageBitRate(width: 64, height: 64, fps: 30, quality: .p480)
                 >= 800_000,
                "even a tiny area gets a usable stream")
-        suite.expect(highRate <= 60_000_000,
-               "no preset asks for more than the media engine sustains")
+        suite.expect(RecorderSupport.averageBitRate(width: 7680, height: 4320, fps: 60, quality: .current) <= 60_000_000,
+               "no size asks for more than the media engine sustains")
 
         let now = Date(timeIntervalSince1970: 1_000_000)
         let beingEdited = UUID()

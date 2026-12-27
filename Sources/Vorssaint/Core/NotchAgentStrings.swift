@@ -21,6 +21,8 @@ struct NotchAgentStrings {
     let session: String
     let weekly: String
     let estimated: String
+    let resetUnrecorded: String
+    let resetUnrecordedHelp: String
     let claudeLimitsHint: String
     let waitingForLimits: String
     let noSession: String
@@ -193,7 +195,7 @@ extension FeatureStrings {
 extension NotchAgentStrings {
     static let enUS = NotchAgentStrings(
         title: "AI Agents",
-        hubDescription: "Follow plan limits, tokens, API value and the work in progress of Claude, Codex, OpenCode, GitHub Copilot and Cursor in the Dynamic Island.",
+        hubDescription: "Follow tokens, API value and the work in progress of Claude, Codex, OpenCode, GitHub Copilot and Cursor in the Dynamic Island, with plan limits for Claude and Codex.",
         settingsDescription: "Reads the usage Claude Code, Codex, OpenCode, GitHub Copilot and Cursor record on this Mac and the plan limits the Claude app saves. Prompts, replies and files are never kept, and your usage never leaves your Mac.",
         restingTitle: "AI limits",
         limitsCard: "Limits",
@@ -209,6 +211,8 @@ extension NotchAgentStrings {
         session: "Session",
         weekly: "Week",
         estimated: "Estimated from this Mac",
+        resetUnrecorded: "reset not recorded",
+        resetUnrecordedHelp: "The Claude app does not record when the week resets. It shows here once a reset has been seen, or when Claude Code is signed in to this account.",
         claudeLimitsHint: "Set up plan limits…",
         waitingForLimits: "Limits appear after the next reply",
         noSession: "No session running",
@@ -293,7 +297,7 @@ extension NotchAgentStrings {
 
     static let uk = NotchAgentStrings(
         title: "ШІ-агенти",
-        hubDescription: "Стежте за лімітами плану, токенами, вартістю API та поточною роботою Claude, Codex, OpenCode, GitHub Copilot і Cursor у Dynamic Island.",
+        hubDescription: "Стежте за токенами, вартістю API та поточною роботою Claude, Codex, OpenCode, GitHub Copilot і Cursor у Dynamic Island, а для Claude і Codex також за лімітами плану.",
         settingsDescription: "Читає дані про використання, які Claude Code, Codex, OpenCode, GitHub Copilot і Cursor записують на цьому Mac, та ліміти плану, збережені програмою Claude. Запити, відповіді й файли не зберігаються, а дані про використання не залишають ваш Mac.",
         restingTitle: "Ліміти ШІ",
         limitsCard: "Ліміти",
@@ -309,6 +313,8 @@ extension NotchAgentStrings {
         session: "Сеанс",
         weekly: "Тиждень",
         estimated: "Оцінка за даними цього Mac",
+        resetUnrecorded: "скидання не записано",
+        resetUnrecordedHelp: "Застосунок Claude не записує, коли скидається тижневий ліміт. Час з’явиться після першого помітного скидання або коли в цей обліковий запис увійти в Claude Code.",
         claudeLimitsHint: "Налаштувати ліміти плану…",
         waitingForLimits: "Ліміти з’являться після наступної відповіді",
         noSession: "Немає активного сеансу",
@@ -393,7 +399,7 @@ extension NotchAgentStrings {
 
     static let ptBR = NotchAgentStrings(
         title: "Agentes de IA",
-        hubDescription: "Acompanhe no Dynamic Island os limites do plano, os tokens, o valor de API e o trabalho em andamento do Claude, do Codex, do OpenCode, do GitHub Copilot e do Cursor.",
+        hubDescription: "Acompanhe no Dynamic Island os tokens, o valor de API e o trabalho em andamento do Claude, do Codex, do OpenCode, do GitHub Copilot e do Cursor, com os limites do plano do Claude e do Codex.",
         settingsDescription: "Lê o uso que o Claude Code, o Codex, o OpenCode, o GitHub Copilot e o Cursor registram neste Mac e os limites do plano que o app Claude salva. Prompts, respostas e arquivos nunca são guardados, e o seu uso nunca sai do seu Mac.",
         restingTitle: "Limites de IA",
         limitsCard: "Limites",
@@ -409,6 +415,8 @@ extension NotchAgentStrings {
         session: "Sessão",
         weekly: "Semana",
         estimated: "Estimado a partir deste Mac",
+        resetUnrecorded: "reinício não registrado",
+        resetUnrecordedHelp: "O app Claude não registra quando a semana reinicia. O horário aparece depois que um reinício for observado, ou quando o Claude Code estiver conectado a esta conta.",
         claudeLimitsHint: "Configurar limites do plano…",
         waitingForLimits: "Os limites aparecem após a próxima resposta",
         noSession: "Nenhuma sessão em andamento",
@@ -493,7 +501,7 @@ extension NotchAgentStrings {
 
     static let es = NotchAgentStrings(
         title: "Agentes de IA",
-        hubDescription: "Sigue en el Dynamic Island los límites del plan, los tokens, el valor de API y el trabajo en curso de Claude, Codex, OpenCode, GitHub Copilot y Cursor.",
+        hubDescription: "Sigue en el Dynamic Island los tokens, el valor de API y el trabajo en curso de Claude, Codex, OpenCode, GitHub Copilot y Cursor, con los límites del plan de Claude y Codex.",
         settingsDescription: "Lee el uso que Claude Code, Codex, OpenCode, GitHub Copilot y Cursor registran en este Mac y los límites del plan que guarda la app de Claude. Nunca se guardan instrucciones, respuestas ni archivos, y tu uso nunca sale de tu Mac.",
         restingTitle: "Límites de IA",
         limitsCard: "Límites",
@@ -509,6 +517,8 @@ extension NotchAgentStrings {
         session: "Sesión",
         weekly: "Semana",
         estimated: "Estimado desde este Mac",
+        resetUnrecorded: "reinicio no registrado",
+        resetUnrecordedHelp: "La app de Claude no registra cuándo se reinicia la semana. Aparecerá cuando se haya observado un reinicio o cuando Claude Code haya iniciado sesión en esta cuenta.",
         claudeLimitsHint: "Configurar límites del plan…",
         waitingForLimits: "Los límites aparecen tras la próxima respuesta",
         noSession: "Ninguna sesión en curso",
@@ -593,7 +603,7 @@ extension NotchAgentStrings {
 
     static let de = NotchAgentStrings(
         title: "KI-Agenten",
-        hubDescription: "Verfolge im Dynamic Island die Planlimits, Tokens, den API-Wert und die laufende Arbeit von Claude, Codex, OpenCode, GitHub Copilot und Cursor.",
+        hubDescription: "Verfolge im Dynamic Island die Tokens, den API-Wert und die laufende Arbeit von Claude, Codex, OpenCode, GitHub Copilot und Cursor, dazu die Planlimits von Claude und Codex.",
         settingsDescription: "Liest die Nutzung, die Claude Code, Codex, OpenCode, GitHub Copilot und Cursor auf diesem Mac protokollieren, und die Planlimits, die die Claude-App speichert. Prompts, Antworten und Dateien werden nie gespeichert, und deine Nutzung verlässt nie deinen Mac.",
         restingTitle: "KI-Limits",
         limitsCard: "Limits",
@@ -609,6 +619,8 @@ extension NotchAgentStrings {
         session: "Sitzung",
         weekly: "Woche",
         estimated: "Geschätzt anhand dieses Macs",
+        resetUnrecorded: "Reset nicht erfasst",
+        resetUnrecordedHelp: "Die Claude-App hält nicht fest, wann die Woche zurückgesetzt wird. Der Zeitpunkt erscheint, sobald ein Reset beobachtet wurde oder Claude Code bei diesem Konto angemeldet ist.",
         claudeLimitsHint: "Planlimits einrichten…",
         waitingForLimits: "Limits erscheinen nach der nächsten Antwort",
         noSession: "Keine laufende Sitzung",
@@ -693,7 +705,7 @@ extension NotchAgentStrings {
 
     static let fr = NotchAgentStrings(
         title: "Agents IA",
-        hubDescription: "Suivez dans le Dynamic Island les limites du forfait, les jetons, la valeur API et le travail en cours de Claude, Codex, OpenCode, GitHub Copilot et Cursor.",
+        hubDescription: "Suivez dans le Dynamic Island les jetons, la valeur API et le travail en cours de Claude, Codex, OpenCode, GitHub Copilot et Cursor, avec les limites du forfait pour Claude et Codex.",
         settingsDescription: "Lit l’usage que Claude Code, Codex, OpenCode, GitHub Copilot et Cursor enregistrent sur ce Mac et les limites du forfait que l’app Claude enregistre. Les requêtes, réponses et fichiers ne sont jamais conservés, et votre usage ne quitte jamais votre Mac.",
         restingTitle: "Limites IA",
         limitsCard: "Limites",
@@ -709,6 +721,8 @@ extension NotchAgentStrings {
         session: "Session",
         weekly: "Semaine",
         estimated: "Estimé depuis ce Mac",
+        resetUnrecorded: "remise à zéro non notée",
+        resetUnrecordedHelp: "L’app Claude n’indique pas quand la semaine repart à zéro. La date apparaît une fois une remise à zéro observée, ou quand Claude Code est connecté à ce compte.",
         claudeLimitsHint: "Configurer les limites du forfait…",
         waitingForLimits: "Les limites apparaissent après la prochaine réponse",
         noSession: "Aucune session en cours",
@@ -793,7 +807,7 @@ extension NotchAgentStrings {
 
     static let it = NotchAgentStrings(
         title: "Agenti IA",
-        hubDescription: "Segui nel Dynamic Island i limiti del piano, i token, il valore API e il lavoro in corso di Claude, Codex, OpenCode, GitHub Copilot e Cursor.",
+        hubDescription: "Segui nel Dynamic Island i token, il valore API e il lavoro in corso di Claude, Codex, OpenCode, GitHub Copilot e Cursor, con i limiti del piano di Claude e Codex.",
         settingsDescription: "Legge l’utilizzo che Claude Code, Codex, OpenCode, GitHub Copilot e Cursor registrano su questo Mac e i limiti del piano che l’app Claude salva. Prompt, risposte e file non vengono mai conservati, e il tuo utilizzo non lascia mai il tuo Mac.",
         restingTitle: "Limiti IA",
         limitsCard: "Limiti",
@@ -809,6 +823,8 @@ extension NotchAgentStrings {
         session: "Sessione",
         weekly: "Settimana",
         estimated: "Stimato da questo Mac",
+        resetUnrecorded: "reset non registrato",
+        resetUnrecordedHelp: "L’app Claude non registra quando si azzera la settimana. L’orario compare dopo aver osservato un azzeramento, o quando Claude Code ha effettuato l’accesso a questo account.",
         claudeLimitsHint: "Configura i limiti del piano…",
         waitingForLimits: "I limiti compaiono dopo la prossima risposta",
         noSession: "Nessuna sessione in corso",
@@ -893,7 +909,7 @@ extension NotchAgentStrings {
 
     static let ru = NotchAgentStrings(
         title: "ИИ-агенты",
-        hubDescription: "Следите в Dynamic Island за лимитами тарифа, токенами, стоимостью по API и текущей работой Claude, Codex, OpenCode, GitHub Copilot и Cursor.",
+        hubDescription: "Следите в Dynamic Island за токенами, стоимостью по API и текущей работой Claude, Codex, OpenCode, GitHub Copilot и Cursor, а для Claude и Codex также за лимитами тарифа.",
         settingsDescription: "Читает сведения об использовании, которые Claude Code, Codex, OpenCode, GitHub Copilot и Cursor записывают на этом Mac, и лимиты тарифа, которые сохраняет приложение Claude. Запросы, ответы и файлы не сохраняются, а сведения об использовании никогда не покидают ваш Mac.",
         restingTitle: "Лимиты ИИ",
         limitsCard: "Лимиты",
@@ -909,6 +925,8 @@ extension NotchAgentStrings {
         session: "Сессия",
         weekly: "Неделя",
         estimated: "Оценка по этому Mac",
+        resetUnrecorded: "сброс не записан",
+        resetUnrecordedHelp: "Приложение Claude не записывает, когда сбрасывается недельный лимит. Время появится после первого замеченного сброса или когда в этот аккаунт выполнен вход в Claude Code.",
         claudeLimitsHint: "Настроить лимиты тарифа…",
         waitingForLimits: "Лимиты появятся после следующего ответа",
         noSession: "Нет активной сессии",
@@ -993,7 +1011,7 @@ extension NotchAgentStrings {
 
     static let ja = NotchAgentStrings(
         title: "AIエージェント",
-        hubDescription: "Claude、Codex、OpenCode、GitHub Copilot、Cursorのプラン上限、トークン、API換算額、進行中の作業をDynamic Islandで確認できます。",
+        hubDescription: "Claude、Codex、OpenCode、GitHub Copilot、Cursorのトークン、API換算額、進行中の作業をDynamic Islandで確認できます。プラン上限はClaudeとCodexのみ表示します。",
         settingsDescription: "Claude Code、Codex、OpenCode、GitHub Copilot、CursorがこのMacに記録する使用状況と、Claudeアプリが保存するプラン上限を読み取ります。プロンプト、応答、ファイルは保持せず、使用状況がMacの外に送信されることはありません。",
         restingTitle: "AIの上限",
         limitsCard: "上限",
@@ -1009,6 +1027,8 @@ extension NotchAgentStrings {
         session: "セッション",
         weekly: "週",
         estimated: "このMacの記録から推定",
+        resetUnrecorded: "リセット日時は記録なし",
+        resetUnrecordedHelp: "Claudeアプリは週のリセット日時を記録しません。リセットが一度確認されるか、Claude Codeがこのアカウントにサインインしていると表示されます。",
         claudeLimitsHint: "プラン上限を設定…",
         waitingForLimits: "次の応答のあとに上限が表示されます",
         noSession: "実行中のセッションはありません",
@@ -1093,7 +1113,7 @@ extension NotchAgentStrings {
 
     static let ko = NotchAgentStrings(
         title: "AI 에이전트",
-        hubDescription: "Claude, Codex, OpenCode, GitHub Copilot, Cursor의 플랜 한도, 토큰, API 환산 금액, 진행 중인 작업을 Dynamic Island에서 확인하세요.",
+        hubDescription: "Claude, Codex, OpenCode, GitHub Copilot, Cursor의 토큰, API 환산 금액, 진행 중인 작업을 Dynamic Island에서 확인하세요. 플랜 한도는 Claude와 Codex만 표시합니다.",
         settingsDescription: "Claude Code, Codex, OpenCode, GitHub Copilot, Cursor가 이 Mac에 기록하는 사용량과 Claude 앱이 저장하는 플랜 한도를 읽습니다. 프롬프트, 응답, 파일은 보관하지 않으며, 사용량은 Mac 밖으로 나가지 않습니다.",
         restingTitle: "AI 한도",
         limitsCard: "한도",
@@ -1109,6 +1129,8 @@ extension NotchAgentStrings {
         session: "세션",
         weekly: "주간",
         estimated: "이 Mac의 기록으로 추정",
+        resetUnrecorded: "초기화 시점 기록 없음",
+        resetUnrecordedHelp: "Claude 앱은 주간 한도가 언제 초기화되는지 기록하지 않습니다. 초기화가 한 번 관찰되거나 Claude Code가 이 계정에 로그인되어 있으면 표시됩니다.",
         claudeLimitsHint: "플랜 한도 설정…",
         waitingForLimits: "다음 응답 후에 한도가 표시됩니다",
         noSession: "진행 중인 세션 없음",
@@ -1193,7 +1215,7 @@ extension NotchAgentStrings {
 
     static let zhHans = NotchAgentStrings(
         title: "AI 智能体",
-        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 和 Cursor 的套餐额度、令牌、API 价值与正在进行的工作。",
+        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 和 Cursor 的令牌、API 价值与正在进行的工作，以及 Claude 和 Codex 的套餐额度。",
         settingsDescription: "读取 Claude Code、Codex、OpenCode、GitHub Copilot 和 Cursor 在这台 Mac 上记录的用量，以及 Claude App 保存的套餐额度。不会保留提示、回复和文件，你的用量也不会离开你的 Mac。",
         restingTitle: "AI 额度",
         limitsCard: "额度",
@@ -1209,6 +1231,8 @@ extension NotchAgentStrings {
         session: "会话",
         weekly: "本周",
         estimated: "根据这台 Mac 估算",
+        resetUnrecorded: "未记录重置时间",
+        resetUnrecordedHelp: "Claude 应用不记录每周限额何时重置。观察到一次重置，或 Claude Code 登录此账户后，这里就会显示。",
         claudeLimitsHint: "设置套餐额度…",
         waitingForLimits: "下次回复后显示额度",
         noSession: "没有进行中的会话",
@@ -1293,7 +1317,7 @@ extension NotchAgentStrings {
 
     static let zhTW = NotchAgentStrings(
         title: "AI 代理",
-        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 與 Cursor 的方案額度、Token、API 價值與進行中的工作。",
+        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 與 Cursor 的 Token、API 價值與進行中的工作，以及 Claude 和 Codex 的方案額度。",
         settingsDescription: "讀取 Claude Code、Codex、OpenCode、GitHub Copilot 與 Cursor 在這台 Mac 上記錄的用量，以及 Claude App 儲存的方案額度。不會保留提示、回覆與檔案，你的用量也不會離開你的 Mac。",
         restingTitle: "AI 額度",
         limitsCard: "額度",
@@ -1309,6 +1333,8 @@ extension NotchAgentStrings {
         session: "工作階段",
         weekly: "本週",
         estimated: "依這台 Mac 估算",
+        resetUnrecorded: "未記錄重置時間",
+        resetUnrecordedHelp: "Claude App 不會記錄每週限額何時重置。觀察到一次重置，或 Claude Code 登入此帳號後，這裡就會顯示。",
         claudeLimitsHint: "設定方案額度…",
         waitingForLimits: "下次回覆後會顯示額度",
         noSession: "沒有進行中的工作階段",
@@ -1393,7 +1419,7 @@ extension NotchAgentStrings {
 
     static let zhHK = NotchAgentStrings(
         title: "AI 代理",
-        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 與 Cursor 的計劃額度、Token、API 價值與進行中的工作。",
+        hubDescription: "在 Dynamic Island 中查看 Claude、Codex、OpenCode、GitHub Copilot 與 Cursor 的 Token、API 價值與進行中的工作，以及 Claude 和 Codex 的計劃額度。",
         settingsDescription: "讀取 Claude Code、Codex、OpenCode、GitHub Copilot 與 Cursor 在這部 Mac 上記錄的用量，以及 Claude App 儲存的計劃額度。不會保留提示、回覆與檔案，你的用量也不會離開你的 Mac。",
         restingTitle: "AI 額度",
         limitsCard: "額度",
@@ -1409,6 +1435,8 @@ extension NotchAgentStrings {
         session: "工作階段",
         weekly: "本週",
         estimated: "按這部 Mac 估算",
+        resetUnrecorded: "未記錄重設時間",
+        resetUnrecordedHelp: "Claude App 不會記錄每週限額何時重設。觀察到一次重設，或 Claude Code 登入此帳戶後，這裡便會顯示。",
         claudeLimitsHint: "設定計劃額度…",
         waitingForLimits: "下次回覆後會顯示額度",
         noSession: "沒有進行中的工作階段",

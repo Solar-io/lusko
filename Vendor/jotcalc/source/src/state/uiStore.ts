@@ -10,7 +10,7 @@ import type { StateStorage } from 'zustand/middleware'
  * never be open at once: opening one replaces the other.
  */
 
-export type Overlay = null | 'palette' | 'settings' | 'summary-sheet' | 'whats-new' | 'disclaimer'
+export type Overlay = null | 'palette' | 'settings' | 'summary-sheet' | 'whats-new' | 'disclaimer' | 'app-log' | 'start-clean'
 export type SettingsSection = 'appearance' | 'editor' | 'data' | 'shortcuts' | 'whats-new'
 export type MobileView = 'editor' | 'sheets'
 export type KeypadMode = 'keypad' | 'system'

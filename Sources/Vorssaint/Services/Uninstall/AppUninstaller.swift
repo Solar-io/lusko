@@ -214,12 +214,15 @@ final class AppUninstaller: ObservableObject {
                     signing.groupIDs, selectedURL: selectedURL,
                     knownApplications: knownApplications)
                 : []
-            let found = Self.collect(appURL: selectedURL,
+            var found = Self.collect(appURL: selectedURL,
                                      primaryBundleID: bundleID,
                                      exclusiveBundleIDs: exclusiveBundleIDs,
                                      teamIDs: signing.teamIDs,
                                      exclusiveGroupIDs: exclusiveGroupIDs,
                                      cancellation: cancellation)
+            // LUSKO: excluded files are never listed. The app itself is what the person picked.
+            let ruled = LuskoCleanerRuleSet.saved()
+            found = found.filter { $0.url.path == selectedURL.path || ruled?.permits($0.url.path) == true }
             guard !cancellation.isCancelled else { return }
             DispatchQueue.main.async {
                 guard let self, !cancellation.isCancelled,
@@ -416,6 +419,11 @@ final class AppUninstaller: ObservableObject {
                         failed.append(item)
                         continue
                     }
+                    // LUSKO: an excluded leftover stays, whatever was ticked before the rule was made.
+                    guard LuskoCleanerRuleSet.saved()?.permits(item.url.path) == true else {
+                        failed.append(item)
+                        continue
+                    }
                 }
                 guard Self.removalIsStillSafe(item.url,
                                               expectedIdentity: item.fileIdentity,
@@ -451,6 +459,7 @@ final class AppUninstaller: ObservableObject {
             // prompt; afterwards whatever still exists counts as failed.
             if !stubborn.isEmpty {
                 let stillSafe = stubborn.filter {
+                    ($0.url.path == targetURL?.path || LuskoCleanerRuleSet.saved()?.permits($0.url.path) == true) &&  // LUSKO
                     Self.removalIsStillSafe($0.url,
                                             expectedIdentity: $0.fileIdentity,
                                             allowedPaths: allowedPaths,
@@ -1099,7 +1108,8 @@ final class AppUninstaller: ObservableObject {
         return out
     }
 
-    private static func directorySize(of url: URL, fm: FileManager) -> Int64 {
+    /// LUSKO: not private, so the list of apps shows the size a removal reports.
+    static func directorySize(of url: URL, fm: FileManager) -> Int64 {
         if UninstallerSupport.isSymbolicLink(url) { return fileSize(url) }
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { return 0 }

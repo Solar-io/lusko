@@ -125,6 +125,21 @@ enum AgentClaudeAppUsage {
         return AgentLimits(provider: .claude, windows: result, observedAt: latest.date, source: .claudeApp)
     }
 
+    /// The app's file has no renewal for a week until it has seen one happen. Claude Code's reading of
+    /// the account states it, and a week renews on a fixed schedule, so a date still ahead holds however
+    /// old the percentage beside it has become.
+    static func withRenewals(_ app: AgentLimits, from account: AgentLimits?) -> AgentLimits {
+        guard app.source == .claudeApp, let account else { return app }
+        var result = app
+        result.windows = app.windows.map { window in
+            guard window.kind == .weekly, window.resetsAt == nil,
+                  let renewal = account.windows.first(where: { $0.id == window.id })?.resetsAt else { return window }
+            return AgentLimitWindow(id: window.id, kind: window.kind, minutes: window.minutes, scope: window.scope,
+                                    usedPercent: window.usedPercent, resetsAt: renewal)
+        }
+        return result
+    }
+
     /// Where Claude Code's own first request places the session the newest
     /// reading saw. Taken at that reading rather than now, so a session that
     /// has since ended keeps its renewal instead of moving to five hours after

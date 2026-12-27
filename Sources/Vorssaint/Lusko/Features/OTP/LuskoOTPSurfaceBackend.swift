@@ -145,6 +145,8 @@ protocol LuskoOTPBackend: AnyObject {
     /// Always authenticates first. False means refused and nothing was deleted.
     func delete(id: String) async throws -> Bool
     func saveOrder(_ ids: [String]) throws
+    /// Authenticates, then reads every key for the encrypted export. nil means refused.
+    func exportDrafts() async throws -> [LuskoOTPDraft]?
     /// Authenticates first when the change loosens the lock. False means refused and nothing was written.
     func changeLock(to settings: LuskoOTPLockSettings) async -> Bool
 
@@ -236,6 +238,7 @@ final class LuskoOTPSessionBackend: LuskoOTPBackend {
     func update(_ account: LuskoOTPAccount) async throws -> Bool { try await session.update(account) }
     func delete(id: String) async throws -> Bool { try await session.delete(id: id) }
     func saveOrder(_ ids: [String]) throws { try session.saveOrder(ids) }
+    func exportDrafts() async throws -> [LuskoOTPDraft]? { try await session.exportDrafts() }
     func changeLock(to settings: LuskoOTPLockSettings) async -> Bool {
         await session.changeLock(to: settings, defaults: defaults)
     }

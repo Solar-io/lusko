@@ -14,6 +14,7 @@ enum LuskoLocaleTests {
         notice(suite)
         lookups(suite)
         liveSwitch(suite)
+        agentsAndPointerSearch(suite)
         germanSearch(suite)
         toolPages(suite)
         germanPages(suite)
@@ -285,6 +286,64 @@ enum LuskoLocaleTests {
                         && LuskoMonitorFormat.battery(percent: nil, hasBattery: false).map { "\($0.value) \($0.unit)" } == "AC power"
                         && LuskoReportStrings.settingsTitle == "Report a problem or idea",
                      "switch: back in English, every one of them is English again")
+    }
+
+    // MARK: AI Agents' Add button and "pointer"
+
+    private static func agentsAndPointerSearch(_ suite: TestSuite) {
+        let original = L10n.shared.language
+        defer { L10n.shared.language = original }
+        L10n.shared.language = .enUS
+        let items = LuskoSearchTerms.attach([
+            SettingsSearchItem(id: .page(.features), destination: FeatureSettingsDestination(.features),
+                               title: "Additional applications", icon: "square.grid.2x2"),
+            SettingsSearchItem(id: .page(.notch), destination: FeatureSettingsDestination(.notch),
+                               title: "Dynamic Island", icon: "capsule",
+                               keywords: ["AI Agents", "Codex"], keywordFeatures: [.notchAgents, .notchAgents]),
+            SettingsSearchItem(id: .page(.mouse), destination: FeatureSettingsDestination(.mouse),
+                               title: "Mouse", icon: "computermouse"),
+            SettingsSearchItem(id: .feature(.notchAgents), destination: AppFeature.notchAgents.settingsDestination,
+                               title: "AI Agents", icon: "sparkles", feature: .notchAgents),
+            SettingsSearchItem(id: .feature(.mouseAcceleration),
+                               destination: AppFeature.mouseAcceleration.settingsDestination,
+                               title: "Mouse acceleration", icon: "computermouse", feature: .mouseAcceleration),
+        ])
+        for query in ["AI Agents", "codex"] {
+            let groups = SettingsSearchSupport.groupedMatchingItems(query: query, items: items,
+                                                                    isAvailable: { _ in true },
+                                                                    hubListsOnlyUninstalled: true,
+                                                                    agentsShow: { false })
+            let rows = groups.flatMap { ($0.parentMatches ? [$0.parentSuggestion] : []) + $0.suggestions }
+            suite.expect(rows.map(\.title) == ["AI Agents"], "agents: \(query) is one result (got \(rows.map(\.title)))")
+            let routed = rows.first.map {
+                SettingsSearchSupport.route(for: $0, isAvailable: { _ in true }, agentsShow: { false })
+            }
+            suite.expect(routed?.destination.page == .features && routed?.targetFeature == .notchAgents,
+                         "agents: \(query) lands on the Add button")
+        }
+        let shown = SettingsSearchSupport.route(for: items[3], isAvailable: { _ in true }, agentsShow: { true })
+        suite.expect(shown.destination.page == .notch && shown.targetFeature == .notchAgents,
+                     "agents: once showing, the result opens the Dynamic Island")
+        let router = SettingsRouter()
+        router.request(AppFeature.notch.settingsDestination)
+        suite.expect(router.notchModule == nil, "agents: the island by itself opens as it was")
+        router.request(shown.destination, targetFeature: shown.targetFeature)
+        suite.expect(router.destination.page == .notch && router.notchModule == .agents,
+                     "agents: opening it asks the island page for the AI section")
+        let pointer = SettingsSearchSupport.matchingItems(query: "pointer", items: items).map(\.id)
+        suite.expect(pointer == [.feature(.mouseAcceleration)], "search: pointer finds Mouse acceleration (\(pointer))")
+
+        let suiteName = "vorss.tests.agents-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(true, forKey: AppFeature.notch.availabilityKey)
+        defaults.set(true, forKey: AppFeature.notchAgents.availabilityKey)
+        defaults.set("music,agents", forKey: DefaultsKey.notchHiddenModules)
+        suite.expect(!NotchAgentSupport.isEnabled(in: defaults), "agents: off before Add")
+        NotchAgentSupport.switchOn(in: defaults)
+        suite.expect(NotchAgentSupport.isEnabled(in: defaults)
+                        && defaults.string(forKey: DefaultsKey.notchHiddenModules) == "music",
+                     "agents: Add turns on the island, the section and its page, and nothing else")
     }
 
     // MARK: Search in German

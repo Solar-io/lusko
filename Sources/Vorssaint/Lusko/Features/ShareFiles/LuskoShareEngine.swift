@@ -52,6 +52,12 @@ final class LuskoShareEngine: @unchecked Sendable {   // mutable state is behind
         var links = LuskoShareLinkClient()
         var now: () -> Date = Date.init
         var pollInterval: TimeInterval = 0.2
+        /// How long a file may go without one byte moving before the server counts as not answering. rclone may
+        /// read the whole file for its checksum first, so size adds to it.
+        var startLimit: TimeInterval = 120
+        /// The same once bytes have moved. Longer: they are counted as they are read into a chunk, so a slow
+        /// line shows nothing while the chunk goes out.
+        var stallLimit: TimeInterval = 600
     }
 
     static let retryInterval: TimeInterval = 600
@@ -85,8 +91,11 @@ final class LuskoShareEngine: @unchecked Sendable {   // mutable state is behind
             // Quitting: the record stays as it is, and the next launch removes what went up.
             if !isShutDown, var record = env.ledger.record(id) {
                 record.phase = .removing
+                // A server that cannot be reached would hold the error back while the clean-up waits for it too.
+                let later = failure == .network && !record.uploaded
+                if later { record.recheckAt = env.now().timeIntervalSince1970 + Self.retryInterval }
                 try? env.ledger.save(record)
-                _ = remove(record)
+                if !later { _ = remove(record) }
             }
             return .failure(failure)
         }
@@ -123,11 +132,21 @@ final class LuskoShareEngine: @unchecked Sendable {   // mutable state is behind
         progress(id, 0, record.bytes)
         for upload in source.uploads {
             if isCancelled(id) { throw LuskoShareError.cancelled }
+            let before = cloud.uploadedBytes(group: group)
+            let grace = Double(record.bytes) / 50_000_000
+            var moved = (bytes: before, at: env.now())
             let job = try cloud.startUpload(upload.local, to: upload.path, group: group)
             while true {
                 if isCancelled(id) { throw LuskoShareError.cancelled }
                 if let result = try cloud.jobResult(job) { try result.get(); break }
-                progress(id, min(cloud.uploadedBytes(group: group), record.bytes), record.bytes)
+                let sent = cloud.uploadedBytes(group: group)
+                if sent > moved.bytes { moved = (sent, env.now()) }
+                let limit = (moved.bytes > before ? env.stallLimit : env.startLimit) + grace
+                if env.now().timeIntervalSince(moved.at) > limit {
+                    cloud.abandonUploads(group: group)
+                    throw LuskoShareError.network
+                }
+                progress(id, min(sent, record.bytes), record.bytes)
                 Thread.sleep(forTimeInterval: env.pollInterval)
             }
         }

@@ -33,7 +33,7 @@ enum RecorderReelTests {
         document.backdrop = ""
         document.showsPointer = false
         document.zoomEnabled = false
-        document.quality = RecorderSupport.Quality.high.rawValue
+        document.quality = RecorderSupport.Quality.current.rawValue
         return document
     }
 

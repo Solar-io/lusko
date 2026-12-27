@@ -27,6 +27,9 @@ enum LuskoConvertTests {
             ("testVideo", video),
             ("testAVideoWhoseSoundRunsLongerBecomesAGIF", longerSound),
             ("testSoundOutOfAVideo", soundFromVideo),
+            ("testAStillScreenFillsItsLimit", stillScreen),
+            ("testResolutionAndCrop", resolutionAndCrop),
+            ("testWhatAVideoWillBecomeIsSaid", expectations),
             ("testSoundFiles", sound),
             ("testSoundSamplesWithoutAnAudioQueue", samples),
             ("testLowRateSoundBecomesM4A", lowRateSound),
@@ -83,6 +86,8 @@ enum LuskoConvertTests {
         options.folder = "/tmp/out"
         options.onePDF = true
         options.pages = .png
+        options.resolution = .p720
+        options.crop = .square
         LuskoConvertDefaults.save(options, defaults)
         suite.expect(LuskoConvertDefaults.load(defaults) == options, "everything comes back")
         suite.expect(options.limit == 2_500_000, "2.5 MB is 2,500,000 bytes")
@@ -244,6 +249,169 @@ enum LuskoConvertTests {
             suite.expect(contents(folder) == names, "nothing was saved")
             suite.expect(hash(source) == before, "the source is untouched")
         }
+    }
+
+    /// The bug this guards: a still screen came out at a fraction of its limit, scaled down and blurred, because the
+    /// size was chosen before the first pass and never raised.
+    private static func stillScreen(_ suite: TestSuite) {
+        inFolder(suite) { folder in
+            let source = try screen(in: folder, width: 1920, height: 1080, seconds: 6)
+            let limit = 700_000
+            suite.expect(LuskoConvertEngine.size(of: source) > 10 * limit, "the fixture is large: \(LuskoConvertEngine.size(of: source))")
+            guard let first = MediaSupport.videoSizePlan(targetBytes: Int64(limit), duration: 6,
+                                                         sourceSize: CGSize(width: 1920, height: 1080), frameRate: 30,
+                                                         hasAudio: false) else { return suite.expect(false, "a first guess") }
+            suite.expect(first.size.height < 1080, "the first guess is a smaller picture: \(first.size)")
+            // The Mac's H.264 encoder does not repeat itself while it is shared or the Mac is busy: the same frames at the
+            // same bitrate came out 620 kB idle and 0.9 to 1.2 MB with other encodes running, and the search then rightly
+            // settles on a smaller picture. So how sharp the copy is gets three tries; the limit holds on every one.
+            // Code that never raises the size fails all three.
+            var made = CGSize.zero, bytes = 0, sharp = false
+            for _ in 1...3 where !sharp {
+                guard let output = expectSuccess(suite, LuskoConvertEngine(ffmpeg: nil), source, .mp4, limit: limit),
+                      let picture = LuskoConvertMedia.picture(of: output.url) else { return suite.expect(false, "converted") }
+                (made, bytes) = (picture.size, output.bytes)
+                suite.expect(bytes <= limit, "under the limit: \(bytes)")
+                sharp = made.height > first.size.height
+                    && (bytes >= limit * 8 / 10 || made == CGSize(width: 1920, height: 1080))
+            }
+            suite.expect(sharp, "sharper than the first guess, and close under the limit or all the picture there is: \(bytes), \(made)")
+            suite.expect(contents(folder).filter { $0.contains("pass") }.isEmpty, "no pass is left behind")
+        }
+    }
+
+    private static func resolutionAndCrop(_ suite: TestSuite) {
+        inFolder(suite) { folder in
+            // Red in the middle square, green either side of it.
+            let source = try screen(in: folder, width: 1280, height: 720, seconds: 1)
+            func made(_ resolution: MediaResolution?, _ crop: MediaCrop, limit: Int?, of source: URL,
+                      format: LuskoConvertFormat = .mp4, engine: LuskoConvertEngine = LuskoConvertEngine(ffmpeg: nil))
+                -> (CGSize, LuskoConvertOutput)? {
+                let job = LuskoConvertJob(source: source, format: format, limit: limit, resolution: resolution, crop: crop)
+                guard case .success(let output) = engine.convert(job),
+                      let picture = LuskoConvertMedia.picture(of: output.url) else {
+                    suite.expect(false, "\(format) \(String(describing: resolution)) \(crop): \(engine.convert(job))")
+                    return nil
+                }
+                return (picture.size, output)
+            }
+            for limit in [Int?.none, 600_000] {
+                if let (size, output) = made(.p480, .original, limit: limit, of: source) {
+                    suite.expect(size == CGSize(width: 854, height: 480), "480p, limit \(limit ?? 0): \(size)")
+                    suite.expect(output.notes.contains(.smaller(width: 854, height: 480)), "and it says so: \(output.notes)")
+                }
+                if let (size, output) = made(nil, .square, limit: limit, of: source) {
+                    suite.expect(size == CGSize(width: 720, height: 720), "square, limit \(limit ?? 0): \(size)")
+                    let corner = color(of: output.url, x: 0.02, y: 0.5)
+                    suite.expect(corner.red > 150 && corner.green < 100, "cut from the middle, not squeezed: \(corner)")
+                }
+            }
+            // A phone's video: stored wide, shown tall.
+            let turned = try screen(in: folder, width: 1280, height: 720, seconds: 1, turned: true)
+            suite.expect(LuskoConvertMedia.picture(of: turned)?.size == CGSize(width: 720, height: 1280), "the fixture is tall")
+            if let (size, _) = made(.p480, .original, limit: nil, of: turned) {
+                suite.expect(size == CGSize(width: 480, height: 854), "stays tall: \(size)")
+            }
+            if let (size, _) = made(nil, .wide, limit: nil, of: turned) {
+                suite.expect(size == CGSize(width: 720, height: 404) || size == CGSize(width: 720, height: 406),
+                             "16:9 cut from a tall picture: \(size)")
+            }
+            if testFFmpeg() != nil {
+                let job = LuskoConvertJob(source: source, format: .animatedGIF, resolution: .p480, crop: .square)
+                guard case .success(let output) = engine().convert(job) else { return suite.expect(false, "a GIF") }
+                let read = CGImageSourceCreateWithURL(output.url as CFURL, nil)
+                let image = read.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+                suite.expect(image?.width == 480 && image?.height == 480, "a square GIF: \(image?.width ?? 0)")
+            }
+        }
+    }
+
+    private static func expectations(_ suite: TestSuite) {
+        let picture = LuskoConvertMedia.Picture(size: CGSize(width: 3840, height: 1976), seconds: 120, frameRate: 60,
+                                                hasSound: true, bytes: 125_000_000)
+        func said(_ limit: Int?, _ resolution: MediaResolution? = nil, _ crop: MediaCrop = .original,
+                  format: LuskoConvertFormat = .mp4) -> LuskoConvertExpectation? {
+            .video(picture, format: format, limit: limit, resolution: resolution, crop: crop)
+        }
+        suite.expect(said(nil) == .exact(width: 3840, height: 1976, limit: nil), "as it is")
+        suite.expect(said(25_000_000, .p1080) == .exact(width: 2098, height: 1080, limit: 25_000_000), "the picked size")
+        if case .atLeast(let width, let height, 25_000_000) = said(25_000_000) {
+            suite.expect(width > 1200 && width < 3840 && height > 600, "a sharp first size for 25 MB: \(width) × \(height)")
+        } else {
+            suite.expect(false, "Lusko's choice is said as a least: \(String(describing: said(25_000_000)))")
+        }
+        suite.expect(said(1_000_000) == .cannotFit, "two minutes do not fit 1 MB")
+        suite.expect(said(nil, nil, .square) == .exact(width: 1976, height: 1976, limit: nil), "cropped")
+        suite.expect(said(25_000_000, format: .m4a) == nil, "sound has no picture")
+        suite.expect(LuskoConvertStrings.english.expectation(picture, said(nil, .p720))
+                         .hasPrefix("3840 × 1976 · 125 MB → 1400 × 720"), "the line under the file")
+    }
+
+    /// One pixel of the first frame, at a share of its width and height.
+    private static func color(of url: URL, x: Double, y: Double) -> (red: Int, green: Int, blue: Int) {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
+        guard let image = try? generator.copyCGImage(at: .zero, actualTime: nil) else { return (0, 0, 0) }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        pixel.withUnsafeMutableBytes { bytes in
+            let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                    space: LuskoEditFileTests.sRGB, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            context?.draw(image, in: CGRect(x: -Double(image.width) * x, y: -Double(image.height) * y,
+                                            width: Double(image.width), height: Double(image.height)))
+        }
+        return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
+    }
+
+    /// A screen that mostly sits still, written large: rows of small marks on red with green sides, and a pointer that
+    /// moves. ProRes, so the file is far bigger than what it shows needs.
+    private static func screen(in folder: URL, width: Int, height: Int, seconds: Int, turned: Bool = false) throws -> URL {
+        let url = folder.appendingPathComponent("Screen-\(width)-\(seconds)\(turned ? "-tall" : "").mov")
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.proRes422, AVVideoWidthKey: width, AVVideoHeightKey: height,
+        ])
+        if turned { input.transform = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: CGFloat(height), ty: 0) }
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
+        ])
+        writer.add(input)
+        writer.startWriting()
+        writer.startSession(atSourceTime: .zero)
+        let side = (width - min(width, height)) / 2
+        var page = [UInt32](repeating: 0, count: width * height)
+        var seed: UInt32 = 3
+        for row in 0..<height {
+            for column in 0..<width {
+                if column % 3 == 0 { seed = seed &* 1_664_525 &+ 1_013_904_223 }
+                let ink = row % 14 < 9 && (seed >> 24) % 3 == 0
+                // BGRA, little end first: 0xAARRGGBB.
+                page[row * width + column] = column < side || column >= width - side ? 0xff00_c800
+                    : ink ? 0xffff_b4b4 : 0xffd2_1414
+            }
+        }
+        for frame in 0..<(seconds * 30) {
+            var buffer: CVPixelBuffer?
+            CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, nil, &buffer)
+            guard let buffer else { throw LuskoConvertFailure.failed("pixel buffer") }
+            CVPixelBufferLockBaseAddress(buffer, [])
+            let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt32.self)
+            let stride = CVPixelBufferGetBytesPerRow(buffer) / 4
+            page.withUnsafeBufferPointer { page in
+                for row in 0..<height { (base + row * stride).update(from: page.baseAddress! + row * width, count: width) }
+            }
+            for row in height / 2..<height / 2 + 24 {
+                for column in 0..<16 { base[row * stride + side + 20 + frame * 3 % (width / 3) + column] = 0xffff_ffff }
+            }
+            CVPixelBufferUnlockBaseAddress(buffer, [])
+            while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.002) }
+            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30))
+        }
+        input.markAsFinished()
+        let written = DispatchSemaphore(value: 0)
+        writer.finishWriting { written.signal() }
+        written.wait()
+        return url
     }
 
     /// The sound of a recording often runs past its last picture. There is nothing to draw there.

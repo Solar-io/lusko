@@ -43,7 +43,7 @@ extension FeatureStrings {
 extension BackupFeatureStrings {
     static let ko = BackupFeatureStrings(
         title: "백업",
-        description: "설정을 다른 Mac으로 옮기세요. 모든 환경설정을 파일로 내보낸 뒤 그곳에서 가져올 수 있습니다. 빠른 메모의 텍스트, 클립보드 기록, 선반 항목 및 시스템 권한은 이 Mac 밖으로 나가지 않습니다.",
+        description: "설정을 다른 Mac으로 옮기세요. 모든 환경설정을 파일로 내보낸 뒤 그곳에서 가져올 수 있습니다. 빠른 메모의 텍스트와 클립보드 텍스트는 파일에 함께 저장됩니다. 클립보드의 이미지와 파일, 선반 항목 및 시스템 권한은 파일에 담기지 않습니다. 회의록과 전사문도 함께 저장되며 녹음은 저장되지 않습니다.",
         exportButton: "설정 내보내기…",
         importButton: "설정 가져오기…",
         exported: "백업을 저장했습니다",
@@ -56,7 +56,7 @@ extension BackupFeatureStrings {
     )
     static let uk = BackupFeatureStrings(
         title: "Резервна копія",
-        description: "Перенесіть свої налаштування на інший Mac: експортуйте всі параметри у файл та імпортуйте їх там. Нотатки Нотатника, історія буфера обміну, елементи Полиці та системні дозволи ніколи не залишають цей Mac.",
+        description: "Перенесіть свої налаштування на інший Mac: експортуйте всі параметри у файл та імпортуйте їх там. Нотатки Нотатника та текст із буфера обміну входять у файл. Зображення й файли з буфера, елементи Полиці та системні дозволи до файлу не потрапляють. Нотатки та розшифровки зустрічей також входять у файл, а записи ні.",
         exportButton: "Експортувати налаштування…",
         importButton: "Імпортувати налаштування…",
         exported: "Резервну копію збережено",
@@ -72,7 +72,7 @@ extension BackupFeatureStrings {
 extension BackupFeatureStrings {
     static let enUS = BackupFeatureStrings(
         title: "Backup",
-        description: "Take your setup to another Mac: export every preference to a file and import it there. Your Scratchpad notes, clipboard history, Shelf items and system permissions never leave this Mac.",
+        description: "Take your setup to another Mac: export every preference to a file and import it there. Your Scratchpad notes and clipboard text are saved in the file too. Clipboard images and files, Shelf items and system permissions are not. Meeting notes and transcripts are in it too; meeting recordings are not.",
         exportButton: "Export settings…",
         importButton: "Import settings…",
         exported: "Backup saved",
@@ -86,7 +86,7 @@ extension BackupFeatureStrings {
 
     static let ptBR = BackupFeatureStrings(
         title: "Backup",
-        description: "Leve sua configuração para outro Mac: exporte todas as preferências para um arquivo e importe lá. O texto das suas notas no Rascunho, o histórico da área de transferência, os itens da área temporária e as permissões do sistema nunca saem deste Mac.",
+        description: "Leve sua configuração para outro Mac: exporte todas as preferências para um arquivo e importe lá. O texto das suas notas no Rascunho e o texto da área de transferência também vão no arquivo. Imagens e arquivos da área de transferência, itens da área temporária e permissões do sistema não vão. As notas e transcrições de reuniões também vão; as gravações não.",
         exportButton: "Exportar configurações…",
         importButton: "Importar configurações…",
         exported: "Backup salvo",
@@ -100,7 +100,7 @@ extension BackupFeatureStrings {
 
     static let ru = BackupFeatureStrings(
         title: "Резервная копия",
-        description: "Перенесите настройки на другой Mac: экспортируйте все параметры в файл и импортируйте его там. Текст заметок в Черновике, история буфера обмена, объекты полки и системные разрешения никогда не покидают этот Mac.",
+        description: "Перенесите настройки на другой Mac: экспортируйте все параметры в файл и импортируйте его там. Текст заметок в Черновике и текст из буфера обмена тоже сохраняются в файле. Изображения и файлы из буфера, объекты полки и системные разрешения в файл не попадают. Заметки и расшифровки встреч тоже сохраняются, а записи нет.",
         exportButton: "Экспортировать настройки…",
         importButton: "Импортировать настройки…",
         exported: "Копия сохранена",
@@ -114,7 +114,7 @@ extension BackupFeatureStrings {
 
     static let es = BackupFeatureStrings(
         title: "Copia de seguridad",
-        description: "Lleva tu configuración a otro Mac: exporta todas las preferencias a un archivo e impórtalo allí. El texto de las notas de Borrador, el historial del portapapeles, los elementos del estante y los permisos del sistema nunca salen de este Mac.",
+        description: "Lleva tu configuración a otro Mac: exporta todas las preferencias a un archivo e impórtalo allí. El texto de las notas de Borrador y el texto del portapapeles también se guardan en el archivo. Las imágenes y los archivos del portapapeles, los elementos del estante y los permisos del sistema no. Las notas y transcripciones de reuniones también se guardan; las grabaciones no.",
         exportButton: "Exportar ajustes…",
         importButton: "Importar ajustes…",
         exported: "Copia guardada",
@@ -128,7 +128,7 @@ extension BackupFeatureStrings {
 
     static let de = BackupFeatureStrings(
         title: "Backup",
-        description: "Nimm deine Einrichtung mit auf einen anderen Mac: exportiere alle Einstellungen in eine Datei und importiere sie dort. Der Text deiner Notizen im Schmierzettel, Zwischenablage-Verlauf, Ablage-Objekte und Systemberechtigungen verlassen diesen Mac nie.",
+        description: "Nimm deine Einrichtung mit auf einen anderen Mac: exportiere alle Einstellungen in eine Datei und importiere sie dort. Der Text deiner Notizen im Schmierzettel und der Text aus der Zwischenablage werden mit in der Datei gespeichert. Bilder und Dateien aus der Zwischenablage, Ablage-Objekte und Systemberechtigungen nicht. Besprechungsnotizen und Transkripte sind auch dabei, Aufnahmen nicht.",
         exportButton: "Einstellungen exportieren…",
         importButton: "Einstellungen importieren…",
         exported: "Backup gesichert",
@@ -142,7 +142,7 @@ extension BackupFeatureStrings {
 
     static let fr = BackupFeatureStrings(
         title: "Sauvegarde",
-        description: "Emportez votre configuration sur un autre Mac\u{00A0}: exportez toutes les préférences dans un fichier et importez-le là-bas. Le texte de vos notes dans Brouillon, l’historique du presse-papiers, les éléments de l’étagère et les autorisations système ne quittent jamais ce Mac.",
+        description: "Emportez votre configuration sur un autre Mac\u{00A0}: exportez toutes les préférences dans un fichier et importez-le là-bas. Le texte de vos notes dans Brouillon et le texte du presse-papiers sont aussi enregistrés dans le fichier. Les images et fichiers du presse-papiers, les éléments de l’étagère et les autorisations système ne le sont pas. Les notes et transcriptions de réunions y sont aussi, pas les enregistrements.",
         exportButton: "Exporter les réglages…",
         importButton: "Importer les réglages…",
         exported: "Sauvegarde enregistrée",
@@ -156,7 +156,7 @@ extension BackupFeatureStrings {
 
     static let it = BackupFeatureStrings(
         title: "Backup",
-        description: "Porta la tua configurazione su un altro Mac: esporta tutte le preferenze in un file e importalo lì. Il testo delle note in Bozza, la cronologia degli appunti, gli elementi della mensola e i permessi di sistema non lasciano mai questo Mac.",
+        description: "Porta la tua configurazione su un altro Mac: esporta tutte le preferenze in un file e importalo lì. Nel file vengono salvati anche il testo delle note in Bozza e il testo degli appunti. Le immagini e i file degli appunti, gli elementi della mensola e i permessi di sistema no. Ci sono anche note e trascrizioni delle riunioni, non le registrazioni.",
         exportButton: "Esporta impostazioni…",
         importButton: "Importa impostazioni…",
         exported: "Backup salvato",
@@ -170,7 +170,7 @@ extension BackupFeatureStrings {
 
     static let ja = BackupFeatureStrings(
         title: "バックアップ",
-        description: "設定を別のMacへ。すべての環境設定をファイルに書き出し、そちらで読み込みます。クイックメモの本文、クリップボード履歴、シェルフの項目、システム権限がこのMacの外に出ることはありません。",
+        description: "設定を別のMacへ。すべての環境設定をファイルに書き出し、そちらで読み込みます。クイックメモの本文とクリップボードのテキストもファイルに保存されます。クリップボードの画像とファイル、シェルフの項目、システム権限は含まれません。会議のメモと文字起こしも保存されます。録音は含まれません。",
         exportButton: "設定を書き出す…",
         importButton: "設定を読み込む…",
         exported: "バックアップを保存しました",
@@ -184,7 +184,7 @@ extension BackupFeatureStrings {
 
     static let zhHans = BackupFeatureStrings(
         title: "备份",
-        description: "把你的配置带到另一台 Mac：将所有偏好设置导出为文件并在那里导入。草稿板里的笔记文本、剪贴板历史、暂存架项目和系统权限永远不会离开这台 Mac。",
+        description: "把你的配置带到另一台 Mac：将所有偏好设置导出为文件并在那里导入。草稿板里的笔记文本和剪贴板文本也会保存在文件中。剪贴板图片和文件、暂存架项目和系统权限不会保存。会议笔记和转录文本也会保存，录音不会。",
         exportButton: "导出设置…",
         importButton: "导入设置…",
         exported: "备份已存储",
@@ -198,7 +198,7 @@ extension BackupFeatureStrings {
 
     static let zhTW = BackupFeatureStrings(
         title: "備份",
-        description: "把你的設定帶到另一台 Mac:將所有偏好設定匯出為檔案並在那裡匯入。草稿板中的筆記文字、剪貼板歷史、暫存架項目和系統權限永遠不會離開這台 Mac。",
+        description: "把你的設定帶到另一台 Mac:將所有偏好設定匯出為檔案並在那裡匯入。草稿板中的筆記文字和剪貼板文字也會儲存在檔案中。剪貼板圖片和檔案、暫存架項目和系統權限不會儲存。會議筆記和逐字稿也會儲存，錄音不會。",
         exportButton: "匯出設定…",
         importButton: "匯入設定…",
         exported: "備份已儲存",
@@ -212,7 +212,7 @@ extension BackupFeatureStrings {
 
     static let zhHK = BackupFeatureStrings(
         title: "備份",
-        description: "把你的設定帶到另一台 Mac:將所有偏好設定匯出為檔案並在那裡匯入。草稿板入面嘅筆記文字、剪貼板歷史、暫存架項目和系統權限永遠不會離開這台 Mac。",
+        description: "把你的設定帶到另一台 Mac:將所有偏好設定匯出為檔案並在那裡匯入。草稿板入面嘅筆記文字同剪貼板文字亦會儲存喺檔案入面。剪貼板圖片同檔案、暫存架項目同系統權限唔會儲存。會議筆記同逐字稿亦會儲存，錄音唔會。",
         exportButton: "匯出設定…",
         importButton: "匯入設定…",
         exported: "備份已儲存",

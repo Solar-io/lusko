@@ -117,9 +117,37 @@ enum LuskoOTPStrings {
         }
     }
 
+    // Export and its file.
+    static let reasonExport = "export your one-time codes"
+    static let exportEllipsis = "Export…"
+    static let exportTitle = "Export one-time codes"
+    static let exportIntro = "Saves every account and its key in one encrypted file, to add on another Mac. "
+        + "Anyone with the file and the passphrase can make your codes. Lusko cannot recover a forgotten passphrase."
+    static let exportFieldLabel = "Passphrase"
+    static let exportRepeatLabel = "Again"
+    static let exportHint = "At least 12 characters, typed the same twice."
+    static let exportSave = "Save…"
+    static let exportKeyMissing = "One account has no key in the Keychain, so nothing was exported. Delete that account and try again."
+    static let exportNotSaved = "The file could not be saved, so nothing was exported."
+    static func exported(_ count: Int) -> String { count == 1 ? "Exported 1 account." : "Exported \(count) accounts." }
+    static let fileTitle = "Open an export file"
+    static let fileDetail = "A file saved with Export on another Mac."
+    static let filePassphraseTitle = "Enter the file's passphrase"
+    static let fileOpen = "Open"
+    static let exportUnreadable = "That file could not be read."
+    static func exportFailure(_ failure: LuskoOTPExport.Failure) -> String {
+        switch failure {
+        case .notAnExport: return "That is not a one-time codes export."
+        case .newerVersion: return "That file was made by a newer Lusko. Update Lusko, then try again."
+        case .cannotOpen: return "That passphrase does not open the file, or the file was changed."
+        case .failed: return exportUnreadable
+        }
+    }
+
     // Add sheet. Scan and import errors are Track C's (`scanNoCode`, `scanNotOTP`, `importError`, ...).
     static let addTitle = "Add an account"
-    static let addIntro = "When you turn on two-step sign-in, the website shows a QR code and a setup key. Use either one."
+    static let addIntro = "When you turn on two-step sign-in, the website shows a QR code and a setup key. Use either one. "
+        + "Keep the site’s recovery codes too: these accounts are not in Lusko's backups or sync. To move them, use Export on the One-time codes page."
     static let scanTitle = "Scan QR code on screen"
     static let scanDetail = "Select the QR code the website shows. Needs Screen Recording."
     static let pasteTitle = "Paste setup link"

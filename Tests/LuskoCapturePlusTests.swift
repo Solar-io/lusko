@@ -98,11 +98,78 @@ enum LuskoCapturePlusTests {
                      "\(name): only a window app promises one")
     }
 
+    /// macOS 27.3 moved Accessibility to "System & App Protection Override": the card said to switch Lusko
+    /// on in a list that was empty, and lay over the sheet's button.
+    private static func testOverrideGuide(_ suite: TestSuite) {
+        let name = "StartTests.testPermissionGuideOverride"
+        typealias G = PermissionGuideSupport
+        func uses(_ major: Int, _ minor: Int) -> Bool {
+            G.usesProtectionOverride(OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0))
+        }
+        suite.expect(!uses(26, 4) && !uses(27, 2) && uses(27, 3) && uses(28, 0),
+                     "\(name): the override steps start at macOS 27.3")
+
+        let english = FeatureStrings.permissionGuide(.enUS)
+        suite.expect(english.overrideAdd.contains("System & App Protection Override") && english.overrideAdd.contains("+")
+                        && english.overrideButton.contains("Override System Protections")
+                        && english.overrideConfirm.contains("all five")
+                        && english.overrideWarning.contains("red warning screen")
+                        && english.overrideSignIn.contains("password"),
+                     "\(name): the page, the steps and Apple's red screen are all named")
+        suite.expect(english.overrideRecover == "Pressed “Choose Apps” by mistake? Select Lusko in the list, press −, enter your password, then start again at step 1.",
+                     "\(name): the way out of Choose Apps is on the card")
+        for language in AppLanguage.allCases {
+            let guide = FeatureStrings.permissionGuide(language)
+            let texts = [guide.overrideAdd, guide.overridePick, guide.overrideButton, guide.overrideWarning,
+                         guide.overrideConfirm, guide.overrideSignIn, guide.overrideRecover]
+            suite.expect(texts.allSatisfy { !$0.isEmpty && !$0.contains("Vorssaint") },
+                         "\(name): \(language) has every step, under our name")
+        }
+
+        suite.expect(english.fdaList.contains("Full Disk Access") && english.fdaAdd.contains("+")
+                        && english.fdaBypass.contains("Bypass System Protections") && english.fdaBypass.contains("Choose Folders")
+                        && english.fdaConfirm.contains("Turn On Full Disk Access") && english.fdaSignIn.contains("password"),
+                     "\(name): Full Disk Access names the row, both buttons of the sheet and the password")
+        for language in AppLanguage.allCases {
+            let guide = FeatureStrings.permissionGuide(language)
+            let texts = [guide.fdaList, guide.fdaAdd, guide.fdaBypass, guide.fdaConfirm, guide.fdaSignIn, guide.fdaRecover]
+            suite.expect(texts.allSatisfy { !$0.isEmpty && !$0.contains("Vorssaint") },
+                         "\(name): \(language) has every Full Disk Access step, under our name")
+        }
+
+        // The same title heads cards with three and with five steps, so it counts nothing.
+        suite.expect(english.title == "Allow access" && FeatureStrings.permissionGuide(.fr).title == "Autoriser l’accès"
+                        && FeatureStrings.permissionGuide(.de).title == "Zugriff erlauben",
+                     "\(name): the card's title promises no number of steps")
+
+        // Measured on a 27.3 VM with a 1024x768 screen, converted to AppKit's bottom-left origin.
+        let visible = CGRect(x: 0, y: 70, width: 1024, height: 668)
+        let settings = CGRect(x: 143, y: 87, width: 738, height: 624)
+        let buttons = [CGRect(x: 396, y: 500, width: 20, height: 20),   // +
+                       CGRect(x: 262, y: 248, width: 200, height: 28),  // Override System Protections
+                       CGRect(x: 262, y: 90, width: 268, height: 28),   // Allow
+                       CGRect(x: 680, y: 90, width: 70, height: 500)]   // the OKs and Cancel
+        let size = CGSize(width: G.overrideCardWidth, height: 440)
+        let card = CGRect(origin: G.overrideCardOrigin(card: size, visible: visible, settings: settings), size: size)
+        suite.expect(visible.contains(card) && !buttons.contains { $0.intersects(card) },
+                     "\(name): on a small screen the card covers none of the buttons (\(card))")
+        let leftish = settings.offsetBy(dx: 100, dy: 0)
+        let other = CGRect(origin: G.overrideCardOrigin(card: size, visible: visible, settings: leftish), size: size)
+        suite.expect(visible.contains(other) && other.maxX <= leftish.midX - G.sheetHalfWidth,
+                     "\(name): a window pushed right sends the card to the left edge (\(other))")
+        let wide = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let middle = CGRect(x: 800, y: 300, width: 738, height: 624)
+        let beside = G.overrideCardOrigin(card: size, visible: wide, settings: middle)
+        suite.expect(!CGRect(origin: beside, size: size).intersects(middle),
+                     "\(name): with room, the card sits off the window")
+    }
+
     /// Bug ewh243dcahbn: the helper claimed Settings had opened over the macOS prompt, and after Deny
     /// waited for ever with stale-entry advice.
     private static func testPermissionGuide(_ suite: TestSuite) {
         let name = "StartTests.testPermissionGuideSaysOnlyWhatHappened"
         typealias G = PermissionGuideSupport
+        testOverrideGuide(suite)
         suite.expect(G.phase(granted: false, settingsRunning: false) == .awaitingAnswer,
                      "\(name): Settings not running: the steps (which say it opened) are not shown")
         suite.expect(G.phase(granted: false, settingsRunning: true) == .inSettings,

@@ -7,6 +7,8 @@ import { useSheetsStore } from '../../src/state/sheetsStore'
 import {
   bootSession,
   importText,
+  newSheet,
+  restoreBackup,
   OPEN_SHEET_KEY,
   openSheet,
   removeSheet,
@@ -73,9 +75,9 @@ describe('sheetSession', () => {
     expect(useDocumentStore.getState().sheetId).toBe('legacy')
     expect(useDocumentStore.getState().sheetName).toBe('Untitled')
 
-    expect(openSheet('trip')).toBe(true)
+    expect(await openSheet('trip')).toBe(true)
     expect(await saveIfChanged()).toBe('unchanged')
-    expect(openSheet('legacy')).toBe(true)
+    expect(await openSheet('legacy')).toBe(true)
     expect(await saveIfChanged()).toBe('unchanged')
 
     expect(await stored('trip')).toEqual(seeded[0])
@@ -165,13 +167,40 @@ describe('sheetSession', () => {
 
     // Typed, and the sheet switched before the autosave delay ran out.
     edit('# B\n2 + 3', 'B')
-    openSheet('a')
+    await openSheet('a')
     expect(useDocumentStore.getState().content).toBe('# A')
 
     await vi.waitFor(async () => expect((await stored('b'))?.content).toBe('# B\n2 + 3'))
     expect((await stored('b'))?.name).toBe('B')
     expect((await stored('a'))?.content).toBe('# A')
     expect((await stored('a'))?.updatedAt).toBe(1_000)
+  })
+
+  it('stays on the sheet when its edit cannot be saved, however the editor would be replaced', async () => {
+    await db.sheets.bulkPut([
+      { id: 'a', name: 'A', content: '# A', updatedAt: 1_000 },
+      { id: 'b', name: 'B', content: '# B', updatedAt: 2_000 },
+    ])
+    await bootSession()
+    edit('# B\nunsaved', 'B')
+    const put = vi.spyOn(db.sheets, 'put').mockRejectedValue(new Error('full'))
+
+    // The autosave is already writing (and about to fail) when the person clicks away.
+    const autosave = saveIfChanged().catch(() => 'failed')
+    expect(await openSheet('a')).toBe(false)
+    expect(await autosave).toBe('failed')
+    expect(await openSheet('a')).toBe(false)
+    await expect(newSheet()).rejects.toThrow('full')
+    await expect(importText('# C', 'c.json')).rejects.toThrow('full')
+    await expect(restoreBackup([{ id: 'c', name: 'C', content: '# C', updatedAt: 3_000 }])).rejects.toThrow('full')
+
+    expect(useDocumentStore.getState().sheetId).toBe('b')
+    expect(useDocumentStore.getState().content).toBe('# B\nunsaved')
+
+    // Storage works again: the switch saves first, then goes.
+    put.mockRestore()
+    expect(await openSheet('a')).toBe(true)
+    expect((await stored('b'))?.content).toBe('# B\nunsaved')
   })
 
   it('a reload reopens the sheet that was open, not the newest one; a deleted one falls back to the newest', async () => {
@@ -181,7 +210,7 @@ describe('sheetSession', () => {
     ])
     await bootSession()
     expect(useDocumentStore.getState().sheetId).toBe('newer')
-    expect(openSheet('older')).toBe(true)
+    expect(await openSheet('older')).toBe(true)
     expect(localStorage.getItem(OPEN_SHEET_KEY)).toBe('older')
 
     // Reload: the stores start empty, storage is what it was.

@@ -29,5 +29,6 @@ final class LuskoOrganizerHotkeyDriver {
         let on = active && LuskoOrganizerDefaults.hotkeyEnabled()
         registrationFailed = !hotkey.sync(enabled: on, shortcut: LuskoOrganizerDefaults.hotkey(),
                                           storageKey: LuskoOrganizerDefaults.hotkeyShortcutKey)
+        if registrationFailed { LuskoAppLog.shared.addOnce("filer", "The Organizer shortcut could not be registered; another app may have it.") }
     }
 }

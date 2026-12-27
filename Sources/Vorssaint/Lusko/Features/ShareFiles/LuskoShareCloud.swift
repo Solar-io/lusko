@@ -9,7 +9,13 @@ import Foundation
 
 enum LuskoShareError: Error, Equatable, Sendable {
     case noAccount, chooseBucket, nothingToShare, unreadable(String), tooManyFiles, changedWhileAsking, ledger, helper
-    case signIn, network, storageFull, busy, denied, noLink, failed, cancelled, notFound, shortLinkUnavailable
+    case signIn, network, storageFull, busy, denied, refused, noLink, failed, cancelled, notFound, shortLinkUnavailable
+
+    /// The case alone, for the log: `unreadable` carries a file name.
+    var logName: String {
+        if case .unreadable = self { return "unreadable" }
+        return String(describing: self)
+    }
 
     static func from(_ error: Error) -> LuskoShareError {
         if let share = error as? LuskoShareError { return share }
@@ -88,7 +94,9 @@ struct LuskoShareCloud {
         let reply = try call(.copyFile, [
             "srcFs": .string(local.deletingLastPathComponent().path), "srcRemote": .string(local.lastPathComponent),
             "dstFs": .string(fs), "dstRemote": .string(path(relative)),
-            "_async": .bool(true), "_group": .string(group)])
+            "_async": .bool(true), "_group": .string(group),
+            // rclone's defaults retry an unreachable server for many minutes without a word.
+            "_config": .object(["LowLevelRetries": .int(4), "ConnectTimeout": .string("15s")])])
         guard let job = reply.objectValue?["jobid"]?.intValue else { throw LuskoShareError.failed }
         return job
     }
@@ -100,12 +108,19 @@ struct LuskoShareCloud {
         if reply?["success"]?.boolValue == true { return .success(()) }
         let body = try? JSONSerialization.data(withJSONObject: ["error": reply?["error"]?.stringValue ?? ""])
         let error = LuskoRcError.classify(status: 500, body: String(decoding: body ?? Data(), as: UTF8.self))
-        return .failure(.from(error))
+        if LuskoUploadFailureReason.classify(reply?["error"]?.stringValue ?? "") == .signIn { return .failure(.signIn) }
+        let mapped = LuskoShareError.from(error)
+        return .failure(mapped == .failed ? .refused : mapped)
     }
 
     func uploadedBytes(group: String) -> Int64 {
         let reply = try? call(.stats, ["group": .string(group), "short": .bool(true)])
         return reply?.objectValue?["bytes"]?.intValue.map(Int64.init) ?? 0
+    }
+
+    /// Asks `group` to stop without waiting: for an upload that gets no answer.
+    func abandonUploads(group: String) {
+        _ = try? call(.jobStopGroup, ["group": .string(group)])
     }
 
     /// Stops every upload of `group` and waits until none is running, so nothing lands after a cleanup.

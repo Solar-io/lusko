@@ -590,15 +590,30 @@ if ProcessInfo.processInfo.arguments.contains("--selftest") {
     exit(runSelfTest() ? EXIT_SUCCESS : EXIT_FAILURE)
 }
 
+// LUSKO: build.sh checks the signed bundle against exactly what this binary enforces.
+if ProcessInfo.processInfo.arguments.contains("--print-requirements") {
+    guard let app = FanControlIdentifiers.appCodeRequirement,
+          let helper = FanControlIdentifiers.helperCodeRequirement else { exit(EXIT_FAILURE) }
+    print(app)
+    print(helper)
+    exit(EXIT_SUCCESS)
+}
+
 guard geteuid() == 0 else {
     log.error("The helper must run as root")
+    exit(EXIT_FAILURE)
+}
+
+// LUSKO: a build with no signing team has no client it can trust.
+guard let appCodeRequirement = FanControlIdentifiers.appCodeRequirement else {
+    log.error("This build has no Developer ID team, so the helper accepts no client")
     exit(EXIT_FAILURE)
 }
 
 private let controller = FanControlController()
 private let delegate = FanControlListenerDelegate(controller: controller)
 private let listener = NSXPCListener(machServiceName: FanControlIdentifiers.helperID)
-listener.setConnectionCodeSigningRequirement(FanControlIdentifiers.appCodeRequirement)
+listener.setConnectionCodeSigningRequirement(appCodeRequirement)
 listener.delegate = delegate
 listener.activate()
 

@@ -39,6 +39,8 @@ struct LuskoDUFile: Equatable, Sendable {
 enum LuskoDU {
     /// Deepest folder level kept as its own node; anything deeper rolls up into its depth-8 ancestor.
     static let maxDepth = 8
+    /// What a file counts for: its length, or less when the disk holds less of it (512-byte blocks).
+    static func sizeOnDisk(length: Int64, blocks: Int64) -> Int64 { min(length, blocks * 512) }
     /// The largest files a scan keeps: enough to show each folder's own big files as slices.
     static let topFiles = 2000
     /// Nodes in one progress snapshot (the final result is never pruned).
@@ -187,6 +189,8 @@ struct LuskoDUResult {
     /// Folders that could not be read (permission denied), relative to the scan root; capped list.
     var unreadable: [String]
     var unreadableCount: Int
+    /// Items `LuskoDUScanOptions.leavesOut` kept out: a folder counts once, not everything in it.
+    var leftOut = 0
 }
 
 struct LuskoDUProgress {

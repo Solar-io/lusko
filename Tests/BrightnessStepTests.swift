@@ -11,6 +11,7 @@ enum BrightnessStepTests {
     final class Queue {
         var jobs: [() -> Void] = []
         func async(execute work: @escaping () -> Void) { jobs.append(work) }
+        func sync<T>(execute work: () -> T) -> T { work() }
         func drain() { while !jobs.isEmpty { jobs.removeFirst()() } }
     }
     enum DispatchQueue { static let main = Queue() }
@@ -56,6 +57,8 @@ enum BrightnessStepTests {
         static let levelTrustWindow: TimeInterval = 3
         let stateLock = NSLock()
         let workQueue = Queue()
+        // One queue stands for every display's lane here.
+        func ddcLane(for id: UInt32) -> Queue { workQueue }
         var displays: [BrightnessDisplay] = []
         var levelKnownAt: [UInt32: Date] = [:]
         var ddcPendingSteps: [UInt32: Double] = [:]

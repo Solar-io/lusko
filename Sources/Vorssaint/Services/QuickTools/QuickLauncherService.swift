@@ -318,6 +318,11 @@ final class QuickLauncherService: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 CleaningModeManager.shared.activate()
             }
+        case .uninstaller where LuskoAppLaunch.canOpen("uninstaller"): // LUSKO: Uninstall is a screen of Cleaner's window
+            hide()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                LuskoAppLaunch.open("uninstaller")
+            }
         case .windowLayout, .homebrew, .media, .urlCleaner, .uninstaller, .cleaner, .toggles:
             activeUtility = item
         }

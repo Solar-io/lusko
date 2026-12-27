@@ -123,11 +123,14 @@ enum LuskoMenuRows {
 
     // MARK: What a click does
 
+    /// Apps with a panel of their own in the menu: a number, a button and the ways into the window.
+    static let panelApps: Set<String> = [LuskoMenuTool.cleaner.itemID]
+
     /// `canOpen` is `LuskoAppLaunch.canOpen`: once an app registers a window,
     /// its row opens that window instead of drilling in.
     static func action(for itemID: String, canOpen: (String) -> Bool) -> LuskoMenuRowAction {
         guard let item = LuskoNavCatalog.item(forID: itemID) else { return .settings }
-        if item.isApp, canOpen(itemID) { return .openApp }
+        if item.isApp, canOpen(itemID), !panelApps.contains(itemID) { return .openApp }
         if let section = panelSectionID(for: itemID) { return .section(section) }
         if let tool = LuskoMenuTool.forItem(itemID) { return .tool(tool) }
         if performItems.contains(itemID) { return .perform }

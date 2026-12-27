@@ -66,6 +66,8 @@ struct LuskoCleanupIdentity: Equatable, Sendable {
 
 enum LuskoCleanupRefusal: Error, Equatable, Sendable {
     case gone, changed, link, notAFile, otherVolume, cloudOnly, hardLink, protected, hidden, inTrash, system, package
+    /// The person's folder and file-type rules leave it out.
+    case excluded
 }
 
 struct LuskoCleanupGate: Sendable {
@@ -74,11 +76,16 @@ struct LuskoCleanupGate: Sendable {
     let appSupport: String
     let inspect: @Sendable (String) -> LuskoCleanupStat?
 
+    /// Set from the person's rules: excluded files are refused, and the include folders are roots as well as home.
+    var rules: LuskoCleanerRuleSet?
+
     init(home: String = NSHomeDirectory(), appSupport: String = LuskoConfigPaths.containerURL.path,
+         rules: LuskoCleanerRuleSet? = nil,
          inspect: @escaping @Sendable (String) -> LuskoCleanupStat? = { LuskoCleanupStat.read($0) }) {
         self.home = FilerDiscovery.realPath(home)
         self.appSupport = FilerDiscovery.realPath(appSupport)
         self.inspect = inspect
+        self.rules = rules
     }
 
     /// Folders that are one thing to the person. `isPackage` can answer no when the app that owns a library is not
@@ -99,9 +106,17 @@ struct LuskoCleanupGate: Sendable {
 
     /// The file as it is now, or why it must be left alone. With `expected`, it must also be the file the scan saw.
     func check(_ path: String, expected: LuskoCleanupIdentity? = nil) -> Result<LuskoCleanupStat, LuskoCleanupRefusal> {
-        // Home only.
-        guard path.hasPrefix(home + "/") else { return .failure(.system) }
-        let parts = path.dropFirst(home.count + 1).split(separator: "/").map(String.init)
+        // Home, or an include folder on another disk.
+        let inHome = path.hasPrefix(home + "/")
+        var base = home
+        var root = home
+        if !inHome {
+            guard let included = rules?.roots.first(where: { !($0 == home || $0.hasPrefix(home + "/")) && path.hasPrefix($0 + "/") })
+            else { return .failure(.system) }
+            root = included
+            base = included.split(separator: "/").prefix(2).reduce("") { $0 + "/" + $1 }
+        }
+        let parts = path.dropFirst(base.count + 1).split(separator: "/").map(String.init)
         guard !parts.isEmpty, !parts.contains(".."), !parts.contains(".") else { return .failure(.system) }
 
         guard let found = inspect(path) else { return .failure(.gone) }
@@ -110,14 +125,17 @@ struct LuskoCleanupGate: Sendable {
         let parent = (path as NSString).deletingLastPathComponent
         // A link anywhere on the way means the name does not say where the file is.
         guard FilerDiscovery.realPath(parent) == parent else { return .failure(.link) }
-        guard let homeStat = inspect(home), found.device == homeStat.device else { return .failure(.otherVolume) }
+        // The root's disk: nothing mounted below it is reached.
+        guard let rootStat = inspect(root), found.device == rootStat.device else { return .failure(.otherVolume) }
 
         var folders: [LuskoCleanupStat] = []
-        var walked = home
+        var walked = base
         for part in parts.dropLast() {
             walked += "/" + part
             guard let folder = inspect(walked) else { return .failure(.gone) }
             folders.append(folder)
+            // A code project stays closed however it was reached.
+            if part == "node_modules" || inspect(walked + "/.git") != nil { return .failure(.protected) }
         }
         if found.isPlaceholder || folders.contains(where: \.isPlaceholder) { return .failure(.cloudOnly) }
         // Removing one name of a file with several frees nothing.
@@ -129,14 +147,15 @@ struct LuskoCleanupGate: Sendable {
         if FilerTrashPolicy.isInATrash(path) { return .failure(.inTrash) }
 
         let top = parts[0].lowercased()
-        if top == "library" || top == "applications" { return .failure(.system) }
+        if top == "library" || top == "applications" || (!inHome && top == "system") { return .failure(.system) }
         if LuskoRuleSafety.refusedReason(forFolder: parent, home: home, appSupport: appSupport) != nil { return .failure(.system) }
 
-        var at = home
+        var at = base
         for part in parts {
             at += "/" + part
             if Self.isPackage(path: at) { return .failure(.package) }
         }
+        if let rules, rules.excludesFile(path) || !rules.includesFile(path) { return .failure(.excluded) }
 
         if let expected, found.identity != expected { return .failure(.changed) }
         return .success(found)

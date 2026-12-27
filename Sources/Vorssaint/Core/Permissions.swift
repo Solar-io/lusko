@@ -255,7 +255,10 @@ final class Permissions: ObservableObject {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         AXIsProcessTrustedWithOptions(options)
         refreshActivePermissions()
-        if !accessibility {
+        // macOS 27.3 answers the request with nothing on screen, so open the page; that brings the card.
+        if PermissionGuideSupport.usesProtectionOverride {
+            if !AXIsProcessTrusted() { openAccessibilitySettings() }
+        } else if !accessibility {
             PermissionGuideOverlay.shared.show(for: .accessibility)
         }
     }
@@ -297,6 +300,10 @@ final class Permissions: ObservableObject {
 
     func openAccessibilitySettings() {
         open(pane: "Privacy_Accessibility")
+        // There the list is empty, so every way in gets the steps.
+        if PermissionGuideSupport.usesProtectionOverride, !AXIsProcessTrusted() {
+            PermissionGuideOverlay.shared.show(for: .accessibility)
+        }
     }
 
     func openScreenRecordingSettings() {
@@ -305,6 +312,10 @@ final class Permissions: ObservableObject {
 
     func openFullDiskAccessSettings() {
         open(pane: "Privacy_AllFiles")
+        // 27.3 lands on the general list and the app is not under Full Disk Access, so every way in gets the steps.
+        if PermissionGuideSupport.usesProtectionOverride, !fullDiskAccess {
+            PermissionGuideOverlay.shared.show(for: .fullDiskAccess)
+        }
     }
 
     func openFilesAndFoldersSettings() {

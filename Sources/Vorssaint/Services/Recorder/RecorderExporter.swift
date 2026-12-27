@@ -284,9 +284,7 @@ final class RecorderExporter {
                                                     padding: padding,
                                                     aspect: document.resolvedAspect,
                                                     cropsToAspect: style.kind == .none)
-        let regularSize = RecorderSupport.evenSize(CGSize(
-            width: fullCanvas.width * document.resolvedQuality.outputScale,
-            height: fullCanvas.height * document.resolvedQuality.outputScale))
+        let regularSize = RecorderSupport.outputSize(source: fullCanvas, quality: document.resolvedQuality)
         let sharingPlan = sharingBitRateScale.flatMap {
             RecordingSharingSupport.encodingPlan(
                 duration: timelineDuration.seconds,
@@ -302,7 +300,7 @@ final class RecorderExporter {
             outputScale = min(1, min(sharingPlan.size.width / max(1, fullCanvas.width),
                                      sharingPlan.size.height / max(1, fullCanvas.height)))
         } else {
-            outputScale = document.resolvedQuality.outputScale
+            outputScale = document.resolvedQuality.outputScale(for: fullCanvas)
         }
 
         // The export preset is folded into the canvas the composer draws, so

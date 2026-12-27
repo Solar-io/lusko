@@ -22,6 +22,8 @@ SERVER_RCLONE="${LUSKO_SERVER_RCLONE:-$(command -v rclone || true)}"
 WORK="$(mktemp -d /tmp/lshare.XXXXXX)"
 PIDS=()
 cleanup() {
+    /sbin/umount -f "$WORK/mnt" 2>/dev/null || true
+    pkill -f "serve webdav $WORK/" 2>/dev/null || true
     for pid in ${PIDS[@]+"${PIDS[@]}"}; do kill "$pid" 2>/dev/null || true; done
     rm -rf "$WORK"
 }
@@ -78,5 +80,5 @@ PIDS+=($!)
 
 # The check itself is Tests/LuskoShareIntegrationTests.swift, in the unit-test binary.
 cd "$ROOT"
-LUSKO_SHARE_IT="$WORK|$HELPER|$S3_PORT|$LINK_PORT|$REAL_LINKS" \
+LUSKO_SHARE_IT="$WORK|$HELPER|$S3_PORT|$LINK_PORT|$REAL_LINKS|$SERVER_RCLONE|$(free_port)|$(free_port)" \
     "${LUSKO_BUILD:-env}" ./build.sh --test-suite=lusko-share-integration

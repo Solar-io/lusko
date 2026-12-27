@@ -7,8 +7,8 @@
 // Ported from Nolvi (solar.io, Apache-2.0): app/browser/tree/local.ts (`localSource.walk`),
 // app/browser/tree/source.ts (`UsageAggregator`, `progressThrottle`, `engineUsage`) and the protected-folder rule in
 // app/browser/fixed-roots.ts. What it measures is the same:
-//   - LOGICAL file bytes (`st_size`), the same number `du -sA` reports. An APFS clone counts its full size, a sparse
-//     file its apparent size, and a hard link once per path.
+//   - File bytes (`st_size`), capped at the blocks really allocated: a sparse or compressed file (a disk image, a
+//     virtual machine) counts what it takes on disk. An APFS clone counts its full size, a hard link once per path.
 //   - Only regular files and folders. A symlink is never followed and never counted (it is not a file or a folder
 //     here), and nothing on another device (a mount point inside the tree) is entered.
 //   - Every folder is opened by descriptor with O_NOFOLLOW and its children read with fstatat(AT_SYMLINK_NOFOLLOW),
@@ -39,9 +39,16 @@ struct LuskoDUScanOptions {
     var depth = LuskoDU.maxDepth
     var topFiles = LuskoDU.topFiles
     var home = NSHomeDirectory()
+    /// Opens the privacy-protected folders and libraries too. Only for an app that has Full Disk Access, or macOS asks.
+    var opensProtected = false
+    /// More folders under home to keep closed, besides `LuskoDUProtected.underHome`.
+    var alsoClosed: [String] = []
     /// Never faster than this between progress reports (and never more often than 4x the cost of building one).
     var progressInterval: TimeInterval = 0.4
     var progressNodes = LuskoDU.progressNodes
+    /// Says of an absolute path, and whether it is a folder, that it is not to be looked at. Such an item is counted by
+    /// itself and in no total. Cleaner's rules use it (`LuskoDURules`); the Disk Usage window leaves nothing out.
+    var leavesOut: (@Sendable (_ path: String, _ isFolder: Bool) -> Bool)?
 }
 
 /// The privacy-protected folders a passive walk never opens (Nolvi `fixed-roots.ts`).
@@ -57,10 +64,10 @@ enum LuskoDUProtected {
     static let bundleSuffixes = [".photoslibrary", ".musiclibrary", ".tvlibrary"]
 
     /// Lower-cased parent folder to the lower-cased names inside it that are not opened (APFS is case-insensitive).
-    static func namesByParent(home: String) -> [String: Set<String>] {
+    static func namesByParent(home: String, also: [String] = []) -> [String: Set<String>] {
         var out: [String: Set<String>] = [:]
         let base = (home as NSString).standardizingPath
-        for sub in underHome {
+        for sub in underHome + also {
             let full = (base as NSString).appendingPathComponent(sub)
             let parent = (full as NSString).deletingLastPathComponent.lowercased()
             out[parent, default: []].insert((full as NSString).lastPathComponent.lowercased())
@@ -90,6 +97,7 @@ final class LuskoDUScanner {
     private var notOpened: [String] = []
     private var unreadable: [String] = []
     private var unreadableCount = 0
+    private var leftOut = 0
     private var deadlineAt: UInt64 = 0
     private var lastReport: UInt64 = 0
     private var reportCost: UInt64 = 0
@@ -102,7 +110,7 @@ final class LuskoDUScanner {
         self.options = options
         self.cancel = cancel
         self.onProgress = onProgress
-        protectedNames = LuskoDUProtected.namesByParent(home: options.home)
+        protectedNames = options.opensProtected ? [:] : LuskoDUProtected.namesByParent(home: options.home, also: options.alsoClosed)
     }
 
     private static func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
@@ -133,7 +141,8 @@ final class LuskoDUScanner {
         }
         for node in nodes { node.children.sort { $0.rel < $1.rel } }
         return LuskoDUResult(tree: rootNode, topFiles: top, truncated: truncated, stopReason: stopReason,
-                             notOpened: notOpened, unreadable: unreadable, unreadableCount: unreadableCount)
+                             notOpened: notOpened, unreadable: unreadable, unreadableCount: unreadableCount,
+                             leftOut: leftOut)
     }
 
     /// Reads and sums one open folder, then recurses into its folders. Owns and closes `fd`.
@@ -141,6 +150,7 @@ final class LuskoDUScanner {
         guard let dir = fdopendir(fd) else { close(fd); noteUnreadable(rel); return }
         defer { closedir(dir) }
         let dfd = dirfd(dir)
+        let folder = abs.hasSuffix("/") ? String(abs.dropLast()) : abs
         let parentKey = protectedNames.isEmpty ? nil : protectedNames[abs.lowercased()]
         var subdirs: [(name: String, dev: dev_t)] = []
 
@@ -156,14 +166,16 @@ final class LuskoDUScanner {
             if st.st_dev != rootDev { continue }
             switch st.st_mode & S_IFMT {
             case S_IFREG:
+                if let leavesOut = options.leavesOut, leavesOut(folder + "/" + name, false) { leftOut += 1; continue }
                 count += 1
-                add(file: name, rel: rel, size: Int64(st.st_size), mtime: st.st_mtimespec, chain: chain)
+                add(file: name, rel: rel, size: LuskoDU.sizeOnDisk(length: Int64(st.st_size), blocks: Int64(st.st_blocks)), mtime: st.st_mtimespec, chain: chain)
             case S_IFDIR:
                 let lower = name.lowercased()
-                if (parentKey?.contains(lower) ?? false) || LuskoDUProtected.hasBundleSuffix(lower) {
+                if (parentKey?.contains(lower) ?? false) || (!options.opensProtected && LuskoDUProtected.hasBundleSuffix(lower)) {
                     notOpened.append(LuskoDU.join(rel, name))
                     continue
                 }
+                if let leavesOut = options.leavesOut, leavesOut(folder + "/" + name, true) { leftOut += 1; continue }
                 count += 1
                 for node in chain { node.dirs += 1 }
                 subdirs.append((name, st.st_dev))

@@ -175,6 +175,10 @@ private struct WelcomeStep: View {
                 // would overflow, and several names are in their own script.
                 .pickerStyle(.menu)
 
+                // LUSKO: tools that ship uninstalled, first so they are on screen without scrolling.
+                ForEach(LuskoWelcome.highlights) { item in
+                    featureRow(icon: item.symbolName, title: item.title, text: item.text)
+                }
                 featureRow(icon: "bolt.fill",
                            title: l10n.s.obWelcomeBullet1Title,
                            text: l10n.s.obWelcomeBullet1Body)

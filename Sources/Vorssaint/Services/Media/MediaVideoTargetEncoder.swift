@@ -10,8 +10,9 @@ import Foundation
 /// The resolution mode drives `avconvert`, which only takes presets and so can
 /// never aim at a number of megabytes. Reading into a writer can: the bitrate
 /// is an explicit setting there, and a bitrate held for a known duration is a
-/// file size. Rate control still lands near the budget rather than on it, so a
-/// pass that overshoots hands the next one a smaller scale.
+/// file size. Rate control lands near the budget on ordinary footage and far
+/// under it on a still screen, so passes are measured and corrected both ways.
+/// A crop is the writer filling a differently shaped frame from the middle.
 enum MediaVideoTargetEncoder {
     struct Source {
         let asset: AVAsset
@@ -20,6 +21,10 @@ enum MediaVideoTargetEncoder {
         let naturalSize: CGSize
         let preferredTransform: CGAffineTransform
         let frameRate: Double
+        /// What the source spends a second on its picture; zero when it does not say.
+        var bitRate: Double = 0
+        /// The source file's size, for the stretch being encoded; zero when not known.
+        var bytes: Int64 = 0
     }
 
     enum EncodeError: Error {
@@ -29,43 +34,162 @@ enum MediaVideoTargetEncoder {
         case failed(String)
     }
 
-    static let maximumPasses = 3
-
-    /// Returns the size of the file it wrote, always at or under `targetBytes`.
+    /// Writes a copy at `targetBytes` or under, and close under whenever the pictures can fill it. Without a target,
+    /// one pass at the given resolution and crop. Returns the size of the file it wrote.
     static func encode(source: Source,
                        trim: MediaTrimRange,
-                       targetBytes: Int64,
+                       targetBytes: Int64?,
+                       resolution: MediaResolution? = nil,
+                       crop: MediaCrop = .original,
                        destination: URL,
                        isCancelled: () -> Bool,
                        progress: (Double) -> Void) throws -> Int64 {
-        var scale = 1.0
-        for pass in 0..<maximumPasses {
-            guard let plan = MediaSupport.videoSizePlan(targetBytes: targetBytes,
-                                                        duration: trim.duration,
-                                                        sourceSize: source.naturalSize,
-                                                        frameRate: source.frameRate,
-                                                        hasAudio: !source.audioTracks.isEmpty,
-                                                        scale: scale)
-            else { throw EncodeError.targetTooSmall }
-
-            try runPass(source: source,
-                        trim: trim,
-                        plan: plan,
-                        destination: destination,
-                        isCancelled: isCancelled,
-                        progress: progress)
-
-            let bytes = fileSize(destination)
-            if bytes <= targetBytes { return bytes }
-            guard pass + 1 < maximumPasses,
-                  let next = MediaSupport.targetRetryScale(current: scale,
-                                                           actualBytes: bytes,
-                                                           targetBytes: targetBytes)
-            else { break }
-            scale = next
+        // Sizes are chosen as the video is shown; the frames are written as they are stored, with the turn beside them.
+        let turned = abs(source.preferredTransform.b) == 1 && abs(source.preferredTransform.c) == 1
+        func upright(_ size: CGSize) -> CGSize { turned ? CGSize(width: size.height, height: size.width) : size }
+        func stored(_ plan: MediaVideoSizePlan) -> MediaVideoSizePlan {
+            MediaVideoSizePlan(size: upright(plan.size), videoBitRate: plan.videoBitRate, audioBitRate: plan.audioBitRate)
         }
+        let shown = upright(source.naturalSize)
+
+        var reached = 0.0
+        /// One pass of several: the bar only ever moves forward.
+        func pass(_ plan: MediaVideoSizePlan, to url: URL, share: Double) throws {
+            let start = reached, span = (1 - start) * share
+            try runPass(source: source, trim: trim, plan: stored(plan), destination: url, isCancelled: isCancelled) {
+                progress(start + $0 * span)
+            }
+            reached = start + span
+        }
+
+        guard let targetBytes else {
+            try pass(MediaSupport.videoQualityPlan(sourceSize: shown, frameRate: source.frameRate, sourceBitRate: source.bitRate,
+                                                   resolution: resolution, crop: crop), to: destination, share: 1)
+            return fileSize(destination)
+        }
+
+        // A source that already fits has no use for many times its own bits.
+        let budget = source.bytes > 0 ? min(targetBytes, max(1_000_000, source.bytes * 3 / 2)) : targetBytes
+        let passFile = { (index: Int) in destination.appendingPathExtension("pass\(index).mp4") }
+        func planned(_ scale: Double) -> MediaVideoSizePlan? {
+            MediaSupport.videoSizePlan(targetBytes: budget, duration: trim.duration, sourceSize: shown,
+                                       frameRate: source.frameRate, hasAudio: !source.audioTracks.isEmpty,
+                                       scale: scale, resolution: resolution, crop: crop)
+        }
+        // With no size picked, the rule's is only the least: what a sample really looks like may carry more.
+        var sharpest: CGSize?
+        if resolution == nil, let least = planned(1) {
+            let audio = Double(least.audioBitRate) * trim.duration / 8
+            sharpest = try sharpestSize(source: source, trim: trim, least: least, full: crop.size(in: shown), stored: stored,
+                                        room: Double(targetBytes) - audio,
+                                        sample: destination.appendingPathExtension("sample.mp4"), isCancelled: isCancelled)
+        }
+        func search(_ size: CGSize?) throws -> (output: URL, plan: MediaVideoSizePlan)? {
+            try MediaSupport.fitVideo(
+            targetBytes: targetBytes,
+            goalBytes: source.bytes > 0 ? source.bytes : nil,
+            plan: { scale in
+                guard let plan = planned(scale) else { return nil }
+                return size.map { MediaVideoSizePlan(size: $0, videoBitRate: plan.videoBitRate, audioBitRate: plan.audioBitRate) }
+                    ?? plan
+            },
+            encode: { plan, index in
+                let url = passFile(index)
+                do { try pass(plan, to: url, share: 0.6) } catch {
+                    try? FileManager.default.removeItem(at: url)
+                    throw error
+                }
+                return (url, fileSize(url))
+            },
+            discard: { try? FileManager.default.removeItem(at: $0) })
+        }
+        var found = try search(sharpest)
+        // A size the encoder cannot keep within the limit at any rate gives way to the rule's.
+        if found == nil, sharpest != nil { found = try search(nil) }
+        guard let found else { throw EncodeError.targetTooSmall }
         try? FileManager.default.removeItem(at: destination)
-        throw EncodeError.targetTooSmall
+        do { try FileManager.default.moveItem(at: found.output, to: destination) } catch {
+            throw EncodeError.failed(error.localizedDescription)
+        }
+        return fileSize(destination)
+    }
+
+    /// The size, from the rule's up to the whole picture, whose sample looks most like the source at this bitrate.
+    /// A screen full of text stays readable at its own size on a fraction of the bits a camera's picture needs, so no
+    /// fixed rule fits both. A size whose sample already spends more than `room` allows over the whole length is out:
+    /// the encoder has a floor under what a large picture costs. Nil when the rule already keeps every pixel, or
+    /// nothing could be measured.
+    private static func sharpestSize(source: Source, trim: MediaTrimRange, least: MediaVideoSizePlan, full: CGSize,
+                                     stored: (MediaVideoSizePlan) -> MediaVideoSizePlan, room: Double, sample: URL,
+                                     isCancelled: () -> Bool) throws -> CGSize? {
+        guard least.size.width < full.width else { return nil }
+        let between = MediaResolution.allCases.map { $0.size(for: full) }
+            .filter { $0.width > least.size.width * 1.15 && $0.width < full.width }
+        let sizes = [full] + between + [least.size]
+        let length = min(trim.duration, 8)
+        let stretch = MediaTrimRange(start: trim.start + (trim.duration - length) / 2, end: trim.start + (trim.duration + length) / 2)
+        let silent = Source(asset: source.asset, videoTrack: source.videoTrack, audioTracks: [], naturalSize: source.naturalSize,
+                            preferredTransform: source.preferredTransform, frameRate: source.frameRate)
+        defer { try? FileManager.default.removeItem(at: sample) }
+        let times = [0.2, 0.5, 0.8].map { $0 * length }
+        let originals = times.compactMap { frame(of: source.asset, at: stretch.start + $0) }
+        guard originals.count == times.count else { return nil }
+        let cropped = stored(MediaVideoSizePlan(size: full, videoBitRate: 0, audioBitRate: 0)).size
+        let references = originals.map { luma($0, cropping: cropped) }
+
+        var best: (size: CGSize, score: Double)?
+        // Largest first, and a smaller one has to look clearly better to win.
+        for size in sizes {
+            let plan = MediaVideoSizePlan(size: size, videoBitRate: least.videoBitRate, audioBitRate: 0)
+            try runPass(source: silent, trim: stretch, plan: stored(plan), destination: sample, isCancelled: isCancelled) { _ in }
+            guard Double(fileSize(sample)) * trim.duration / length <= room else { continue }
+            let copy = AVURLAsset(url: sample)
+            var error = 0.0, measured = 0
+            for (time, reference) in zip(times, references) {
+                guard let image = frame(of: copy, at: time) else { continue }
+                error += meanSquaredError(reference, luma(image, cropping: cropped))
+                measured += 1
+            }
+            guard measured == times.count else { continue }
+            let score = 10 * log10(255 * 255 / max(0.01, error / Double(measured)))
+            if score > (best?.score ?? -.infinity) + 0.5 { best = (size, score) }
+        }
+        return best?.size
+    }
+
+    /// A frame as it is stored, without the track's turn.
+    private static func frame(of asset: AVAsset, at seconds: Double) -> CGImage? {
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        return try? generator.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600), actualTime: nil)
+    }
+
+    /// The brightness of `image`, stretched so that its middle `size` is what is returned.
+    private static func luma(_ image: CGImage, cropping size: CGSize) -> [UInt8] {
+        let width = Int(size.width), height = Int(size.height)
+        var pixels = [UInt8](repeating: 0, count: max(0, width * height))
+        pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                                          bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return }
+            context.interpolationQuality = .high
+            // A smaller copy is already cut to its shape; the source is cut here, the same way.
+            let scale = max(CGFloat(width) / CGFloat(image.width), CGFloat(height) / CGFloat(image.height))
+            let drawn = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
+            context.draw(image, in: CGRect(x: (CGFloat(width) - drawn.width) / 2, y: (CGFloat(height) - drawn.height) / 2,
+                                           width: drawn.width, height: drawn.height))
+        }
+        return pixels
+    }
+
+    private static func meanSquaredError(_ first: [UInt8], _ second: [UInt8]) -> Double {
+        var sum = 0
+        for index in stride(from: 0, to: min(first.count, second.count), by: 3) {
+            let difference = Int(first[index]) - Int(second[index])
+            sum += difference * difference
+        }
+        return Double(sum) / Double(max(1, min(first.count, second.count) / 3))
     }
 
     private static func runPass(source: Source,
@@ -86,7 +210,8 @@ enum MediaVideoTargetEncoder {
         writer.shouldOptimizeForNetworkUse = true
 
         let videoOutput = AVAssetReaderTrackOutput(track: source.videoTrack, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            // The encoder's own layout: going through RGB made a 4K pass far slower.
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
         ])
         videoOutput.alwaysCopiesSampleData = false
         guard reader.canAdd(videoOutput) else { throw EncodeError.unsupported }

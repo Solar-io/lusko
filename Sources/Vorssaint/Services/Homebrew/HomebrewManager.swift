@@ -21,6 +21,7 @@ final class HomebrewManager: ObservableObject {
     @Published private(set) var operationStatus: HomebrewOperationStatus?
     @Published private(set) var log = ""
     @Published private(set) var errorMessage: String?
+    @Published private(set) var outdatedCheckFailed = false  // LUSKO: a failed check is not "up to date"
     @Published private(set) var terminalFallbackCommand: String?
     /// A third-party tap Homebrew refused to load until the user trusts it,
     /// with the interrupted work retried right after the one-click trust.
@@ -569,10 +570,13 @@ final class HomebrewManager: ObservableObject {
                 self.isLoadingOutdated = false
                 guard status == 0,
                       let updates = try? HomebrewParser.parseOutdatedCommandOutput(output) else {
+                    self.outdatedCheckFailed = true  // LUSKO
+                    LuskoAppLog.shared.add("homebrew", "brew outdated failed (\(status)): \(output.suffix(400))")
                     self.outdatedPackagesByID = [:]
                     self.applyOutdatedToCurrentPackages()
                     return
                 }
+                self.outdatedCheckFailed = false  // LUSKO
                 self.outdatedPackagesByID = updates
                 self.applyOutdatedToCurrentPackages()
             }

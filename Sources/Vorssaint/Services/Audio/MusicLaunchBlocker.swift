@@ -267,7 +267,10 @@ private enum MusicReplacementPlayback {
                 status = (error as NSError).code
             }
         }
-        guard attemptsLeft > 1, MusicLaunchSupport.playbackNeverArrived(status) else { return }
+        guard attemptsLeft > 1, MusicLaunchSupport.playbackNeverArrived(status) else {
+            if status != Int(noErr) { LuskoAppLog.shared.add("audio", "The replacement music player did not take the play command (error \(status)).") }  // LUSKO
+            return
+        }
         queue.asyncAfter(deadline: .now() + 0.5) {
             send(command, to: app, attemptsLeft: attemptsLeft - 1)
         }

@@ -7,6 +7,7 @@
 
 import Combine
 import Darwin
+import CoreText
 import Foundation
 import ImageIO
 
@@ -28,6 +29,7 @@ enum LuskoCleanupTests {
             ("largeAndOldThresholds", thresholds),
             ("walkSkipsWhatItMust", walkSkips),
             ("walkStopKeepsWhatItFound", walkStop),
+            ("walkLeavesMediaLibraries", walkMediaLibraries),
             ("oneRowPerPath", oneRowPerPath),
             ("changedFileIsLeftAlone", changedFile),
             ("undoRecordSurvivesARelaunch", recordSurvives),
@@ -39,6 +41,7 @@ enum LuskoCleanupTests {
             ("realTrashRoundTrip", realTrash),
             ("cleanerItemsAreUndoneAfterARelaunch", cleanerUndone),
             ("cleanerUndoNeverOverwrites", cleanerNeverOverwrites),
+            ("scheduledCleanIsInUndo", scheduledUndo),
             ("scheduledCleanLeavesTheRecord", scheduledLeavesRecord),
             ("administratorItemsAreNotOfferedBack", administratorItems),
             ("unrecordedCleanOffersNoUndo", unrecordedClean),
@@ -51,12 +54,11 @@ enum LuskoCleanupTests {
             ("similarLeavesPairsAlone", similarPairs),
             ("similarSuggestsTheBiggest", similarSuggests),
             ("similarReadsAndComparesRealPhotos", similarReal),
+            ("similarLeavesDocumentsOut", similarDocuments),
             ("lastBoxCannotBeTicked", lastBox),
             ("wholeGroupIsRefused", wholeGroup),
             ("keeperGoneOrChangedStopsGroup", keeperGone),
             ("keeperLostDuringMoveIsUndone", keeperLostDuringMove),
-            ("secondPassCannotTakeLastCopy", secondPass),
-            ("cleanerItemWasTheKeeper", cleanerWasKeeper),
             ("oneScanFeedsEveryFinder", oneScan),
             ("differentMiddleIsNotADuplicate", differentMiddle),
             ("readErrorIsNeverAMatch", readError),
@@ -475,6 +477,21 @@ enum LuskoCleanupTests {
         suite.expect(result.denied == ["Downloads/closed"] && !result.stopped && result.stalled.isEmpty, "a refused folder is named: \(result.denied)")
     }
 
+    private static func walkMediaLibraries(_ suite: TestSuite) {
+        let home = Home()
+        defer { home.remove() }
+        for path in ["Music/Music/Media/no.m4a", "Music/iTunes/no.m4a", "Movies/TV/no.mov",
+                     "Music/demos/kept.aif", "Movies/kept.mov", "Documents/Music/Music/kept.m4a"] {
+            home.write(path)
+        }
+        final class Seen: @unchecked Sendable { var paths: [String] = [] }
+        let seen = Seen()
+        let prefix = home.path.count + 1
+        _ = LuskoCleanupWalk.run(home: home.path, cancel: LuskoDUCancel(), visit: { seen.paths.append(String($0.path.dropFirst(prefix))) })
+        suite.expect(seen.paths.sorted() == ["Documents/Music/Music/kept.m4a", "Movies/kept.mov", "Music/demos/kept.aif"],
+                     "Apple's music and TV libraries are not opened, so macOS does not ask for Apple Music: \(seen.paths.sorted())")
+    }
+
     private static func walkStop(_ suite: TestSuite) {
         let home = Home()
         defer { home.remove() }
@@ -526,11 +543,14 @@ enum LuskoCleanupTests {
                 resultingItemURL?.pointee = URL(fileURLWithPath: to) as NSURL
             }
             func fileExists(atPath path: String) -> Bool { FilerDiscovery.exists(path) }
+            func moveItem(at: URL, to: URL) throws { try Foundation.FileManager.default.moveItem(at: at, to: to) }
         }
         @Published var phase = Phase.results
         var items: [Item] = []
         var lastPass = LuskoCleanupCleanerNote()
         var undoRecord: LuskoCleanupRecord
+        var scheduledRecord: LuskoCleanupRecord?
+        var rules: @Sendable () -> LuskoCleanerRuleSet? = { LuskoCleanerRuleSet(LuskoCleanerRules(), home: "/") }
         init(_ record: LuskoCleanupRecord) { undoRecord = record }
         static func installedBundleIDs() -> Set<String> { [] }
         static func mayRemove(_ item: Item, installed: Set<String>) -> Bool { true }
@@ -555,6 +575,37 @@ enum LuskoCleanupTests {
         cleaner.cleanSelected(escalate: person)
         CleanerScanFlowTests.Queue.drain()
         return cleaner
+    }
+
+    @MainActor private static func scheduledUndo(_ suite: TestSuite) {
+        let home = Home()
+        defer { home.remove() }
+        let journal = LuskoCleanerJournal(folder: URL(fileURLWithPath: home.full(".data/cleanup-undo"), isDirectory: true))
+        var environment = LuskoCleanerEnvironment(junk: NoJunk())
+        environment.home = home.path
+        environment.journal = journal
+        environment.runner = .inline
+        let open = LuskoCleanerEngine(environment)  // the window, already on screen
+        home.write("Library/Logs/auto.log")
+        CleanerState.FileManager.trash = home.full(".Trash")
+        try? Foundation.FileManager.default.createDirectory(atPath: home.full(".Trash"), withIntermediateDirectories: true)
+        let cleaner = Cleaner(home.record)
+        cleaner.items = [CleanerState.Item(url: URL(fileURLWithPath: home.full("Library/Logs/auto.log")))]
+        let pass = journal.newRecord(job: .junk)
+        cleaner.scheduledRecord = pass.record
+        cleaner.cleanSelected(escalate: false)
+        CleanerScanFlowTests.Queue.drain()
+        NotificationCenter.default.post(name: LuskoCleanerJournal.changed, object: nil)
+        suite.expect(open.passes.map(\.id) == [pass.id], "the automatic cleanup is listed: \(open.passes.count)")
+        _ = journal.undo(pass.id)
+        suite.expect(exists(home.full("Library/Logs/auto.log")), "and can be put back")
+    }
+
+    @MainActor private final class NoJunk: LuskoCleanerOwnItems {
+        func scan(_ done: @escaping @MainActor ([LuskoCleanerFound], [CleanerSupport.Category: Int]) -> Void) {}
+        func stop() {}
+        func clean(_ items: [LuskoCleanerFound], record: LuskoCleanupRecord,
+                   done: @escaping @MainActor (LuskoCleanupCleanerNote, Set<String>) -> Void) {}
     }
 
     private static func contents(_ path: String) -> String? { try? String(contentsOfFile: path, encoding: .utf8) }
@@ -647,11 +698,12 @@ enum LuskoCleanupTests {
         home.write("Documents/film.mov")
         let unwritable = LuskoCleanupRecord(url: URL(fileURLWithPath: "/System/nowhere/cleanup-undo.jsonl"))
         let cleaner = clean(home, ["Library/Logs/a.log", "Library/Logs/b.log"], record: unwritable)
-        suite.expect(cleaner.lastPass == LuskoCleanupCleanerNote(unrecorded: 2), "the result says neither can be undone: \(cleaner.lastPass)")
+        suite.expect(exists(home.full("Library/Logs/a.log")) && exists(home.full("Library/Logs/b.log"))
+                     && cleaner.phase == .done(freed: 0, failed: 2), "with no record there is no Undo, so neither moves: \(cleaner.phase)")
         // Even with a record that works again, the files of the same pass stay where they are.
         let mover = StandInMover(home)
         let result = LuskoCleanupTrash(gate: home.gate(), record: home.record, mover: mover)
-            .run(home.rows(["Documents/film.mov"]), emptiesTrash: false, approval: approval, after: cleaner.lastPass)
+            .run(home.rows(["Documents/film.mov"]), emptiesTrash: false, approval: approval, after: LuskoCleanupCleanerNote(unrecorded: 2))
         suite.expect(result.refused == .noRecord && mover.asked.isEmpty && exists(home.full("Documents/film.mov")), "no file is moved")
     }
 
@@ -739,6 +791,7 @@ enum LuskoCleanupTests {
             return taken[name].map { LuskoPhotoInfo(captured: Date(timeIntervalSince1970: $0), pixels: pixels[name] ?? 100) }
         }
         finder.feature = { path in (path as NSString).lastPathComponent as NSString }
+        finder.isDocument = { _ in false }
         finder.distance = { first, second in
             let names = [first, second].compactMap { $0 as? String }.sorted()
             return apart[names.joined(separator: "|")] ?? 1
@@ -839,6 +892,49 @@ enum LuskoCleanupTests {
         suite.expect(found == [["first.jpg", "second.jpg"]], "one group, the bigger one first: \(found)")
     }
 
+    /// A white page with these lines typed on it, as a camera would save it.
+    private static func page(_ home: Home, _ relative: String, _ lines: [String]) {
+        guard let context = CGContext(data: nil, width: 1600, height: 1200, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 1600, height: 1200))
+        let font = CTFontCreateWithName("Helvetica" as CFString, 44, nil)
+        for (index, line) in lines.enumerated() {
+            let attributed = NSAttributedString(string: line, attributes: [.init(kCTFontAttributeName as String): font])
+            context.textPosition = CGPoint(x: 120, y: 1050 - CGFloat(index) * 90)
+            CTLineDraw(CTLineCreateWithAttributedString(attributed), context)
+        }
+        let file = home.write(relative, bytes: 0)
+        guard let image = context.makeImage(),
+              let destination = CGImageDestinationCreateWithURL(URL(fileURLWithPath: file) as CFURL, "public.jpeg" as CFString, 1, nil)
+        else { return }
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyExifDictionary:
+            [kCGImagePropertyExifDateTimeOriginal: "2026:05:01 12:00:00"]] as CFDictionary)
+        CGImageDestinationFinalize(destination)
+    }
+
+    private static func similarDocuments(_ suite: TestSuite) {
+        let home = Home()
+        defer { home.remove() }
+        page(home, "Pictures/letter.jpg", ["City Hospital, Department of Cardiology", "Dear patient, your appointment",
+                                           "has been moved to Monday morning.", "Please bring your insurance card",
+                                           "and a list of your medicines.", "With kind regards, Dr. Example"])
+        page(home, "Pictures/rental.jpg", ["Residential Rental Agreement", "This agreement is made between",
+                                           "the landlord and the tenant for", "the flat on the second floor.",
+                                           "The monthly rent is due on", "the first day of every month."])
+        photo(home, "Pictures/scene-1.jpg", seed: 7)
+        photo(home, "Pictures/scene-2.jpg", seed: 7, shift: 3)
+        // Too few words to count as text: two tenants' agreements that are almost all paper.
+        page(home, "Pictures/tenant-a.jpg", ["Rental Agreement", "Tenant: A. Example"])
+        page(home, "Pictures/tenant-b.jpg", ["Rental Agreement", "Tenant: B. Sample"])
+        page(home, "Pictures/blank.jpg", [])
+        // Every picture looks like every other, so only reading them tells a page from a scene.
+        var finder = LuskoSimilarPhotos(gate: home.gate())
+        finder.distance = { _, _ in 0 }
+        let found = similar(home, finder).map { $0.sorted() }
+        suite.expect(found == [["scene-1.jpg", "scene-2.jpg"]], "pages of text are in no group: \(found)")
+    }
+
     // MARK: - Groups
 
     private static func group(_ home: Home, _ relatives: [String], ticked: Set<String> = []) -> LuskoCleanupGroup {
@@ -926,82 +1022,6 @@ enum LuskoCleanupTests {
         suite.expect(exists(home.full("Pictures/one.jpg")) && exists(home.full("Pictures/two.jpg")), "the file just moved is put back")
         suite.expect(result.moved.isEmpty && result.left.map(\.reason) == [.keeperLost, .keeperLost], "and both say why: \(result.left.map(\.reason))")
         suite.expect(home.record.load().isEmpty, "nothing is offered to Undo")
-    }
-
-    /// What `LuskoCleanupModel.clean` and `move` read and call. Those two functions are the app's; only what is around them
-    /// is replaced.
-    class StagesState {
-        typealias DispatchQueue = CleanerScanFlowTests.Queue
-        typealias JunkCleaner = Cleaner
-        enum Scan { case none, finished }
-        enum Pass {
-            case waiting
-            case moving(done: Int, of: Int)
-            case finished(LuskoCleanupPassResult)
-        }
-        var scan = Scan.finished
-        var pass: Pass?
-        var list = LuskoCleanupList()
-        var duplicates = LuskoCleanupGroups()
-        var similar = LuskoCleanupGroups()
-        var undoable: [LuskoCleanupMoved] = []
-        var undoResult: LuskoCleanupUndoResult?
-        var cleanerDone: (freed: Int64, failed: Int)?
-        var cleanerNote = LuskoCleanupCleanerNote()
-        var cleanerWatch: AnyCancellable?
-        var cancel = LuskoDUCancel()
-        var token = UUID()
-        var busy = false
-        let files = CleanerScanFlowTests.Queue.self
-        var record = LuskoCleanupRecord(url: URL(fileURLWithPath: "/dev/null"))
-        var trash: LuskoCleanupTrash?
-        func engine() -> LuskoCleanupTrash { trash! }
-    }
-
-    private static func stages(_ home: Home) -> Stages {
-        let stages = Stages()
-        stages.record = home.record
-        stages.trash = LuskoCleanupTrash(gate: home.gate(), record: home.record, mover: StandInMover(home))
-        return stages
-    }
-
-    private static func secondPass(_ suite: TestSuite) {
-        let home = Home()
-        defer { home.remove() }
-        let stages = stages(home)
-        stages.similar.add([group(home, ["Pictures/a.jpg", "Pictures/b.jpg"])])
-        stages.similar.setInclude(true, path: home.full("Pictures/b.jpg"))
-        stages.clean([], groups: stages.similar.chosen(excluding: []), emptiesTrash: false, after: nil)
-        CleanerScanFlowTests.Queue.drain()
-        suite.expect(!exists(home.full("Pictures/b.jpg")) && exists(home.full("Pictures/a.jpg")), "the ticked one went")
-        suite.expect(stages.similar.groups.isEmpty, "a group with one file left is gone: \(names(stages.similar.groups))")
-        stages.similar.setInclude(true, path: home.full("Pictures/a.jpg"))
-        stages.clean([], groups: stages.similar.chosen(excluding: []), emptiesTrash: false, after: nil)
-        CleanerScanFlowTests.Queue.drain()
-        suite.expect(exists(home.full("Pictures/a.jpg")), "and a second Clean cannot take the one that is left")
-    }
-
-    private static func cleanerWasKeeper(_ suite: TestSuite) {
-        let home = Home()
-        defer { home.remove() }
-        // The Cleaner lists one of two alike files (an old screenshot), so it is the one not ticked here.
-        let found = group(home, ["Desktop/shot.jpg", "Pictures/copy.jpg"], ticked: ["Pictures/copy.jpg"])
-        CleanerState.FileManager.trash = home.full(".Trash")
-        let cleaner = Cleaner(home.record)
-        cleaner.items = [CleanerState.Item(url: URL(fileURLWithPath: home.full("Desktop/shot.jpg")))]
-        let stages = stages(home)
-        stages.clean([], groups: [found], emptiesTrash: false, after: cleaner)
-        CleanerScanFlowTests.Queue.drain()
-        suite.expect(exists(home.full("Pictures/copy.jpg")), "the files wait for the Cleaner")
-        cleaner.cleanSelected(escalate: true)
-        CleanerScanFlowTests.Queue.drain()
-        suite.expect(!exists(home.full("Desktop/shot.jpg")), "the Cleaner took its item")
-        suite.expect(exists(home.full("Pictures/copy.jpg")), "so the other one stays")
-        if case .finished(let result) = stages.pass {
-            suite.expect(result.left.map(\.reason) == [.keeperLost], "and the reason is given: \(result.left)")
-        } else {
-            suite.expect(false, "the files' pass ran")
-        }
     }
 
     // MARK: - Duplicates
@@ -1260,7 +1280,7 @@ enum LuskoCleanupTests {
         defer {
             Flow.Queue.pending = []
             Flow.Scanner.scanned = []
-            Flow.Scanner.LuskoCleanupModel.starts = 0
+            Flow.Scanner.LuskoCleanerStore.starts = 0
             cleaner.reset()
         }
         cleaner.reset()
@@ -1270,7 +1290,7 @@ enum LuskoCleanupTests {
             cleaner.reset()
         }
         suite.expect(!Flow.Scanner.scanned.isEmpty, "the Cleaner's scan ran")
-        suite.expect(Flow.Scanner.LuskoCleanupModel.starts == 0, "and never started the file scan")
+        suite.expect(Flow.Scanner.LuskoCleanerStore.starts == 0, "and never started the file scan")
     }
 
     private static func realTrash(_ suite: TestSuite) {
@@ -1294,7 +1314,7 @@ enum LuskoCleanupTests {
             ["%@", "%1$@", "%2$@"].map { "\($0):\(text.components(separatedBy: $0).count - 1)" }
         }
         let english = fields(.enUS)
-        suite.expect(english.count == 64, "every word is read: \(english.count)")
+        suite.expect(english.count == 40, "every word is read: \(english.count)")
         for language in AppLanguage.allCases {
             let own = fields(language)
             for (mine, theirs) in zip(own, english) {

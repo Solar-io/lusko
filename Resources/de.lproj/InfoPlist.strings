@@ -5,7 +5,7 @@
 "NSAudioCaptureUsageDescription" = "Lusko nutzt den Ton jeder App, um ihre Lautstärke im Mixer zu regeln, die Musikbalken von Dynamic Island zu bewegen und den Ton des Mac in die Bildschirmaufnahmen aufzunehmen, die du startest. Nichts verlässt deinen Mac. Meeting Notes nimmt den Ton des Mac auf, während du eine Besprechung aufnimmst; dieser Ton bleibt auf deinem Mac.";
 
 /* macOS Bluetooth permission prompt. */
-"NSBluetoothAlwaysUsageDescription" = "Lusko verwendet Bluetooth nur, um den Akkustand verbundener Peripheriegeräte zu lesen. Nichts verlässt deinen Mac.";
+"NSBluetoothAlwaysUsageDescription" = "Lusko verwendet Bluetooth, um es während des Ruhezustands aus- und beim Aufwachen wieder einzuschalten, um den Akkustand verbundener Geräte zu lesen und um anzuzeigen, wenn sich Kopfhörer und andere Geräte verbinden. Nichts verlässt deinen Mac.";
 
 /* macOS Microphone permission prompt. */
 "NSMicrophoneUsageDescription" = "Lusko nimmt dein Mikrofon auf, wenn du es für eine Bildschirmaufnahme einschaltest oder im Videoeditor eine Sprachaufnahme machst sowie während die Pegelanzeige oder der 10-Sekunden-Mikrofontest von Camera & Mic läuft oder während Dictation zuhört. Der Ton bleibt auf deinem Mac, außer du teilst selbst eine Aufnahme. Er wird auch aufgenommen, während du mit Meeting Notes eine Besprechung aufnimmst.";
@@ -14,13 +14,13 @@
 "NSCameraUsageDescription" = "Lusko zeigt deine Kamera im Vorschaufenster, das du öffnest, damit du vor einem Anruf prüfen kannst, wie du aussiehst. „Fix my color“ in Camera & Mic liest außerdem kurz einige Bilder, um den Weißabgleich zu korrigieren. Es wird nichts aufgezeichnet und nichts verlässt deinen Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Lusko prüft lokale Metadaten in Downloads, um nur ausgewählte bestätigte WhatsApp-Dateien zu prüfen, zu organisieren oder in den Papierkorb zu verschieben. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf. Die Befehlsleiste findet hier Dateien, wenn du das einschaltest.";
+"NSDownloadsFolderUsageDescription" = "Lusko nutzt diesen Ordner für die Werkzeuge, die du einschaltest oder öffnest, etwa zum Ablegen und Ordnen von Dateien. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf. Die Befehlsleiste findet hier Dateien, wenn du das einschaltest. Nach einer Aktualisierung von einer älteren Version schaut Lusko hier einmal nach alten Update-Ordnern und legt sie in den Papierkorb.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf. Die Befehlsleiste findet hier Dateien, wenn du das einschaltest.";
-"NSDocumentsFolderUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf.";
-"NSNetworkVolumesUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
-"NSRemovableVolumesUsageDescription" = "Lusko organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
+"NSDesktopFolderUsageDescription" = "Lusko nutzt diesen Ordner für die Werkzeuge, die du einschaltest oder öffnest, etwa zum Ablegen und Ordnen von Dateien. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf. Die Befehlsleiste findet hier Dateien, wenn du das einschaltest.";
+"NSDocumentsFolderUsageDescription" = "Lusko nutzt diesen Ordner für die Werkzeuge, die du einschaltest oder öffnest, etwa zum Ablegen und Ordnen von Dateien. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Beim Scannen listet es auch Duplikate, ähnliche Fotos sowie große und alte Dateien von hier auf.";
+"NSNetworkVolumesUsageDescription" = "Lusko nutzt diesen Ordner für die Werkzeuge, die du einschaltest oder öffnest, etwa zum Ablegen und Ordnen von Dateien. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
+"NSRemovableVolumesUsageDescription" = "Lusko nutzt diesen Ordner für die Werkzeuge, die du einschaltest oder öffnest, etwa zum Ablegen und Ordnen von Dateien. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Flash nutzt einen USB-Stick oder eine Speicherkarte, um sie zu beschreiben oder zu sichern.";
 "NSCalendarsFullAccessUsageDescription" = "Zeige deine anstehenden Termine im oberen Bildschirmbereich. Kalenderereignisse bleiben auf diesem Mac.";
 
 /* Network Analyzer map, dictation and transcription prompts. */

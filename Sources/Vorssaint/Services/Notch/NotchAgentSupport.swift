@@ -78,6 +78,16 @@ enum NotchAgentSupport {
         NotchSupport.isEnabled(in: defaults) && sectionShows(in: defaults)
     }
 
+    /// LUSKO: every switch between an installed AI section and one you can see: the island, the section and its page.
+    static func switchOn(in defaults: UserDefaults = .standard) {
+        defaults.set(true, forKey: DefaultsKey.notchEnabled)
+        defaults.set(true, forKey: DefaultsKey.notchAgentsEnabled)
+        let hidden = (defaults.string(forKey: DefaultsKey.notchHiddenModules) ?? "")
+            .split(separator: ",").map(String.init)
+        defaults.set(hidden.filter { $0 != NotchModule.agents.rawValue }.joined(separator: ","),
+                     forKey: DefaultsKey.notchHiddenModules)
+    }
+
     /// The AI section is installed, switched on and shown, whether or not the
     /// island itself is.
     static func sectionShows(in defaults: UserDefaults = .standard) -> Bool {

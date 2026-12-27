@@ -4,7 +4,93 @@
 import Foundation
 
 enum RecentCaptureStoreTests {
+    /// Switching the history off deletes nothing by itself; "Move to Trash" moves, never removes.
+    private static func switchingOffKeepsOrTrashes(_ suite: TestSuite) {
+        let manager = FileManager.default
+        let base = manager.temporaryDirectory
+            .appendingPathComponent("RecentCaptureTrashTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? manager.removeItem(at: base) }
+        let root = base.appendingPathComponent("history", isDirectory: true)
+        let bin = base.appendingPathComponent("bin", isDirectory: true)
+        do {
+            try manager.createDirectory(at: bin, withIntermediateDirectories: true)
+            let store = RecentCaptureStore(directoryURL: root)
+            suite.expect(store.loadIfNeeded(), "the history opens")
+            let ids = [UUID(), UUID()]
+            let saved = base.appendingPathComponent("saved.mov")
+            try Data("movie".utf8).write(to: saved)
+            var entries = ids.map { id in
+                RecentCaptureEntry(id: id, kind: .screenshot, createdAt: Date(), screenshotName: "\(id.uuidString).png",
+                                   recordingPath: nil, thumbnailName: nil, scale: 1,
+                                   anchorX: 0, anchorY: 0, anchorWidth: 1, anchorHeight: 1)
+            }
+            for id in ids { try Data(id.uuidString.utf8).write(to: root.appendingPathComponent("\(id.uuidString).png")) }
+            entries.append(RecentCaptureEntry(id: UUID(), kind: .recording, createdAt: Date(), screenshotName: nil,
+                                              recordingPath: saved.path, thumbnailName: nil, scale: nil,
+                                              anchorX: nil, anchorY: nil, anchorWidth: nil, anchorHeight: nil))
+            store.entries = entries
+            suite.expect(store.persist() && store.screenshotCount == 2, "two screenshots are worth asking about")
+
+            // One refuses to move: it must stay, file and entry.
+            let stuck = "\(ids[1].uuidString).png"
+            let move: (URL) throws -> Void = { url in
+                if url.lastPathComponent == stuck { throw CocoaError(.fileWriteNoPermission) }
+                try manager.moveItem(at: url, to: bin.appendingPathComponent(url.lastPathComponent))
+            }
+            suite.expect(!store.moveToTrash(move), "a capture that would not move is reported")
+            suite.expect(store.entries.map(\.id) == [ids[1]]
+                    && manager.fileExists(atPath: root.appendingPathComponent(stuck).path),
+                   "the capture that would not move is still listed and still on disk")
+            suite.expect((try? Data(contentsOf: bin.appendingPathComponent("\(ids[0].uuidString).png")))
+                    == Data(ids[0].uuidString.utf8), "the other one is in the Trash, not deleted")
+            suite.expect(manager.fileExists(atPath: saved.path), "a saved recording is left where it is")
+        } catch {
+            suite.expect(false, "capture trash test failed: \(error)")
+        }
+    }
+
+    /// What the shipped `syncWithPreferences` reaches, with anything that would drop captures recorded.
+    class SwitchFixture {
+        struct Hotkey { func sync(enabled: Bool, shortcut: GlobalShortcut, storageKey: String) -> Bool { !enabled } }
+        let hotkey = Hotkey()
+        var shortcutRegistrationFailed = false
+        var pendingCopy: UUID?
+        var cleared = false
+        func reload() {}
+        func clear() { cleared = true }
+        func moveToTrash(completion: @escaping (Bool) -> Void) { cleared = true }
+        func hideHistoryWindow() {}
+    }
+
+    private static func switchingOffClearsNothingByItself(_ suite: TestSuite) {
+        let key = DefaultsKey.recentCapturesKeepHistory
+        let before = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(before, forKey: key) }
+        UserDefaults.standard.set(false, forKey: key)
+        let service = Service()
+        service.syncWithPreferences()
+        suite.expect(!service.cleared, "switching the history off, here or by a restore, drops nothing by itself")
+    }
+
     static func run(_ suite: TestSuite) {
+        let name = "com.vorssaint.tests.recent-captures.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        suite.expect(RecentCaptureStore.keepsHistory(defaults), "capture history is kept until switched off")
+        defaults.set(false, forKey: DefaultsKey.recentCapturesKeepHistory)
+        suite.expect(!RecentCaptureStore.keepsHistory(defaults), "switched off, no capture is recorded")
+
+        switchingOffClearsNothingByItself(suite)
+        switchingOffKeepsOrTrashes(suite)
+
+        suite.expect(!RecentCaptureStore.isListed(defaults), "switched off without being asked, nothing is listed")
+        defaults.set(true, forKey: DefaultsKey.recentCapturesKeptByChoice)
+        suite.expect(RecentCaptureStore.isListed(defaults), "captures the person chose to keep stay listed")
+        defaults.set(true, forKey: DefaultsKey.recentCapturesKeepHistory)
+        suite.expect(RecentCaptureStore.isListed(defaults), "switched on, the history is listed")
+        defaults.set(false, forKey: DefaultsKey.recentCapturesKeepHistory)
+        suite.expect(!RecentCaptureStore.isListed(defaults), "an earlier choice does not carry over to a later quiet switch-off")
+
         let manager = FileManager.default
         let root = manager.temporaryDirectory
             .appendingPathComponent("RecentCaptureStoreTests-\(UUID().uuidString)", isDirectory: true)

@@ -4,21 +4,30 @@
 import Foundation
 
 enum FanControlIdentifiers {
-    static let teamID = "3D485NHW29"
-
-    #if VORSSAINT_DEVELOPMENT
-    static let appBundleID = "com.vorssaint.utils.dev"
-    #else
-    static let appBundleID = "com.vorssaint.utils"
-    #endif
-
-    static let helperID = "\(appBundleID).fan-control"
+    static let appBundleID = FanControlSigning.appBundleID
+    static let helperID = FanControlSigning.helperID
     static let plistName = "\(helperID).plist"
 
-    static let appCodeRequirement =
-        "anchor apple generic and certificate leaf[subject.OU] = \"\(teamID)\" and identifier \"\(appBundleID)\""
-    static let helperCodeRequirement =
-        "anchor apple generic and certificate leaf[subject.OU] = \"\(teamID)\" and identifier \"\(helperID)\""
+    // LUSKO: nil in a build without a Developer ID team, which must then accept no one.
+    static let appCodeRequirement = codeRequirement(teamID: FanControlSigning.teamID,
+                                                    identifier: appBundleID)
+    static let helperCodeRequirement = codeRequirement(teamID: FanControlSigning.teamID,
+                                                       identifier: helperID)
+
+    /// LUSKO: only a Developer ID signature of this team and identifier passes.
+    /// Development certificates do not: those builds have no hardened runtime,
+    /// so other code could be loaded into them and speak to the root helper.
+    static func codeRequirement(teamID: String, identifier: String) -> String? {
+        func matches(_ value: String, _ pattern: String) -> Bool {
+            value.range(of: pattern, options: .regularExpression) == value.startIndex..<value.endIndex
+        }
+        guard matches(teamID, "[A-Z0-9]{10}"), matches(identifier, "[A-Za-z0-9.-]+") else { return nil }
+        return "anchor apple generic"
+            + " and certificate 1[field.1.2.840.113635.100.6.2.6] exists"
+            + " and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+            + " and certificate leaf[subject.OU] = \"\(teamID)\""
+            + " and identifier \"\(identifier)\""
+    }
 }
 
 @objc protocol FanControlXPCProtocol {

@@ -5,7 +5,7 @@
 "NSAudioCaptureUsageDescription" = "Luskoは、ミキサーで各アプリの音量を調整するため、Dynamic Islandの音楽バーを動かすため、また開始した画面収録にMacの音声を含めるために、各アプリの音声を使用します。Macの外に送信されることはありません。Meeting Notesは、会議を録音している間、Macの音声を録音します。その音声はMac上に残ります。";
 
 /* macOS Bluetooth permission prompt. */
-"NSBluetoothAlwaysUsageDescription" = "Luskoは、接続済み周辺機器のバッテリー残量を読み取るためだけにBluetoothを使用します。データがMacの外に送信されることはありません。";
+"NSBluetoothAlwaysUsageDescription" = "Luskoは、Macのスリープ中にBluetoothをオフにして復帰時にオンに戻すため、接続中のデバイスのバッテリー残量を読み取るため、ヘッドフォンなどのデバイスが接続されたことを表示するためにBluetoothを使用します。データがMacの外に送信されることはありません。";
 
 /* macOS Microphone permission prompt. */
 "NSMicrophoneUsageDescription" = "Luskoは、画面収録でマイクをオンにしたとき、ビデオエディタでナレーションを録音するとき、Camera & Micのレベルメーターや10秒間のマイクチェックの実行中、およびDictationが聞き取っている間にマイクを録音します。自分で録音・録画を共有しない限り、音声はMac上に保存されます。Meeting Notesで会議を録音している間も、マイクを録音します。";
@@ -14,13 +14,13 @@
 "NSCameraUsageDescription" = "Luskoは、開いたプレビューウインドウにカメラを表示し、通話前に自分の映りを確認できるようにします。また、Camera & Micの「Fix my color」は、ホワイトバランスを補正するために数フレームを短時間読み取ります。何も録画されず、Macの外に送信されることもありません。";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Luskoは、ダウンロード内のローカルメタデータを確認し、選択した確認済みWhatsAppファイルだけを確認、整理、またはゴミ箱へ移動します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。スキャンすると、ここにある重複ファイル、類似写真、大きなファイルや古いファイルも一覧表示します。コマンドバーでの検索をオンにすると、ここにあるファイルも検索します。";
+"NSDownloadsFolderUsageDescription" = "Luskoは、ファイルの整理など、あなたがオンにしたり開いたりしたツールのためにこのフォルダを使います。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。スキャンすると、ここにある重複ファイル、類似写真、大きなファイルや古いファイルも一覧表示します。コマンドバーでの検索をオンにすると、ここにあるファイルも検索します。以前のバージョンから更新した場合は、古いアップデートのフォルダをここで一度だけ探し、ゴミ箱に移動します。";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Luskoは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。スキャンすると、ここにある重複ファイル、類似写真、大きなファイルや古いファイルも一覧表示します。コマンドバーでの検索をオンにすると、ここにあるファイルも検索します。";
-"NSDocumentsFolderUsageDescription" = "Luskoは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。スキャンすると、ここにある重複ファイル、類似写真、大きなファイルや古いファイルも一覧表示します。";
-"NSNetworkVolumesUsageDescription" = "Luskoは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。";
-"NSRemovableVolumesUsageDescription" = "Luskoは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。";
+"NSDesktopFolderUsageDescription" = "Luskoは、ファイルの整理など、あなたがオンにしたり開いたりしたツールのためにこのフォルダを使います。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。スキャンすると、ここにある重複ファイル、類似写真、大きなファイルや古いファイルも一覧表示します。コマンドバーでの検索をオンにすると、ここにあるファイルも検索します。";
+"NSDocumentsFolderUsageDescription" = "Luskoは、ファイルの整理など、あなたがオンにしたり開いたりしたツールのためにこのフォルダを使います。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。スキャンすると、ここにある重複ファイル、類似写真、大きなファイルや古いファイルも一覧表示します。";
+"NSNetworkVolumesUsageDescription" = "Luskoは、ファイルの整理など、あなたがオンにしたり開いたりしたツールのためにこのフォルダを使います。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。";
+"NSRemovableVolumesUsageDescription" = "Luskoは、ファイルの整理など、あなたがオンにしたり開いたりしたツールのためにこのフォルダを使います。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。Flashは、USBメモリやメモリカードへの書き込みやバックアップのためにも使います。";
 "NSCalendarsFullAccessUsageDescription" = "画面上部に今後の予定を表示します。カレンダーの予定がこのMacの外に送信されることはありません。";
 
 /* Network Analyzer map, dictation and transcription prompts. */

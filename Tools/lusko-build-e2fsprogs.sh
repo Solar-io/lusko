@@ -111,7 +111,8 @@ done
 cat > "$OUT/licenses/README-SOURCE.txt" <<TXT
 Lusko ships unmodified e2fsprogs $VERSION (e2fsck, resize2fs) as separate executables, never linked into Lusko.
 The exact source is the pinned tarball (SHA-256 $SOURCE_SHA256, $SOURCE_URL) and the build recipe
-Tools/lusko-build-e2fsprogs.sh from the Lusko source tree; both accompany each release (GPLv2 section 3a).
+Tools/lusko-build-e2fsprogs.sh from the Lusko source tree. The tarball is downloadable at no charge from
+https://github.com/Solar-io/lusko/releases/tag/third-party-sources-1
 TXT
 
 cp "$ARCHIVE" "$OUT/source/"

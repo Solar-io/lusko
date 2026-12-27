@@ -77,6 +77,9 @@ extension FilerService {
             }
             var result = pairs.isEmpty ? FilerApplyResult(runID: run ?? 0) : FilerApplier(store: store).applyEach(pairs, title: title, source: source, kind: kind, mapping: mapping, existingRun: run)
             if let run, pairs.isEmpty { store.finishRun(id: run) }
+            if let line = FilerLog.apply(result) { LuskoAppLog.shared.add("filer", "\(kind): \(line)") }
+            let unmade = outcomes.filter { !$0.exists }.count
+            if unmade > 0 { LuskoAppLog.shared.add("filer", "\(unmade) note(s) could not be made in the sync server.") }
             for outcome in outcomes where !outcome.exists { for id in outcome.fileIDs { result.refused[id] = outcome.words } }
             let finished = result, told = outcomes
             await MainActor.run { [weak self] in
@@ -249,6 +252,9 @@ extension FilerService {
                 var text = report.restored == 0 ? (notes.archived == 0 ? LuskoToolWords.text("Nothing was put back.") : "") : String(format: LuskoToolWords.text("Put back %@."), "\(Self.plural(report.restored, "file"))")
                 if notes.archived > 0 { text += (text.isEmpty ? "" : " ") + String(format: LuskoToolWords.text("Archived %@ in the sync server."), "\(Self.plural(notes.archived, "note"))") }
                 if let first = notes.blocked.first { text += " " + first }
+                if !report.blocked.isEmpty || !notes.blocked.isEmpty {
+                    LuskoAppLog.shared.add("filer", "Undo: \(report.blocked.count) file(s) and \(notes.blocked.count) note(s) could not be put back.")
+                }
                 if !report.blocked.isEmpty { text += String(format: LuskoToolWords.text(" %@ could not go back."), "\(Self.plural(report.blocked.count, "file"))") }
                 if !report.emptyFolders.isEmpty { text += String(format: LuskoToolWords.text(" %@ left in place."), "\(Self.plural(report.emptyFolders.count, "empty folder"))") }
                 self.actionNotice = text

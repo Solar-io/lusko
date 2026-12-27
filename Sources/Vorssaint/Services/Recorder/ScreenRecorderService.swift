@@ -844,7 +844,7 @@ final class ScreenRecorderService: ObservableObject {
         invalidatePendingStart()
         endRecordingSurfaces()
 
-        if session.isAudioOnly {
+        if session.isAudioOnly || isTerminating {  // LUSKO: quitting waits for a video as well
             pendingAudioWork.enter()
             // Quit may already be in an AppKit modal loop nested in a main-queue
             // callback, including when the user pressed Stop just before Quit.
@@ -877,6 +877,17 @@ final class ScreenRecorderService: ObservableObject {
             }
             return
         }
+        if isTerminating, !session.isAudioOnly {  // LUSKO: no editor on the way out; the file goes where saves go
+            if written {
+                let destination = Self.saveDestination(strings: strings, fileExtension: session.take.videoURL.pathExtension)
+                if (try? RecorderTakeStore.shared.saveDirectly(session.take, to: destination)) != nil {
+                    UserDefaults.standard.set(destination.path, forKey: Self.savedOnQuitKey)
+                }
+            } else if session.finalizationFailure == .noMedia {
+                RecorderTakeStore.shared.delete(session.take)  // nothing was captured
+            }  // otherwise the take stays, with the videos that can still be edited
+            return
+        }
         if RecorderSupport.discardsStartupTake(stoppedBeforeRecording: cancelsAudioStartup,
                                                capturedAudio: session.hasCapturedAudio) {
             RecorderTakeStore.shared.delete(session.take)
@@ -896,10 +907,19 @@ final class ScreenRecorderService: ObservableObject {
         sweepTakes()
     }
 
+    static let savedOnQuitKey = "mixerRecordingSavedOnQuit"
+
+    /// LUSKO: says where the recording that quitting finished went.
+    func reportRecordingSavedOnQuit() {
+        guard let path = UserDefaults.standard.string(forKey: Self.savedOnQuitKey) else { return }
+        UserDefaults.standard.removeObject(forKey: Self.savedOnQuitKey)
+        QuickToolHUD.show(icon: "record.circle", message: "Recording saved: \(path)", showsFullMessage: true)
+    }
+
     func beginTermination() -> Bool {
         isTerminating = true
         if isPendingAudioStart { invalidatePendingStart() }
-        if session?.isAudioOnly == true { stop() }
+        if session != nil { stop() }  // LUSKO: a video is finished too, not cut off at its last recovery point
         return pendingAudioWork.wait(timeout: .now()) != .success
     }
 

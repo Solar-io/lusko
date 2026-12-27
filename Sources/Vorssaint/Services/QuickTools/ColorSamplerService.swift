@@ -14,8 +14,29 @@ final class ColorSamplerService: ObservableObject {
 
     private init() {}
 
+    /// What to do once the pick in progress is over, however it ended.
+    private var pickEnd: (() -> Void)?
+
+    /// Picks on its own, without the chooser of the other capture tools.
     func pick() {
-        ScreenCaptureService.shared.capture(initial: .color)
+        ScreenCaptureService.shared.capture(initial: .color, showsMenu: false)
+    }
+
+    /// The Color picker window's pick: the delay lets the hidden window leave
+    /// the screen before the screen is photographed.
+    func pick(then end: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in
+            pickEnd = end
+            pick()
+            // Nothing opened (another capture is up, or a permission prompt).
+            if activeSampler == nil, !ScreenshotSelectionController.isSessionOnScreen { pickEnded() }
+        }
+    }
+
+    func pickEnded() {
+        let end = pickEnd
+        pickEnd = nil
+        end?()
     }
 
     func pickNative() {
@@ -25,8 +46,8 @@ final class ColorSamplerService: ObservableObject {
         sampler.show { [weak self] color in
             DispatchQueue.main.async {
                 self?.activeSampler = nil
-                guard let color else { return }
-                self?.copy(color)
+                if let color { self?.copy(color) }
+                self?.pickEnded()
             }
         }
     }
@@ -53,14 +74,22 @@ final class ColorSamplerService: ObservableObject {
     /// Copies without the HUD. The capture surface calls this while its
     /// shielding-level panels are still up, where the HUD would be invisible,
     /// and shows its own confirmation instead.
+    /// Every picked color goes through here, so this is where it is remembered.
     @discardableResult
     func copyQuietly(_ color: NSColor) -> String? {
-        guard let value = formattedValue(color) else { return nil }
+        guard let srgb = color.usingColorSpace(.sRGB), let value = formattedValue(color) else { return nil }
+        copyText(value)
+        LuskoColorHistory().record(red: srgb.redComponent,
+                                   green: srgb.greenComponent,
+                                   blue: srgb.blueComponent)
+        return value
+    }
+
+    func copyText(_ value: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.declareVorssaintSource()
         pasteboard.setString(value, forType: .string)
-        return value
     }
 
     private func copy(_ color: NSColor) {

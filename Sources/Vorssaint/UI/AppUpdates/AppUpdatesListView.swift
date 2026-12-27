@@ -425,7 +425,7 @@ struct AppUpdatesListView: View {
         switch item.source {
         case .packageManager: return text.updateOne
         case .appStore: return text.appStoreBadge
-        case .onlineCatalog: return text.openApp
+        case .onlineCatalog: return item.storePage == nil ? text.openApp : LuskoStrings.appUpdateDownloadPage
         }
     }
 
@@ -433,7 +433,7 @@ struct AppUpdatesListView: View {
         switch item.source {
         case .packageManager: return text.updateOne
         case .appStore: return text.storeHint
-        case .onlineCatalog: return text.openAppHint
+        case .onlineCatalog: return item.storePage == nil ? text.openAppHint : LuskoStrings.appUpdateDownloadPage
         }
     }
 

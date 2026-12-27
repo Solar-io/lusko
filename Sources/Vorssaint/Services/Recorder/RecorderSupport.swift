@@ -389,47 +389,39 @@ enum RecorderSupport {
 
     // MARK: - Quality
 
-    /// Three named outcomes instead of a codec form. Screen content is
-    /// low-entropy, so the encoder undershoots these ceilings hard, and the
-    /// ceiling only caps the busy moments. Only Small trades pixels for size:
-    /// a recording is mostly text, and a picture written at two thirds and
-    /// stretched back over the same display reads as blurry next to the
-    /// system recorder, which keeps every pixel. Balanced keeps them too and
-    /// saves on bits instead, which flat screen content barely misses.
+    /// The picture as it is, or one of the standard sizes below it. Screen
+    /// content is low-entropy, so the encoder undershoots these ceilings hard,
+    /// and the ceiling only caps the busy moments.
     enum Quality: String, CaseIterable {
-        case small, balanced, high
+        case current, p2160, p1080, p720, p480
 
-        var outputScale: CGFloat {
-            switch self {
-            case .small: return 0.5
-            case .balanced, .high: return 1
-            }
+        var resolution: MediaResolution? { MediaResolution(rawValue: rawValue) }
+
+        /// How far a picture of this size is scaled: never up.
+        func outputScale(for source: CGSize) -> CGFloat {
+            guard let resolution, resolution.isBelow(source) else { return 1 }
+            // A hair over, so that rounding down to even sides lands on the named size.
+            return (CGFloat(resolution.shortSide) + 0.01) / min(source.width, source.height)
         }
 
-        /// Bits per pixel per frame. Small and High come from measurements on
-        /// real screen content; Balanced sits between them now that it writes
-        /// the full picture, where each pixel carries less detail than in a
-        /// scaled-down one.
-        var bitsPerPixel: Double {
-            switch self {
-            case .small: return 0.05
-            case .balanced: return 0.06
-            case .high: return 0.09
-            }
+        /// Current, then the sizes below `source`.
+        static func choices(for source: CGSize) -> [Quality] {
+            allCases.filter { $0.resolution?.isBelow(source) ?? true }
         }
+
+        /// Bits per pixel per frame, from measurements on real screen content.
+        var bitsPerPixel: Double { self == .current ? 0.09 : 0.07 }
 
         /// A long group of pictures pays off on a screen that mostly sits
-        /// still; the high preset keeps it short so scrubbing stays snappy.
-        var keyframeSeconds: Double {
-            switch self {
-            case .small, .balanced: return 10
-            case .high: return 2
-            }
-        }
+        /// still; the full picture keeps it short so scrubbing stays snappy.
+        var keyframeSeconds: Double { self == .current ? 2 : 10 }
     }
 
+    /// Choices saved under the earlier names are kept: the two full-size ones
+    /// are Current, and the half-size one becomes 1080p.
     static func sanitizedQuality(_ raw: String?) -> Quality {
-        Quality(rawValue: raw ?? "") ?? .balanced
+        if raw == "small" { return .p1080 }
+        return Quality(rawValue: raw ?? "") ?? .current
     }
 
     /// The encoder ceiling for a given output size, floored so a tiny area
@@ -443,12 +435,12 @@ enum RecorderSupport {
 
     /// The take is the master the editor works from, so it is encoded once at
     /// the top preset regardless of what the person picks for export.
-    static let takeQuality: Quality = .high
+    static let takeQuality: Quality = .current
 
     /// Output size for an export preset, always even.
     static func outputSize(source: CGSize, quality: Quality) -> CGSize {
-        evenSize(CGSize(width: source.width * quality.outputScale,
-                        height: source.height * quality.outputScale))
+        let scale = quality.outputScale(for: source)
+        return evenSize(CGSize(width: source.width * scale, height: source.height * scale))
     }
 
     // MARK: - Canvas

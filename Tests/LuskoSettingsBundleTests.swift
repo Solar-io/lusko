@@ -15,6 +15,83 @@ enum LuskoSettingsBundleTests {
         suite.run("SettingsBundle.testReplacedFilesAreCopiedAside") { safetyCopy(suite) }
         suite.run("SettingsBundle.testCredentialAndTrustMembersStripped") { stripped(suite) }
         suite.run("SettingsBundle.testScratchpadRichSurvivesBackup") { scratchpadRich(suite) }
+        suite.run("SettingsBundle.testCollectionsSurviveBackup") { collections(suite) }
+        suite.run("SettingsBundle.testUnreadableFileIsSetAside") { unreadable(suite) }
+        suite.run("SettingsBundle.testSetAsideCopiesDoNotPileUpAndAreCleared") { asideLifetime(suite) }
+        suite.run("SettingsBundle.testNoPictureIsWrittenWhileHistoryIsNot") { asidePictures(suite) }
+    }
+
+    private static func unreadable(_ suite: TestSuite) {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("lusko-aside-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: root) }
+        try? manager.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("ClipboardHistory.json")
+        try? Data("not json".utf8).write(to: file)
+        suite.expect(LuskoBackupData.setAside([file], now: Date(timeIntervalSince1970: 5)), "moved")
+        suite.expect(!manager.fileExists(atPath: file.path), "the path is free for a new history")
+        let kept = try? String(contentsOf: root.appendingPathComponent("unreadable-5-ClipboardHistory.json"), encoding: .utf8)
+        suite.expect(kept == "not json", "the old bytes are kept")
+    }
+
+    private static func asideLifetime(_ suite: TestSuite) {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("lusko-aside-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: root) }
+        try? manager.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("ClipboardHistory.json")
+        for stamp in [100.0, 200.0] {
+            try? Data("x".utf8).write(to: file)
+            _ = LuskoBackupData.setAside([file], now: Date(timeIntervalSince1970: stamp))
+        }
+        func names() -> [String] { (try? manager.contentsOfDirectory(atPath: root.path)) ?? [] }
+        suite.expect(names() == ["unreadable-200-ClipboardHistory.json"], "only the newest copy is kept")
+        LuskoBackupData.removeAside(named: "ClipboardHistory.json", in: root, olderThan: Date(timeIntervalSince1970: 150))
+        suite.expect(names().count == 1, "a copy inside the retention window stays")
+        LuskoBackupData.removeAside(named: "ClipboardHistory.json", in: root, olderThan: Date(timeIntervalSince1970: 250))
+        suite.expect(names().isEmpty, "an older one goes")
+        try? Data("x".utf8).write(to: root.appendingPathComponent("unreadable-300-ClipboardHistory.json"))
+        ClipboardAsideContract.Service.storeURL = file
+        defer { ClipboardAsideContract.Service.storeURL = nil }
+        ClipboardAsideContract.Service().clearRecent([:])
+        suite.expect(names().isEmpty, "clearing the history removes the set-aside copy")
+    }
+
+    private static func asidePictures(_ suite: TestSuite) {
+        let service = ClipboardAsideContract.Service()
+        let image = (data: Data("png".utf8), width: 1, height: 1)
+        ClipboardAsideContract.ClipboardImageStore.stored = 0
+        service.unreadableHistoryInPlace = true
+        service.promoteImage(image, source: nil, keepsSource: false)
+        service.unreadableHistoryInPlace = false
+        service.persistSuspended = true
+        service.promoteImage(image, source: nil, keepsSource: false)
+        suite.expect(ClipboardAsideContract.ClipboardImageStore.stored == 0, "no picture reaches disk")
+        service.persistSuspended = false
+        service.promoteImage(image, source: nil, keepsSource: false)
+        suite.expect(ClipboardAsideContract.ClipboardImageStore.stored == 1, "and it does once history is written")
+    }
+
+    /// Collections travel with their text, and land beside the store's own file for it to take in.
+    private static func collections(_ suite: TestSuite) {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("lusko-collections-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: root) }
+        let source = root.appendingPathComponent("source"), target = root.appendingPathComponent("target")
+        let folder = source.appendingPathComponent("clipboard-organizer")
+        try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = #"{"collections":[{"id":"c1","name":"Recipes","items":[{"text":"two eggs","filePaths":[]},{"text":"https://u:hunter2@example.com/x","filePaths":[]},{"filePaths":["/tmp/a.txt"]}]}]}"#
+        try? Data(file.utf8).write(to: folder.appendingPathComponent("collections.json"))
+        let payload = LuskoSettingsBundle.addExtras(to: [:], domain: [:], container: source)
+        let name = "vorss.tests.collections.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        try? LuskoSettingsBundle.apply(LuskoSettingsBundle.extras(from: payload), to: defaults, domainName: name, container: target)
+        let restored = (try? String(contentsOf: target.appendingPathComponent(LuskoBackupData.pendingCollectionsPath), encoding: .utf8)) ?? ""
+        suite.expect(restored.contains("Recipes") && restored.contains("two eggs"), "the collection and its text come back")
+        suite.expect(!restored.contains("hunter2") && !restored.contains("a.txt"), "secrets and file items stay behind")
+        suite.expect(!manager.fileExists(atPath: target.appendingPathComponent(LuskoBackupData.collectionsPath).path),
+                     "the store's own file is not overwritten")
     }
 
     /// A Scratchpad.json with rich content exports and imports unchanged. The

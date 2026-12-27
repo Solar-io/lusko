@@ -21,6 +21,10 @@ final class PermissionGuideOverlay {
     static var suppressed = false
 
     private var panel: NSPanel?
+    private var model: PermissionGuideModel?
+    /// The panel is showing one of the macOS 27.3 step lists, and which.
+    private var showsOverride = false
+    private var shownKind: PermissionKind?
     private var grantWatcher: AnyCancellable?
     private var dismissWork: DispatchWorkItem?
     private var tickTimer: Timer?
@@ -32,7 +36,16 @@ final class PermissionGuideOverlay {
     private init() {}
 
     func show(for kind: PermissionKind) {
-        guard !Self.suppressed else { return }
+        let override = (kind == .accessibility || kind == .fullDiskAccess) && PermissionGuideSupport.usesProtectionOverride
+        // Earlier systems open Full Disk Access on its own list, with no card, as before.
+        guard override || kind != .fullDiskAccess else { return }
+        // Onboarding's own rows cannot walk anybody through the override, so there the card shows anyway.
+        guard !Self.suppressed || override else { return }
+        // Several buttons ask and then open Settings: keep the card already up. A stale one is rebuilt.
+        if override, showsOverride, shownKind == kind, let panel, let model, !model.granted, !model.stale {
+            panel.orderFrontRegardless()
+            return
+        }
         Permissions.shared.setActivePermissionSurface(pollingDemandID, visible: false)
         dismissWork?.cancel()
         dismissWork = nil
@@ -46,15 +59,18 @@ final class PermissionGuideOverlay {
         let permissionName = kind == .accessibility
             ? L10n.shared.s.permissionAccessibility
             : L10n.shared.s.permissionScreenRecording
+        shownKind = kind
         let model = PermissionGuideModel()
+        self.model = model
+        showsOverride = override
         let view = PermissionGuideCard(guide: guide, permissionName: permissionName,
-                                       kind: kind, model: model,
+                                       kind: kind, override: override, model: model,
                                        onStartOver: { Permissions.shared.startOver(kind) },
                                        onOpenSettings: {
-                                           if kind == .accessibility {
-                                               Permissions.shared.openAccessibilitySettings()
-                                           } else {
-                                               Permissions.shared.openScreenRecordingSettings()
+                                           switch kind {
+                                           case .accessibility: Permissions.shared.openAccessibilitySettings()
+                                           case .fullDiskAccess: Permissions.shared.openFullDiskAccessSettings()
+                                           default: Permissions.shared.openScreenRecordingSettings()
                                            }
                                        },
                                        onRelaunch: { appDelegate()?.relaunchApp() }) { [weak self] in
@@ -66,9 +82,8 @@ final class PermissionGuideOverlay {
         let size = host.fittingSize
         let screen = NSScreen.main ?? NSScreen.screens.first
         let visible = screen?.visibleFrame ?? .zero
-        settingsFrame = Self.settingsWindowFrame()
-        let frame = NSRect(origin: PermissionGuideSupport.cardOrigin(card: size, visible: visible, settings: settingsFrame),
-                           size: size)
+        settingsFrame = Self.settingsWindowFrame(largest: override)
+        let frame = NSRect(origin: cardOrigin(card: size, visible: visible, settings: settingsFrame), size: size)
 
         // Non-activating, so System Settings keeps focus while the card
         // floats above it; joins every Space so the trip back finds it.
@@ -88,9 +103,12 @@ final class PermissionGuideOverlay {
         self.panel = panel
         Permissions.shared.setActivePermissionSurface(pollingDemandID, visible: true)
 
-        let publisher = kind == .accessibility
-            ? Permissions.shared.$accessibility
-            : Permissions.shared.$screenRecording
+        let publisher: Published<Bool>.Publisher
+        switch kind {
+        case .accessibility: publisher = Permissions.shared.$accessibility
+        case .fullDiskAccess: publisher = Permissions.shared.$fullDiskAccess
+        default: publisher = Permissions.shared.$screenRecording
+        }
         grantWatcher = publisher
             .removeDuplicates()
             .filter { $0 }
@@ -105,7 +123,7 @@ final class PermissionGuideOverlay {
                 if let self { Permissions.shared.setActivePermissionSurface(self.pollingDemandID, visible: false) }
                 // Screen Recording applies to a fresh process only, so the
                 // card stays with a Relaunch button instead of leaving.
-                if kind == .accessibility { self?.scheduleDismiss() }
+                if kind != .screenRecording { self?.scheduleDismiss() }
             }
     }
 
@@ -124,6 +142,7 @@ final class PermissionGuideOverlay {
         grantWatcher = nil
         panel?.orderOut(nil)
         panel = nil
+        model = nil
         Permissions.shared.setActivePermissionSurface(pollingDemandID, visible: false)
     }
 
@@ -141,7 +160,10 @@ final class PermissionGuideOverlay {
             let elapsed = Date().timeIntervalSince(since)
             model.settingsRunning = running
             self?.keepClearOfSettings()
-            model.stale = PermissionGuideSupport.showsStaleHint(phase: phase, secondsInSettings: elapsed)
+            model.stale = self?.shownKind != .fullDiskAccess && PermissionGuideSupport.showsStaleHint(
+                phase: phase, secondsInSettings: elapsed,
+                after: self?.showsOverride == true ? PermissionGuideSupport.overrideStaleAfter
+                                                   : PermissionGuideSupport.staleAfter)
             if PermissionGuideSupport.shouldGiveUp(phase: phase, secondsAwaiting: elapsed) { self?.dismiss() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -151,25 +173,33 @@ final class PermissionGuideOverlay {
     /// System Settings opens, and is moved, after the card is up. Only a change there moves the card, so one the person
     /// dragged stays where they put it.
     private func keepClearOfSettings() {
-        let found = Self.settingsWindowFrame()
+        let found = Self.settingsWindowFrame(largest: showsOverride)
         guard found != settingsFrame, let panel, let visible = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
         settingsFrame = found
         guard found != nil else { return }
-        panel.setFrameOrigin(PermissionGuideSupport.cardOrigin(card: panel.frame.size, visible: visible, settings: found))
+        panel.setFrameOrigin(cardOrigin(card: panel.frame.size, visible: visible, settings: found))
     }
 
-    /// The frontmost System Settings window in AppKit's coordinates. Bounds and owner need no permission.
-    private static func settingsWindowFrame() -> CGRect? {
+    private func cardOrigin(card: CGSize, visible: CGRect, settings: CGRect?) -> CGPoint {
+        showsOverride
+            ? PermissionGuideSupport.overrideCardOrigin(card: card, visible: visible, settings: settings)
+            : PermissionGuideSupport.cardOrigin(card: card, visible: visible, settings: settings)
+    }
+
+    /// The frontmost System Settings window in AppKit's coordinates, or the largest one, which stays put
+    /// while sheets come and go. Bounds and owner need no permission.
+    private static func settingsWindowFrame(largest: Bool) -> CGRect? {
         guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: settingsBundleID).first?.processIdentifier,
               let height = NSScreen.screens.first?.frame.height,
               let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
         else { return nil }
+        var frames: [CGRect] = []
         for window in windows where window[kCGWindowOwnerPID as String] as? pid_t == pid && window[kCGWindowLayer as String] as? Int == 0 {
             guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds) else { continue }
-            return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
+            frames.append(CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height))
         }
-        return nil
+        return largest ? frames.max { $0.width * $0.height < $1.width * $1.height } : frames.first
     }
 
     private func stopTicking() {
@@ -191,6 +221,7 @@ private struct PermissionGuideCard: View {
     let guide: PermissionGuideStrings
     let permissionName: String
     let kind: PermissionKind
+    let override: Bool
     @ObservedObject var model: PermissionGuideModel
     let onStartOver: () -> Void
     let onOpenSettings: () -> Void
@@ -209,11 +240,14 @@ private struct PermissionGuideCard: View {
                     .foregroundStyle(Color.accentColor)
                 Text(guide.title)
                     .font(.system(size: 13, weight: .semibold))
-                Text(permissionName)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 12)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !override {
+                    Text(permissionName)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: override ? 4 : 12)
                 Button(action: onClose) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 14))
@@ -223,7 +257,11 @@ private struct PermissionGuideCard: View {
                 .help(guide.closeHelp)
             }
 
-            if phase == .awaitingAnswer {
+            if override, kind == .fullDiskAccess {
+                fullDiskSteps
+            } else if override {
+                overrideSteps
+            } else if phase == .awaitingAnswer {
                 Text(guide.awaitingAnswer)
                     .font(.system(size: 12))
                     .fixedSize(horizontal: false, vertical: true)
@@ -280,7 +318,7 @@ private struct PermissionGuideCard: View {
             }
         }
         .padding(14)
-        .frame(width: 320, alignment: .leading)
+        .frame(width: override ? PermissionGuideSupport.overrideCardWidth : 320, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(.regularMaterial)
@@ -292,6 +330,67 @@ private struct PermissionGuideCard: View {
         .animation(.easeOut(duration: 0.2), value: model.granted)
         .animation(.easeOut(duration: 0.2), value: model.stale)
         .animation(.easeOut(duration: 0.2), value: model.settingsRunning)
+    }
+
+    /// macOS 27.3 shows no prompt, so the steps are up from the start.
+    @ViewBuilder private var overrideSteps: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            stepRow(1, guide.overrideAdd)
+            stepRow(2, guide.overridePick)
+            stepRow(3, guide.overrideButton)
+            warningRow
+            stepRow(4, guide.overrideConfirm)
+            stepRow(5, guide.overrideSignIn)
+        }
+        if !model.granted {
+            Text(guide.overrideRecover)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if phase == .awaitingAnswer {
+            Button(guide.openSettings, action: onOpenSettings)
+                .controlSize(.small)
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    /// Full Disk Access takes effect in a fresh process, so the way to reopen stays on the card for
+    /// whoever tells macOS "Later".
+    @ViewBuilder private var fullDiskSteps: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            stepRow(1, guide.fdaList)
+            stepRow(2, guide.fdaAdd)
+            stepRow(3, guide.fdaBypass)
+            warningRow
+            stepRow(4, guide.fdaConfirm)
+            stepRow(5, guide.fdaSignIn)
+        }
+        if !model.granted {
+            Text(guide.fdaRecover)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(guide.relaunch, action: onRelaunch)
+                .controlSize(.small)
+        }
+        if phase == .awaitingAnswer {
+            Button(guide.openSettings, action: onOpenSettings)
+                .controlSize(.small)
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private var warningRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(.orange)
+                .frame(width: 16)
+            Text(guide.overrideWarning)
+                .font(.system(size: 12, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func stepRow(_ number: Int, _ text: String) -> some View {

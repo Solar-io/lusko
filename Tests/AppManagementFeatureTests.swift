@@ -1203,6 +1203,10 @@ enum AppManagementFeatureTests {
                && !CleanerPolicy.precheckCacheEntry("com.spotify.client")
                && !CleanerPolicy.precheckCacheEntry("ms-playwright"),
                "system, sensitive and unattributable caches start unchecked")
+        suite.expect(["Lusko", "LuskoDeveloper-signals.log", "cloud.noet.lusko", "cloud.noet.lusko.dev"]
+                        .allSatisfy(CleanerPolicy.isExcludedCacheEntry)
+                     && !CleanerPolicy.isExcludedCacheEntry("Luskotheque"),
+                     "cleaner: Lusko never offers its own logs or caches, so automatic cleanup cannot trash them")
         suite.expect(CleanerPolicy.isExcludedCacheEntry("com.spotify.client")
                && CleanerPolicy.isExcludedCacheEntry("COM.SPOTIFY.CLIENT")
                && CleanerPolicy.isExcludedCacheEntry("com.spotify.client.helper"),
@@ -1220,7 +1224,7 @@ enum AppManagementFeatureTests {
                && registeredDefaults[DefaultsKey.cleanerScreenshotAgeDays] as? Int == 30
                && CleanerPolicy.sanitizedScreenshotAgeDays(-3) == 0,
                "forgotten screenshots start unchecked after a 30 day default")
-        // CleanerScheduler and CleanerView are outside this test binary, so
+        // CleanerScheduler and the window's adapter are outside this test binary, so
         // pin escalation at the call sites: the unattended pass must never
         // reach Finder's administrator prompt, and no default lets a later
         // automatic caller inherit it.
@@ -1229,17 +1233,17 @@ enum AppManagementFeatureTests {
                 .split(whereSeparator: \.isWhitespace).joined()
         }
         let schedulerCode = compact("Sources/Vorssaint/Services/Cleaner/CleanerScheduler.swift")
-        let cleanerViewCode = compact("Sources/Vorssaint/UI/Cleaner/CleanerView.swift")
+        let adapterCode = compact("Sources/Vorssaint/Lusko/Features/Cleanup/Live/LuskoCleanerJunkAdapter.swift")
         suite.expect(schedulerCode.components(separatedBy: "cleanSelected(").count == 2
                && schedulerCode.contains("cleanSelected(escalate:false)")
                && schedulerCode.contains("notifyIfWanted(freed:freed,failed:failed)"),
                "the scheduled clean never escalates and reports what it left in place")
         suite.expect(junkCleanerSource.contains("func cleanSelected(escalate: Bool) {")
-               && cleanerViewCode.components(separatedBy: "cleanSelected(").count == 2
-               && cleanerViewCode.contains("cleanSelected(escalate:true)"),
+               && adapterCode.components(separatedBy: "cleanSelected(").count == 2
+               && adapterCode.contains("cleanSelected(escalate:true)"),
                "cleanSelected has no default escalation and the manual clean still asks")
         suite.expect(schedulerCode.contains("cleaner.scan(attended:false)")
-               && cleanerViewCode.contains("cleaner.scan(attended:true)"),
+               && adapterCode.contains("cleaner.scan(attended:true)"),
                "only a scan someone started reads the screenshot folders")
         suite.expect(CleanerPolicy.developerJunkPaths.contains("/Library/Developer/Xcode/iOS DeviceSupport")
                && CleanerPolicy.developerJunkPaths.contains("/Library/Developer/Xcode/watchOS DeviceSupport"),

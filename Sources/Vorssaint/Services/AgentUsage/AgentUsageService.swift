@@ -851,7 +851,7 @@ final class AgentUsageService: ObservableObject {
         // again; newer wins once the account reading is old.
         let recent = account.flatMap { now.timeIntervalSince($0.observedAt) < AgentClaudeAppUsage.freshness ? $0 : nil }
         if let latest = recent ?? [desktop, account].compactMap({ $0 }).max(by: { $0.observedAt < $1.observedAt }) {
-            store.setLimits(latest)
+            store.setLimits(AgentClaudeAppUsage.withRenewals(latest, from: account))
         } else {
             store.clearLimits(.claude)
         }

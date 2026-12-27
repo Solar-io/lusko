@@ -350,6 +350,8 @@ final class LuskoFloatService: ObservableObject {
     }
 
     func apply(pick info: LuskoFloatWindowInfo, replacing id: String?) {
+        // Picking a window is asking for it to float; with the switch off nothing would appear.
+        if !isEnabled { setEnabled(true) }
         if let id, let controller = controller(for: id) {
             controller.rebind(to: info)
             revision += 1

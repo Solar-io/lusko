@@ -74,11 +74,18 @@ final class JunkCleaner: ObservableObject {
     /// The category currently being scanned, for the progress line.
     @Published private(set) var scanningCategory: CleanerSupport.Category?
 
-    private init() {}
+    init() {}
+
+    // LUSKO: the person's folder and file-type rules, read again for every scan and every removal; nil when they cannot
+    // be read, and then nothing is offered or removed.
+    var rules: @Sendable () -> LuskoCleanerRuleSet? = { LuskoCleanerRuleSet.saved() }
+    /// LUSKO: finds the rules hid from the last scan.
+    @Published private(set) var hiddenByRules: [CleanerSupport.Category: Int] = [:]
 
     // LUSKO: Undo for a person's clean (Lusko/Features/Cleanup/LuskoCleanupTrash.swift).
     @Published private(set) var lastPass = LuskoCleanupCleanerNote()
     var undoRecord = LuskoCleanupRecord.standard
+    var scheduledRecord: LuskoCleanupRecord?  // LUSKO
 
     /// Serializes scans so a re-scan started while one runs is ignored.
     private var scanToken = UUID()
@@ -126,7 +133,9 @@ final class JunkCleaner: ObservableObject {
         let cancellation = CleanerSupport.ScanCancellation()
         scanCancellation = cancellation
         items = []
+        hiddenByRules = [:]  // LUSKO
         phase = .scanning
+        let ruled = rules  // LUSKO
         let screenshots = attended ? Self.screenshotSearch() : nil
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -156,9 +165,12 @@ final class JunkCleaner: ObservableObject {
                     guard let self, self.scanToken == token else { return }
                     self.scanningCategory = category
                 }
-                let found = run()
+                let all = run()
+                let rules = ruled()  // LUSKO
+                let found = all.filter { rules?.permits($0.url.path, looked: category == .screenshots) == true }  // LUSKO
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.scanToken == token else { return }
+                    self.hiddenByRules[category] = all.count - found.count  // LUSKO
                     self.items.append(contentsOf: found)
                 }
             }
@@ -180,8 +192,9 @@ final class JunkCleaner: ObservableObject {
         let chosen = items.filter(\.include)
         guard !chosen.isEmpty else { return }
         phase = .cleaning
-        // LUSKO: a scheduled clean has no Undo and must leave the record of the person's last pass alone.
-        let record = escalate ? undoRecord : nil
+        // LUSKO: a scheduled clean has a record of its own, and must leave the one of the person's last pass alone.
+        let record = escalate ? undoRecord : scheduledRecord
+        let ruled = rules  // LUSKO
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let fm = FileManager.default
@@ -199,17 +212,24 @@ final class JunkCleaner: ObservableObject {
             var stubborn: [Item] = []
             var undo = record.map { LuskoCleanupCleanerPass(record: $0) }  // LUSKO
             var emptiedTrash = false  // LUSKO
+            // LUSKO: asked right before every removal.
+            func permitted(_ item: Item) -> Bool {
+                ruled()?.permits(item.url.path, looked: item.category == .screenshots,
+                                 emptying: item.category == .trash) == true
+            }
+            // LUSKO: with no record there is no Undo, so a person's clean moves nothing.
+            var unrecordable = record?.canWrite() == false
 
             // Emptying the Trash MUST come first: the row means the Trash as
             // it was scanned. Running it after the moves would silently wipe
             // the very items this clean just made recoverable, which reads
             // as "nothing ever went to the Trash".
             for item in chosen where item.category == .trash {
-                if Self.emptyTrash() { freed += item.size; emptiedTrash = true } else { failed += 1 }
+                if permitted(item), Self.emptyTrash() { freed += item.size; emptiedTrash = true } else { failed += 1 }  // LUSKO
             }
 
             for item in chosen where item.category != .trash {
-                guard Self.mayRemove(item, installed: installed) else {
+                guard !unrecordable, permitted(item), Self.mayRemove(item, installed: installed) else {  // LUSKO
                     failed += 1
                     continue
                 }
@@ -217,7 +237,7 @@ final class JunkCleaner: ObservableObject {
                     // Retire the job first so nothing keeps running from a
                     // plist that is about to leave; then the regular move.
                     Self.bootoutUserAgent(item.url)
-                    guard Self.mayRemove(item, installed: installed) else {
+                    guard permitted(item), Self.mayRemove(item, installed: installed) else {  // LUSKO
                         failed += 1
                         continue
                     }
@@ -226,7 +246,15 @@ final class JunkCleaner: ObservableObject {
                 do {
                     var landed: NSURL?
                     try fm.trashItem(at: item.url, resultingItemURL: &landed)
-                    undo?.moved(place, to: landed as URL?, bytes: item.size)  // LUSKO
+                    // LUSKO: a move the record cannot take goes straight back, and the pass stops.
+                    if undo?.moved(place, to: landed as URL?, bytes: item.size) == false {
+                        unrecordable = true
+                        if let landed = landed as URL?, (try? fm.moveItem(at: landed, to: item.url)) != nil {
+                            undo?.returned()
+                            failed += 1
+                            continue
+                        }
+                    }
                     freed += item.size
                 } catch {
                     stubborn.append(item)
@@ -242,7 +270,8 @@ final class JunkCleaner: ObservableObject {
                 // stay put and count as failed.
                 failed += stubborn.count
             } else if !stubborn.isEmpty {
-                let stillSafe = stubborn.filter { Self.mayRemove($0, installed: installed) }
+                // LUSKO: the rules again, and nothing more once the record has failed.
+                let stillSafe = stubborn.filter { !unrecordable && permitted($0) && Self.mayRemove($0, installed: installed) }
                 failed += stubborn.count - stillSafe.count
                 Self.trashViaFinder(stillSafe.map(\.url))
                 for item in stillSafe {

@@ -32,6 +32,8 @@ struct FilerApplyResult: Equatable, Sendable {
     var stoppedEarly = false
     var mappingPath: String?
     var notAttempted = 0
+    /// The mover's reasons with no file name in them, for the app log.
+    var causes: [String] = []
 }
 
 struct FilerBlockedUndo: Equatable, Sendable {
@@ -123,6 +125,11 @@ final class FilerApplier: @unchecked Sendable {
                                               op: entry.op, tx: planned, now: now().timeIntervalSince1970)) ?? 0
             let outcome = entry.act()
             each?(item, outcome)
+            switch outcome {
+            case .refused(let why), .failed(let why):
+                result.causes.append(FilerLog.withoutNames(why, paths: [request.fromPath, request.destination], names: [item.name]))
+            case .moved: break
+            }
             switch outcome {
             case .moved(let moved):
                 afterMove?(item)

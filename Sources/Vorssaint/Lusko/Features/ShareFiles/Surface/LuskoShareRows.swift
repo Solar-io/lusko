@@ -11,6 +11,7 @@ struct LuskoShareUploadRow: View {
     let upload: LuskoShareUpload
     let words: LuskoShareStrings
     let cancel: () -> Void
+    var retry: () -> Void = {}
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -19,17 +20,24 @@ struct LuskoShareUploadRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(upload.name).font(.system(size: 13, weight: .medium)).foregroundStyle(LuskoTheme.ink)
                     .lineLimit(1).truncationMode(.middle).help(upload.name)
-                bar
-                Text(line).font(.system(size: 11.5).monospacedDigit()).foregroundStyle(LuskoTheme.muted)
+                if upload.problem == nil { bar }
+                Text(line).font(.system(size: 11.5).monospacedDigit())
+                    .foregroundStyle(upload.problem == nil ? LuskoTheme.muted : LuskoTheme.bad)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            LuskoShareIconButton(symbol: "xmark", label: words.cancelUpload, action: cancel)
+            if upload.problem != nil {
+                Spacer(minLength: 0)
+                LuskoSharePill(title: words.retry, height: 28, action: retry)
+            }
+            LuskoShareIconButton(symbol: "xmark", label: upload.problem == nil ? words.cancelUpload : words.dismiss,
+                                 action: cancel)
         }
         .accessibilityElement(children: .contain)
     }
 
     private var fraction: Double {
         switch upload.stage {
-        case .preparing: return 0
+        case .preparing, .failed: return 0
         case .sending(let done): return done
         case .linking: return 1
         }
@@ -52,6 +60,7 @@ struct LuskoShareUploadRow: View {
         switch upload.stage {
         case .preparing: return words.preparing
         case .linking: return words.linking
+        case .failed(let why): return words.uploadFailed(why)
         case .sending: return words.sent(LuskoShareBytes.text(upload.sent), of: LuskoShareBytes.text(upload.total))
         }
     }

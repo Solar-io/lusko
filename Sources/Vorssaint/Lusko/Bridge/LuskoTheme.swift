@@ -291,13 +291,49 @@ struct LuskoNavIcon: View {
 private struct LuskoFocusRing<S: InsettableShape>: ViewModifier {
     let shape: S
     @FocusState private var focused: Bool
+    @Environment(\.luskoFocusRingHidden) private var hidden
 
     func body(content: Content) -> some View {
         content
             .focusEffectDisabled()
             .focused($focused)
             .overlay(shape.inset(by: -2.5).stroke(LuskoTheme.accent, lineWidth: 2)
-                .opacity(focused ? 1 : 0).allowsHitTesting(false))
+                .opacity(focused && !hidden ? 1 : 0).allowsHitTesting(false))
+    }
+}
+
+private struct LuskoFocusRingHiddenKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True while the person is using the mouse: the ring would stay on whatever had focus when the window opened.
+    var luskoFocusRingHidden: Bool {
+        get { self[LuskoFocusRingHiddenKey.self] }
+        set { self[LuskoFocusRingHiddenKey.self] = newValue }
+    }
+}
+
+/// Shows focus rings only once a key moves the focus, and hides them again at the next click.
+private struct LuskoFocusRingForKeyboard: ViewModifier {
+    @State private var keys = false
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.luskoFocusRingHidden, !keys)
+            .onAppear {
+                guard monitor == nil else { return }
+                monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in
+                    // 48 is Tab.
+                    if event.type == .leftMouseDown { if keys { keys = false } } else if event.keyCode == 48, !keys { keys = true }
+                    return event
+                }
+            }
+            .onDisappear {
+                monitor.map(NSEvent.removeMonitor)
+                monitor = nil
+            }
     }
 }
 
@@ -306,6 +342,9 @@ extension View {
     func luskoFocusRing<S: InsettableShape>(_ shape: S) -> some View {
         modifier(LuskoFocusRing(shape: shape))
     }
+
+    /// For a whole window: focus rings appear with Tab and go with a click.
+    func luskoFocusRingForKeyboard() -> some View { modifier(LuskoFocusRingForKeyboard()) }
 }
 
 /// The amber switch every Lusko page uses, so the header switch and the settings

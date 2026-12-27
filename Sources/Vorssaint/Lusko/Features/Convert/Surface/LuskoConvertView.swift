@@ -150,7 +150,7 @@ struct LuskoConvertView: View {
     @ViewBuilder
     private func status(_ item: LuskoConvertItem) -> some View {
         switch item.state {
-        case .waiting: small(words.waiting)
+        case .waiting: small(item.picture.map { words.expectation($0, expected($0)) } ?? words.waiting)
         case .working(let value):
             ProgressView(value: min(max(value, 0), 1))
                 .frame(maxWidth: 260)
@@ -166,6 +166,12 @@ struct LuskoConvertView: View {
                 .foregroundStyle(LuskoTheme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func expected(_ picture: LuskoConvertMedia.Picture) -> LuskoConvertExpectation? {
+        let options = service.options
+        return .video(picture, format: options.format(for: .video), limit: options.limit, resolution: options.resolution,
+                      crop: options.crop)
     }
 
     private func small(_ text: String) -> some View {
@@ -199,6 +205,7 @@ struct LuskoConvertView: View {
                 }
             }
             LuskoConvertSizeRows(words: words)
+            if service.kinds.contains(.video), service.options.format(for: .video).output == .video { shapeRows }
             if service.options.limit != nil, losesNothing {
                 GridRow {
                     Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
@@ -212,6 +219,32 @@ struct LuskoConvertView: View {
         }
         .luskoConvertChoices()
         .disabled(service.running)
+    }
+
+    /// The sizes below a video in the list, and the one picked even when none is that big.
+    private var resolutions: [MediaResolution?] {
+        let shapes = service.items.compactMap { $0.picture.map { service.options.crop.size(in: $0.size) } }
+        return [nil] + MediaResolution.allCases.filter { size in
+            size == service.options.resolution || shapes.isEmpty || shapes.contains(where: size.isBelow)
+        }
+    }
+
+    @ViewBuilder
+    private var shapeRows: some View {
+        GridRow {
+            Text(words.resolution)
+            LuskoSegmented(options: resolutions, selection: $service.options.resolution, verticalPadding: 8) {
+                $0?.name ?? (service.options.limit == nil ? words.currentSize : words.automatic)
+            }
+            .accessibilityLabel(words.resolution)
+        }
+        GridRow {
+            Text(words.crop)
+            LuskoSegmented(options: MediaCrop.allCases, selection: $service.options.crop, verticalPadding: 8) {
+                words.cropName($0)
+            }
+            .accessibilityLabel(words.crop)
+        }
     }
 
     private var losesNothing: Bool {

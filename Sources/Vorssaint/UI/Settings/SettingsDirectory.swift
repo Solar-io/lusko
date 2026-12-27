@@ -383,15 +383,21 @@ enum SettingsDirectory {
                                                  FeatureStrings.notchCalendar(language).joinMeeting,
                                                  FeatureStrings.notchCalendar(language).weekNumbers,
                                                  "notch", "camera", "music", "clipboard",
-                                                 FeatureStrings.notchAgents(language).title, FeatureStrings.claudeAccount(language).title, "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor", "AI", "tokens",
-                                                 FeatureStrings.notchAgents(language).resetsCard,
                                                  FeatureStrings.notchLockScreen(language).title,
                                                  FeatureStrings.notchLockScreen(language).sounds]
                                           // The fit card only appears with a camera housing to fit.
                                           + (NotchSupport.hasNotchedDisplay ? [FeatureStrings.notch(language).cameraFit] : [])
                                           + (NotchSupport.hasDisplayWithoutNotch
                                              ? [FeatureStrings.notch(language).withoutNotch,
-                                                FeatureStrings.notch(language).capsuleFit] : [])),
+                                                FeatureStrings.notch(language).capsuleFit] : []),
+                                      featureKeywords: [
+                                        // LUSKO: owned by AI Agents, so search can send them to its Add button.
+                                        (.notchAgents, [FeatureStrings.notchAgents(language).title,
+                                                        FeatureStrings.claudeAccount(language).title,
+                                                        "Claude", "Codex", "OpenCode", "GitHub Copilot", "Cursor",
+                                                        "AI", "tokens",
+                                                        FeatureStrings.notchAgents(language).resetsCard]),
+                                      ]),
                 SettingsDirectoryItem(page: .notchMascot,
                                       title: FeatureStrings.notchMascot(language).title,
                                       icon: AppFeature.notchMascot.symbolName,

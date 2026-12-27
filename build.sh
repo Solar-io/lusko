@@ -69,9 +69,8 @@ else
     # which the release path never rewrites — changing this line would name
     # the staged plist cloud.noet.lusko.fan-control.plist while the Label
     # inside it still said com.vorssaint.utils.fan-control, and launchd
-    # refuses that mismatch. Leave it until the fan helper is dealt with
-    # properly (it is already inoperable in any fork: FanControlIdentifiers
-    # pins teamID 3D485NHW29, which is upstream's, not ours).
+    # refuses that mismatch. So the fan helper keeps that label; the app it
+    # accepts is Info.plist's identifier (see FAN_APP_ID below).
     APP_BUNDLE_ID="com.vorssaint.utils"
     BUILD_VARIANT_FLAGS=()
     APP_OPTIMIZATION_FLAGS=(-O)
@@ -429,6 +428,8 @@ if (( TEST )); then
         Sources/Vorssaint/Core/ConnectedDevicesStrings.swift
         Sources/Vorssaint/Services/FanControl/FanControlSupport.swift
         Sources/Vorssaint/Services/FanControl/FanControlResumeSupport.swift
+        Sources/Vorssaint/Services/FanControl/FanControlSigning.swift
+        Sources/Vorssaint/Services/FanControl/FanControlXPC.swift
         Sources/Vorssaint/Services/Snippets/TextSnippetSupport.swift
         Sources/Vorssaint/Services/RadialMenu/RadialMenuSupport.swift
         Sources/Vorssaint/Services/QuickTools/ScratchpadSupport.swift
@@ -672,6 +673,19 @@ if (( TEST )); then
         # Lusko/Bridge, which is not in this list. That exclusion is what makes
         # the `--config-validate` check of the settings claim meaningful.
         Sources/Vorssaint/Lusko/Features/*/*.swift
+        # LUSKO: the Cleaner window's store (Foundation + Combine only).
+        Sources/Vorssaint/Lusko/Features/Cleanup/Live/LuskoCleanerStore.swift
+        # LUSKO: what stands under the Cleaner window's screens: words, numbers, colours, where the person is.
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/Cleaner/LuskoCleanerStrings.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/Cleaner/LuskoCleanerStrings+Languages.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/Cleaner/LuskoCleanerText.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/Cleaner/LuskoCleanerFacts.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/Cleaner/LuskoCleanerNav.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/Cleaner/LuskoCleanerShades.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/Cleaner/LuskoCleanerSettings.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/Cleaner/LuskoCleanerJobWords.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/CleanerJobs/LuskoCleanerNewJobStrings.swift
+        Sources/Vorssaint/Lusko/Features/Cleanup/Surface/CleanerJobs/LuskoCleanerNewJobWords.swift
         # LUSKO: the Raycast install runner (Foundation + Combine only) so its staleness check runs on real files.
         Sources/Vorssaint/Lusko/Features/Float/Live/LuskoRaycastInstaller.swift
         # LUSKO: Share Files' integration check drives the real supervisor and rc socket (Foundation only).
@@ -702,6 +716,7 @@ if (( TEST )); then
         ./Tests/LuskoRcloneHelperTests.sh || test_status=1  # LUSKO: WP-H H0
         ./Tests/LuskoDownloaderHelperTests.sh || test_status=1  # LUSKO: WP-I D0 packaging checks
         ./Tests/LuskoJSSandboxTests.sh || test_status=1  # LUSKO: the sandbox around qjs
+        ./Tests/LuskoFanSigningTests.sh || test_status=1  # LUSKO: who the root fan helper accepts
         [[ ! -x ./Tests/LuskoReleaseGuardTests.sh ]] || ./Tests/LuskoReleaseGuardTests.sh || test_status=1  # LUSKO: release guards (required helpers, live-zip regression, vendor markers)
         ./Tests/LuskoRaycastModulesTests.sh || test_status=1  # LUSKO: Raycast per-module commands vs the app's module addresses
         [[ ! -x ./Tests/LuskoChangelogReleaseTests.sh ]] || ./Tests/LuskoChangelogReleaseTests.sh || test_status=1  # LUSKO: What's New, the release's changelog step
@@ -734,7 +749,15 @@ fi
 
 build_sealedbox || exit 1  # LUSKO: report sender sealed box
 echo "▸ Compiling ($BUILD_CONFIGURATION) against $(basename "$SDK")…"
+# LUSKO: the fan helper and the app trust each other as signed by this build's own team.
+FAN_APP_ID="$APP_BUNDLE_ID"
+(( DEV )) || FAN_APP_ID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Resources/Info.plist)"
+FAN_SIGNING_SOURCE="build/objects/generated/FanControlSigning.swift"  # under objects/: the rest of build/ is cleared below
+FAN_DEVID="$(developer_id_identity)"
+[[ -z "$FAN_DEVID" || ! -x ./Tools/lusko-signing-keychain.sh ]] || ./Tools/lusko-signing-keychain.sh
+./Tools/lusko-fan-signing.sh "$FAN_SIGNING_SOURCE" "$FAN_APP_ID" "$FAN_HELPER_ID" "$FAN_DEVID"
 APP_SOURCES=(Sources/Vorssaint/**/*.swift)
+APP_SOURCES=("${(@)APP_SOURCES:#Sources/Vorssaint/Services/FanControl/FanControlSigning.swift}" "$FAN_SIGNING_SOURCE")
 if (( ! DEV )); then
     # A release starts from an empty build directory, so nothing an earlier
     # build left behind (an old icon catalog, a staged bundle) can reach it.
@@ -776,6 +799,7 @@ fi
 echo "▸ Compiling protected fan helper…"
 swiftc -O -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" "${BUILD_VARIANT_FLAGS[@]}" \
     Sources/Vorssaint/Services/FanControl/FanControlSupport.swift \
+    "$FAN_SIGNING_SOURCE" \
     Sources/Vorssaint/Services/FanControl/FanControlXPC.swift \
     Sources/Vorssaint/Services/SystemMonitor/SMCClient.swift \
     Sources/Vorssaint/Services/Metrics/TemperatureSensorSelector.swift \
@@ -875,6 +899,10 @@ else
     echo "  report sender: not configured, this build cannot send reports"
 fi
 cp CHANGELOG.md "$STAGE/Contents/Resources/CHANGELOG.md"
+# LUSKO: the GPL, and the notice clauses of the other licences, require the texts to travel with the app, not only with the source.
+mkdir -p "$STAGE/Contents/Resources/Licenses"
+cp LICENSE NOTICE "$STAGE/Contents/Resources/Licenses/"
+cp LICENSES/*.txt "$STAGE/Contents/Resources/Licenses/"
 # LUSKO: Lusko's own release notes for What's New (docs/lusko/WHATS-NEW.md). Only bundled here; entries are
 # collated into it by Tools/lusko-release.sh, never by a build (dev builds and tests run this script too).
 cp changelog.json "$STAGE/Contents/Resources/changelog.json"
@@ -1034,6 +1062,15 @@ sign_installed_bundle() {
 }
 
 sign_bundle "$STAGE"
+
+# LUSKO: fail the build if the signed pair would not accept each other.
+if [[ -n "$DEVID" ]]; then
+    FAN_HELPER="$STAGE/Contents/Library/LaunchServices/$FAN_HELPER_ID"
+    FAN_REQUIREMENTS=("${(@f)$("$FAN_HELPER" --print-requirements)}")
+    codesign --verify -R="$FAN_REQUIREMENTS[1]" "$STAGE"
+    codesign --verify -R="$FAN_REQUIREMENTS[2]" "$FAN_HELPER"
+    echo "  fan helper and app satisfy each other's requirement"
+fi
 
 process_is_running() {
     local proc="$1"

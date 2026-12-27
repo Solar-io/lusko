@@ -412,6 +412,9 @@ enum LuskoRenamerTests {
                      "renamer: every file still has its own content after the rollback")
         suite.expect(failure.message.contains("a3") || failure.message.contains("Could not rename"),
                      "renamer: the failure message names what failed, \(failure.message)")
+        suite.expect(failure.logLine.hasPrefix("A rename failed: ") && failure.logLine.hasSuffix("No names are left changed.")
+                        && !failure.logLine.contains(".txt") && !failure.logLine.contains(dir),
+                     "renamer: the log line says why without a file name, \(failure.logLine)")
 
         // A failure in the middle of a swap (while going through temporary names) is put back too.
         make(dir, [])
@@ -441,6 +444,8 @@ enum LuskoRenamerTests {
         suite.expect(listing(dir) == ["a1.txt", "a3.txt", "b2.txt"] && failure.message.contains("1 item"),
                      "renamer: everything else was put back, found \(listing(dir))")
         suite.expect(content(dir, "b2.txt") == "a2.txt", "renamer: the stuck file kept its content")
+        suite.expect(failure.logLine.hasSuffix("1 item(s) could not be put back.") && !failure.logLine.contains(".txt"),
+                     "renamer: the log counts what is stuck, \(failure.logLine)")
     }
 
     private static func undo(_ suite: TestSuite) {
@@ -522,7 +527,24 @@ enum LuskoRenamerTests {
                                         levels: [[LuskoRenamerMove(from: "/x/a b.txt", to: "/x/é.txt")]])
         try? store.save(record)
         suite.expect(store.load() == record, "renamer: the stored batch comes back exactly")
-        store.clear()
-        suite.expect(store.load() == nil, "renamer: clearing removes it")
+        let second = LuskoRenamerRecord(date: Date(timeIntervalSince1970: 1_800_000_100),
+                                        levels: [[LuskoRenamerMove(from: "/x/é.txt", to: "/x/c.txt")]])
+        try? store.save(second)
+        suite.expect(store.load() == second, "renamer: the newest batch is undone first")
+        try? store.remove(LuskoRenamerRecord(date: Date(timeIntervalSince1970: 1_800_000_200),
+                                             levels: [[LuskoRenamerMove(from: "/x/never", to: "/x/stored")]]))
+        suite.expect(store.load() == second, "renamer: undoing a batch that was never stored drops nothing")
+        try? store.remove(second)
+        suite.expect(store.load() == record, "renamer: the batch before it is still there")
+        try? store.remove(record)
+        suite.expect(store.load() == nil, "renamer: nothing left to undo")
+        try? Data("damaged".utf8).write(to: store.fileURL)
+        try? store.save(second)
+        let folder = store.fileURL.deletingLastPathComponent()
+        let kept = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .first { $0.hasPrefix("unreadable-") }
+        suite.expect(kept.flatMap { try? String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8) } == "damaged",
+                     "renamer: a history that cannot be read is kept, not written over")
+        suite.expect(store.load() == second, "renamer: and the new batch is stored")
     }
 }

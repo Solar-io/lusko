@@ -367,6 +367,12 @@ enum LuskoToolWords {
             "Sie wird gegen ihre Prüfsummendatei geprüft, bevor etwas gelöscht wird.",
         "This build does not include Flash": "Diese Version enthält Flash nicht",
         "Flash unavailable: helper missing or out of date": "Flash nicht verfügbar: Helfer fehlt oder ist veraltet",
+        "Copy to Applications and Reopen": "In „Programme“ kopieren und neu öffnen",
+        "Copying Lusko to Applications…": "Lusko wird nach „Programme“ kopiert …",
+        "There is already a Lusko in Applications. Quit this one and open that one.":
+            "In „Programme“ liegt bereits ein Lusko. Beende dieses und öffne das dort.",
+        "Lusko could not copy itself to Applications. Drag it there in Finder, then open that copy.":
+            "Lusko konnte sich nicht nach „Programme“ kopieren. Ziehe es im Finder dorthin und öffne dann die Kopie.",
         "Flash only runs from an app in /Applications, where an administrator controls who can change it.":
             "Flash läuft nur aus einer App in /Applications, wo ein Administrator festlegt, wer sie ändern kann.",
         "A flash is already running.": "Ein Flashen läuft bereits.",

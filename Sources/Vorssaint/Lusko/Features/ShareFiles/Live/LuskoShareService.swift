@@ -36,6 +36,8 @@ final class LuskoShareService: NSObject, ObservableObject {
     @Published private(set) var noticeWasSeen = true
 
     private var engine: LuskoShareEngine?
+    /// What a failed upload was, for its Retry button.
+    private var retries: [String: () -> Void] = [:]
     private let accountBox = AccountBox()
     private let work = DispatchQueue(label: "cloud.noet.lusko.share", qos: .userInitiated, attributes: .concurrent)
     private var timer: Timer?
@@ -85,7 +87,7 @@ final class LuskoShareService: NSObject, ObservableObject {
         let made = LuskoShareEngine(.init(
             transport: { try Self.patientTransport(supervisor) },
             accounts: { box.value },
-            ledger: LuskoShareLedger(path: Self.ledgerPath(paths)),
+            ledger: LuskoShareLedger(path: Self.ledgerPath(paths), notice: LuskoUnreadableNotice.show),
             stagingDirectory: Self.stagingPath(paths),
             configuredLinkServer: { UserDefaults.standard.string(forKey: LuskoShareDefaults.linkServerKey) },
             wantsShortLinks: { UserDefaults.standard.bool(forKey: LuskoShareDefaults.shortLinksKey) }))
@@ -225,7 +227,15 @@ final class LuskoShareService: NSObject, ObservableObject {
             let result = engine.share(request) { id, sent, total in
                 DispatchQueue.main.async { MainActor.assumeIsolated { self.progress(id, sent, total) } }
             }
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.finished(id, result, completion) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated {
+                if case .failure(let error) = result, error != .cancelled {
+                    self.retries[id] = { [weak self] in
+                        self?.share(urls, identities: identities, accountID: account.id, expiry: expiry)
+                    }
+                    LuskoAppLog.shared.add("share", "Upload failed (\(account.provider.rawValue)): \(error.logName)")
+                }
+                self.finished(id, result, completion)
+            } }
         }
         return id
     }
@@ -238,7 +248,12 @@ final class LuskoShareService: NSObject, ObservableObject {
 
     private func finished(_ id: String, _ result: Result<LuskoShareOutcome, LuskoShareError>,
                           _ completion: ((Result<String, LuskoShareError>) -> Void)?) {
-        uploads.removeAll { $0.id == id }
+        if case .failure(let error) = result, error != .cancelled,
+           let index = uploads.firstIndex(where: { $0.id == id }) {
+            uploads[index].problem = strings.error(error)
+        } else {
+            uploads.removeAll { $0.id == id }
+        }
         switch result {
         case .success(let outcome):
             changed()
@@ -256,7 +271,21 @@ final class LuskoShareService: NSObject, ObservableObject {
         }
     }
 
-    func cancel(_ id: String) { engine?.cancel(id) }
+    /// Also dismisses a failed upload's row.
+    func cancel(_ id: String) {
+        if retries.removeValue(forKey: id) != nil {
+            uploads.removeAll { $0.id == id }
+        } else {
+            engine?.cancel(id)
+        }
+    }
+
+    func retry(_ id: String) {
+        guard let again = retries.removeValue(forKey: id) else { return }
+        uploads.removeAll { $0.id == id }
+        dismissNotice()
+        again()
+    }
 
     // MARK: A share
 

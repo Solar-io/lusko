@@ -12,6 +12,75 @@ import ImageIO
 import VMStatisticsCompat
 
 enum MediaFeatureTests {
+    /// A pretend encoder: a screen that mostly sits still spends only a share of what it is offered, and never more
+    /// than `most` for each pixel however much that is.
+    private static func search(share: Double, most: Double = .infinity, seconds: Double = 120,
+                               resolution: MediaResolution? = nil)
+        -> (bytes: Int64?, size: CGSize?, passes: Int, kept: Set<Int>) {
+        let target: Int64 = 25_000_000
+        var passes = 0
+        var kept = Set<Int>()
+        func bytes(_ plan: MediaVideoSizePlan) -> Int64 {
+            let offered = Double(plan.videoBitRate) * share
+            let ceiling = Double(plan.size.width * plan.size.height) * most
+            return Int64((min(offered, ceiling) + Double(plan.audioBitRate)) * seconds / 8)
+        }
+        let found = try? MediaSupport.fitVideo(
+            targetBytes: target,
+            plan: { MediaSupport.videoSizePlan(targetBytes: target, duration: seconds,
+                                               sourceSize: CGSize(width: 3840, height: 1976), frameRate: 60,
+                                               hasAudio: true, scale: $0, resolution: resolution) },
+            encode: { plan, pass in
+                passes += 1
+                kept.insert(pass)
+                return (pass, bytes(plan))
+            },
+            discard: { kept.remove($0) })
+        return (found.map { bytes($0.plan) }, found?.plan.size, passes, kept)
+    }
+
+    private static func sizeSearch(_ suite: TestSuite) {
+        let honest = search(share: 1)
+        suite.expect(honest.passes == 1 && (20_000_000...25_000_000).contains(honest.bytes ?? 0),
+               "footage that spends its budget fits in one pass (\(honest.bytes ?? 0))")
+        let still = search(share: 0.1)
+        suite.expect((20_000_000...25_000_000).contains(still.bytes ?? 0),
+               "a still screen that spends a tenth of its budget is encoded again until it lands close under (\(still.bytes ?? 0))")
+        suite.expect((still.size?.height ?? 0) > (honest.size?.height ?? 0),
+               "and its picture comes out bigger than the first guess")
+        suite.expect(still.kept.count == 1, "only the answer's file is left")
+        let heavy = search(share: 1.6)
+        suite.expect((20_000_000...25_000_000).contains(heavy.bytes ?? 0) && heavy.kept.count == 1,
+               "a pass that comes out too big is tried smaller (\(heavy.bytes ?? 0))")
+        let flat = search(share: 0.1, most: 0.05)
+        suite.expect(flat.size == CGSize(width: 3840, height: 1976) && (flat.bytes ?? 0) < 25_000_000
+                && flat.passes < MediaSupport.maximumTargetVideoPasses,
+               "a picture that cannot use more bits stops at its full size (\(flat.passes) passes)")
+        let locked = search(share: 0.1, resolution: .p720)
+        suite.expect(locked.size == CGSize(width: 1400, height: 720),
+               "a picked resolution holds while the bitrate moves")
+        let impossible = search(share: 50)
+        suite.expect(impossible.bytes == nil && impossible.kept.isEmpty, "nothing over the target is ever handed out")
+    }
+
+    private static func shapes(_ suite: TestSuite) {
+        let wide = CGSize(width: 3840, height: 1976)
+        suite.expect(MediaResolution.below(wide) == [.p1080, .p720, .p480], "only smaller sizes are offered")
+        suite.expect(MediaResolution.allCases.map(\.name) == ["4K", "1080p", "720p", "480p"], "the size names")
+        suite.expect(MediaCrop.square.size(in: wide) == CGSize(width: 1976, height: 1976)
+                && MediaCrop.wide.size(in: wide) == CGSize(width: 3512, height: 1976)
+                && MediaCrop.tall.size(in: CGSize(width: 1920, height: 1080)) == CGSize(width: 608, height: 1080)
+                && MediaCrop.original.size(in: wide) == wide,
+               "a crop is the largest even rectangle of its shape")
+        let cropped = MediaSupport.videoSizePlan(targetBytes: 25_000_000, duration: 30, sourceSize: wide, frameRate: 30,
+                                                 hasAudio: true, resolution: .p720, crop: .square)
+        suite.expect(cropped?.size == CGSize(width: 720, height: 720), "resolution and crop combine")
+        let quality = MediaSupport.videoQualityPlan(sourceSize: wide, frameRate: 30, sourceBitRate: 2_000_000,
+                                                    resolution: nil, crop: .square)
+        suite.expect(quality.size == CGSize(width: 1976, height: 1976) && quality.videoBitRate < 2_000_000,
+               "a crop alone does not spend more than the source did")
+    }
+
     static func run(_ suite: TestSuite) {
         suite.expect(MediaImageFormat.sanitized("pdf") == .pdf,
                "Image converter accepts the PDF format")
@@ -197,8 +266,8 @@ enum MediaFeatureTests {
                                           duration: 60,
                                           sourceSize: CGSize(width: 1920, height: 1080),
                                           frameRate: 30,
-                                          hasAudio: false)?.size == CGSize(width: 480, height: 270),
-               "Scaling stops at 480 on the long edge even when the budget would buy less")
+                                          hasAudio: false)?.size == CGSize(width: 854, height: 480),
+               "Scaling stops at 480p even when the budget would buy less")
         suite.expect(MediaSupport.videoSizePlan(targetBytes: 20_000_000,
                                           duration: 0,
                                           sourceSize: CGSize(width: 1920, height: 1080),
@@ -214,20 +283,8 @@ enum MediaFeatureTests {
                 && MediaSupport.targetAudioBitRate(targetBytes: 2_000_000, duration: 60) == 64_000,
                "Audio gives up half its bitrate when the whole budget is thin")
 
-        // Rate control lands near the budget, so an overshoot is measured and
-        // scaled down rather than retried at the same setting.
-        suite.expectClose(MediaSupport.targetRetryScale(current: 1,
-                                                  actualBytes: 24_000_000,
-                                                  targetBytes: 20_000_000) ?? 0,
-                    0.7833, "overshoot retry scale", tol: 0.001)
-        suite.expect(MediaSupport.targetRetryScale(current: 1,
-                                             actualBytes: 19_000_000,
-                                             targetBytes: 20_000_000) == nil,
-               "A pass that already fits is never retried")
-        suite.expect((MediaSupport.targetRetryScale(current: 1,
-                                              actualBytes: 20_000_001,
-                                              targetBytes: 20_000_000) ?? 1) <= 0.9,
-               "Every retry gives up at least a tenth so the passes converge")
+        sizeSearch(suite)
+        shapes(suite)
 
         // A GIF has no bitrate, so overshoot is corrected on frames first.
         let gifRetry = MediaSupport.gifSizePlan(width: 720, fps: 15,

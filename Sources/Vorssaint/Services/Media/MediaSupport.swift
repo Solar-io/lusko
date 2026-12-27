@@ -383,6 +383,61 @@ enum MediaSizingMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// The standard sizes a video can be taken down to, named the same wherever one is offered. A size is the shorter side,
+/// so a portrait video and a wide one are named alike, and the shape is always kept.
+enum MediaResolution: String, CaseIterable, Equatable, Sendable {
+    case p2160, p1080, p720, p480
+
+    var shortSide: Int {
+        switch self {
+        case .p2160: return 2160
+        case .p1080: return 1080
+        case .p720: return 720
+        case .p480: return 480
+        }
+    }
+
+    var name: String { self == .p2160 ? "4K" : "\(shortSide)p" }
+
+    /// Only a smaller size is offered: nothing is ever scaled up.
+    func isBelow(_ source: CGSize) -> Bool { CGFloat(shortSide) < min(source.width, source.height) }
+
+    static func below(_ source: CGSize) -> [MediaResolution] { allCases.filter { $0.isBelow(source) } }
+
+    /// `source` at this size, or as it is when it is no bigger. Sides are even, as H.264 asks.
+    func size(for source: CGSize) -> CGSize {
+        let short = max(1, min(source.width, source.height))
+        let scale = min(1, CGFloat(shortSide) / short)
+        return CGSize(width: MediaResolution.even(source.width * scale), height: MediaResolution.even(source.height * scale))
+    }
+
+    private static func even(_ value: CGFloat) -> CGFloat { CGFloat(max(2, Int((value / 2).rounded()) * 2)) }
+}
+
+/// A shape cut from the middle of the picture.
+enum MediaCrop: String, CaseIterable, Equatable, Sendable {
+    case original, wide, classic, square, tall
+
+    var ratio: CGFloat? {
+        switch self {
+        case .original: return nil
+        case .wide: return 16.0 / 9.0
+        case .classic: return 4.0 / 3.0
+        case .square: return 1
+        case .tall: return 9.0 / 16.0
+        }
+    }
+
+    /// The largest even-sided rectangle of this shape inside `source`.
+    func size(in source: CGSize) -> CGSize {
+        guard let ratio, source.width > 0, source.height > 0 else { return source }
+        let width = min(source.width, source.height * ratio)
+        let height = min(source.height, source.width / ratio)
+        return CGSize(width: CGFloat(max(2, Int(width.rounded()) / 2 * 2)),
+                      height: CGFloat(max(2, Int(height.rounded()) / 2 * 2)))
+    }
+}
+
 struct MediaVideoSizePlan: Equatable {
     let size: CGSize
     let videoBitRate: Int
@@ -413,8 +468,13 @@ enum MediaSupport {
     static let targetSizeHeadroom = 0.94
     /// Bits a pixel needs before H.264 starts smearing detail. A budget that
     /// cannot pay this for every source pixel buys fewer pixels rather than
-    /// starving the ones it keeps.
-    private static let targetBitsPerPixel = 0.07
+    /// starving the ones it keeps. This is only where the search starts: what the
+    /// first pass really weighs decides whether the picture can be bigger.
+    private static let targetBitsPerPixel = 0.05
+    /// A pass within this share of the target, and not over it, is kept.
+    static let targetSizeFloor = 0.8
+    static let maximumTargetVideoPasses = 6
+    private static let maximumTargetVideoBitRate = 200_000_000
     private static let maxFilenameBytes = 255
 
     static func sanitizedTool(_ value: String) -> MediaTool {
@@ -488,15 +548,28 @@ enum MediaSupport {
         Int64(sanitizedTargetMegabytes(megabytes)) * 1_000_000
     }
 
+    /// Frames past thirty a second differ little from the ones before them, so they cost less than a full frame.
+    private static func costedFrameRate(_ frameRate: Double) -> Double {
+        let fps = sanitizedFPS(frameRate, fallback: 30, maxFPS: 60)
+        return min(fps, 30) + max(0, fps - 30) * 0.25
+    }
+
     /// A file size is a bitrate multiplied by a duration, so a target size is
     /// a bitrate budget. The budget then decides how many pixels are worth
-    /// keeping, which is why this returns a size the caller did not pick.
+    /// keeping, which is why this returns a size the caller did not pick, unless
+    /// a `resolution` was picked, which then holds and only the bitrate moves.
+    ///
+    /// `scale` is how far the search has moved from the budget: below one after a
+    /// pass came out too big, above one when the pictures turned out easy to
+    /// encode and the encoder used less than it was offered.
     static func videoSizePlan(targetBytes: Int64,
                               duration: Double,
                               sourceSize: CGSize,
                               frameRate: Double,
                               hasAudio: Bool,
-                              scale: Double = 1) -> MediaVideoSizePlan? {
+                              scale: Double = 1,
+                              resolution: MediaResolution? = nil,
+                              crop: MediaCrop = .original) -> MediaVideoSizePlan? {
         guard targetBytes > 0,
               duration.isFinite, duration > 0,
               sourceSize.width.isFinite, sourceSize.height.isFinite,
@@ -504,23 +577,48 @@ enum MediaSupport {
               scale.isFinite, scale > 0
         else { return nil }
 
-        let fps = sanitizedFPS(frameRate, fallback: 30, maxFPS: 60)
         let audio = hasAudio ? targetAudioBitRate(targetBytes: targetBytes, duration: duration) : 0
-        let budget = Int((Double(targetBytes) * 8 * targetSizeHeadroom / duration).rounded(.down)) - audio
-        let video = Int(Double(budget) * Swift.min(1, scale))
+        let budget = (Double(targetBytes) * 8 * targetSizeHeadroom / duration).rounded(.down) - Double(audio)
+        guard budget >= Double(minimumTargetVideoBitRate) || scale > 1 else { return nil }
+        let video = Int(min(budget * scale, Double(maximumTargetVideoBitRate)))
         guard video >= minimumTargetVideoBitRate else { return nil }
 
-        let affordablePixels = Double(video) / (fps * targetBitsPerPixel)
-        let sourcePixels = Double(sourceSize.width) * Double(sourceSize.height)
-        let longestEdge = Double(Swift.max(sourceSize.width, sourceSize.height))
-        let ratio = Swift.min(1, (affordablePixels / sourcePixels).squareRoot())
-        // A tiny frame is worse than a soft one, so scaling stops at 480 on the
-        // long edge even when the budget would buy less.
-        let floorRatio = Swift.min(1, 480 / longestEdge)
-        let maxDimension = Int((longestEdge * Swift.max(ratio, floorRatio)).rounded())
-        return MediaVideoSizePlan(size: scaledEvenSize(source: sourceSize, maxDimension: maxDimension),
-                                  videoBitRate: video,
-                                  audioBitRate: audio)
+        let picture = crop.size(in: sourceSize)
+        let size: CGSize
+        if let resolution {
+            size = resolution.size(for: picture)
+        } else {
+            let affordablePixels = Double(video) / (costedFrameRate(frameRate) * targetBitsPerPixel)
+            let pixels = Double(picture.width) * Double(picture.height)
+            let ratio = Swift.min(1, (affordablePixels / pixels).squareRoot())
+            // A tiny frame is worse than a soft one, so scaling stops at 480p
+            // even when the budget would buy less.
+            let floorRatio = Swift.min(1, 480 / Double(Swift.min(picture.width, picture.height)))
+            let longestEdge = Double(Swift.max(picture.width, picture.height))
+            size = ratio <= floorRatio ? MediaResolution.p480.size(for: picture)
+                : scaledEvenSize(source: picture, maxDimension: Int((longestEdge * ratio).rounded()))
+        }
+        return MediaVideoSizePlan(size: size, videoBitRate: video, audioBitRate: audio)
+    }
+
+    /// A re-encode with no size to reach, for a crop or a resolution alone: enough bits to look like the source, and
+    /// no more than the source itself spent on as many pixels.
+    static func videoQualityPlan(sourceSize: CGSize,
+                                 frameRate: Double,
+                                 sourceBitRate: Double,
+                                 resolution: MediaResolution?,
+                                 crop: MediaCrop) -> MediaVideoSizePlan {
+        let picture = crop.size(in: sourceSize)
+        let size = resolution?.size(for: picture) ?? picture
+        let pixels = Double(size.width) * Double(size.height)
+        var bits = pixels * costedFrameRate(frameRate) * 0.1
+        if sourceBitRate > 0 {
+            let share = pixels / Swift.max(1, Double(sourceSize.width) * Double(sourceSize.height))
+            bits = Swift.min(bits, sourceBitRate * share * 1.5)
+        }
+        return MediaVideoSizePlan(size: size,
+                                  videoBitRate: Int(Swift.min(Double(maximumTargetVideoBitRate), Swift.max(500_000, bits))),
+                                  audioBitRate: 128_000)
     }
 
     static func targetAudioBitRate(targetBytes: Int64, duration: Double) -> Int {
@@ -528,16 +626,66 @@ enum MediaSupport {
         return Double(targetBytes) * 8 / duration < 1_200_000 ? 64_000 : 128_000
     }
 
-    /// One pass of rate control lands near the budget, not on it. A pass that
-    /// overshoots derives the next scale from what it actually produced, and
-    /// gives up at least a tenth so the sequence always converges.
-    static func targetRetryScale(current: Double, actualBytes: Int64, targetBytes: Int64) -> Double? {
-        guard current.isFinite, current > 0,
-              actualBytes > 0, targetBytes > 0, actualBytes > targetBytes
-        else { return nil }
-        let next = current * Double(targetBytes) / Double(actualBytes) * targetSizeHeadroom
-        guard next.isFinite, next > 0 else { return nil }
-        return Swift.min(current * 0.9, next)
+    /// Encodes until the file lands close under `targetBytes`, and answers with the biggest one that fits, or nil when
+    /// none did. One pass of rate control lands near the budget on ordinary footage and far under it on a screen that
+    /// mostly sits still, so each pass is measured and the next one asks for more or less.
+    ///
+    /// - Parameters:
+    ///   - goalBytes: what "close" is measured against, when the target is more than is worth filling.
+    ///   - plan: the settings for a `scale` of the budget, or nil when there are none.
+    ///   - encode: writes one pass and says how big it came out.
+    ///   - discard: throws away a pass that is not the answer.
+    static func fitVideo<Output>(targetBytes: Int64,
+                                 goalBytes: Int64? = nil,
+                                 plan: (Double) -> MediaVideoSizePlan?,
+                                 encode: (MediaVideoSizePlan, Int) throws -> (output: Output, bytes: Int64),
+                                 discard: (Output) -> Void) throws -> (output: Output, plan: MediaVideoSizePlan)? {
+        let goal = Double(Swift.min(targetBytes, goalBytes ?? targetBytes))
+        let aim = goal * 0.92
+        var scale = 1.0
+        var under: Double?, over: Double?
+        var best: (output: Output, plan: MediaVideoSizePlan, bytes: Int64)?
+        var last: (plan: MediaVideoSizePlan, bytes: Int64)?
+        var tried: [MediaVideoSizePlan] = []
+        do {
+            for pass in 0..<maximumTargetVideoPasses {
+                guard let next = plan(scale), !tried.contains(next) else { break }
+                tried.append(next)
+                let made = try encode(next, pass)
+                var saturated = false
+                if made.bytes <= targetBytes {
+                    // More bits at the same size bought nothing: this is all the picture there is.
+                    if let last, last.plan.size == next.size, Double(next.videoBitRate) >= Double(last.plan.videoBitRate) * 1.3,
+                       Double(made.bytes) < Double(last.bytes) * 1.05 {
+                        saturated = true
+                    }
+                    if made.bytes > (best?.bytes ?? 0) {
+                        if let best { discard(best.output) }
+                        best = (made.output, next, made.bytes)
+                    } else {
+                        discard(made.output)
+                    }
+                    under = scale
+                    if Double(made.bytes) >= goal * targetSizeFloor || saturated { break }
+                } else {
+                    discard(made.output)
+                    over = scale
+                }
+                last = (next, made.bytes)
+                if let under, let over {
+                    guard over / under > 1.08 else { break }
+                    scale = (under * over).squareRoot()
+                } else if over != nil {
+                    scale *= Swift.min(0.9, Swift.max(0.1, aim / Double(made.bytes)))
+                } else {
+                    scale *= Swift.min(8, Swift.max(1.4, aim / Double(Swift.max(1, made.bytes))))
+                }
+            }
+        } catch {
+            if let best { discard(best.output) }
+            throw error
+        }
+        return best.map { ($0.output, $0.plan) }
     }
 
     /// Aiming at a size means no frame rate was picked, so the first pass takes

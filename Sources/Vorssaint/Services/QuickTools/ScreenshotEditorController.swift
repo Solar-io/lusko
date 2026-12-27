@@ -12,6 +12,8 @@ import Vision
 final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
     @Published private(set) var baseImage: CGImage
     @Published var annotations: [ScreenshotSupport.Annotation] = []
+    /// LUSKO: the capture's entry in Recent captures.
+    var recentID: UUID?
     /// How dark a spotlight turns everything outside its regions,
     /// remembered between captures like the blur strength.
     @Published var spotlightDimStrength: CGFloat {
@@ -1493,6 +1495,10 @@ final class ScreenshotEditorModel: ObservableObject, BackdropEditing {
 
     func exportImage(withBackdrop: Bool = true) -> ScreenshotRenderer.Export? {
         ensureBlurSamplesForAnnotations()
+        // LUSKO: once something is covered in what leaves the editor, the uncovered original is not kept either.
+        if annotations.contains(where: { $0.tool == .pixelate || $0.tool == .redact }) {
+            ScreenshotService.shared.forget(recentID: recentID)
+        }
         let downscale = UserDefaults.standard.bool(forKey: DefaultsKey.screenshotDownscale)
         return ScreenshotRenderer.renderExport(
             baseImage: baseImage,
@@ -1562,6 +1568,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
 
     init(capture: ScreenshotSelectionController.Capture) {
         model = ScreenshotEditorModel(image: capture.image, scale: capture.scale)
+        model.recentID = capture.recentID
         luskoFile = nil
         super.init()
     }

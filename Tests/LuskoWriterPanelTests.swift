@@ -488,6 +488,21 @@ enum LuskoWriterPanelTests {
         suite.expect(f.lastFix == LuskoWriterPanelModel.LastFixCard(title: "Fixed: We think the plan works.", before: "We think teh plan works.", after: "We think the plan works.", canUndo: true, addWords: ["teh"], kind: "Spelling"),
                      "\(name): the last fix shows its line, Undo, and the one word still to add (\(String(describing: f.lastFix)))")
         fixed.undoAvailable = false
+        // A fix above the last sentence: the note names the sentence that changed, not the untouched tail.
+        var earlier = panelInput()
+        earlier.lastFix = LuskoWriterLastFix(before: "She have three apple. I recieved your letter yesterday. Its to late for the bus.",
+                                             line: "She have three apple. I received your letter yesterday. Its to late for the bus.",
+                                             changedWords: ["recieved"], bundleID: "com.apple.TextEdit")
+        let card = LuskoWriterPanelModel.make(earlier).lastFix
+        suite.expect(card?.title == "Fixed: I received your letter yesterday." && card?.before == "I recieved your letter yesterday."
+                        && card?.after == "I received your letter yesterday.",
+                     "\(name): a fix in an earlier sentence is announced with that sentence (\(String(describing: card)))")
+        let long = "We recieve the parcel before noon on most days of the week, and after that nobody is at the desk until Monday"
+        suite.expect(LuskoWriterStrings.hudFixed(long.replacingOccurrences(of: "recieve", with: "receive"), from: long)
+                        == "Fixed: We receive the parcel before noon on most days of the week,\u{2026}",
+                     "\(name): a change early in a long sentence stays in the excerpt")
+        suite.expect(LuskoWriterStrings.hudFixed("Is it done?", from: "is it done") == "Fixed: Is it done?",
+                     "\(name): a single sentence reads as before")
         suite.expect(LuskoWriterPanelModel.make(fixed).lastFix?.canUndo == false, "\(name): Undo goes away when the rules say so")
 
         var engine = panelInput()

@@ -93,6 +93,15 @@ final class LuskoAppWindow: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// Off the screen without closing, for a pick that needs what is under it.
+    func hide() {
+        guard let window else { return }
+        let behavior = window.animationBehavior
+        window.animationBehavior = .none
+        window.orderOut(nil)
+        window.animationBehavior = behavior
+    }
+
     func closeIfOpen() {
         window?.close()
     }

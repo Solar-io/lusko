@@ -4,8 +4,9 @@ import Dexie from 'dexie'
  * One-time carry-over from the app's earlier storage names. Everything lives
  * under the `jotcalc` name now; people who used the app before the rename have
  * their sheets and settings under the old names. This is the only code that
- * knows those names. It only ever READS them: the old database and keys are
- * never modified or deleted, so they stay as a fallback.
+ * knows those names. Carrying across only ever READS them, so they stay as a
+ * fallback. Only Start clean deletes them, and only once the database there was
+ * copied: an uncopied one is the only copy of those sheets.
  */
 
 const OLD_PREFIX = 'solve-'
@@ -17,6 +18,9 @@ const PLAIN_KEYS = ['editor-prefs', 'ui-v1', 'open-sheet-v1', 'last-seen-version
 
 /** Set once the old database has been looked at, so a sheet deleted later never reappears. */
 export const DB_MIGRATED_KEY = 'jotcalc-legacy-db-migrated'
+
+/** Set by Start clean (startClean.ts): from then on nothing is carried across from the earlier names. */
+export const STARTED_CLEAN_KEY = 'jotcalc-started-clean'
 
 function read(storage: Storage, key: string): string | null {
   try {
@@ -45,6 +49,7 @@ function copyIfAbsent(storage: Storage, name: string): void {
  * (whatever its origin) would only leave dead keys behind, so they are skipped.
  */
 export function migrateLegacyLocalStorage(storage: Storage): void {
+  if (read(storage, STARTED_CLEAN_KEY) !== null) return
   for (const name of PLAIN_KEYS) copyIfAbsent(storage, name)
   copyIfAbsent(storage, 'theme-v4')
   if (read(storage, NEW_PREFIX + 'theme-v4') !== null) return
@@ -75,7 +80,7 @@ function ignoreExisting(error: unknown): void {
  * nothing is overwritten. Only reads happen on the old database.
  */
 export async function migrateLegacyDatabase(target: Dexie, storage: Storage): Promise<void> {
-  if (read(storage, DB_MIGRATED_KEY) !== null) return
+  if (read(storage, DB_MIGRATED_KEY) !== null || read(storage, STARTED_CLEAN_KEY) !== null) return
   if ((await target.table('sheets').count()) > 0) return
   if (!(await Dexie.exists(OLD_DB_NAME))) return
 
@@ -99,4 +104,16 @@ export async function migrateLegacyDatabase(target: Dexie, storage: Storage): Pr
   } finally {
     legacy.close()
   }
+}
+
+/** True when the earlier database exists and was never copied across. */
+export async function hasUncopiedLegacyData(storage: Storage): Promise<boolean> {
+  return read(storage, DB_MIGRATED_KEY) === null && (await Dexie.exists(OLD_DB_NAME))
+}
+
+/** Delete the earlier database and keys, unless the database was never copied across. */
+export async function deleteLegacyData(storage: Storage): Promise<void> {
+  if (await hasUncopiedLegacyData(storage)) return
+  await Dexie.delete(OLD_DB_NAME)
+  for (const name of [...PLAIN_KEYS, 'theme-v4', 'theme-v3', 'theme-v2']) storage.removeItem(OLD_PREFIX + name)
 }

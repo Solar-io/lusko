@@ -201,6 +201,7 @@ final class ShelfService: ObservableObject {
     private var autoHideTimer: Timer?
     private var autoHideFadeTimer: Timer?
     private var autoHideFadeStart: Date?
+    private var openedOnPurpose = false
     private var pointerInsidePanel = false
     @Published private(set) var dropTargeted = false
     @Published private(set) var hotkeyRegistrationFailed = false
@@ -538,7 +539,7 @@ final class ShelfService: ObservableObject {
             guard automaticOpenAllowed else { return }
             lastSummon = t
             shakeSamples.removeAll()
-            DispatchQueue.main.async { [weak self] in self?.summon() }
+            DispatchQueue.main.async { [weak self] in self?.summon(whileDragging: true) }
         }
     }
 
@@ -2507,12 +2508,16 @@ final class ShelfService: ObservableObject {
     /// "bring it to me, here", so they keep working exactly the same with the
     /// docked option on; the docked shelf just steps aside while this panel is
     /// up and comes back when it closes.
-    func summon() {
+    ///
+    /// Opening it on purpose holds it open even while empty, as the docked
+    /// shelf does; a shake's shelf still leaves when nothing lands on it.
+    func summon(whileDragging: Bool = false) {
         guard AppFeature.shelf.isAvailable,
               UserDefaults.standard.bool(forKey: DefaultsKey.shelfEnabled) else { return }
         if NotchService.shared.openShelf() { return }
         let panel = ensurePanel()
         cancelAutoHide()
+        openedOnPurpose = !whileDragging
         position(panel)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
@@ -2591,6 +2596,7 @@ final class ShelfService: ObservableObject {
         pointerInsidePanel = false
         dropTargeted = false
         interactionDepth = 0
+        openedOnPurpose = false
         // A peek can be dismissed by paths other than its own retreat rule
         // (an explicit hide, a settings toggle turning the feature off mid
         // peek); clearing its state here too keeps the panel from being
@@ -2615,7 +2621,14 @@ final class ShelfService: ObservableObject {
 
     private var shouldHoldOpen: Bool {
         isPinned || !items.isEmpty || pointerInsidePanel || dropTargeted || interactionDepth > 0
-            || edgePeekMatch != nil
+            || edgePeekMatch != nil || openedOnPurpose
+    }
+
+    /// A drag still on its way here. Checked when the idle timer fires rather
+    /// than part of `shouldHoldOpen`, so the timer keeps running and the shelf
+    /// can still leave once the drag ends elsewhere.
+    private var contentDragInFlight: Bool {
+        NSEvent.pressedMouseButtons & 1 != 0 && isContentDragActive()
     }
 
     private func scheduleAutoHideIfIdle() {
@@ -2634,7 +2647,7 @@ final class ShelfService: ObservableObject {
         autoHideTimer = nil
         updatePointerInsidePanel()
         guard panel?.isVisible == true else { return }
-        guard !shouldHoldOpen else {
+        guard !shouldHoldOpen, !contentDragInFlight else {
             scheduleAutoHideIfIdle()
             return
         }
@@ -2661,7 +2674,7 @@ final class ShelfService: ObservableObject {
                 return
             }
             self.updatePointerInsidePanel()
-            guard !self.shouldHoldOpen else {
+            guard !self.shouldHoldOpen, !self.contentDragInFlight else {
                 timer.invalidate()
                 self.autoHideFadeTimer = nil
                 self.autoHideFadeStart = nil
@@ -2685,6 +2698,7 @@ final class ShelfService: ObservableObject {
             self.edgePeekEndWork?.cancel()
             self.edgePeekEndWork = nil
             self.edgePeekMatch = nil
+            self.openedOnPurpose = false
             // The classic panel leaving is the docked shelf's cue to return.
             self.scheduleDockedSync()
         }

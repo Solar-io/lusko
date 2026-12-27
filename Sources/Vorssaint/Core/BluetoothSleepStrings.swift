@@ -14,6 +14,8 @@ struct BluetoothSleepStrings {
     let restoreToggle: String
     let restoreCaption: String
     let unsupported: String
+    let accessRefused: String
+    let openAccessSettings: String
 }
 
 extension FeatureStrings {
@@ -44,7 +46,9 @@ extension BluetoothSleepStrings {
         enableCaption: "Bluetooth already off before sleep is left alone and stays off on wake.",
         restoreToggle: "Turn Bluetooth back on when the Mac wakes",
         restoreCaption: "Only when Vorssaint was the one that switched it off.",
-        unsupported: "This Mac has no Bluetooth controller."
+        unsupported: "This Mac has no Bluetooth controller.",
+        accessRefused: "Bluetooth access is off, so this does nothing. Allow it under Privacy & Security, Bluetooth.",
+        openAccessSettings: "Open Bluetooth permission"
     )
 
     static let ptBR = BluetoothSleepStrings(
@@ -54,7 +58,9 @@ extension BluetoothSleepStrings {
         enableCaption: "O Bluetooth que já estava desligado antes do repouso não é tocado e continua desligado ao acordar.",
         restoreToggle: "Ligar o Bluetooth de volta quando o Mac acordar",
         restoreCaption: "Apenas quando foi o Vorssaint que o desligou.",
-        unsupported: "Este Mac não tem controlador Bluetooth."
+        unsupported: "Este Mac não tem controlador Bluetooth.",
+        accessRefused: "O acesso ao Bluetooth está desativado, então isto não faz nada. Permita em Privacidade e Segurança, Bluetooth.",
+        openAccessSettings: "Abrir permissão do Bluetooth"
     )
 
     static let ru = BluetoothSleepStrings(
@@ -64,7 +70,9 @@ extension BluetoothSleepStrings {
         enableCaption: "Bluetooth, уже выключенный до сна, не трогается и остаётся выключенным после пробуждения.",
         restoreToggle: "Включать Bluetooth обратно при пробуждении Mac",
         restoreCaption: "Только если его выключил сам Vorssaint.",
-        unsupported: "На этом Mac нет контроллера Bluetooth."
+        unsupported: "На этом Mac нет контроллера Bluetooth.",
+        accessRefused: "Доступ к Bluetooth выключен, поэтому функция не работает. Разрешите его в разделе «Конфиденциальность и безопасность», Bluetooth.",
+        openAccessSettings: "Открыть разрешение Bluetooth"
     )
 
     static let es = BluetoothSleepStrings(
@@ -74,7 +82,9 @@ extension BluetoothSleepStrings {
         enableCaption: "El Bluetooth que ya estaba apagado antes del reposo no se toca y sigue apagado al despertar.",
         restoreToggle: "Volver a encender el Bluetooth cuando el Mac despierte",
         restoreCaption: "Solo cuando fue Vorssaint quien lo apagó.",
-        unsupported: "Este Mac no tiene controlador Bluetooth."
+        unsupported: "Este Mac no tiene controlador Bluetooth.",
+        accessRefused: "El acceso a Bluetooth está desactivado, así que esto no hace nada. Permítelo en Privacidad y seguridad, Bluetooth.",
+        openAccessSettings: "Abrir permiso de Bluetooth"
     )
 
     static let de = BluetoothSleepStrings(
@@ -84,7 +94,9 @@ extension BluetoothSleepStrings {
         enableCaption: "Bereits vor dem Ruhezustand ausgeschaltetes Bluetooth bleibt unberührt und beim Aufwachen aus.",
         restoreToggle: "Bluetooth wieder einschalten, wenn der Mac aufwacht",
         restoreCaption: "Nur wenn Vorssaint es ausgeschaltet hat.",
-        unsupported: "Dieser Mac hat keinen Bluetooth-Controller."
+        unsupported: "Dieser Mac hat keinen Bluetooth-Controller.",
+        accessRefused: "Der Bluetooth-Zugriff ist aus, daher passiert hier nichts. Erlaube ihn unter Datenschutz & Sicherheit, Bluetooth.",
+        openAccessSettings: "Bluetooth-Berechtigung öffnen"
     )
 
     static let fr = BluetoothSleepStrings(
@@ -94,7 +106,9 @@ extension BluetoothSleepStrings {
         enableCaption: "Un Bluetooth déjà coupé avant la veille n’est pas touché et reste coupé au réveil.",
         restoreToggle: "Rallumer le Bluetooth au réveil du Mac",
         restoreCaption: "Uniquement si c’est Vorssaint qui l’a coupé.",
-        unsupported: "Ce Mac n’a pas de contrôleur Bluetooth."
+        unsupported: "Ce Mac n’a pas de contrôleur Bluetooth.",
+        accessRefused: "L’accès au Bluetooth est désactivé, cette fonction est donc sans effet. Autorisez-le dans Confidentialité et sécurité, Bluetooth.",
+        openAccessSettings: "Ouvrir l’autorisation Bluetooth"
     )
 
     static let it = BluetoothSleepStrings(
@@ -104,7 +118,9 @@ extension BluetoothSleepStrings {
         enableCaption: "Il Bluetooth già spento prima dello stop resta intoccato e spento alla riattivazione.",
         restoreToggle: "Riaccendi il Bluetooth quando il Mac si riattiva",
         restoreCaption: "Solo quando è stato Vorssaint a spegnerlo.",
-        unsupported: "Questo Mac non ha un controller Bluetooth."
+        unsupported: "Questo Mac non ha un controller Bluetooth.",
+        accessRefused: "L’accesso al Bluetooth è disattivato, quindi questa funzione non ha effetto. Consentilo in Privacy e sicurezza, Bluetooth.",
+        openAccessSettings: "Apri il permesso Bluetooth"
     )
 
     static let ja = BluetoothSleepStrings(
@@ -114,7 +130,9 @@ extension BluetoothSleepStrings {
         enableCaption: "スリープ前からオフだったBluetoothはそのままで、復帰後もオフのままです。",
         restoreToggle: "Macの復帰時に Bluetooth を戻す",
         restoreCaption: "Vorssaintが切った場合のみ戻します。",
-        unsupported: "このMacにはBluetoothコントローラがありません。"
+        unsupported: "このMacにはBluetoothコントローラがありません。",
+        accessRefused: "Bluetoothへのアクセスがオフのため、この機能は動作しません。「プライバシーとセキュリティ」の「Bluetooth」で許可してください。",
+        openAccessSettings: "Bluetoothの許可を開く"
     )
 
     static let ko = BluetoothSleepStrings(
@@ -124,7 +142,9 @@ extension BluetoothSleepStrings {
         enableCaption: "잠자기 전에 이미 꺼져 있던 Bluetooth는 건드리지 않고 깨어난 뒤에도 꺼진 채로 둡니다.",
         restoreToggle: "Mac이 깨어나면 Bluetooth 다시 켜기",
         restoreCaption: "Vorssaint가 껐을 때만 다시 켭니다.",
-        unsupported: "이 Mac에는 Bluetooth 컨트롤러가 없습니다."
+        unsupported: "이 Mac에는 Bluetooth 컨트롤러가 없습니다.",
+        accessRefused: "Bluetooth 접근이 꺼져 있어 이 기능은 동작하지 않습니다. ‘개인정보 보호 및 보안’의 Bluetooth에서 허용하세요.",
+        openAccessSettings: "Bluetooth 권한 열기"
     )
 
     static let zhHans = BluetoothSleepStrings(
@@ -134,7 +154,9 @@ extension BluetoothSleepStrings {
         enableCaption: "睡眠前就已关闭的蓝牙不会被改动，唤醒后仍保持关闭。",
         restoreToggle: "Mac 唤醒时重新打开蓝牙",
         restoreCaption: "仅在蓝牙是由 Vorssaint 关闭时。",
-        unsupported: "这台 Mac 没有蓝牙控制器。"
+        unsupported: "这台 Mac 没有蓝牙控制器。",
+        accessRefused: "蓝牙访问权限已关闭，因此此功能不起作用。请在“隐私与安全性”的“蓝牙”中允许。",
+        openAccessSettings: "打开蓝牙权限"
     )
 
     static let zhTW = BluetoothSleepStrings(
@@ -144,7 +166,9 @@ extension BluetoothSleepStrings {
         enableCaption: "睡眠前就已關閉的藍牙不會被更動，喚醒後仍保持關閉。",
         restoreToggle: "Mac 喚醒時重新開啟藍牙",
         restoreCaption: "僅在藍牙是由 Vorssaint 關閉時。",
-        unsupported: "這台 Mac 沒有藍牙控制器。"
+        unsupported: "這台 Mac 沒有藍牙控制器。",
+        accessRefused: "藍牙取用權限已關閉，因此此功能不會運作。請在「隱私權與安全性」的「藍牙」中允許。",
+        openAccessSettings: "打開藍牙權限"
     )
 
     static let zhHK = BluetoothSleepStrings(
@@ -154,7 +178,9 @@ extension BluetoothSleepStrings {
         enableCaption: "睡眠前已經關閉的藍牙不會被更動，喚醒後仍然保持關閉。",
         restoreToggle: "Mac 喚醒時重新開啟藍牙",
         restoreCaption: "只在藍牙是由 Vorssaint 關閉時。",
-        unsupported: "這部 Mac 沒有藍牙控制器。"
+        unsupported: "這部 Mac 沒有藍牙控制器。",
+        accessRefused: "藍牙取用權限已關閉，因此此功能不會運作。請在「私隱與保安」的「藍牙」中允許。",
+        openAccessSettings: "打開藍牙權限"
     )
     static let uk = BluetoothSleepStrings(
         pageTitle: "Bluetooth під час сну",
@@ -163,6 +189,8 @@ extension BluetoothSleepStrings {
         enableCaption: "Bluetooth, який уже був вимкнений до сну, залишається таким і не вмикається при пробудженні.",
         restoreToggle: "Ввімкнути Bluetooth назад, коли Mac прокидається",
         restoreCaption: "Лише коли Vorssaint сам його вимкнув.",
-        unsupported: "На цьому Mac немає Bluetooth-контролера."
+        unsupported: "На цьому Mac немає Bluetooth-контролера.",
+        accessRefused: "Доступ до Bluetooth вимкнено, тому функція не працює. Дозвольте його в розділі «Приватність і безпека», Bluetooth.",
+        openAccessSettings: "Відкрити дозвіл Bluetooth"
     )
 }

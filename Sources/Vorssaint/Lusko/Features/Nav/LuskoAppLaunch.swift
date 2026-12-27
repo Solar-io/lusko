@@ -61,6 +61,16 @@ enum LuskoAppLaunch {
 
     static func canOpen(_ id: String) -> Bool { action(for: id)?.isAvailable() ?? false }
 
+    private static let openFlag = "--open-app"
+
+    /// What a relaunch passes so the next run opens this item, and what that run reads back.
+    static func arguments(opening id: String) -> [String] { [openFlag, id] }
+
+    static func requestedID(in arguments: [String]) -> String? {
+        guard let flag = arguments.firstIndex(of: openFlag) else { return nil }
+        return arguments.dropFirst(flag + 1).first
+    }
+
     /// Opens the item. Returns false, doing nothing, when it cannot open.
     @discardableResult
     static func open(_ id: String) -> Bool {

@@ -4,6 +4,20 @@ A quick guide to the snags people hit most. If none of it helps, jump to [report
 
 The permission and uninstall commands below all point at Lusko's bundle identifier, `cloud.noet.lusko`.
 
+## Logs and crash reports
+
+- **Settings > Advanced** shows Lusko's log, with Copy and Save. It includes Cloud Mount's and Flash's own logs. The home folder and email addresses are removed, but read it before you share it.
+- The files are in `~/Library/Logs/Lusko/`. Cloud Mount's is `~/Library/Application Support/cloud.noet.lusko/cloud/logs/rcd.log`.
+- macOS keeps crash reports in `~/Library/Logs/DiagnosticReports/`; Lusko's start with `Lusko`. The Console app lists them.
+
+A build you made from source cannot send reports from inside the app. Save the log and send it with your report another way.
+
+## Start clean, or restore a backup
+
+- **Back up:** Settings > Advanced > Export. The page lists what the file leaves out. One-time codes have their own encrypted export on their page. The file is not encrypted, so keep it private.
+- **Start clean:** Settings > Advanced > Reset Lusko. Its folders, with your JotCalc sheets, go to the Trash. Permissions, Keychain items and your backup folder stay.
+- **Restore:** Settings > Advanced > Import, then pick the file. Nightly backups are in `~/Library/Application Support/Lusko Backups/` unless you chose another folder.
+
 ## The app will not open
 
 Official Lusko builds are signed with an Apple Developer ID and notarized, so they open with no security warning.

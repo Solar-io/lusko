@@ -63,6 +63,11 @@ enum LuskoCloudMountFixtures {
         ("not-mounted", single(dropbox, snapshot(dropbox.id, .unmounted))),
         ("mounting", single(dropbox, snapshot(dropbox.id, .mounting))),
         ("uploading", single(dropbox, snapshot(dropbox.id, .mounted, pending: 3))),
+        ("upload-failing", single(dropbox, {
+            var failing = snapshot(dropbox.id, .mounted, pending: 1)
+            failing.uploadFailure = LuskoCloudUploadFailure(files: 1, reason: .network)
+            return failing
+        }())),
         ("finishing-uploads", single(dropbox, snapshot(dropbox.id, .finishingUploads(3), pending: 3))),
         ("offline", offline),
         ("reconnecting", single(dropbox, snapshot(dropbox.id, .reconnecting))),

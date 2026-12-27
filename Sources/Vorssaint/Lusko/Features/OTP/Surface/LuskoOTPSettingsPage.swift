@@ -12,6 +12,7 @@
 // Adding is one sheet that walks from a choice (scan, paste, type) to a review of what was found. The panel's
 // "Add account" opens the page on that sheet (`LuskoOTPSettingsRequest`).
 
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -51,6 +52,7 @@ struct LuskoOTPSettingsPage: View {
             Group {
                 switch which {
                 case .add: LuskoOTPAddSheet(model: model, navigation: navigation)
+                case .export: LuskoOTPExportSheet(model: model)
                 case .edit(let account):
                     LuskoOTPEditSheet(account: account, error: model.editError, busy: model.authorizing,
                                       save: model.saveEdit, cancel: { model.editing = nil })
@@ -67,12 +69,14 @@ struct LuskoOTPSettingsPage: View {
 
     enum Sheet: Identifiable, Equatable {
         case add
+        case export
         case edit(LuskoOTPAccount)
         case delete(LuskoOTPAccount)
 
         var id: String {
             switch self {
             case .add: return "add"
+            case .export: return "export"
             case .edit(let account): return "edit." + account.id
             case .delete(let account): return "delete." + account.id
             }
@@ -82,12 +86,14 @@ struct LuskoOTPSettingsPage: View {
     private var sheet: Binding<Sheet?> {
         Binding(get: {
             if model.addStep != nil { return .add }
+            if model.exporting { return .export }
             if let account = model.editing { return .edit(account) }
             if let account = model.confirmingDelete { return .delete(account) }
             return nil
         }, set: { value in
             guard value == nil else { return }
             if model.addStep != nil { model.cancelAdd() }
+            model.cancelExport()
             model.editing = nil
             model.confirmingDelete = nil
         })
@@ -258,6 +264,11 @@ struct LuskoOTPSettingsPage: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("otp.settings.add")
+            if model.listState == .loaded, !model.accounts.isEmpty {
+                Button(LuskoOTPStrings.exportEllipsis, action: model.askExport)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("otp.settings.export")
+            }
             Spacer(minLength: 8)
             if let notice = model.notice {
                 Label(notice.text, systemImage: notice.good ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
@@ -493,6 +504,7 @@ struct LuskoOTPAddSheet: View {
             case .choose, .none: choose
             case .paste: paste
             case .manual: manual
+            case .file: file
             case .review: LuskoOTPReviewView(model: model)
             }
         }
@@ -515,6 +527,8 @@ struct LuskoOTPAddSheet: View {
                 option("keyboard", LuskoOTPStrings.manualTitle, LuskoOTPStrings.manualDetail, id: "otp.add.manual") {
                     model.choose(.manual)
                 }
+                option("lock.doc", LuskoOTPStrings.fileTitle, LuskoOTPStrings.fileDetail, id: "otp.add.file",
+                       action: pickExport)
             }
             if let problem = model.scanProblem, let text = LuskoOTPSettingsModel.text(for: problem) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -525,6 +539,9 @@ struct LuskoOTPAddSheet: View {
                             .controlSize(.small)
                     }
                 }
+            }
+            if let error = model.addError {
+                LuskoOTPStatusLine(text: error, good: false)
             }
             HStack {
                 Spacer()
@@ -565,6 +582,32 @@ struct LuskoOTPAddSheet: View {
         .buttonStyle(.plain)
         .disabled(model.scanning)
         .accessibilityIdentifier(id)
+    }
+
+    // MARK: Export file
+
+    private func pickExport() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? Int.max
+        model.openExport(size <= LuskoOTPExport.maxBytes ? try? Data(contentsOf: url) : nil)
+    }
+
+    private var file: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            LuskoOTPSheetTitle(title: LuskoOTPStrings.filePassphraseTitle, subtitle: LuskoOTPStrings.fileDetail)
+            SecureField(LuskoOTPStrings.exportFieldLabel, text: $model.filePassphrase)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(model.submitFilePassphrase)
+            if let error = model.addError {
+                LuskoOTPStatusLine(text: error, good: false)
+            }
+            LuskoOTPSheetButtons(primary: LuskoOTPStrings.fileOpen, primaryEnabled: !model.filePassphrase.isEmpty,
+                                 cancel: model.cancelAdd, action: model.submitFilePassphrase)
+        }
     }
 
     // MARK: Paste
@@ -912,5 +955,38 @@ struct LuskoOTPDeleteSheet: View {
         .padding(22)
         .frame(width: 420, alignment: .topLeading)
         .background(LuskoTheme.window)
+    }
+}
+
+/// The export sheet: a passphrase twice, then where to save.
+struct LuskoOTPExportSheet: View {
+    @ObservedObject var model: LuskoOTPSettingsModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            LuskoOTPSheetTitle(title: LuskoOTPStrings.exportTitle, subtitle: LuskoOTPStrings.exportIntro)
+            SecureField(LuskoOTPStrings.exportFieldLabel, text: $model.exportPassphrase)
+                .textFieldStyle(.roundedBorder)
+            SecureField(LuskoOTPStrings.exportRepeatLabel, text: $model.exportRepeat)
+                .textFieldStyle(.roundedBorder)
+            if let error = model.exportError {
+                LuskoOTPStatusLine(text: error, good: false)
+            } else {
+                Text(LuskoOTPStrings.exportHint).font(.system(size: 11.5)).foregroundStyle(LuskoTheme.muted)
+            }
+            LuskoOTPSheetButtons(primary: LuskoOTPStrings.exportSave,
+                                 primaryEnabled: model.exportReady && !model.authorizing,
+                                 cancel: model.cancelExport, action: { model.export(to: Self.destination) })
+        }
+        .padding(22)
+        .frame(width: 480, alignment: .topLeading)
+        .background(LuskoTheme.window)
+    }
+
+    private static func destination() -> URL? {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = LuskoOTPExport.fileName
+        NSApp.activate(ignoringOtherApps: true)  // the password prompt hands focus back to the app behind
+        return panel.runModal() == .OK ? panel.url : nil
     }
 }

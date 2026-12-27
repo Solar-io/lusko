@@ -212,6 +212,7 @@ final class LuskoOTPSession {
         case .deleteAccount: return LuskoOTPStrings.reasonDelete
         case .editAccount: return LuskoOTPStrings.reasonEdit
         case .reveal, .addAccount: return LuskoOTPStrings.reasonShowCodes
+        case .exportAccounts: return LuskoOTPStrings.reasonExport
         }
     }
 
@@ -262,6 +263,17 @@ final class LuskoOTPSession {
         missing.remove(id)
         reloadIfReadable()
         return true
+    }
+
+    /// Every account with its key, for the encrypted export. Always authenticates first; nil means refused.
+    /// An account whose key is gone fails the whole export, so a file never silently holds less than the list.
+    func exportDrafts() async throws -> [LuskoOTPDraft]? {
+        guard await authorize(.exportAccounts) else { return nil }
+        return try listAccounts().map { account in
+            guard let secret = try store.secret(for: account.id) else { throw LuskoOTPStoreError.notFound }
+            return LuskoOTPDraft(issuer: account.issuer, accountName: account.accountName,
+                                 parameters: account.parameters, secret: secret)
+        }
     }
 
     /// Saves a drag-reorder. Reordering shows and changes nothing secret.

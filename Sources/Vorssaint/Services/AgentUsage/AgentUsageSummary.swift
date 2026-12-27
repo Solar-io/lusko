@@ -500,6 +500,12 @@ struct AgentPace: Equatable {
 }
 
 enum AgentLimitSupport {
+    /// A week read from the Claude app's file before it has a renewal to show: the card says so rather
+    /// than leave the space empty.
+    static func resetIsUnrecorded(_ window: AgentLimitWindow, in limits: AgentLimits?) -> Bool {
+        limits?.source == .claudeApp && window.kind == .weekly && window.resetsAt == nil
+    }
+
     /// A window that renewed since it was read has nothing spent on it yet.
     static func current(_ window: AgentLimitWindow, at now: Date) -> AgentLimitWindow {
         guard let resets = window.resetsAt, resets <= now else { return window }

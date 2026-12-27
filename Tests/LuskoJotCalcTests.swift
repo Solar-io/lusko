@@ -231,7 +231,7 @@ enum LuskoJotCalcTests {
         func digest(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
         let pin = String(decoding: read("Vendor/jotcalc/PIN"), as: UTF8.self)
         let sums = read("Vendor/jotcalc/CHECKSUMS")
-        suite.expect(pin.contains("commit=272a0b105f471aeda64cdf9c250608cafa914be0") && pin.contains("version=1.5.8"),
+        suite.expect(pin.contains("commit=eab2b667a410f6ec02299ef38f3d0fbb2ca0695e") && pin.contains("version=1.5.9"),
                      "the pinned JotCalc")
         suite.expect(pin.contains("checksums_sha256=\(digest(sums))"), "PIN names these checksums")
         let listed = String(decoding: sums, as: UTF8.self).split(separator: "\n").map {

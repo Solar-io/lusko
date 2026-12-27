@@ -226,7 +226,7 @@ final class AppUpdatesService: ObservableObject {
                     guard generation == self.scanGeneration else { return }
                     self.finishCheck(items: AppUpdatesSupport.merged(packageResult.items,
                                                                      storeResult.items,
-                                                                     resolvedFeed.items,
+                                                                     AppUpdatesSupport.withMakerPages(resolvedFeed.items, onlineResult.pages),  // LUSKO
                                                                      onlineResult.items.filter {
                                                                          !resolvedFeed.checkedPaths.contains($0.bundlePath ?? "")
                                                                      }),
@@ -439,6 +439,7 @@ final class AppUpdatesService: ObservableObject {
         var uncheckedApps: [AppUpdatesSupport.InstalledApp] = []
         var catalogFallbackPaths: Set<String> = []
         var uncomparableApps: [AppUpdatesSupport.InstalledApp] = []
+        var pages: [String: String] = [:]  // LUSKO
 
         /// A catalog match whose version cannot be compared still answers for
         /// a missing feed; that app is named for its version instead.
@@ -576,7 +577,7 @@ final class AppUpdatesService: ObservableObject {
             ignoredTokens: Self.ownPackageTokens)
         return SourceResult(items: findings.items, available: true,
                             checkedPaths: findings.checkedPaths,
-                            uncomparableApps: findings.uncomparableApps)
+                            uncomparableApps: findings.uncomparableApps, pages: findings.pages)
     }
 
     // MARK: - Update rules
@@ -699,8 +700,12 @@ final class AppUpdatesService: ObservableObject {
                 openAppStoreUpdates()
             }
         case .onlineCatalog:
-            guard let path = item.bundlePath else { return }
-            handOff(URL(fileURLWithPath: path))
+            // LUSKO: with no updater of its own to open, the maker's page is where the new version is.
+            if let page = item.storePage, let url = URL(string: page) {
+                handOff(url)
+            } else if let path = item.bundlePath {
+                handOff(URL(fileURLWithPath: path))
+            }
         }
     }
 

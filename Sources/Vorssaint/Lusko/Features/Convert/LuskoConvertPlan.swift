@@ -127,6 +127,41 @@ enum LuskoConvertLimit {
     }
 }
 
+/// What a video will come out as, said before it is converted.
+enum LuskoConvertExpectation: Equatable, Sendable {
+    /// The size picked, or the source's own.
+    case exact(width: Int, height: Int, limit: Int?)
+    /// Lusko chooses: the first pass is written at this size, and a picture that is easy to encode is taken higher.
+    case atLeast(width: Int, height: Int, limit: Int)
+    /// Nothing that could be watched fits.
+    case cannotFit
+
+    /// Nil for a copy without pictures.
+    static func video(_ picture: LuskoConvertMedia.Picture, format: LuskoConvertFormat, limit: Int?,
+                      resolution: MediaResolution?, crop: MediaCrop) -> LuskoConvertExpectation? {
+        guard format.output == .video else { return nil }
+        let shape = crop.size(in: picture.size)
+        var chosen = resolution?.size(for: shape) ?? shape
+        if format == .animatedGIF {
+            if resolution == nil, chosen.width > CGFloat(LuskoConvertEngine.gifWidth) {
+                let width = CGFloat(LuskoConvertEngine.gifWidth)
+                chosen = CGSize(width: width, height: (chosen.height * width / chosen.width).rounded())
+            }
+            // A GIF over its limit drops frames and then pixels, so no size is promised for one.
+            return limit.map { .atLeast(width: Int(chosen.width), height: Int(chosen.height), limit: $0) }
+                ?? .exact(width: Int(chosen.width), height: Int(chosen.height), limit: nil)
+        }
+        guard let limit else { return .exact(width: Int(chosen.width), height: Int(chosen.height), limit: nil) }
+        let budget = min(Int64(limit), max(1_000_000, Int64(picture.bytes) * 3 / 2))
+        guard let plan = MediaSupport.videoSizePlan(targetBytes: budget, duration: picture.seconds, sourceSize: picture.size,
+                                                    frameRate: picture.frameRate, hasAudio: picture.hasSound,
+                                                    resolution: resolution, crop: crop) else { return .cannotFit }
+        let width = Int(plan.size.width), height = Int(plan.size.height)
+        return resolution != nil || plan.size == shape ? .exact(width: width, height: height, limit: limit)
+            : .atLeast(width: width, height: height, limit: limit)
+    }
+}
+
 /// One way to write sound: kbit/s, and the most samples a second and channels it is given.
 struct LuskoConvertSoundRung: Equatable, Sendable {
     var kilobits: Int

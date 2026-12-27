@@ -68,7 +68,7 @@ enum SelfUninstall {
     /// Clears permissions, removes preferences and saved state, sends the app
     /// bundle to the Trash and quits. Used by "Uninstall Vorssaint completely".
     /// A failure passes the message explaining what stopped it.
-    static func uninstallCompletely(onFailure: @escaping (String) -> Void) {
+    static func uninstallCompletely(deletingSecrets: Bool = false, onFailure: @escaping (String) -> Void) {
         // A failed reset may have changed some grants. Recheck them before
         // rearming services in the app that remains installed.
         func stop(_ body: String, sleepRestored: Bool = false) {
@@ -122,12 +122,26 @@ enum SelfUninstall {
                     // Do not clear the launch choice while a failed reset
                     // could still leave this app installed.
                     detachLoginItem()
+                    // LUSKO: only on request, and only once nothing can stop the uninstall any more.
+                    let secretsLeft = deletingSecrets && !LuskoSecretsUninstall.deleteAll(
+                        from: secretServices, developerBuild: AppInfo.isDeveloperBuild)
                     removePreferences()
-                    DispatchQueue.main.async { trashOwnBundleAndQuit() }
+                    DispatchQueue.main.async {
+                        if secretsLeft {
+                            let alert = NSAlert()
+                            alert.messageText = LuskoStrings.uninstallSecretsNotDeleted
+                            alert.informativeText = LuskoStrings.uninstallSecretsNotDeletedBody
+                            alert.runModal()
+                        }
+                        trashOwnBundleAndQuit()
+                    }
                 }
             }
         }
     }
+
+    /// LUSKO: the Keychain, where the secrets are.
+    static var secretServices: LuskoSecretServices { LuskoKeychainSecretServices() }
 
     // MARK: - Steps (each scoped to this app only)
 
@@ -237,7 +251,9 @@ enum SelfUninstall {
     }
 
     private static func removeSudoersRuleIfPresent(then: @escaping (Bool) -> Void) {
-        guard Sudoers.ruleFilesPresent || Sudoers.isConfigured() else { then(true); return }
+        // LUSKO: only a rule file of ours is worth a password. `isConfigured` also says yes on an account
+        // that may already run sudo without one, and then asked to remove a rule that was never made.
+        guard Sudoers.ruleFilesPresent else { then(true); return }
         Sudoers.remove(completion: then)            // shows the admin password prompt
     }
 
@@ -251,12 +267,21 @@ enum SelfUninstall {
 
     private static func removePreferences() {
         let id = bundleID
+        // LUSKO: read before the preferences go; the uninstall keeps this folder wherever it is.
+        LuskoUninstallSweep.keptBackups = UserDefaults.standard.string(forKey: LuskoNightlyBackupDefaults.folderKey) ?? ""
         UserDefaults.standard.removePersistentDomain(forName: id)
         let home = NSHomeDirectory()
         try? FileManager.default.removeItem(atPath: "\(home)/Library/Preferences/\(id).plist")
         try? FileManager.default.removeItem(atPath: "\(home)/Library/Saved Application State/\(id).savedState")
-        // Clipboard images and any other app-owned data live here.
-        try? FileManager.default.removeItem(atPath: "\(home)/Library/Application Support/\(id)")
+        // LUSKO: the user's notes, clipboard and recorded meetings go to the Trash, not away for good.
+        // Meetings sit in a second folder that only the release build owns.
+        let data = [id] + (id == "cloud.noet.lusko" ? ["Lusko"] : [])
+        for name in data {
+            let folder = "\(home)/Library/Application Support/\(name)"
+            // A folder holding the backups is left to the sweep, which steps around them.
+            if LuskoUninstallSweep.holds(folder, backups: LuskoUninstallSweep.keptBackups) { continue }
+            try? FileManager.default.trashItem(at: URL(fileURLWithPath: folder), resultingItemURL: nil)
+        }
         try? FileManager.default.removeItem(atPath: "\(home)/Library/Caches/\(id)")
         // URLSession writes these on our behalf whenever the app talks to the
         // network, so they exist without the app ever choosing the path.
@@ -273,28 +298,7 @@ enum SelfUninstall {
         let app = Bundle.main.bundlePath
         guard app.hasSuffix(".app"), app != "/" else { NSApp.terminate(nil); return }
         let pid = ProcessInfo.processInfo.processIdentifier
-        let script = """
-        #!/bin/sh
-        APP="$1"; PID="$2"
-        while kill -0 "$PID" 2>/dev/null; do sleep 0.3; done
-        TRASH="$HOME/.Trash"
-        /bin/mkdir -p "$TRASH" 2>/dev/null || true
-        BASE="$(basename "$APP")"
-        DEST="$TRASH/$BASE"
-        n=2
-        while [ -e "$DEST" ]; do DEST="$TRASH/${BASE%.app} $n.app"; n=$((n+1)); done
-        # Reversible move to the Trash. If a direct move fails, ask Finder to do
-        # the same Trash operation so it can present the standard admin prompt.
-        if ! /bin/mv "$APP" "$DEST" 2>/dev/null; then
-            /usr/bin/osascript - "$APP" <<'APPLESCRIPT'
-        on run argv
-            tell application "Finder" to delete POSIX file (item 1 of argv)
-        end run
-        APPLESCRIPT
-        fi
-        if [ -d "$APP" ]; then /usr/bin/open "$APP" 2>/dev/null; fi
-        /bin/rm -f "$0"
-        """
+        let script = LuskoUninstallSweep.script  // LUSKO: moves the app, then clears what the quit left
         let scriptURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("vorssaint-uninstall-\(pid)-\(UUID().uuidString).sh")
         do {
@@ -302,7 +306,8 @@ enum SelfUninstall {
             // Its own session: the script's first act is to wait for this app
             // to exit, so a child left in our session would be torn down with
             // us before it ever gets to move the bundle.
-            try DetachedProcess.spawn("/bin/sh", [scriptURL.path, app, "\(pid)"])
+            try DetachedProcess.spawn("/bin/sh", [scriptURL.path, app, "\(pid)", bundleID, NSHomeDirectory(),
+                                                  NSTemporaryDirectory(), LuskoUninstallSweep.keptBackups])
             NSApp.terminate(nil)
         } catch {
             try? FileManager.default.removeItem(at: scriptURL)

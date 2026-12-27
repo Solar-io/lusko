@@ -230,11 +230,18 @@ enum SettingsBackupSupport {
     @discardableResult
     static func restore(settings: [String: Any], mixer: LuskoSettingsBundle.Extras,
                         into defaults: UserDefaults, domainName: String?, container: URL) -> Bool {
+        restoreError(settings: settings, mixer: mixer, into: defaults,
+                     domainName: domainName, container: container) == nil
+    }
+
+    /// LUSKO: `restore` with the reason for a failure.
+    static func restoreError(settings: [String: Any], mixer: LuskoSettingsBundle.Extras,
+                             into defaults: UserDefaults, domainName: String?, container: URL) -> Error? {
         // LUSKO: files first and fail-closed: if one cannot be written, nothing about preferences changes.
         do {
             try LuskoSettingsBundle.apply(mixer, to: defaults, domainName: domainName, container: container)
         } catch {
-            return false
+            return error
         }
         let localRecorderPresets = defaults.data(forKey: DefaultsKey.recorderEditorPresets)
         let localWatermark = defaults.string(forKey: DefaultsKey.screenshotWatermarkStyle)
@@ -282,7 +289,7 @@ enum SettingsBackupSupport {
                 restored: defaults.stringArray(forKey: DefaultsKey.windowLayoutIgnoredApps) ?? [],
                 carried: windowLayoutPaths), forKey: DefaultsKey.windowLayoutIgnoredApps)
         }
-        return true
+        return nil
     }
 
     /// The file's content: an envelope with the format version, the app

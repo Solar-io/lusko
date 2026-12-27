@@ -11,6 +11,18 @@ import Foundation
 
 enum LuskoUpdateTests {
     static func run(_ suite: TestSuite) {
+        let downloads = FileManager.default.temporaryDirectory.appendingPathComponent("lusko-dl-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: downloads) }
+        let real = downloads.appendingPathComponent("Lusko-3.4.2-build-7")
+        let nested = real.appendingPathComponent("Lusko-3.4.2-build-8")
+        let link = downloads.appendingPathComponent("Lusko-3.4.2-build-9")
+        try? FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        suite.expect(LuskoUpdateSupport.isRemovableDownload(real, downloads: downloads), "update: its own download is removed")
+        suite.expect(!LuskoUpdateSupport.isRemovableDownload(nested, downloads: downloads), "update: only a direct child of Downloads")
+        suite.expect(!LuskoUpdateSupport.isRemovableDownload(link, downloads: downloads), "update: a link is not followed")
+        suite.expect(!LuskoUpdateSupport.isDownloadFolderName("Lusko-../../x-build-1"), "update: no path in a version")
+        suite.run("LuskoUpdateTests.testOldDownloadsCleared") { oldDownloadsCleared(suite) }
         suite.run("LuskoUpdateTests.testFeedAccepted") { feedAccepted(suite) }
         suite.run("LuskoUpdateTests.testFeedRejectsBadShapes") { feedRejectsBadShapes(suite) }
         suite.run("LuskoUpdateTests.testFeedRejectsBadURLs") { feedRejectsBadURLs(suite) }
@@ -30,6 +42,80 @@ enum LuskoUpdateTests {
         suite.run("LuskoUpdateTests.testManifestMustAgreeWithReleaseList") { manifestMustAgree(suite) }
         suite.run("LuskoUpdateTests.testTamperedAssetIsRejected") { tamperedAssetIsRejected(suite) }
         suite.run("LuskoUpdateTests.testPrereleaseSetting") { prereleaseSetting(suite) }
+    }
+
+    private static func oldDownloadsCleared(_ suite: TestSuite) {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("lusko-old-\(UUID().uuidString)")
+        let downloads = root.appendingPathComponent("Downloads")
+        let trash = root.appendingPathComponent("Trash")
+        let suiteName = "vorss.tests.old-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer {
+            try? fm.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        func app(_ folder: String, version: String = "3.4.1", build: String, id: String = "cloud.noet.lusko",
+                 name: String = "Lusko.app") {
+            let contents = downloads.appendingPathComponent("\(folder)/\(name)/Contents")
+            try! fm.createDirectory(at: contents, withIntermediateDirectories: true)
+            (["CFBundleIdentifier": id, "CFBundleShortVersionString": version, "CFBundleVersion": build] as NSDictionary)
+                .write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
+        }
+        func file(_ path: String) {
+            fm.createFile(atPath: downloads.appendingPathComponent(path).path, contents: Data("x".utf8))
+        }
+        try! fm.createDirectory(at: trash, withIntermediateDirectories: true)
+        app("Lusko-3.4.1-build-4800", build: "4800")                  // old: goes
+        app("Lusko-3.4.1-build-4845", build: "4845")                  // old, opened in Finder: goes
+        file("Lusko-3.4.1-build-4845/.DS_Store")
+        app("Lusko-3.4.1-build-5000", build: "5000")                  // the running build: goes
+        app("Lusko-3.4.1-build-5001", build: "5001")                  // downloaded, not installed yet
+        app("Lusko-3.4.1-build-4700", build: "4700")                  // a file of the person's inside
+        file("Lusko-3.4.1-build-4700/notes.txt")
+        app("Lusko-3.4.1-build-4701", build: "4701", id: "com.example.other")
+        app("Lusko-3.4.1-build-4702", build: "4600")                  // name and app disagree
+        app("Lusko-9.9-build-4703", build: "4703")                    // version disagrees
+        app("Lusko-3.4.1-build-4704 copy", build: "4704")
+        app("Lusko-3.4.1-build-4705-backup", build: "4705")
+        app("lusko-3.4.1-build-4706", build: "4706")
+        app("Mixer-3.4.1-build-4707", build: "4707")
+        app("Lusko-3.4.1-abc1234", build: "4708")                     // the public zip's own name
+        app("Lusko-3.4.1-build-4709", build: "4709", name: "Other.app")
+        app("Projects/Lusko-3.4.1-build-4710", build: "4710")         // not directly in Downloads
+        app("Lusko-3.4.1-build-4711", build: "4711")                  // the app now running
+        app("elsewhere", build: "4712")
+        try! fm.createDirectory(at: downloads.appendingPathComponent("Lusko-3.4.1-build-4712"),
+                                withIntermediateDirectories: true)    // its app is only a link
+        try! fm.createSymbolicLink(at: downloads.appendingPathComponent("Lusko-3.4.1-build-4712/Lusko.app"),
+                                   withDestinationURL: downloads.appendingPathComponent("elsewhere/Lusko.app"))
+        try! fm.createSymbolicLink(at: downloads.appendingPathComponent("Lusko-3.4.1-build-4713"),
+                                   withDestinationURL: downloads.appendingPathComponent("elsewhere"))
+        file("Lusko-3.4.1-build-4714")
+        file("holiday.jpg")
+        let before = Set(try! fm.contentsOfDirectory(atPath: downloads.path))
+        let running = downloads.appendingPathComponent("Lusko-3.4.1-build-4711/Lusko.app")
+
+        var moved: [String] = []
+        func clear(lastCheck: Date?) {
+            LuskoUpdateSupport.clearOldDownloads(in: downloads, runningBuild: 5000, runningApp: running,
+                                                 lastCheck: lastCheck, defaults: defaults) {
+                moved.append($0.lastPathComponent)
+                try fm.moveItem(at: $0, to: trash.appendingPathComponent($0.lastPathComponent))
+            }
+        }
+        clear(lastCheck: nil)
+        suite.expect(moved.isEmpty, "old downloads: a Mac that never checked for updates is left alone (\(moved))")
+        defaults.removeObject(forKey: "mixer.update.clearedOldDownloads")
+        clear(lastCheck: Date())
+        let expected = ["Lusko-3.4.1-build-4800", "Lusko-3.4.1-build-4845", "Lusko-3.4.1-build-5000"]
+        suite.expect(moved == expected, "old downloads: exactly the updater's old folders (got \(moved))")
+        let after = Set(try! fm.contentsOfDirectory(atPath: downloads.path))
+        suite.expect(after == before.subtracting(expected), "old downloads: everything else stays (\(after.sorted()))")
+        app("Lusko-3.4.1-build-4800", build: "4800")
+        moved = []
+        clear(lastCheck: Date())
+        suite.expect(moved.isEmpty, "old downloads: only on the first start")
     }
 
     static let goodSHA = String(repeating: "ab12", count: 16)

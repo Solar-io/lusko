@@ -65,6 +65,15 @@ if (typeof globalThis.indexedDB === 'undefined') {
 // localStorage keys are copied by legacyStorageBoot, imported first by main.tsx.)
 export const db = new JotCalcDB()
 
+// Start clean in another tab is deleting the database: close and reload, so
+// this tab does not write its open sheet back.
+db.on('versionchange', (event) => {
+  if (event.newVersion !== null) return
+  db.close()
+  window.location.reload()
+  return false
+})
+
 db.on('ready', async () => {
   try {
     await migrateLegacyDatabase(db, localStorage)

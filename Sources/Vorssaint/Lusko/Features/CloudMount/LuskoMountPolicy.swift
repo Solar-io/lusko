@@ -252,6 +252,8 @@ struct LuskoMountSnapshot: Equatable, Sendable {
     var status: LuskoMountStatus = .unmounted
     /// `uploadsQueued + uploadsInProgress` from `vfs/stats`.
     var pendingUploads = 0
+    /// Set while uploads keep failing; they still count in `pendingUploads`.
+    var uploadFailure: LuskoCloudUploadFailure?
     var outOfSpace = false
     var loginReason: LuskoCloudLoginReason?
     /// WP-H/MEGA M4. MEGA's transfer or storage quota is what stops transfers (try again later).
@@ -278,6 +280,7 @@ struct LuskoMountSnapshot: Equatable, Sendable {
         }
         input.offline = input.offline || offline
         input.pendingUploads = pendingUploads
+        input.failingUploads = uploadFailure?.files ?? 0
         input.loginReason = loginReason
         input.storageFull = outOfSpace
         input.transferQuota = transferQuota

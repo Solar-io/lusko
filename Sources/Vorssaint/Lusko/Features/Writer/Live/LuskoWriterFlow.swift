@@ -243,7 +243,7 @@ final class LuskoWriterFlow: LuskoWriterFlowCore {
         writeStatus()
         noteFix(before: applied.sentenceBefore, line: applied.sentenceAfterText, words: [], bundleID: applied.bundleID, rewrite: true)
         if applied.settings.hud {
-            showHUD(title: LuskoWriterStrings.hudFixed(applied.sentenceAfterText), detail: LuskoWriterStrings.hudRevertDetail,
+            showHUD(title: LuskoWriterStrings.hudFixed(applied.sentenceAfterText, from: applied.sentenceBefore), detail: LuskoWriterStrings.hudRevertDetail,
                     seconds: applied.settings.noteSeconds)
         }
         showSentenceLine(settings: applied.settings, pid: applied.pid, bufferAfter: applied.bufferAfter,

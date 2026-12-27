@@ -26,13 +26,16 @@ enum CleanerScanFlowTests {
         var scanningCategory: CleanerSupport.Category?
         var scanToken = UUID()
         var scanCancellation: CleanerSupport.ScanCancellation?
+        // LUSKO: everything is looked at and nothing excluded.
+        var rules: @Sendable () -> LuskoCleanerRuleSet? = { LuskoCleanerRuleSet(LuskoCleanerRules(), home: "/") }
+        var hiddenByRules: [CleanerSupport.Category: Int] = [:]
         static var scanned: [CleanerSupport.Category] = []
-        /// Stands where the app's model of the file scan would be: the Cleaner's scan must never start it, because the
+        /// Stands where the window's store would be: the Cleaner's scan must never start a scan of files, because the
         /// scheduled cleanup runs that scan.
-        final class LuskoCleanupModel {
-            static let shared = LuskoCleanupModel()
+        final class LuskoCleanerStore {
+            static let shared = LuskoCleanerStore()
             static var starts = 0
-            func start() { Self.starts += 1 }
+            func scan(_ jobs: Set<LuskoCleanerJob>) { Self.starts += 1 }
         }
         static var onScan: ((CleanerSupport.Category) -> Void)?
         static func record(_ category: CleanerSupport.Category) -> [Item] {

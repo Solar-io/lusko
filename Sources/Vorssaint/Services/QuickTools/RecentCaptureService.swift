@@ -40,7 +40,9 @@ final class RecentCaptureService: ObservableObject {
 
     func syncWithPreferences() {
         let available = AppFeature.screenshot.isAvailable || AppFeature.screenRecorder.isAvailable
-        let enabled = available
+        // LUSKO: switching off only stops recording. What was kept goes only when the person says so.
+        reload()  // LUSKO: lists or withholds what is kept, as the switch now stands
+        let enabled = available && RecentCaptureStore.keepsHistory()
             && UserDefaults.standard.bool(forKey: DefaultsKey.recentCapturesShortcutEnabled)
         let shortcut = GlobalShortcut.saved(for: DefaultsKey.recentCapturesShortcut,
                                             fallback: .recentCapturesDefault)
@@ -217,8 +219,10 @@ final class RecentCaptureService: ObservableObject {
         }
     }
 
-    func recordScreenshot(_ capture: ScreenshotSelectionController.Capture) {
+    @discardableResult
+    func recordScreenshot(_ capture: ScreenshotSelectionController.Capture) -> UUID {
         let id = UUID()
+        guard RecentCaptureStore.keepsHistory() else { return id }  // LUSKO
         let screenshotName = "\(id.uuidString).png"
         let thumbnailName = "\(id.uuidString)-thumbnail.png"
         var entry = RecentCaptureEntry(
@@ -261,9 +265,11 @@ final class RecentCaptureService: ObservableObject {
                 return
             }
         }
+        return id
     }
 
     func recordRecording(at url: URL, audioOnly: Bool = false) {
+        guard RecentCaptureStore.keepsHistory() else { return }  // LUSKO
         guard RecentCaptureStore.isRegularFile(url) else { return }
         let id = UUID()
         let thumbnailName = "\(id.uuidString)-thumbnail.png"
@@ -335,13 +341,16 @@ final class RecentCaptureService: ObservableObject {
         }
     }
 
-    func remove(_ entry: RecentCaptureEntry) {
-        if pendingCopy?.entryID == entry.id { pendingCopy = nil }
+    func remove(_ entry: RecentCaptureEntry) { remove(id: entry.id) }
+
+    /// Forgets a capture and its files. Queued behind the write that records it.
+    func remove(id: UUID) {
+        if pendingCopy?.entryID == id { pendingCopy = nil }
         queue.async { [weak self] in
             guard let self else { return }
             guard self.store.loadIfNeeded() else { return }
-            guard self.store.entries.contains(where: { $0.id == entry.id }) else { return }
-            self.store.entries.removeAll { $0.id == entry.id }
+            guard self.store.entries.contains(where: { $0.id == id }) else { return }
+            self.store.entries.removeAll { $0.id == id }
             self.store.persist()
             self.publish()
         }
@@ -359,6 +368,26 @@ final class RecentCaptureService: ObservableObject {
             self.store.persist()
             self.thumbnailCache.removeAllObjects()
             self.publish()
+        }
+    }
+
+    /// LUSKO: asked before the history is switched off; waits behind any capture still being written.
+    func screenshotCount() -> Int {
+        queue.sync { store.loadIfNeeded() ? store.screenshotCount : 0 }
+    }
+
+    /// LUSKO: "Move to Trash" when switching the history off. Calls back on the main thread.
+    func moveToTrash(completion: @escaping (Bool) -> Void) {
+        pendingCopy = nil
+        generationLock.lock()
+        clearGeneration &+= 1
+        generationLock.unlock()
+        queue.async { [weak self] in
+            guard let self else { return }
+            let moved = self.store.moveToTrash()
+            self.thumbnailCache.removeAllObjects()
+            self.publish()
+            DispatchQueue.main.async { completion(moved) }
         }
     }
 
@@ -515,14 +544,15 @@ final class RecentCaptureService: ObservableObject {
 
     private func restoreScreenshot(_ entry: RecentCaptureEntry) {
         queue.async { [weak self] in
-            guard let self, let capture = self.loadScreenshot(entry) else {
+            guard let self, var capture = self.loadScreenshot(entry) else {
                 DispatchQueue.main.async { [weak self] in
                     self?.remove(entry)
                     NSSound.beep()
                 }
                 return
             }
-            DispatchQueue.main.async {
+            capture.recentID = entry.id
+            DispatchQueue.main.async { [capture] in
                 appDelegate()?.closePopover()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
                     ScreenshotService.shared.restorePreview(capture)
@@ -626,7 +656,8 @@ final class RecentCaptureService: ObservableObject {
     }
 
     private func publish() {
-        let value = store.entries
+        // LUSKO: every reader (the list, the command bar, the image reader, automation) goes through `entries`.
+        let value = RecentCaptureStore.isListed() ? store.entries : []
         DispatchQueue.main.async { [weak self] in
             if let id = self?.pendingCopy?.entryID, !value.contains(where: { $0.id == id }) {
                 self?.pendingCopy = nil

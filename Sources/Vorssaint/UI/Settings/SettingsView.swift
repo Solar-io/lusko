@@ -622,7 +622,7 @@ struct SettingsView: View {
         case .killProcess: KillProcessView()
         case .portManager: PortManagerView()
         case .urlCleaner: URLCleanerSettings()
-        case .cleaner: CleanerSettings()
+        case .cleaner: LuskoCleanerSettingsPage()
         case .homebrew: HomebrewSettings()
         case .appUpdates: AppUpdatesSettings()
         case .media: MediaSettings()
@@ -756,6 +756,7 @@ struct UpdatesView: View {
 struct AboutSettings: View {
     @ObservedObject private var l10n = L10n.shared
     @State private var showingDisclaimer = false
+    @State private var showingLicenses = false  // LUSKO
 
     var body: some View {
         Form {
@@ -779,6 +780,7 @@ struct AboutSettings: View {
             .padding(20)
             .frame(width: 480, height: 460)
         }
+        .sheet(isPresented: $showingLicenses) { LuskoLicensesSheet() }  // LUSKO
     }
 
     private var aboutContent: some View {
@@ -820,9 +822,12 @@ struct AboutSettings: View {
                 Button(l10n.s.reviewHighlights) {
                     appDelegate()?.showUpdateHighlights(isReview: true)
                 }
+            }
+            HStack(spacing: 12) {  // LUSKO: a second row, or six in one cut the labels short
                 Link("lusko.io", destination: AppInfo.websiteURL)
                 Link(LuskoSettingsStrings.for(l10n.language).sourceCode, destination: AppInfo.repositoryURL)  // LUSKO
                 Button(LuskoSettingsStrings.for(l10n.language).disclaimer) { showingDisclaimer = true }  // LUSKO
+                Button(FeatureStrings.luskoNav(l10n.language).licenses) { showingLicenses = true }  // LUSKO
             }
             Text(legalNotice)  // LUSKO: solar.io's source credit and the licence, not upstream's copyright (AppInfo.legalNotice)
                 .font(.system(size: 11))
@@ -842,6 +847,36 @@ struct AboutSettings: View {
             text[range].underlineStyle = .single
         }
         return text
+    }
+}
+
+/// LUSKO: the licence texts the app ships, readable from About.
+struct LuskoLicensesSheet: View {
+    @ObservedObject private var l10n = L10n.shared
+    @Environment(\.dismiss) private var dismiss
+    private let files = LuskoLicenseTexts.files(in: LuskoLicenseTexts.bundledFolder)
+    @State private var selection: URL?
+
+    var body: some View {
+        let shown = selection ?? files.first
+        VStack(alignment: .leading, spacing: 12) {
+            Picker(FeatureStrings.luskoNav(l10n.language).licenses,
+                   selection: Binding(get: { shown }, set: { selection = $0 })) {
+                ForEach(files, id: \.self) { file in
+                    Text(file.deletingPathExtension().lastPathComponent).tag(Optional(file))
+                }
+            }
+            // A read-only text view: the long licences stay quick to scroll.
+            TextEditor(text: .constant(shown.map(LuskoLicenseTexts.text) ?? ""))
+                .font(.system(size: 10.5, design: .monospaced))
+            HStack {
+                Spacer()
+                Button(LuskoSettingsStrings.for(l10n.language).close) { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 600, height: 460)
     }
 }
 
@@ -1087,6 +1122,8 @@ enum PermissionKind {
     case accessibility
     case screenRecording
     case microphone
+    /// Only the floating guide uses this one: there is no settings row for it here.
+    case fullDiskAccess
 }
 
 /// Status + actions for one TCC permission; shared by Settings and onboarding.
@@ -1101,12 +1138,13 @@ struct PermissionRow: View {
         case .accessibility: return permissions.accessibility
         case .screenRecording: return permissions.screenRecording
         case .microphone: return permissions.microphone == .granted
+        case .fullDiskAccess: return permissions.fullDiskAccess
         }
     }
 
     private var monitorsActivePermission: Bool {
         switch kind {
-        case .accessibility, .screenRecording: return true
+        case .accessibility, .screenRecording, .fullDiskAccess: return true
         case .microphone: return false
         }
     }
@@ -1117,6 +1155,8 @@ struct PermissionRow: View {
         case .screenRecording: return l10n.s.permissionScreenRecording
         case .microphone:
             return FeatureStrings.recorder(l10n.language).microphonePermissionName
+        case .fullDiskAccess:
+            return FeatureStrings.hub(l10n.language).permFullDisk
         }
     }
 
@@ -1141,6 +1181,8 @@ struct PermissionRow: View {
                             permissions.requestScreenRecording()
                         case .microphone:
                             permissions.requestMicrophone()
+                        case .fullDiskAccess:
+                            permissions.requestFullDiskAccess()
                         }
                     }
                     Button(l10n.s.permissionOpenSettings) {
@@ -1151,6 +1193,8 @@ struct PermissionRow: View {
                             permissions.openScreenRecordingSettings()
                         case .microphone:
                             permissions.openMicrophoneSettings()
+                        case .fullDiskAccess:
+                            permissions.openFullDiskAccessSettings()
                         }
                     }
                 }

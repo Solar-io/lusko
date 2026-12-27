@@ -350,6 +350,8 @@ final class WhatsAppDownloadOrganizer: ObservableObject {
         var nextEligible: Date?
 
         for source in files where settings.categories.contains(source.category) {
+            // LUSKO: an excluded download is neither moved nor trashed.
+            if LuskoCleanerRuleSet.saved()?.permits(source.url.path) != true { continue }
             guard WhatsAppDownloadSupport.isStableForOrganization(
                 downloadedAt: source.downloadedAt, modifiedAt: source.modifiedAt,
                 now: now, delayMinutes: settings.delayMinutes) else {
@@ -385,7 +387,7 @@ final class WhatsAppDownloadOrganizer: ObservableObject {
                         }
                         duplicates += 1
                         continue
-                    case .replaceExisting:
+                    case .replaceExisting where LuskoCleanerRuleSet.saved()?.permits(existing.path) == true:  // LUSKO
                         let actions = try replaceVerified(source: source.url,
                                                           existing: existing,
                                                           digest: digest)
@@ -397,7 +399,7 @@ final class WhatsAppDownloadOrganizer: ObservableObject {
                         moved += 1
                         duplicates += 1
                         continue
-                    case .keepBoth:
+                    case .keepBoth, .replaceExisting:
                         break
                     }
                 }

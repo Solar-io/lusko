@@ -188,6 +188,8 @@ extension LuskoToolWords {
         "Not saved: remove the < and > signs. Your last one is kept until then.":
             "Nicht gesichert: Entferne die Zeichen < und >. Deine letzte bleibt bis dahin erhalten.",
         "Not saved. Your last instruction is kept.": "Nicht gesichert. Deine letzte Anweisung bleibt erhalten.",
+        "Not saved: the file could not be written. Check free disk space, then edit again.":
+            "Nicht gesichert: Die Datei konnte nicht geschrieben werden. Prüfe den freien Speicherplatz und bearbeite sie erneut.",
         "Apply rewrites without a key. Off by default: larger changes (a sentence or tone rewrite) ask first. Spelling and small grammar fixes stay automatic.":
             "Umformulierungen ohne Tastendruck anwenden. Standardmäßig aus: Größere Änderungen (ein umformulierter Satz oder Ton) fragen zuerst. Rechtschreibung und kleine Grammatikkorrekturen bleiben automatisch.",
         "Strike's rewrite is ready": "Die Umformulierung von Strike ist fertig",

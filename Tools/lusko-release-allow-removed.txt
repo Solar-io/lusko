@@ -37,3 +37,7 @@ Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/term@v0.45.0/LICENSE
 Lusko.app/Contents/Resources/Licenses/rclone/golang.org/x/text@v0.41.0/LICENSE
 Lusko.app/Contents/Resources/Licenses/rclone/google.golang.org/grpc@v1.84.0-dev.0.20260723093437-b6eac429d7b6/LICENSE
 Lusko.app/Contents/Resources/Licenses/rclone/google.golang.org/grpc@v1.84.0-dev.0.20260723093437-b6eac429d7b6/NOTICE.txt
+# JotCalc 1.5.9 (2026-12-25): its bundled web assets have content-hashed names, so the old names are replaced by new ones.
+Lusko.app/Contents/Resources/JotCalc/assets/index-BrKhBa0x.css
+Lusko.app/Contents/Resources/JotCalc/assets/index-ajnKy4g0.js
+Lusko.app/Contents/Resources/JotCalc/assets/reporter-D1h2xmWz.js

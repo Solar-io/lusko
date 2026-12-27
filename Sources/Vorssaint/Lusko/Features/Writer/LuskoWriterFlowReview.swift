@@ -378,7 +378,7 @@ extension LuskoWriterFlowCore {
         }
         noteFix(before: sentence, line: resultText, words: changed, bundleID: ctx.bundleID)
         if ctx.settings.hud {
-            showHUD(title: LuskoWriterStrings.hudFixed(resultText), detail: LuskoWriterStrings.hudRevertDetail, seconds: ctx.settings.noteSeconds)
+            showHUD(title: LuskoWriterStrings.hudFixed(resultText, from: sentence), detail: LuskoWriterStrings.hudRevertDetail, seconds: ctx.settings.noteSeconds)
         }
         // The red line marks the changed words only, by their place in the field (not by the caret, which has moved on). The write read
         // back before this point; the Live side checks the field again and draws nothing when it cannot say where the word is.

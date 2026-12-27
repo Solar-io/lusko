@@ -93,6 +93,7 @@ enum LuskoCloudProviders {
             kind: .sftp, rcloneType: "sftp", title: "SFTP",
             auth: .form([
                 LuskoCloudFormField(key: "host", isSecret: false, isRequired: true),
+                LuskoCloudFormField(key: "port", isSecret: false, isRequired: false),
                 LuskoCloudFormField(key: "user", isSecret: false, isRequired: true),
                 LuskoCloudFormField(key: "key_file", isSecret: false, isRequired: false),
                 LuskoCloudFormField(key: "pass", isSecret: true, isRequired: false),

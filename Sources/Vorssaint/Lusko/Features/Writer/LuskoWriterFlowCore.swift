@@ -266,12 +266,12 @@ class LuskoWriterFlowCore {
             break
         case .askHeld(let line):
             noteFix(before: report.original, line: line, words: report.changedWords, bundleID: held.bundleID)
-            showHUD(title: LuskoWriterStrings.hudFixed(line), detail: LuskoWriterStrings.hudAskDetail,
+            showHUD(title: LuskoWriterStrings.hudFixed(line, from: report.original), detail: LuskoWriterStrings.hudAskDetail,
                     seconds: held.settings.waitingSeconds)
         case .fixedAndSent(let line):
             noteFix(before: report.original, line: line, words: report.changedWords, bundleID: held.bundleID)
             if held.settings.hud {
-                showHUD(title: LuskoWriterStrings.hudFixed(line), detail: LuskoWriterStrings.hudSentDetail,
+                showHUD(title: LuskoWriterStrings.hudFixed(line, from: report.original), detail: LuskoWriterStrings.hudSentDetail,
                         seconds: held.settings.noteSeconds)
             }
         }
@@ -342,7 +342,7 @@ class LuskoWriterFlowCore {
         noteFix(before: typed.text, line: fix.fixed, words: fix.edits.filter { $0.kind.changesWords }.map(\.old), bundleID: typed.bundleID)
         showTerminatorLines(for: fix.edits, settings: typed.settings, pid: typed.pid, bufferAfter: after)
         if typed.settings.hud {
-            showHUD(title: LuskoWriterStrings.hudFixed(after), detail: LuskoWriterStrings.hudRevertDetail,
+            showHUD(title: LuskoWriterStrings.hudFixed(after, from: typed.text), detail: LuskoWriterStrings.hudRevertDetail,
                     seconds: typed.settings.noteSeconds)
         }
     }
@@ -543,7 +543,7 @@ class LuskoWriterFlowCore {
         finish()
         noteFix(before: current, line: fixedNow, words: [fix.edit.old], bundleID: typed.bundleID)
         if typed.settings.hud {
-            showHUD(title: LuskoWriterStrings.hudFixed(after), detail: LuskoWriterStrings.hudRevertDetail,
+            showHUD(title: LuskoWriterStrings.hudFixed(after, from: current), detail: LuskoWriterStrings.hudRevertDetail,
                     seconds: typed.settings.noteSeconds)
         }
         if LuskoWriterStrikeLine.showsLine(for: fix.edit.kind) {

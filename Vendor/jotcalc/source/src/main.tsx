@@ -3,8 +3,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { installAppLog } from './services/appLog'
 import { usage } from './services/usage'
 
+installAppLog(window)
 usage.appOpened()
 
 // The problem reporter (its own chunk): listens for errors and the report shortcut, and sends any

@@ -54,10 +54,11 @@ enum LuskoAppWindowRules {
         rule("editFile", "Edit File", 560, 460, minimum: CGSize(width: 440, height: 400)),
         rule("convert", "Converter", 700, 700, minimum: CGSize(width: 520, height: 520)),
         rule("jotCalc", "JotCalc", 1040, 700, minimum: CGSize(width: 560, height: 440)),
-        rule("cleaner", "Cleaner", 720, 680, minimum: CGSize(width: 560, height: 480)),
+        rule("cleaner", "Cleaner", 1100, 780, minimum: CGSize(width: 900, height: 600)),
         rule("uninstaller", "Uninstaller", 640, 680, minimum: CGSize(width: 520, height: 460)),
         rule("homebrew", "Homebrew", 700, 680, minimum: CGSize(width: 560, height: 480)),
         rule("appUpdates", "App updates", 640, 640, minimum: CGSize(width: 520, height: 440)),
+        rule("colorPicker", "Color picker", 520, 560, minimum: CGSize(width: 380, height: 420)),
     ]
 
     private static let byID: [String: LuskoAppWindowRule] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
@@ -148,6 +149,7 @@ enum LuskoAppOpenPlan {
         "flash": .ownWindow, "downloader": .ownWindow, "player": .ownWindow,
         "mediaTools": .ownWindow, "cleaner": .ownWindow, "uninstaller": .ownWindow, "homebrew": .ownWindow,
         "appUpdates": .ownWindow,
+        "colorPicker": .ownWindow,
         "renamer": .ownWindow,
         "editFile": .ownWindow,
         "convert": .ownWindow,

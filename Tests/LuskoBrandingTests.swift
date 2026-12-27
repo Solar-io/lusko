@@ -57,7 +57,7 @@ enum LuskoBrandingTests {
             ("adminPromptSudoersRemove", s.adminPromptSudoersRemove, "Lusko will remove the password-free closed-lid rule."),
             ("settingsTitle", s.settingsTitle, "Lusko Settings"),
             ("advancedResetDescription", s.advancedResetDescription, "Removes every permission you granted Lusko (Accessibility, Screen Recording, Full Disk Access and others), the login item and the closed-lid rule. Useful to start fresh or before uninstalling. The app stays installed."),
-            ("advancedUninstallDescription", s.advancedUninstallDescription, "Does all of the above, then removes the preferences and moves Lusko to the Trash, leaving nothing behind. The app quits when done. You can reinstall anytime."),
+            ("advancedUninstallDescription", s.advancedUninstallDescription, "Does all of the above, then removes the preferences and moves Lusko and its data to the Trash. Your backup folder stays, and Keychain secrets stay unless you choose to delete them. The app quits when done. You can reinstall anytime."),
             ("advancedUninstallButton", s.advancedUninstallButton, "Uninstall Lusko completely"),
             ("advancedUninstallConfirmTitle", s.advancedUninstallConfirmTitle, "Uninstall Lusko?"),
             ("advancedUninstallConfirmBody", s.advancedUninstallConfirmBody, "Lusko will clear its permissions, remove its preferences and move to the Trash, then quit. This can’t be undone from the app, but it stays in the Trash until you empty it."),
@@ -119,6 +119,7 @@ enum LuskoBrandingTests {
             ("NotchAgentStrings.claudeLimitsPrivacy", FeatureStrings.notchAgents(.enUS).claudeLimitsPrivacy, "Claude Code checks your account’s limits, including use on other machines, with its own sign-in, which Lusko never reads. No prompt is sent. When it cannot check, the percentages the Claude app saves on this Mac are used."),
             ("NotchAgentStrings.resetsHelp", FeatureStrings.notchAgents(.enUS).resetsHelp, "A reset renews the Codex session and weekly limits at once. Codex checks your resets with its own sign-in, which Lusko never reads."),
             ("PermissionGuideStrings.stepToggle", FeatureStrings.permissionGuide(.enUS).stepToggle, "Turn Lusko on in that list."),
+            ("PermissionGuideStrings.overridePick", FeatureStrings.permissionGuide(.enUS).overridePick, "Pick Lusko."),
             ("RadialMenuFeatureStrings.kindTool", FeatureStrings.radialMenu(.enUS).kindTool, "Lusko tool"),
             ("RadialMenuFeatureStrings.buttonTestSeen", FeatureStrings.radialMenu(.enUS).buttonTestSeen, "Lusko sees this button"),
             ("RadialMenuFeatureStrings.buttonTestBlind", FeatureStrings.radialMenu(.enUS).buttonTestBlind, "Lusko cannot watch the mouse right now"),
@@ -133,7 +134,7 @@ enum LuskoBrandingTests {
             ("WhatsAppDownloadStrings.localNote", WhatsAppDownloadStrings.localized(.enUS).localNote, "Only local file metadata is inspected. Lusko never reads chats or file contents."),
             ("WhatsAppOrganizerStrings.enabledCaption", WhatsAppOrganizerStrings.localized(.enUS).enabledCaption, "WhatsApp may download a moved file again. Lusko cannot prevent the network download, but it can detect and discard an identical extra copy."),
         ]
-        suite.expect(expected.count == 34, "English feature expectations: \(expected.count)")
+        suite.expect(expected.count == 35, "English feature expectations: \(expected.count)")
         for (key, actual, want) in expected {
             suite.expect(actual == want, "\(key): \(actual)")
         }

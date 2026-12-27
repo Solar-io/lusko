@@ -172,9 +172,14 @@ final class LuskoClipEngine {
         let pending = LuskoClipBridge.pendingClear()
         let rebuild = opened.quarantinedFile != nil ? paths.collections : nil
         let images = upstreamImages
+        let restored = paths.directory.deletingLastPathComponent().appendingPathComponent(LuskoBackupData.pendingCollectionsPath)
         let relabelQueue = queue
         queue.async { [weak self] in
             if let rebuild, let data = try? Data(contentsOf: rebuild) { _ = try? opened.importCollections(data) }
+            // Collections from a restored backup. The file goes only once they are in the database.
+            if let data = try? Data(contentsOf: restored), (try? opened.importCollections(data)) != nil {
+                try? FileManager.default.removeItem(at: restored)
+            }
             do {
                 let report = try LuskoClipImport.reconcile(store: opened, entries: initial, upstreamImages: images, filters: filters, pendingClear: pending)
                 self?.setReport(report)
