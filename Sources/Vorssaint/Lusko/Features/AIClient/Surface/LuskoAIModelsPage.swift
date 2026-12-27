@@ -329,6 +329,7 @@ struct LuskoAIModelsPage: View {
             .onChange(of: writer.modelStates) { _, _ in model.reload() }
             .onChange(of: onDeviceModelID) { _, _ in model.reload() }
             .onChange(of: features.revision) { _, _ in model.reload() }
+            .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in writer.refreshEngine() }
         }
     }
 
@@ -556,7 +557,7 @@ struct LuskoAIModelsPage: View {
                 .padding(.horizontal, 4)
             LuskoOnDeviceModelCards()
             VStack(spacing: 0) {
-                LuskoAILabeledRow(words.unloadAfter, detail: words.unloadDetail) {
+                LuskoAILabeledRow(words.unloadAfter, detail: words.unloadDetail(rssBytes: writer.engineMemoryBytes, modelBytes: writer.manifest.totalBytes)) {
                     Menu {
                         Picker(words.unloadAfter, selection: $unloadAfter) {
                             ForEach(LuskoWriterDefaults.unloadChoices, id: \.self) { Text(words.unloadChoice($0)).tag($0) }

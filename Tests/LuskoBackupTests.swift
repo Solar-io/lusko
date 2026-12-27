@@ -11,6 +11,7 @@ import Foundation
 
 enum LuskoBackupTests {
     static func run(_ suite: TestSuite) {
+        LuskoBackupScrubTests.run(suite)
         meetings(suite)
         foreignMeetings(suite)
         suite.run("Backup.testExportWipeImportCompare") { roundTrip(suite) }

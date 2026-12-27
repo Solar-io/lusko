@@ -193,12 +193,8 @@ private struct LuskoCleanerSidebar: View {
         case .scanning: return job == first ? .busy : .none
         case .needsAccess: return .words(text.s.locked)
         case .ready, .cleaning:
-            var bytes = LuskoCleanerFacts.bytes(job, store.jobs)
-            // Junk counts what is safe, the same number as on the Overview.
-            if job == .junk {
-                let safe = LuskoCleanerFacts.sum(LuskoCleanerFacts.safeJunk(store.jobs))
-                if safe > 0 { bytes = safe }
-            }
+            // Junk says the same number as the Overview.
+            let bytes = job == .junk ? LuskoCleanerFacts.junkLeft(store.jobs) : LuskoCleanerFacts.bytes(job, store.jobs)
             // What has no size is counted: a browser's cookies.
             let count = store.jobs[job]?.items.count ?? 0
             return bytes > 0 ? .words(text.size(bytes)) : count > 0 ? .words(text.number(count)) : .done

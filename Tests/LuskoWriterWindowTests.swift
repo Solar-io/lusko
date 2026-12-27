@@ -360,6 +360,15 @@ enum LuskoWriterWindowTests {
         let mine = LuskoWriterProfile(name: "Mine", instruction: "x")
         suite.expect(LuskoWriterProfileResolution.displayOrder([mine] + shipped.reversed()).map(\.name) == ["Improve", "Spelling only", "Spelling and Grammar", "Professional", "Friendly", "Concise", "Plain", "Mine"],
                      "\(name): the shipped profiles in their order, then the person's own")
+        let held = T.unloadDetail(rssBytes: 11_300_000_000, modelBytes: 6_701_795_488)
+        suite.expect(held.contains(T.modelSize(11_300_000_000)) && !held.contains(T.modelSize(6_701_795_488)) && !held.contains("about 3 GB"),
+                     "\(name): while loaded, the figure is what the helper holds: \(held)")
+        let unloaded = T.unloadDetail(rssBytes: nil, modelBytes: 6_701_795_488)
+        suite.expect(unloaded.contains(T.modelSize(6_701_795_488) + " or more"), "\(name): not loaded, the model's own size: \(unloaded)")
+        let page = LuskoAIModelsStrings.en
+        suite.expect(page.unloadDetail(rssBytes: 11_300_000_000, modelBytes: 1).contains(T.modelSize(11_300_000_000))
+                     && page.unloadDetail(rssBytes: nil, modelBytes: 2_497_281_120).contains(T.modelSize(2_497_281_120) + " or more"),
+                     "\(name): AI Models says the same figures")
         suite.expect(T.engineText(helperPresent: false, modelReady: true, runningState: nil, rssBytes: nil) == "Engine unavailable. Strike is using rules only.", "\(name): no helper")
         suite.expect(T.engineText(helperPresent: true, modelReady: false, runningState: nil, rssBytes: nil) == "Waiting for the model.", "\(name): no model")
         suite.expect(T.engineText(helperPresent: true, modelReady: true, runningState: nil, rssBytes: nil) == "Not loaded. Strike loads the model when you start typing.", "\(name): not loaded")

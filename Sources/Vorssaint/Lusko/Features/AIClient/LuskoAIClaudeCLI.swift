@@ -28,17 +28,25 @@ enum LuskoClaudeLocator {
         return list.filter { seen.insert($0).inserted }
     }
 
-    /// The first candidate that is an executable file, with symlinks resolved. No shell is started.
+    /// The first candidate that is an executable file once symlinks are resolved. The path returned is the candidate
+    /// itself, not where it points: Claude Code updates itself by pointing the link at a new version and later deletes
+    /// the old one. No shell is started.
     static func locate(userPath: String?, home: String = NSHomeDirectory(), pathEnv: String? = ProcessInfo.processInfo.environment["PATH"],
                        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
-        for candidate in candidates(userPath: userPath, home: home, pathEnv: pathEnv) {
-            let resolved = URL(fileURLWithPath: candidate).resolvingSymlinksInPath().path
+        func resolve(_ path: String) -> URL { URL(fileURLWithPath: path).resolvingSymlinksInPath() }
+        func usable(_ path: String) -> Bool {
+            let resolved = resolve(path).path
             var isDirectory: ObjCBool = false
-            if FileManager.default.fileExists(atPath: resolved, isDirectory: &isDirectory), !isDirectory.boolValue, isExecutable(resolved) {
-                return resolved
-            }
+            return FileManager.default.fileExists(atPath: resolved, isDirectory: &isDirectory) && !isDirectory.boolValue && isExecutable(resolved)
         }
-        return nil
+        let list = candidates(userPath: userPath, home: home, pathEnv: pathEnv)
+        // An earlier Lusko saved the path of one version. A link into the same versions folder replaces it.
+        if let userPath, !userPath.isEmpty, case let versions = resolve(userPath).deletingLastPathComponent(), versions.lastPathComponent == "versions",
+           URL(fileURLWithPath: userPath).deletingLastPathComponent().lastPathComponent == "versions",
+           let link = list.dropFirst().first(where: { usable($0) && resolve($0).deletingLastPathComponent().path == versions.path }) {
+            return link
+        }
+        return list.first(where: usable)
     }
 }
 

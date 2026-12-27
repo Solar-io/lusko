@@ -136,7 +136,8 @@ struct LuskoAIModelsStrings {
     // On-device model
     let onDeviceFooter: String
     let unloadAfter: String
-    let unloadDetail: String
+    let unloadDetailNowFormat: String
+    let unloadDetailFormat: String
     let unloadNever: String
     let unloadOneMinute: String
     let unloadMinutesFormat: String
@@ -164,6 +165,12 @@ struct LuskoAIModelsStrings {
         case .off: return availOff
         case .noHelper: return availNoHelper
         }
+    }
+
+    /// What unloading frees: the running helper's memory, or with none running at least the size of the model's files.
+    func unloadDetail(rssBytes: UInt64?, modelBytes: Int64) -> String {
+        guard let rssBytes else { return format(unloadDetailFormat, LuskoWriterStrings.modelSize(modelBytes)) }
+        return format(unloadDetailNowFormat, LuskoWriterStrings.modelSize(Int64(rssBytes)))
     }
 
     func unloadChoice(_ seconds: Int) -> String {
@@ -300,7 +307,8 @@ struct LuskoAIModelsStrings {
         claudeLoginNote: "Uses your own Claude Code login, so no key is needed.",
         onDeviceFooter: "Runs on this Mac and sends nothing anywhere. Downloading a model is the only time it uses the network.",
         unloadAfter: "Unload after",
-        unloadDetail: "Frees about 3 GB of memory when no tool is using it.",
+        unloadDetailNowFormat: "Frees about %@ of memory, what the model holds now, when no tool is using it.",
+        unloadDetailFormat: "Frees the model's memory, %@ or more, when no tool is using it.",
         unloadNever: "Never",
         unloadOneMinute: "1 minute",
         unloadMinutesFormat: "%d minutes",
@@ -445,7 +453,8 @@ struct LuskoAIModelsStrings {
         claudeLoginNote: "Nutzt deine eigene Claude-Code-Anmeldung, deshalb ist kein Schlüssel nötig.",
         onDeviceFooter: "Läuft auf diesem Mac und sendet nichts. Nur zum Herunterladen eines Modells wird das Netz benutzt.",
         unloadAfter: "Entladen nach",
-        unloadDetail: "Gibt etwa 3 GB Speicher frei, wenn kein Werkzeug es nutzt.",
+        unloadDetailNowFormat: "Gibt etwa %@ Speicher frei, so viel wie das Modell gerade belegt, wenn kein Werkzeug es nutzt.",
+        unloadDetailFormat: "Gibt den Speicher des Modells frei, %@ oder mehr, wenn kein Werkzeug es nutzt.",
         unloadNever: "Nie",
         unloadOneMinute: "1 Minute",
         unloadMinutesFormat: "%d Minuten",

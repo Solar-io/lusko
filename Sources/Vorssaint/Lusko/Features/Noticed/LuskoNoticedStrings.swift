@@ -220,7 +220,7 @@ struct LuskoNoticedStrings {
         problemFailed: "The file could not be moved.")
 
     static let de = LuskoNoticedStrings(
-        title: "Lusko ist aufgefallen",
+        title: "Von Lusko bemerkt",
         summary: "Bemerkt, was du immer wieder tust, und bietet an, es zu übernehmen: einen Textbaustein für eine wiederholte Zeile, eine Regel für Dateien, die du immer gleich bewegst. Aus, bis du es einschaltest, und alles bleibt auf diesem Mac.",
         masterToggle: "Wiederholungen bemerken",
         masterDetail: "Lusko bietet nur an. Nichts wird angelegt oder bewegt, bevor du zustimmst. Verschieberegeln laufen nur, solange dies an ist.",

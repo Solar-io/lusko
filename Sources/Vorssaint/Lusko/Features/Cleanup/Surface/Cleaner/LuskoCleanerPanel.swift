@@ -56,7 +56,8 @@ struct LuskoCleanerPanel: View {
                 .padding(.top, 2).padding(.bottom, 14)
             LuskoCleanerButton(s.reviewAndClean, kind: .primary, fills: true) { act(.reviewSafe) }
         } else {
-            lead(s.panelClean).padding(.top, 12).padding(.bottom, 14)
+            let other = LuskoCleanerFacts.junkLeft(store.jobs)
+            lead(other > 0 ? text.fill(s.headlineOther, text.size(other)) : s.panelClean).padding(.top, 12).padding(.bottom, 14)
             LuskoCleanerButton(text.old.openCleaner, fills: true) { act(.open(.overview)) }
         }
     }

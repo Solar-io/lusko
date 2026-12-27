@@ -76,6 +76,13 @@ enum LuskoCleanerFacts {
         (states[.junk]?.items ?? []).filter { $0.section != otherCaches }
     }
 
+    /// What Junk still holds, as the sidebar, the Overview and the menu bar all say it: the safe part, and once that
+    /// is gone the other caches, which start unticked.
+    static func junkLeft(_ states: LuskoCleanerStates) -> Int64 {
+        let safe = sum(safeJunk(states))
+        return safe > 0 ? safe : bytes(.junk, states)
+    }
+
     static func isReady(_ job: LuskoCleanerJob, _ states: LuskoCleanerStates) -> Bool {
         switch states[job]?.phase {
         case .ready, .cleaning: return true

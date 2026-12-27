@@ -195,6 +195,8 @@ struct LuskoCleanerStrings: Sendable {
     let headline: String
     let headlineSafe: String
     let headlineLook: String
+    let headlineOther: String
+    let headlineOtherLook: String
     let looking: String
     let foundSoFar: String
     let checking: String
@@ -612,6 +614,8 @@ struct LuskoCleanerStrings: Sendable {
         headline: "%1$@ is safe to clean. Another %2$@ is worth a look.",
         headlineSafe: "%@ is safe to clean.",
         headlineLook: "Junk is gone. %@ is worth a look.",
+        headlineOther: "No safe junk left. %@ of other caches remains.",
+        headlineOtherLook: "No safe junk left. %1$@ of other caches remains, and %2$@ is worth a look.",
         looking: "Looking through your Mac",
         foundSoFar: "Found so far",
         checking: "Checking: %@",

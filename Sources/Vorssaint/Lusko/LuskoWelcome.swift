@@ -29,7 +29,7 @@ enum LuskoWelcome {
         .ptBR: "O Lusko notou",
         .ru: "Lusko заметил",
         .es: "Lusko lo ha notado",
-        .de: "Lusko ist aufgefallen",
+        .de: "Von Lusko bemerkt",
         .fr: "Lusko a remarqué",
         .it: "Lusko ha notato",
         .ja: "Luskoの気づき",

@@ -283,6 +283,9 @@ final class LuskoWriterService: ObservableObject {
         objectWillChange.send()
     }
 
+    /// The running helper's memory, nil while none runs.
+    var engineMemoryBytes: UInt64? { engineStatus?.pid == nil ? nil : engineStatus?.rssBytes }
+
     /// What the Engine rows say, here because it reads the running helper.
     var engineText: String {
         let running = engineStatus?.pid == nil ? nil : engineStatus

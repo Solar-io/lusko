@@ -16,7 +16,19 @@ A build you made from source cannot send reports from inside the app. Save the l
 
 - **Back up:** Settings > Advanced > Export. The page lists what the file leaves out. One-time codes have their own encrypted export on their page. The file is not encrypted, so keep it private.
 - **Start clean:** Settings > Advanced > Reset Lusko. Its folders, with your JotCalc sheets, go to the Trash. Permissions, Keychain items and your backup folder stay.
-- **Restore:** Settings > Advanced > Import, then pick the file. Nightly backups are in `~/Library/Application Support/Lusko Backups/` unless you chose another folder.
+- **Restore:** Settings > Advanced > Import, then pick the file. Nightly backups are in `~/Library/Application Support/Lusko Backups/` unless you chose another folder. Clips you deleted or cleared since are no longer in them ([Privacy](PRIVACY.md#clipboard-text-in-settings-backups)).
+
+## Go back after an update
+
+Before an update Lusko saves your settings, your small data files and the version you are running.
+
+- **Where:** Settings > About > Updates > **Go back to (version)**. The button shows only when a saved version exists.
+- **If Lusko will not start:** open it again, or hold Option while opening it. After a start that did not finish, Lusko offers to go back before it reads any data.
+- **What happens:** the old version and its data return. Anything entered or changed in Lusko since the update is gone from the app; the newer app and data go to the Trash. Recordings, saved passwords, cloud drive settings and downloaded models stay as they are now. Clips you deleted, or that expired, since the update do not come back.
+- Disconnect cloud drives in Cloud Mount first.
+- After going back, Lusko no longer offers that build by itself. **Check for updates** still shows it.
+- Copies you drag into Applications by hand are not backed up.
+- **The disk is full:** an update needs room for the download, the new app and the backup. The message says how much; free that much and try again.
 
 ## The app will not open
 

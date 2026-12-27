@@ -1207,6 +1207,12 @@ enum AppManagementFeatureTests {
                         .allSatisfy(CleanerPolicy.isExcludedCacheEntry)
                      && !CleanerPolicy.isExcludedCacheEntry("Luskotheque"),
                      "cleaner: Lusko never offers its own logs or caches, so automatic cleanup cannot trash them")
+        // Opening one of Apple's music or TV caches makes macOS ask for Apple Music.
+        suite.expect(["com.apple.Music", "com.apple.TV", "com.apple.iTunes", "com.apple.itunescloudd", "com.apple.AMPLibraryAgent"]
+                        .allSatisfy(CleanerPolicy.isExcludedCacheEntry)
+                     && !CleanerPolicy.isExcludedCacheEntry("com.apple.Safari")
+                     && !CleanerPolicy.isExcludedCacheEntry("com.apple.amsaccountsd"),
+                     "Apple's music and TV caches are never opened, other Apple caches still are listed")
         suite.expect(CleanerPolicy.isExcludedCacheEntry("com.spotify.client")
                && CleanerPolicy.isExcludedCacheEntry("COM.SPOTIFY.CLIENT")
                && CleanerPolicy.isExcludedCacheEntry("com.spotify.client.helper"),

@@ -296,6 +296,8 @@ final class LuskoClipService: ObservableObject {
         guard let engine, let store = engine.store else { return completion(0) }
         let history = ClipboardHistoryService.shared
         for entry in history.entries { history.remove(entry) }
+        LuskoRecovery.removeClipboard()
+        history.scrubBackups(.erase)
         engine.queue.async {
             let removed = (try? store.eraseEverything()) ?? 0
             DispatchQueue.main.async { [weak self] in

@@ -203,6 +203,11 @@ extension LuskoClipStore {
             try upsert(item)
             return
         }
+        // The old words leave the saved copies.
+        if try text("SELECT content_hash FROM items WHERE id = ?", [.text(rowID)]) != item.contentHash {
+            LuskoRecovery.forget(.init(rowIDs: [rowID]), paths: recoveryPaths)
+            LuskoBackupScrub.record(.init(ids: [upstreamID], texts: try bodies([rowID]), collections: true), paths: recoveryPaths)
+        }
         try transaction {
             guard let rowid = try scalar("SELECT rowid_alias FROM items WHERE id = ?", [.text(rowID)]) else { return }
             try run("""

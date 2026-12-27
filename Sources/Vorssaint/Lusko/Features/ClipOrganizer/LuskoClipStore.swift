@@ -38,6 +38,8 @@ final class LuskoClipStore: @unchecked Sendable {
     private var depth = 0
     /// Told after every change to a collection or a membership, so `collections.json` can follow (§4.2). It only schedules; it never does work.
     var onCollectionsChanged: (() -> Void)?
+    /// What was saved before an update. Every removal here reaches it too; nil in the test binary.
+    var recoveryPaths = LuskoRecoveryPaths.live
 
     var databaseURL: URL { directory.appendingPathComponent(Self.fileName) }
 
@@ -645,6 +647,14 @@ final class LuskoClipStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         let unique = Array(Set(ids))
         guard !unique.isEmpty else { return 0 }
+        // The saved copies first: after a crash in between, the clip is still here to delete again.
+        var saved = LuskoRecovery.ClipRemoval(rowIDs: Set(unique))
+        for chunk in Self.chunks(unique) {
+            try query("SELECT upstream_id FROM items WHERE upstream_id IS NOT NULL AND id IN (\(Self.marks(chunk.count)))",
+                      chunk.map { .text($0) }, deadline: nil) { if let id = Self.text($0, 0) { saved.historyIDs.insert(id.uppercased()) }; return true }
+        }
+        LuskoRecovery.forget(saved, paths: recoveryPaths)
+        LuskoBackupScrub.record(.init(ids: saved.historyIDs, texts: try bodies(unique), collections: true), paths: recoveryPaths)
         let bulk = unique.count >= Self.bulkDeleteThreshold
         var names = Set<String>()
         var removed = 0
@@ -667,6 +677,16 @@ final class LuskoClipStore: @unchecked Sendable {
         // A row held by a collection went, and its membership with it.
         if memberships > 0 { onCollectionsChanged?() }
         return removed
+    }
+
+    /// The text of the rows `ids`.
+    func bodies(_ ids: [String]) throws -> [String] {
+        var found: [String] = []
+        for chunk in Self.chunks(ids) {
+            try query("SELECT body FROM items WHERE body IS NOT NULL AND id IN (\(Self.marks(chunk.count)))",
+                      chunk.map { .text($0) }, deadline: nil) { if let body = Self.text($0, 0) { found.append(body) }; return true }
+        }
+        return found
     }
 
     private func deleteRows(_ ids: [String], collectingImages names: inout Set<String>, memberships: inout Int, inTransaction: Bool) throws -> Int {
@@ -726,6 +746,7 @@ final class LuskoClipStore: @unchecked Sendable {
         var removal = LuskoClipRemoval()
         // Only a Clear or a delete leaves rows here, and both take the entry out of upstream's list too: what stays in a collection is no longer upstream's.
         if !plan.leaveHistory.isEmpty {
+            LuskoRecovery.forget(.init(leftHistory: Set(plan.leaveHistory)), paths: recoveryPaths)
             try transaction {
                 for chunk in Self.chunks(plan.leaveHistory) {
                     removal.keptInCollections += try run("UPDATE items SET in_history = 0, in_upstream = 0, pinned_at = NULL, pin_sort = NULL, pin_label = NULL WHERE id IN (\(Self.marks(chunk.count)))", chunk.map { .text($0) })
@@ -832,6 +853,7 @@ final class LuskoClipStore: @unchecked Sendable {
     @discardableResult
     func removeAllRich() throws -> Int {
         lock.lock(); defer { lock.unlock() }
+        LuskoRecovery.forget(.init(formatting: true), paths: recoveryPaths)
         let removed = try transaction { () -> Int in
             let count = try run("DELETE FROM item_rich")
             try run("UPDATE items SET has_rich = 0 WHERE has_rich = 1")

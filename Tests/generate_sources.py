@@ -412,6 +412,7 @@ def main():
           + "static func sha256Hex(_ data: Data) -> String { \"\\(data.count)\" }\n"
           + "func insertPromoted(_ entry: ClipboardHistoryEntry, source: String?) { entries.append(entry) }\n"
           + "func normalizeEntryOrder() {}\nfunc trimToLimit() {}\nfunc save() {}\nfunc pruneQuickBatchSelection() {}\n"
+          + "func scrubBackups(_ removal: LuskoBackupScrub.Removal) {}\n"
           + "".join(declaration(clipboard, prefix).replace("private func", "func", 1) for prefix in [
               "    private func promoteImage(", "    func clearRecent(", "    private func removeSetAsideHistory("])
           + "}\n}\n")
@@ -429,7 +430,7 @@ def main():
           + "extension ClipboardPreviewContract {\nfinal class Service: Fixture {\n"
           + declaration(clipboard, "    @Published private(set) var entries:")
           + declaration(clipboard, "    func updateText(")
-          + "func removeSetAsideHistory() {}\n"
+          + "func removeSetAsideHistory() {}\nfunc scrubBackups(_ removal: LuskoBackupScrub.Removal) {}\n"
           + "".join(declaration(clipboard, prefix).replace("private ", "", 1) for prefix in [
               "    func togglePin(", "    func clearRecent(", "    var recentEntries:", "    var recentEntriesSnapshot:",
               "    func copy(_ entry:", "    func copy(_ selectedEntries:", "    private func touch(",

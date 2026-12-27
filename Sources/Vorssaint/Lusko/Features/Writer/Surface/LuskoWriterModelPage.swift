@@ -21,7 +21,7 @@ struct LuskoWriterModelPage: View {
                 LuskoWriterCaption(LuskoWriterStrings.modelPickDetail).padding(.horizontal, 2)
             }
             LuskoWriterGroup {
-                LuskoWriterRow(title: LuskoWriterStrings.appsUnloadLabel, detail: LuskoWriterStrings.unloadDetail) {
+                LuskoWriterRow(title: LuskoWriterStrings.appsUnloadLabel, detail: LuskoWriterStrings.unloadDetail(rssBytes: service.engineMemoryBytes, modelBytes: service.manifest.totalBytes)) {
                     Picker(LuskoWriterStrings.appsUnloadLabel, selection: $unloadAfter) {
                         ForEach(LuskoWriterDefaults.unloadChoices, id: \.self) { Text(LuskoWriterStrings.appsUnloadChoice($0)).tag($0) }
                     }
@@ -36,6 +36,7 @@ struct LuskoWriterModelPage: View {
             LuskoWriterCaption(LuskoWriterStrings.modelNote).padding(.horizontal, 2)
         }
         .onAppear { service.sync() }
+        .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in service.refreshEngine() }
     }
 }
 

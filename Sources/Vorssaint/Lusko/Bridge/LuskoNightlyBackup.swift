@@ -40,6 +40,10 @@ final class LuskoNightlyBackup: ObservableObject {
     /// Starts the schedule. Launch is not delayed: the first check comes a minute and a half later.
     func start() {
         guard timer == nil else { return }
+        // A drive with backups on it came back: take out what was deleted while it was away.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: nil) { _ in
+            LuskoBackupScrub.retry()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.firstCheckDelay) { [weak self] in
             Task { @MainActor in self?.checkIfDue() }
         }
@@ -66,6 +70,8 @@ final class LuskoNightlyBackup: ObservableObject {
         panel.directoryURL = folder
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        LuskoBackupScrub.remember(folder)  // earlier backups stay there, and deleted clips still have to leave them
+        LuskoBackupScrub.remember(url)
         UserDefaults.standard.set(url.path, forKey: LuskoNightlyBackupDefaults.folderKey)
         folder = url
     }
@@ -79,6 +85,7 @@ final class LuskoNightlyBackup: ObservableObject {
     // MARK: Schedule
 
     private func checkIfDue() {
+        LuskoBackupScrub.retry()
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: LuskoNightlyBackupDefaults.enabledKey) as? Bool ?? true else { return }
         let lastAttempt = (defaults.object(forKey: LuskoNightlyBackupDefaults.lastAttemptKey) as? Double)
@@ -107,6 +114,11 @@ final class LuskoNightlyBackup: ObservableObject {
 
     /// Nonisolated: builds the file and writes it. Returns why it failed, or nil.
     private nonisolated static func writeBackup(to folder: URL, keep: Int, at when: Date) -> String? {
+        // A clip deleted while the file is being built leaves it as soon as it is written.
+        LuskoBackupScrub.writing(to: folder) { buildAndWrite(to: folder, keep: keep, at: when) }
+    }
+
+    private nonisolated static func buildAndWrite(to folder: URL, keep: Int, at when: Date) -> String? {
         guard let data = SettingsBackupSupport.exportData() else {
             LuskoAppLog.shared.add("backup", "Backup failed: \(LuskoStrings.nightlyCouldNotBuild)")
             return LuskoStrings.nightlyCouldNotBuild

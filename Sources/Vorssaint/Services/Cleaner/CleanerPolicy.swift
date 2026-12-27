@@ -70,6 +70,8 @@ enum CleanerPolicy {
         "com.paceap.", "com.native-instruments", "com.fabfilter",
         // This cache also holds installed customizations that cannot be rebuilt.
         "com.spotify.client",
+        // LUSKO: Apple's music and TV caches. Opening one makes macOS ask for Apple Music.
+        "com.apple.Music", "com.apple.TV", "com.apple.iTunes", "com.apple.AMP",
     ]
 
     /// Third party caches whose content the user paid bandwidth or setup

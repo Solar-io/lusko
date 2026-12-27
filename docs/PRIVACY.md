@@ -128,6 +128,16 @@ JotCalc, the calculator notepad, is not installed until you add it. While its wi
 
 Sheets are stored on this Mac in JotCalc's own web storage, with a copy in Lusko's Application Support folder (`jotcalc/sheets.json`) that Lusko's settings backup, including the nightly one, carries.
 
+### Clipboard text in settings backups
+
+The nightly backup, **Back up now** and **Export** save the text of your clipboard history and clipboard collections in a file that is not encrypted. A clip you delete, or that expires, is trimmed to your limit or is edited, is also taken out of the backup files in your backup folders (the default one, the one you chose, and ones you chose earlier with this version), including files made by older versions, and out of the copies an import kept. **Clear history** removes what it cleared from the saved history in those files; a clip you filed in a collection stays with the collection. **Erase everything** removes all clipboard text from them. Nothing else in a file is changed. If a backup folder is unavailable, such as a drive that is unplugged, or a file cannot be written, Lusko remembers what to remove (a digest, not the text) and finishes when it can, checking every half hour and when a drive is connected.
+
+Lusko cannot reach a file you exported or moved somewhere else, a folder you chose as your backup folder with an earlier version and have since changed, copies made by Time Machine or a sync service, or a damaged file it cannot read. History or collection data that is damaged, or written by a newer version of Lusko, is left exactly as it is, even if it holds a deleted clip. A clip deleted before this version stays in older backups until you clear or erase the history.
+
+### Backups before updates
+
+Before Lusko installs an update it copies its settings, small data files (filing database, scratchpad, clipboard history and organizer, JotCalc sheets, meeting notes and transcripts without audio, rules and the like) and the running app to `~/Library/Application Support/Lusko Backups/Before Updates/`, readable only by you. The copy stays on your Mac and is not encrypted. It leaves out Keychain items, preferences and `config.json` entries whose names look like secrets, cloud drive credentials, share delete tokens, browser data and cookies, recordings and models. The newest six are kept; only the newest holds the app and clipboard data. **Clear** and **Erase everything** also remove clipboard data from these copies. A single clip that leaves your history (deleted, expired, trimmed to your limit or edited) is taken out of them too, so going back does not bring it back. Reset and uninstall do not delete the folder; delete it in Finder if you want it gone.
+
 ## Changes to this document
 
 This page describes how the current version of Lusko behaves. If the app's behavior around privacy ever changes, this page changes with it.

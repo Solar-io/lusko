@@ -224,7 +224,14 @@ enum LuskoWriterStrings {
         if seconds == 0 { return LuskoToolWords.text("Never") }
         return String(format: LuskoToolWords.text(seconds % 60 == 0 ? "%d min idle" : "%d s idle"), seconds % 60 == 0 ? seconds / 60 : seconds)
     }
-    static var unloadDetail: String { LuskoToolWords.text("Frees about 3 GB of memory when you stop typing. The model loads again in about a second when you start.") }
+    /// `rssBytes` is the running helper's memory, the figure the Engine row shows and what stopping it gives back. With no
+    /// helper running the model's files are the least it will hold.
+    static func unloadDetail(rssBytes: UInt64?, modelBytes: Int64) -> String {
+        if let rssBytes {
+            return String(format: LuskoToolWords.text("Frees about %@ of memory, what the model holds now, when you stop typing. The model loads again in about a second when you start."), modelSize(Int64(rssBytes)))
+        }
+        return String(format: LuskoToolWords.text("Frees the model's memory, %@ or more, when you stop typing. The model loads again in about a second when you start."), modelSize(modelBytes))
+    }
 
     // Model choice, inline line and commas, WPW-8
     static var modelPickDetail: String { LuskoToolWords.text("Fast is the default. Best is slower and uses more memory and disk, and is better at rewording. Each model is downloaded once, on request.") }

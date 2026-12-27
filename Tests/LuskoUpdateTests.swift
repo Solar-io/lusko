@@ -116,6 +116,27 @@ enum LuskoUpdateTests {
         moved = []
         clear(lastCheck: Date())
         suite.expect(moved.isEmpty, "old downloads: only on the first start")
+
+        // Access denied, at any step, leaves the work for a later launch.
+        let key = "mixer.update.clearedOldDownloads"
+        let old = downloads.appendingPathComponent("Lusko-3.4.1-build-4800")
+        for locked in [downloads, old] {
+            defaults.removeObject(forKey: key)
+            try! fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+            clear(lastCheck: Date())
+            try! fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            suite.expect(moved.isEmpty && !defaults.bool(forKey: key),
+                         "old downloads: unreadable \(locked.lastPathComponent) is not done")
+        }
+        LuskoUpdateSupport.clearOldDownloads(in: downloads, runningBuild: 5000, runningApp: running,
+                                             lastCheck: Date(), defaults: defaults) { _ in
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        suite.expect(!defaults.bool(forKey: key), "old downloads: a folder that would not move is not done")
+        try! fm.removeItem(at: trash.appendingPathComponent("Lusko-3.4.1-build-4800"))
+        clear(lastCheck: Date())
+        suite.expect(moved == ["Lusko-3.4.1-build-4800"] && defaults.bool(forKey: key),
+                     "old downloads: cleared once access is back (got \(moved))")
     }
 
     static let goodSHA = String(repeating: "ab12", count: 16)

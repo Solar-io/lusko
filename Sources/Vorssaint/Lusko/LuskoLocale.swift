@@ -153,7 +153,7 @@ enum LuskoGerman {
         "meetingNotes": ("Meeting Notes", "Besprechungsnotizen"),
         "jotCalc": ("JotCalc", "JotCalc"),
         "shareShield": ("Share shield", "Freigabeschutz"),
-        "noticed": ("Lusko noticed", "Lusko ist aufgefallen"),
+        "noticed": ("Lusko noticed", "Von Lusko bemerkt"),
         "mixerConfig": ("Lusko Config", "Lusko-Konfiguration"),
         // A Lusko feature that is a tab of System Monitor rather than an item.
         "processes": ("Processes", "Prozesse"),

@@ -291,6 +291,7 @@ struct MetricsTests {
             ("lusko-extraction", { LuskoExtractionTests.run(suite) }),  // LUSKO: WP-O, `--test-suite=lusko-extraction` runs just on-device extraction (real PDFKit, Vision, ImageIO)
             ("lusko-organizer", { LuskoOrganizerTests.run(suite) }),  // LUSKO: WP-O, `--test-suite=lusko-organizer` runs just Organizer's pure core
             ("lusko-launch", { LuskoLaunchTests.run(suite) }),  // LUSKO: WP-L, `--test-suite=lusko-launch` runs just the open link, gate, router and launcher plan
+            ("lusko-recovery", { LuskoRecoveryTests.run(suite) }),  // LUSKO: backup before update and go back, `--test-suite=lusko-recovery`
             ("lusko-update", { LuskoUpdateTests.run(suite) }),  // LUSKO: update check, `--test-suite=lusko-update` runs just its pure logic
             ("lusko-whats-new", { LuskoWhatsNewTests.run(suite) }),  // LUSKO: What's New, `--test-suite=lusko-whats-new` runs just its pure logic
             ("lusko-writer", { LuskoWriterTests.run(suite) }),  // LUSKO: WP-W, `--test-suite=lusko-writer` runs just Writer's pure core

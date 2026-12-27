@@ -138,6 +138,13 @@ enum LuskoCleanerWindowTests {
         let text = LuskoCleanerText(.enUS)
         func size(_ bytes: Int64) -> String { text.size(bytes).replacingOccurrences(of: "\u{a0}", with: " ") }
         suite.expect(size(LuskoCleanerFacts.sum(LuskoCleanerFacts.safeJunk(store.jobs))) == "19.4 GB", "the safe part of Junk")
+        suite.expect(size(LuskoCleanerFacts.junkLeft(store.jobs)) == "19.4 GB", "Junk says its safe part while there is one")
+        var cleanedStates = store.jobs
+        cleanedStates[.junk]?.items.removeAll { $0.section != LuskoCleanerFacts.otherCaches }
+        let others = LuskoCleanerFacts.sum(cleanedStates[.junk]?.items ?? [])
+        suite.expect(others > 0 && LuskoCleanerFacts.junkLeft(cleanedStates) == others, "then the other caches that are left")
+        cleanedStates[.junk]?.items = []
+        suite.expect(LuskoCleanerFacts.junkLeft(cleanedStates) == 0, "and nothing once those are gone")
         suite.expect(size(LuskoCleanerFacts.bytes(.junk, store.jobs)) == "23.2 GB", "and all of it: \(size(LuskoCleanerFacts.bytes(.junk, store.jobs)))")
         suite.expect(size(LuskoCleanerFacts.bytes(.duplicates, store.jobs)) == "6.2 GB", "one copy of each does not count")
         suite.expect(size(LuskoCleanerFacts.lookTotal(store.jobs, jobs: old)) == "166 GB", "worth a look")

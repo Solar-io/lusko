@@ -25,7 +25,7 @@ struct LuskoCleanerOverview: View {
             found(shown, safe: safe, look: look, scanning: scanning)
         } else if shown.allSatisfy({ (store.jobs[$0]?.phase ?? .notScanned) == .notScanned }) {
             before
-        } else if safe + look < 1_000_000, !shown.contains(where: { store.jobs[$0]?.phase == .needsAccess }) {
+        } else if LuskoCleanerFacts.junkLeft(store.jobs) + look < 1_000_000, !shown.contains(where: { store.jobs[$0]?.phase == .needsAccess }) {
             tidy
         } else {
             found(shown, safe: safe, look: look, scanning: [])
@@ -145,6 +145,8 @@ struct LuskoCleanerOverview: View {
                             LuskoCleanerFoundCard(found: safe + look, scanning: scanning, of: shown.count)
                         } else if safe > 0 {
                             LuskoCleanerSafeCard(items: LuskoCleanerFacts.safeJunk(store.jobs))
+                        } else if LuskoCleanerFacts.junkLeft(store.jobs) > 0 {
+                            LuskoCleanerOtherCard(bytes: LuskoCleanerFacts.junkLeft(store.jobs))
                         } else {
                             LuskoCleanerCleanCard()
                         }
@@ -163,7 +165,12 @@ struct LuskoCleanerOverview: View {
     private func headline(safe: Int64, look: Int64, scanning: Bool) -> String {
         let s = text.s
         if scanning { return s.looking }
-        if safe == 0 { return text.fill(s.headlineLook, text.size(look)) }
+        if safe == 0 {
+            let other = LuskoCleanerFacts.junkLeft(store.jobs)
+            if other == 0 { return text.fill(s.headlineLook, text.size(look)) }
+            return look == 0 ? text.fill(s.headlineOther, text.size(other))
+                : text.fill(s.headlineOtherLook, text.size(other), text.size(look))
+        }
         return look == 0 ? text.fill(s.headlineSafe, text.size(safe)) : text.fill(s.headline, text.size(safe), text.size(look))
     }
 }
@@ -290,6 +297,29 @@ private struct LuskoCleanerFoundCard: View {
             LuskoCleanerFine(text.fill(s.stepOf, text.number(min(all, done + 1)), text.number(all)))
             Spacer(minLength: 18)
             LuskoCleanerButton(s.cancelScan, fills: true) { store.stop() }
+        }
+        .padding(20)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .cleanerCard()
+    }
+}
+
+/// The safe part is gone, and the other caches are still there.
+private struct LuskoCleanerOtherCard: View {
+    let bytes: Int64
+    @EnvironmentObject private var store: LuskoCleanerStore
+    @EnvironmentObject private var nav: LuskoCleanerNav
+    @Environment(\.cleanerText) private var text
+
+    var body: some View {
+        let s = text.s
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: s.junk).font(.system(size: 14, weight: .semibold)).foregroundStyle(LuskoTheme.ink)
+            LuskoCleanerBigSize(bytes: bytes, size: 60).padding(.top, 8)
+            Text(verbatim: s.other).font(.system(size: 14, weight: .semibold)).foregroundStyle(LuskoTheme.ink).padding(.top, 2)
+            LuskoCleanerPara(s.otherText)
+            Spacer(minLength: 18)
+            LuskoCleanerButton(s.seeEvery, fills: true) { nav.go(.job(.junk), store: store) }
         }
         .padding(20)
         .frame(maxHeight: .infinity, alignment: .top)

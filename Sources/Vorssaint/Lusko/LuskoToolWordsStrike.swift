@@ -221,8 +221,10 @@ extension LuskoToolWords {
         "Never": "Nie",
         "%d min idle": "%d Min. Leerlauf",
         "%d s idle": "%d s Leerlauf",
-        "Frees about 3 GB of memory when you stop typing. The model loads again in about a second when you start.":
-            "Gibt etwa 3 GB Speicher frei, wenn du aufhörst zu tippen. Das Modell lädt in etwa einer Sekunde wieder, wenn du anfängst.",
+        "Frees about %@ of memory, what the model holds now, when you stop typing. The model loads again in about a second when you start.":
+            "Gibt etwa %@ Speicher frei, so viel wie das Modell gerade belegt, wenn du aufhörst zu tippen. Das Modell lädt in etwa einer Sekunde wieder, wenn du anfängst.",
+        "Frees the model's memory, %@ or more, when you stop typing. The model loads again in about a second when you start.":
+            "Gibt den Speicher des Modells frei, %@ oder mehr, wenn du aufhörst zu tippen. Das Modell lädt in etwa einer Sekunde wieder, wenn du anfängst.",
         "Draw a thin red line across a word Strike replaces": "Eine dünne rote Linie durch ein Wort ziehen, das Strike ersetzt",
         "Sweeps left to right for a moment. It never delays the fix, and apps that do not tell Strike where a word is get no line.":
             "Streicht kurz von links nach rechts. Sie verzögert die Korrektur nie, und Apps, die Strike nicht sagen, wo ein Wort steht, bekommen keine Linie.",

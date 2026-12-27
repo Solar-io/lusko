@@ -78,6 +78,10 @@ struct AdvancedSettings: View {
                         .foregroundStyle(.orange)
                         .textSelection(.enabled)
                 }
+                Text(LuskoStrings.goBackWhere)  // LUSKO: where Go back is
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             LuskoNightlyBackupSection()  // LUSKO: nightly local backup (folder, retention, last run, Back up now)

@@ -393,8 +393,10 @@ final class ClipboardHistoryService: ObservableObject {
         LuskoClipBridge.noteClear(confirmed)  // LUSKO: WP-Q, tells the Clipboard Organizer what was confirmed
         entries.removeAll { !$0.isPinned && confirmed[$0.id] == $0.copiedAt }
         removeSetAsideHistory()  // LUSKO: Clear reaches the copies that could not be read
+        LuskoRecovery.removeClipboard()  // LUSKO: and the copy saved before an update
         pruneQuickBatchSelection()
         save()
+        scrubBackups(.clear(keeping: entries.map(\.text)))  // LUSKO: and the settings backups
     }
 
     func canMove(_ entry: ClipboardHistoryEntry, _ direction: ClipboardHistoryMoveDirection) -> Bool {
@@ -1146,6 +1148,7 @@ final class ClipboardHistoryService: ObservableObject {
             // round trip) would sit in the preferences plist forever.
             UserDefaults.standard.removeObject(forKey: DefaultsKey.clipboardHistoryEntries)
         }
+        Self.persistQueue.async { _ = self.ledger.departed(decoded) }  // LUSKO: what the file holds, for `persist`
         entries = decoded
         normalizeEntryOrder()
         trimToLimit()
@@ -1167,6 +1170,15 @@ final class ClipboardHistoryService: ObservableObject {
         if migrateLegacyBlob {
             save()
         }
+    }
+
+    /// LUSKO: used on `persistQueue` only.
+    private var ledger = LuskoClipboardLedger()
+
+    /// LUSKO: takes clips out of the settings backups once the writes already asked for have landed, so no backup can be
+    /// built from the old file afterwards.
+    func scrubBackups(_ removal: LuskoBackupScrub.Removal) {
+        DispatchQueue.main.async { Self.persistQueue.async { LuskoBackupScrub.record(removal) } }
     }
 
     /// Coalesces the saves of one mutation cycle into a single persist.
@@ -1202,6 +1214,15 @@ final class ClipboardHistoryService: ObservableObject {
         Self.persistQueue.async { [weak self] in
             guard let encoded = ClipboardHistoryEditing.encodedHistory(snapshot) else { return }
             let data = encoded.data
+            // LUSKO: clips that left history leave the copy saved before an update too, and before the file is written,
+            // so a crash in between shows them again instead of keeping them there unseen.
+            var removal = LuskoBackupScrub.Removal()
+            if let self {
+                let gone = self.ledger.departedClips(encoded.entries)
+                LuskoRecovery.forget(.init(historyIDs: gone.ids, rowsByHistoryID: !LuskoClipBridge.isEngaged))
+                removal = .init(ids: gone.ids, texts: gone.texts, collections: !LuskoClipBridge.isEngaged)
+            }
+            defer { LuskoBackupScrub.record(removal) }  // LUSKO: settings backups, after the file is written
             // The PNG sweep waits for the JSON to land and runs back on the
             // main thread against the list as it is then. Sweeping first
             // could strand an entry whose PNG died if the process fell in

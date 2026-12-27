@@ -12,9 +12,9 @@
 // when the manifest's build_number is higher than the running CFBundleVersion, and
 // on the user's click downloads the zip, verifies it, then offers to install it.
 //
-// INSTALL: "Install and relaunch" hands a detached shell the verified bundle,
-// quits, swaps it over the installed copy, trashes the old one and reopens. A
-// failed copy restores the old bundle. "Show in Finder" remains as the manual path.
+// INSTALL: "Install and relaunch" starts the helper (LuskoSwapHelper) and quits.
+// The helper saves a backup, checks the new app and exchanges it for the installed
+// one in one rename. "Show in Finder" remains as the manual path (no backup).
 //
 // No telemetry: the only requests that leave are the release list GET and the chosen release's manifest GET (no query string,
 // no identifiers, ephemeral session so no cookies or cache). Network failures
@@ -68,6 +68,14 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
     /// Called once at launch. The Developer variant never checks on its own.
     func startAutomaticChecks() {
         lastChecked = LuskoUpdateSupport.lastCheck()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            self?.showOutcome()
+            #if !LUSKO_NO_RCLONE
+            if let files = LuskoUpdateSupport.updateFromArguments(CommandLine.arguments) {
+                self?.updateFromFile(manifest: files.manifest, zip: files.zip)
+            }
+            #endif
+        }
         #if LUSKO_NO_RCLONE
         return   // the no-rclone variant never checks for, downloads or installs an update
         #endif
@@ -130,7 +138,8 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: LuskoUpdateSupport.lastCheckKey)
                 lastChecked = Date()
                 if LuskoUpdateSupport.isUpdateAvailable(feedBuild: feed.buildNumber, runningBuild: runningBuild) {
-                    state = .available(feed)
+                    if LuskoUpdateSupport.offers(feedBuild: feed.buildNumber, manual: manual,
+                                                 leftBuild: LuskoUpdateSupport.leftBuild()) { state = .available(feed) }
                 } else {
                     state = .upToDate(build: runningBuild)
                 }
@@ -244,7 +253,18 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: LuskoUpdateSupport.lastCheckKey)
                 lastChecked = Date()
             }
-            switch LuskoUpdateSupport.clickAction(feedBuild: feed?.buildNumber, runningBuild: runningBuild) {
+            var action = LuskoUpdateSupport.clickAction(feedBuild: feed?.buildNumber, runningBuild: runningBuild,
+                                                        leftBuild: LuskoUpdateSupport.leftBuild())
+            if action == .askFirst, let feed {
+                guard Self.confirm(LuskoStrings.updateAgainTitle(feed.buildNumber), LuskoStrings.updateAgainBody,
+                                   action: "Update") else {
+                    busy = false
+                    state = .available(feed)
+                    return
+                }
+                action = .installNewer
+            }
+            switch action {
             case .checkFailed:
                 busy = false
                 state = .unreachable
@@ -255,7 +275,7 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
                 state = .upToDate(build: runningBuild)
                 let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
                 Self.alert("Lusko is up to date", LuskoUpdateSupport.upToDateMessage(version: version, build: runningBuild))
-            case .installNewer:
+            case .installNewer, .askFirst:
                 guard let feed else { busy = false; return }
                 downloadPercent = nil
                 state = .downloading(feed)
@@ -332,6 +352,8 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
         guard let url = LuskoUpdateSupport.validatedDownloadURL(feed.url.absoluteString) else {
             return .failure(Failure(message: "The update address is not on an allowed Lusko host. Nothing was downloaded."))
         }
+        let room = diskSpace(for: feed, downloading: true)
+        if let problem = room?.problem { return .failure(Failure(message: problem)) }
         let temporary: URL
         do {
             let (location, response) = try await fetchZip(url, expectedSize: feed.size)
@@ -342,18 +364,16 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
             }
             temporary = location
         } catch {
+            if let room, room.isShort || LuskoUpdateSupport.isOutOfSpace(error) {
+                return .failure(Failure(message: room.message))
+            }
             return .failure(Failure(message: "The download did not complete. Nothing was installed."))
         }
         defer { try? FileManager.default.removeItem(at: temporary) }
+        return await unpackVerified(temporary, feed: feed)
+    }
 
-        if let problem = LuskoUpdateSupport.verifyDownload(at: temporary, against: feed) {
-            switch problem {
-            case .sizeMismatch: return .failure(Failure(message: "The download is not the size the feed promised. It was discarded."))
-            case .hashMismatch: return .failure(Failure(message: "The download does not match its SHA-256. It was discarded."))
-            case .unreadable: return .failure(Failure(message: "The download could not be read. It was discarded."))
-            }
-        }
-
+    private func unpackVerified(_ zip: URL, feed: LuskoUpdateSupport.Feed) async -> Result<URL, Failure> {
         let folderName = "Lusko-\(feed.version)-build-\(feed.buildNumber)"
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
@@ -361,57 +381,122 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
             return .failure(Failure(message: "The update's version is not one Lusko can use."))
         }
         let folder = downloads.appendingPathComponent(folderName)
-        let app = folder.appendingPathComponent("Lusko.app")
+        let room = diskSpace(for: feed, downloading: false)
         return await Task.detached(priority: .userInitiated) { () -> Result<URL, Failure> in
-            try? FileManager.default.removeItem(at: folder)
-            do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-            catch { return .failure(Failure(message: "Could not create \(folder.path).")) }
-
-            func discard(_ message: String) -> Result<URL, Failure> {
-                try? FileManager.default.removeItem(at: folder)
-                return .failure(Failure(message: message))
-            }
-            guard Self.run("/usr/bin/ditto", ["-x", "-k", temporary.path, folder.path]).status == 0 else {
-                return discard("The zip could not be unpacked. It was discarded.")
-            }
-            let contents = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-            guard contents == ["Lusko.app"] else {
-                return discard("The zip does not contain just Lusko.app. It was discarded.")
-            }
-            let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any]
-            guard LuskoUpdateSupport.bundleMatches(infoDictionary: info, feed: feed) else {
-                return discard("The app inside is not the Lusko build the feed described. It was discarded.")
-            }
-            guard Self.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path]).status == 0 else {
-                return discard("The app's signature is not valid. It was discarded.")
-            }
-            let details = Self.run("/usr/bin/codesign", ["-dv", "--verbose=4", app.path])
-            guard LuskoUpdateSupport.teamIDMatches(codesignOutput: details.output) else {
-                return discard("The app is not signed by Lusko's developer. It was discarded.")
-            }
-            guard Self.run("/usr/sbin/spctl", ["--assess", "--type", "execute", app.path]).status == 0 else {
-                return discard("macOS Gatekeeper does not accept the app. It was discarded.")
-            }
-            guard Self.run(LuskoUpdateSupport.notarizationTool,
-                           LuskoUpdateSupport.notarizationArguments(appPath: app.path)).status == 0 else {
-                return discard("The app is not notarized by Apple. It was discarded.")
-            }
-            return .success(app)
+            LuskoUpdateSupport.unpackVerified(zip: zip, feed: feed, into: folder, run: LuskoSwapHelper.run, space: room)
+                .mapError { Failure(message: $0.message) }
         }.value
     }
 
-    /// stdout and stderr together (codesign -dv writes to stderr).
-    nonisolated private static func run(_ tool: String, _ arguments: [String]) -> (status: Int32, output: String) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        do { try process.run() } catch { return (-1, "") }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+    /// What the whole update still has to write: the download, the unpacked app, the staged copy and the backup.
+    private func diskSpace(for feed: LuskoUpdateSupport.Feed, downloading: Bool) -> LuskoUpdateSupport.DiskSpace? {
+        guard let paths = LuskoRecoveryPaths.live else { return nil }
+        let needed = LuskoRecovery.spaceNeeded(paths: paths, app: Bundle.main.bundleURL, appCopies: 3)
+        return .init(needed: needed + (downloading ? feed.size : 0),
+                     available: { LuskoRecovery.availableSpace(at: paths.appSupport) })
+    }
+
+    // MARK: - Update from a file
+
+    /// `--update-from <manifest> <zip>`: everything a download goes through, without the network.
+    private func updateFromFile(manifest: String, zip: String) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let data = (try? Data(contentsOf: URL(fileURLWithPath: manifest))) ?? Data()
+            var result: Result<URL, Failure>
+            var feed: LuskoUpdateSupport.Feed?
+            switch LuskoUpdateSupport.localFeed(manifest: data, runningBuild: runningBuild) {
+            case .failure(let rejection): result = .failure(Failure(message: rejection.message))
+            case .success(let value):
+                feed = value
+                state = .downloading(value)
+                result = await unpackVerified(URL(fileURLWithPath: zip), feed: value)
+            }
+            busy = false
+            switch result {
+            case .failure(let failure):
+                state = .failed(failure.message)
+                Self.alert("Update failed", failure.message + " The current Lusko is unchanged.")
+            case .success(let app):
+                guard let feed else { return }
+                state = .ready(feed, app: app)
+                guard Self.confirm("Install Lusko \(feed.version) (build \(feed.buildNumber))?",
+                                   "Lusko saves your settings, data and this version, installs the new one and reopens.",
+                                   action: "Install and relaunch") else { return }
+                installAndRelaunch()
+                if case .failed(let message) = state {
+                    Self.alert("Update could not be installed", message + " The current Lusko is unchanged.")
+                }
+            }
+        }
+    }
+
+    private static func confirm(_ title: String, _ message: String, action: String, cancel: String = "Cancel") -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: action)
+        alert.addButton(withTitle: cancel).keyEquivalent = "\u{1b}"
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    // MARK: - Go back
+
+    /// The saved app, when there is one older than this.
+    var savedApp: LuskoRecovery.Backup? {
+        LuskoRecoveryPaths.live.flatMap { LuskoRecovery.savedApp($0, runningBuild: runningBuild) }
+    }
+
+    /// Asks, then hands over to the helper. True once it has started, and Lusko has to quit.
+    private func startGoingBack(to backup: LuskoRecovery.Backup, because reason: LuskoGoBackStrings.Reason) -> Bool {
+        guard let paths = LuskoRecoveryPaths.live else { return false }
+        guard !LuskoReset.hasMountedDrives(support: paths.support, mountTable: LuskoProcessInspector.mountTable()) else {
+            Self.alert(LuskoStrings.goBackNotDone, LuskoStrings.goBackDrivesMounted)
+            return false
+        }
+        let manifest = backup.manifest
+        let offer = LuskoGoBackStrings.offer(reason, version: manifest.version, build: manifest.build, date: manifest.date,
+                                             language: L10n.shared.language)
+        guard Self.confirm(offer.title, offer.body, action: offer.accept, cancel: offer.decline) else { return false }
+        do {
+            try LuskoSwapHelper.start(LuskoSwapHelper.Request(
+                operation: .goBack, pid: ProcessInfo.processInfo.processIdentifier))
+            return true
+        } catch {
+            Self.alert(LuskoStrings.goBackNotDone, error.localizedDescription)
+            return false
+        }
+    }
+
+    func goBack() {
+        guard !busy, let backup = savedApp, startGoingBack(to: backup, because: .settings) else { return }
+        NSApp.terminate(nil)
+    }
+
+    /// From main.swift, before any data is read: the way back from a build that dies while starting. Offered when
+    /// the last start did not finish, or Option is held.
+    static func offerGoBackAtLaunch() {
+        let failed = UserDefaults.standard.bool(forKey: DefaultsKey.startupDidNotFinish)
+        guard !LuskoMigration.isShellRun(CommandLine.arguments),
+              failed || NSEvent.modifierFlags.contains(.option),
+              let backup = shared.savedApp else { return }
+        NSApplication.shared.setActivationPolicy(.accessory)
+        if shared.startGoingBack(to: backup, because: failed ? .failedStart : .optionKey) { exit(0) }
+    }
+
+    /// What the helper did before this launch.
+    private func showOutcome() {
+        guard let outcome = LuskoSwapHelper.takeOutcome() else { return }
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+        let now = LuskoUpdateSupport.upToDateMessage(version: version, build: runningBuild)
+        switch outcome.operation {
+        case .update where outcome.ok: Self.alert("Lusko was updated", "This is now \(now).")
+        case .update: Self.alert("Lusko was not updated", (outcome.reason ?? "") + " The current Lusko is unchanged.")
+        case .goBack where outcome.ok: Self.alert("Lusko went back", "This is now \(now).")
+        case .goBack: Self.alert("Lusko did not go back", (outcome.reason ?? "") + " Lusko and its data are unchanged.")
+        }
     }
 
     func reveal() {
@@ -419,10 +504,7 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
         NSWorkspace.shared.activateFileViewerSelecting([app])
     }
 
-    /// Quit, swap the verified bundle over the installed one, trash the old
-    /// copy, relaunch. A detached shell does the swap because this process has
-    /// to be gone first. If the copy fails the old bundle is put back and
-    /// relaunched, so a failed update never leaves Lusko missing.
+    /// Quit and hand over to the helper (LuskoSwapHelper), which saves a backup, exchanges the app and reopens.
     func installAndRelaunch() {
         #if LUSKO_NO_RCLONE
         return
@@ -430,36 +512,24 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
         guard case .ready(_, let newApp) = state else { return }
         let installed = Bundle.main.bundleURL
         guard installed.pathExtension == "app", installed.path != newApp.path,
-              FileManager.default.isWritableFile(atPath: installed.deletingLastPathComponent().path) else {
+              FileManager.default.isWritableFile(atPath: installed.deletingLastPathComponent().path),
+              let paths = LuskoRecoveryPaths.live else {
             state = .failed("Lusko can't replace itself where it is running. Use Show in Finder and drag it over the installed copy.")
             return
         }
-        let script = """
-        pid="$1"; new="$2"; old="$3"
-        n=0; while kill -0 "$pid" 2>/dev/null && [ $n -lt 200 ]; do sleep 0.1; n=$((n+1)); done
-        kill -0 "$pid" 2>/dev/null && exit 1
-        trash="$HOME/.Trash/Lusko-replaced-$(date +%Y%m%d-%H%M%S).app"
-        mv "$old" "$trash" || { open "$old"; exit 1; }
-        if /usr/bin/ditto "$new" "$old"; then
-            open "$old"
-            # The unpacked download has done its job. $4 is set only for a folder the updater may delete.
-            [ -n "$4" ] && [ ! -L "$4" ] && rm -rf "$4"
-        else
-            rm -rf "$old"; mv "$trash" "$old"; open "$old"
-        fi
-        """
+        if let problem = LuskoRecovery.spaceProblem(paths: paths, app: installed,
+                                                    available: LuskoRecovery.availableSpace(at: paths.appSupport)) {
+            state = .failed(problem)
+            return
+        }
         let unpacked = newApp.deletingLastPathComponent()
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         let spent = downloads.map { LuskoUpdateSupport.isRemovableDownload(unpacked, downloads: $0) } == true
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
-        process.arguments = ["/bin/sh", "-c", script, "lusko-update",
-                             String(ProcessInfo.processInfo.processIdentifier), newApp.path, installed.path,
-                             spent ? unpacked.path : ""]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        do { try process.run() } catch {
+        do {
+            try LuskoSwapHelper.start(LuskoSwapHelper.Request(
+                operation: .update, pid: ProcessInfo.processInfo.processIdentifier,
+                newApp: newApp.path, download: spent ? unpacked.path : nil))
+        } catch {
             state = .failed("Couldn't start the installer: \(error.localizedDescription)")
             return
         }
@@ -473,6 +543,7 @@ struct LuskoUpdatesView: View {
     @ObservedObject private var updater = LuskoUpdateService.shared
     @AppStorage(LuskoUpdateSupport.autoCheckKey) private var autoCheck = true
     @AppStorage(LuskoUpdateSupport.includePrereleasesKey) private var includePrereleases = false
+    @State private var saved: LuskoRecovery.Backup?
 
     var body: some View {
         Section("Updates") {
@@ -501,12 +572,18 @@ struct LuskoUpdatesView: View {
                 }
             }
 
+            if let saved {
+                Button(LuskoStrings.goBackButton(saved.manifest.version, saved.manifest.build)) { updater.goBack() }
+                    .disabled(isBusy)
+            }
+
             if let last = updater.lastChecked {
                 Text("Last checked \(Self.format(last))")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
         }
+        .onAppear { saved = updater.savedApp }
     }
 
     @ViewBuilder
@@ -527,7 +604,7 @@ struct LuskoUpdatesView: View {
             VStack(alignment: .leading, spacing: 4) {
                 row("Lusko \(feed.version) (build \(feed.buildNumber)) downloaded and verified",
                     system: "checkmark.seal.fill", tint: .green)
-                Text("Install and relaunch quits Lusko, replaces it with the new version, moves the old copy to the Trash and reopens.")
+                Text("Install and relaunch quits Lusko, saves your settings, data and this version, installs the new one and reopens.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

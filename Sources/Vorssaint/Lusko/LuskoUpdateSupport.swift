@@ -134,13 +134,14 @@ enum LuskoUpdateSupport {
     static func staleDownloadFolders(in downloads: URL, runningBuild: Int, runningApp: URL,
                                      fileManager: FileManager = .default) throws -> [URL] {
         let running = runningApp.resolvingSymlinksInPath().path + "/"
-        return try fileManager.contentsOfDirectory(atPath: downloads.path).sorted().compactMap { name -> URL? in
+        return try fileManager.contentsOfDirectory(atPath: downloads.path).sorted().compactMap { name throws -> URL? in
             let folder = downloads.appendingPathComponent(name, isDirectory: true)
             let app = folder.appendingPathComponent("Lusko.app")
             guard isRemovableDownload(folder, downloads: downloads, fileManager: fileManager),
-                  !running.hasPrefix(folder.resolvingSymlinksInPath().path + "/"),
-                  let contents = try? fileManager.contentsOfDirectory(atPath: folder.path),
-                  contents.filter({ $0 != ".DS_Store" }) == ["Lusko.app"],
+                  !running.hasPrefix(folder.resolvingSymlinksInPath().path + "/") else { return nil }
+            // An updater folder that cannot be opened has not been looked at, so this throws.
+            let contents = try fileManager.contentsOfDirectory(atPath: folder.path)
+            guard contents.filter({ $0 != ".DS_Store" }) == ["Lusko.app"],
                   (try? fileManager.attributesOfItem(atPath: app.path))?[.type] as? FileAttributeType == .typeDirectory,
                   let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
                     as? [String: Any],
@@ -154,7 +155,8 @@ enum LuskoUpdateSupport {
 
     /// Once per Mac: moves those folders to the Trash. A Mac that never checked for an update never downloaded one,
     /// so Downloads is not read there (reading it can raise macOS's folder permission question). `lastCheck` is the
-    /// value from before this launch's own check. An unreadable Downloads is tried again at the next launch.
+    /// value from before this launch's own check. It is done only once Downloads was read and every such folder moved;
+    /// otherwise the next launch tries again, silently: macOS asks once and then keeps refusing without asking.
     static func clearOldDownloads(in downloads: URL, runningBuild: Int, runningApp: URL, lastCheck: Date?,
                                   defaults: UserDefaults = .standard, fileManager: FileManager = .default,
                                   trash: (URL) throws -> Void) {
@@ -163,7 +165,11 @@ enum LuskoUpdateSupport {
             guard let folders = try? staleDownloadFolders(in: downloads, runningBuild: runningBuild,
                                                           runningApp: runningApp, fileManager: fileManager)
             else { return }
-            for folder in folders { try? trash(folder) }
+            var allMoved = true
+            for folder in folders {
+                do { try trash(folder) } catch { allMoved = false }
+            }
+            guard allMoved else { return }
         }
         defaults.set(true, forKey: oldDownloadsClearedKey)
     }
@@ -442,14 +448,25 @@ enum LuskoUpdateSupport {
     /// build installs; same and older are both "up to date".
     enum ClickAction: Equatable {
         case installNewer
+        /// Newer, but a build the user went back from.
+        case askFirst
         case upToDate
         case checkFailed
     }
 
-    static func clickAction(feedBuild: Int?, runningBuild: Int?) -> ClickAction {
+    static func clickAction(feedBuild: Int?, runningBuild: Int?, leftBuild: Int = 0) -> ClickAction {
         guard let feedBuild else { return .checkFailed }
-        return isUpdateAvailable(feedBuild: feedBuild, runningBuild: runningBuild) ? .installNewer : .upToDate
+        guard isUpdateAvailable(feedBuild: feedBuild, runningBuild: runningBuild) else { return .upToDate }
+        return feedBuild <= leftBuild ? .askFirst : .installNewer
     }
+
+    /// The build the user went back from. Machine state, not registered and not in a settings export.
+    static let leftBuildKey = "lusko.update.leftBuild"
+
+    static func leftBuild(defaults: UserDefaults = .standard) -> Int { defaults.integer(forKey: leftBuildKey) }
+
+    /// Whether a check shows a newer build: asked for by hand always; on its own only above the build left behind.
+    static func offers(feedBuild: Int, manual: Bool, leftBuild: Int) -> Bool { manual || feedBuild > leftBuild }
 
     /// Body of the "Lusko is up to date" dialog.
     static func upToDateMessage(version: String, build: Int?) -> String {
@@ -527,6 +544,115 @@ enum LuskoUpdateSupport {
               info["CFBundleIdentifier"] as? String == expectedBundleID,
               runningBuildNumber(infoDictionary: info) == feed.buildNumber else { return false }
         return true
+    }
+
+    typealias ToolRunner = (_ tool: String, _ arguments: [String]) -> (status: Int32, output: String)
+
+    struct Rejection: Error, Equatable { let message: String }
+
+    /// Why this app may not be installed: signature, Team ID, Gatekeeper, notarization.
+    static func signatureProblem(app: URL, run: ToolRunner) -> String? {
+        guard run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path]).status == 0 else {
+            return "The app's signature is not valid."
+        }
+        guard teamIDMatches(codesignOutput: run("/usr/bin/codesign", ["-dv", "--verbose=4", app.path]).output) else {
+            return "The app is not signed by Lusko's developer."
+        }
+        guard run("/usr/sbin/spctl", ["--assess", "--type", "execute", app.path]).status == 0 else {
+            return "macOS Gatekeeper does not accept the app."
+        }
+        guard run(notarizationTool, notarizationArguments(appPath: app.path)).status == 0 else {
+            return "The app is not notarized by Apple."
+        }
+        return nil
+    }
+
+    // MARK: - A full disk
+
+    /// The room an update has to have, so that a full disk is named and not the zip.
+    struct DiskSpace {
+        var needed: Int64
+        var available: () -> Int64?
+
+        var isShort: Bool { available().map { $0 < needed } == true }
+        var message: String { diskFullMessage(needed: needed, available: available()) }
+        var problem: String? { isShort ? message : nil }
+    }
+
+    static func diskFullMessage(needed: Int64, available: Int64?) -> String {
+        let format = ByteCountFormatter()
+        // macOS counts space it could purge as free, so a write can fail with "enough" of it.
+        let free = available.flatMap { $0 < needed ? ", \(format.string(fromByteCount: $0)) is free" : nil } ?? ""
+        return "The disk is full. About \(format.string(fromByteCount: needed)) of free space is needed to update\(free). "
+            + "Free some space and try again."
+    }
+
+    static func isOutOfSpace(_ error: Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC) { return true }
+        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError { return true }
+        return (error.userInfo[NSUnderlyingErrorKey] as? Error).map(isOutOfSpace) == true
+    }
+
+    /// Everything after the bytes are on disk, the same for a download and `--update-from`: size and SHA-256,
+    /// unpack into `folder`, bundle id and build, signature, Team ID, Gatekeeper, notarization.
+    static func unpackVerified(zip: URL, feed: Feed, into folder: URL, run: ToolRunner,
+                               space: DiskSpace? = nil) -> Result<URL, Rejection> {
+        if let problem = space?.problem { return .failure(Rejection(message: problem)) }
+        if let problem = verifyDownload(at: zip, against: feed) {
+            switch problem {
+            case .sizeMismatch: return .failure(Rejection(message: "The download is not the size the feed promised. It was discarded."))
+            case .hashMismatch: return .failure(Rejection(message: "The download does not match its SHA-256. It was discarded."))
+            case .unreadable: return .failure(Rejection(message: "The download could not be read. It was discarded."))
+            }
+        }
+        let app = folder.appendingPathComponent("Lusko.app")
+        try? FileManager.default.removeItem(at: folder)
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        catch {
+            if let space, isOutOfSpace(error) { return .failure(Rejection(message: space.message)) }
+            return .failure(Rejection(message: "Could not create \(folder.path)."))
+        }
+
+        func discard(_ message: String) -> Result<URL, Rejection> {
+            try? FileManager.default.removeItem(at: folder)
+            return .failure(Rejection(message: message))
+        }
+        let unpacked = run("/usr/bin/ditto", ["-x", "-k", zip.path, folder.path])
+        guard unpacked.status == 0 else {
+            if let space, space.isShort || unpacked.output.contains("No space left on device") { return discard(space.message) }
+            return discard("The zip could not be unpacked. It was discarded.")
+        }
+        let contents = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        guard contents == ["Lusko.app"] else {
+            return discard("The zip does not contain just Lusko.app. It was discarded.")
+        }
+        let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any]
+        guard bundleMatches(infoDictionary: info, feed: feed) else {
+            return discard("The app inside is not the Lusko build the feed described. It was discarded.")
+        }
+        if let problem = signatureProblem(app: app, run: run) { return discard(problem + " It was discarded.") }
+        return .success(app)
+    }
+
+    // MARK: - Update from a file
+
+    /// `--update-from <manifest> <zip>`: replaces only the download.
+    static let updateFromFlag = "--update-from"
+
+    static func updateFromArguments(_ arguments: [String]) -> (manifest: String, zip: String)? {
+        guard let index = arguments.firstIndex(of: updateFromFlag), index + 2 < arguments.count else { return nil }
+        return (arguments[index + 1], arguments[index + 2])
+    }
+
+    static func localFeed(manifest: Data, runningBuild: Int?) -> Result<Feed, Rejection> {
+        guard case .success(let feed) = parseFeed(manifest) else {
+            return .failure(Rejection(message: "The update manifest is not valid."))
+        }
+        guard isUpdateAvailable(feedBuild: feed.buildNumber, runningBuild: runningBuild) else {
+            return .failure(Rejection(message: "Build \(feed.buildNumber) is not newer than the one running."))
+        }
+        return .success(feed)
     }
 
     // MARK: - Download progress

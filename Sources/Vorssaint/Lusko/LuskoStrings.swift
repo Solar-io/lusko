@@ -216,4 +216,13 @@ enum LuskoStrings {
     static func resetNotDoneNoBackup(_ reason: String) -> String {
         "Nothing was reset: the backup failed. \(reason)"
     }
+
+    // MARK: Go back after an update
+
+    static func goBackButton(_ version: String, _ build: Int) -> String { "Go back to \(version) (build \(build))…" }
+    static let goBackNotDone = "Lusko did not go back"
+    static let goBackDrivesMounted = "Disconnect your cloud drives in Cloud Mount first, then go back."
+    static let goBackWhere = "To return to the version you had before the last update, use Go back in Settings > About > Updates."
+    static func updateAgainTitle(_ build: Int) -> String { "Update to build \(build) again?" }
+    static let updateAgainBody = "You went back from this build."
 }

@@ -7,6 +7,14 @@ import AppKit
 // It is first, before any of the app's own start-up work.
 if CommandLine.arguments.contains(FilerOCRHelper.flag) { FilerOCRHelperLoop.runAndExit() }
 
+// LUSKO: the helper that installs an update or goes back runs from this binary; it never starts the app.
+if CommandLine.arguments.contains(LuskoSwapHelper.flag) { LuskoSwapHelper.runAndExit() }
+// While it works, the app and its data are changing: a Lusko opened now leaves at once.
+if LuskoSwapHelper.isRunning() { exit(0) }
+
+// LUSKO: after a start that did not finish, or with Option held, offer to go back before any data is read.
+MainActor.assumeIsolated { LuskoUpdateService.offerGoBackAtLaunch() }
+
 // LUSKO: a reset asked for in Settings happens here, before anything reads or writes preferences or files.
 LuskoSelfSupport.performPendingReset()
 
