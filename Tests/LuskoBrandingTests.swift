@@ -126,7 +126,8 @@ enum LuskoBrandingTests {
             ("RecorderShareStrings.privacyData", FeatureStrings.recorderShare(.enUS).privacyData, "Lusko sends only the final video created from this recording, including the audio you kept, and the expiration you choose. It does not send your name, account or device identifier."),
             ("ScreenshotFeatureStrings.sharePrivacyData", FeatureStrings.screenshot(.enUS).sharePrivacyData, "Lusko sends only the rendered image and the expiration you choose. It does not send your name, account, device identifier or MAC address. On this Mac, it keeps only the link, expiration and private deletion token while the link is active."),
             ("ScreenshotFeatureStrings.hideVorssaintWindowsToggle", FeatureStrings.screenshot(.enUS).hideVorssaintWindowsToggle, "Hide Lusko windows"),
-            ("SuperKeyStrings.keyboardTapRefused", FeatureStrings.superKey(.enUS).keyboardTapRefused, "macOS would not let Lusko watch the keyboard. Turn Lusko off and on in System Settings › Privacy & Security › Accessibility, then switch this on again."),
+            ("SuperKeyStrings.keyboardTapRefused", FeatureStrings.superKey(.enUS).keyboardTapRefused, "macOS reports Accessibility as allowed for Lusko but still refused the keyboard tap, which can happen after an update. In System Settings › Privacy & Security › Accessibility, remove Lusko with the minus button, add it again, then quit and reopen Lusko."),
+            ("SuperKeyStrings.keyboardTapNeedsInputMonitoring", FeatureStrings.superKey(.enUS).keyboardTapNeedsInputMonitoring, "macOS would not let Lusko watch the keyboard because Input Monitoring is not allowed for it. Turn Lusko on in System Settings › Privacy & Security › Input Monitoring, then quit and reopen Lusko."),
             ("NotchEditorStrings.appPanelHint", FeatureStrings.notchEditor(.enUS).appPanelHint, "Choose where clicking the Lusko menu bar icon opens the app panel, on any display."),
             ("WallpaperFeatureStrings.addImagePrompt", FeatureStrings.wallpaper(.enUS).addImagePrompt, "Choose images to keep in Lusko’s wallpaper list"),
             ("WallpaperFeatureStrings.addFolderPrompt", FeatureStrings.wallpaper(.enUS).addFolderPrompt, "Choose a folder of images to keep in Lusko’s wallpaper list"),
@@ -134,7 +135,7 @@ enum LuskoBrandingTests {
             ("WhatsAppDownloadStrings.localNote", WhatsAppDownloadStrings.localized(.enUS).localNote, "Only local file metadata is inspected. Lusko never reads chats or file contents."),
             ("WhatsAppOrganizerStrings.enabledCaption", WhatsAppOrganizerStrings.localized(.enUS).enabledCaption, "WhatsApp may download a moved file again. Lusko cannot prevent the network download, but it can detect and discard an identical extra copy."),
         ]
-        suite.expect(expected.count == 35, "English feature expectations: \(expected.count)")
+        suite.expect(expected.count == 36, "English feature expectations: \(expected.count)")
         for (key, actual, want) in expected {
             suite.expect(actual == want, "\(key): \(actual)")
         }

@@ -9,6 +9,7 @@ import Foundation
 enum SuperKeyTapContract {
     enum Tap {
         static var requests = 0
+        static var listenAllowed = true
         static func create(tap: CGEventTapLocation, place: CGEventTapPlacement, options: CGEventTapOptions,
                            eventsOfInterest: CGEventMask, callback: CGEventTapCallBack,
                            userInfo: UnsafeMutableRawPointer?) -> CFMachPort? {
@@ -43,12 +44,18 @@ enum SuperKeyTapContract {
     }
 
     static func run(_ suite: TestSuite) {
-        let service = SuperKeyService()
-        service.runEventTap()
-        Queue.pending.forEach { $0() }
-        Queue.pending = []
-        suite.expect(Tap.requests == 1 && !service.isRunning && !State.isEngaged && service.clearedMappings == 1
-                     && service.mappingFailure == .keyboardTapRefused,
-                     "a refused keyboard tap stops the key and reports why, found \(String(describing: service.mappingFailure))")
+        for (listenAllowed, reason) in [(true, SuperKeyMappingFailure.keyboardTapRefused),
+                                        (false, .keyboardTapNeedsInputMonitoring)] {
+            Tap.requests = 0
+            Tap.listenAllowed = listenAllowed
+            State.isEngaged = true
+            let service = SuperKeyService()
+            service.runEventTap()
+            Queue.pending.forEach { $0() }
+            Queue.pending = []
+            suite.expect(Tap.requests == 1 && !service.isRunning && !State.isEngaged && service.clearedMappings == 1
+                         && service.mappingFailure == reason,
+                         "a refused keyboard tap stops the key and reports why, found \(String(describing: service.mappingFailure))")
+        }
     }
 }

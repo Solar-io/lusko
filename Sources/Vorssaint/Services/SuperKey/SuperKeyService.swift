@@ -281,7 +281,9 @@ final class SuperKeyService: ObservableObject {
                     self.clearLeftoverMapping()
                     self.isRunning = false
                     Self.isEngaged = false
-                    self.setMappingFailure(.keyboardTapRefused)
+                    // LUSKO: name the permission macOS says is missing.
+                    self.setMappingFailure(CGPreflightListenEventAccess()
+                        ? .keyboardTapRefused : .keyboardTapNeedsInputMonitoring)
                 }
                 return
             }

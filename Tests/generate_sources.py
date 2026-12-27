@@ -994,6 +994,7 @@ def main():
           + "".join(declaration(super_key, prefix).replace("private func", "func", 1)
                     for prefix in ["    private func runEventTap()", "    private func setMappingFailure("])
             .replace("CGEvent.tapCreate(", "Tap.create(")
+            .replace("CGPreflightListenEventAccess()", "Tap.listenAllowed")
           + "}\n}\n")
 
     write("CleanerLastRun.swift", "import Foundation\nextension CleanerLastRunContract {\n"

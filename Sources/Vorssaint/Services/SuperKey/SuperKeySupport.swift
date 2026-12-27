@@ -83,7 +83,11 @@ enum SuperKeyMappingFailure: Equatable, CaseIterable {
     /// hidutil refused the read, the write, or the readback.
     case systemRefused
     /// The keyboard event tap could not be created, so the key cannot add modifiers.
+    /// It is only asked for once Accessibility reads as granted, so the grant is
+    /// not one macOS applies to this copy of the app.
     case keyboardTapRefused
+    /// LUSKO: the same refusal while Input Monitoring is not allowed.
+    case keyboardTapNeedsInputMonitoring
 }
 
 /// The pure half of the super key: which keys are involved, how the mapping

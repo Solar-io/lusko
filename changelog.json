@@ -4,11 +4,11 @@
       "version": "5036",
       "date": "2026-12-27",
       "features": [
-        "You can go back to the version and data you had before the last update, in Settings > About > Updates. If Lusko does not finish starting, it offers this itself.",
+        "From your next update on, you can go back to the version and data you had before it, in Settings > About > Updates. If Lusko does not finish starting, it offers this itself.",
         "Before an update, Lusko saves your settings, your data and the version you were running. An update that fails leaves the installed Lusko as it was and says why."
       ],
       "fixes": [
-        "Clips you delete, clear or erase are now removed from your nightly and manual backup files too, including older ones. Clips you deleted before this update stay in older backups until you press Clear history once. Pinned and filed clips stay.",
+        "Clips you delete, clear or erase are now removed from your nightly and manual backup files too, including older ones. Clips you deleted before this update stay in older backups until you press Clear unpinned in Clipboard History (or Clear history in the Organizer) once. If the button is grey, copy any word first. Pinned and filed clips stay.",
         "If macOS keeps Lusko out of Downloads, it now tries again at a later start to remove old update folders. After Cleaner removes the safe junk, the overview and menu bar say how much is left in other caches, matching the sidebar.",
         "A Cleaner scan leaves Apple's music and TV caches alone, so macOS no longer asks for Apple Music. The memory a model frees is now the real figure, a saved Claude Code location keeps working after Claude Code updates, and Lusko noticed has a clearer German title.",
         "Clips you delete, or that expire, no longer come back when you go back to an earlier version. An update on a full disk now says the disk is full and how much room it needs."

@@ -26,7 +26,7 @@ def put(name, data):
 
 
 def tar(out, fmt_args, files, workdir):
-    subprocess.check_call([BSDTAR, "-c", *fmt_args, "--no-mac-metadata", "-f", os.path.join(HERE, out), "-C", workdir, "--", *files])
+    subprocess.check_call([BSDTAR, "-c", *fmt_args, "--no-mac-metadata", "--uid", "0", "--gid", "0", "--uname", "root", "--gname", "wheel", "-f", os.path.join(HERE, out), "-C", workdir, "--", *files])
 
 
 # ---- images in tar.* / 7z / bare .lz

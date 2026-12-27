@@ -147,6 +147,7 @@ enum LuskoBranding {
         \ScreenshotFeatureStrings.sharePrivacyData,
         \ScreenshotFeatureStrings.hideVorssaintWindowsToggle,
         \SuperKeyStrings.keyboardTapRefused,
+        \SuperKeyStrings.keyboardTapNeedsInputMonitoring,
         \WallpaperFeatureStrings.addImagePrompt,
         \WallpaperFeatureStrings.addFolderPrompt,
         \WhatsAppDownloadStrings.accessDenied,
