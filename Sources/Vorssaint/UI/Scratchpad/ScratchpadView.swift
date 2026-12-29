@@ -112,6 +112,27 @@ struct ScratchpadView: View {
     // panel, then colour, pin and close. The pad is a borderless panel with no traffic lights of its
     // own, so close stays a button at the end of the bar where it was.
     private var topBar: some View {
+        VStack(spacing: 0) {
+            grip  // LUSKO: a place to grab that the tabs can never take
+            barRow
+        }
+    }
+
+    /// The whole width above the tabs moves the panel. With many notes the
+    /// tabs fill the bar, and the gap beside + is all that was left to grab.
+    private var grip: some View {
+        Capsule()
+            .fill(padColor.chromeInk.opacity(0.22))
+            .frame(width: 36, height: 4)
+            .padding(.top, 8)  // past the 6 pt resize edge
+            .frame(maxWidth: .infinity)
+            .frame(height: 18, alignment: .top)
+            .contentShape(Rectangle())
+            .overlay(ScratchpadDragHandle())
+            .accessibilityHidden(true)
+    }
+
+    private var barRow: some View {
         HStack(spacing: 2) {
             LuskoPadPlaceButton(padColor: padColor)  // LUSKO: docks the pad at a side of the screen
             tabStrip
@@ -134,7 +155,7 @@ struct ScratchpadView: View {
             .accessibilityLabel(text.newPad)
 
             Color.clear
-                .frame(minWidth: 16, maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: 48, maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .overlay(ScratchpadDragHandle())
 
@@ -166,7 +187,7 @@ struct ScratchpadView: View {
         }
         .padding(.leading, 7)  // LUSKO: past the 6 pt resize edge; the icon mirrors the close button
         .padding(.trailing, 10)
-        .frame(height: 46)
+        .frame(height: 36)
     }
 
     private var dockedTop: some View {
