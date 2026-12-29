@@ -29,6 +29,7 @@ enum LuskoUpdateTests {
         suite.run("LuskoUpdateTests.testFeedRejectsBadHashAndSize") { feedRejectsBadHashAndSize(suite) }
         suite.run("LuskoUpdateTests.testBuildOrdering") { buildOrdering(suite) }
         suite.run("LuskoUpdateTests.testClickAction") { clickAction(suite) }
+        suite.run("LuskoUpdateTests.testNotice") { notice(suite) }
         suite.run("LuskoUpdateTests.testRunningBuildParsing") { runningBuildParsing(suite) }
         suite.run("LuskoUpdateTests.testCadence") { cadence(suite) }
         suite.run("LuskoUpdateTests.testDownloadVerification") { downloadVerification(suite) }
@@ -352,6 +353,47 @@ enum LuskoUpdateTests {
                      "\(name): a non-string CFBundleVersion gives nil")
     }
 
+    private static func notice(_ suite: TestSuite) {
+        let name = "LuskoUpdateTests.testNotice"
+        let domain = "vorss.tests.lusko-notice.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: domain)!
+        defer { d.removePersistentDomain(forName: domain) }
+        func claim(_ build: Int, running: Int? = 100, manual: Bool = false) -> Bool {
+            LuskoUpdateSupport.claimNotice(feedBuild: build, runningBuild: running, manual: manual, defaults: d)
+        }
+        suite.expect(!claim(101, manual: true), "\(name): a manual check never notifies")
+        suite.expect(!claim(100) && !claim(99) && !claim(101, running: nil), "\(name): only a newer build notifies")
+        d.set(false, forKey: "mixer.update.autoCheck")
+        suite.expect(!claim(101), "\(name): nothing with automatic checks off")
+        d.removeObject(forKey: "mixer.update.autoCheck")
+        suite.expect(claim(101), "\(name): a new build notifies")
+        suite.expect(!claim(101), "\(name): once per build")
+        suite.expect(d.array(forKey: "lusko.update.notifiedBuilds") as? [Int] == [101],
+                     "\(name): the build is saved, so a relaunch does not repeat it")
+        suite.expect(claim(102), "\(name): the next build notifies")
+        suite.expect(!claim(101), "\(name): an earlier announced build stays announced")
+        d.set(104, forKey: "lusko.update.leftBuild")
+        suite.expect(!claim(104), "\(name): the build gone back from is not announced")
+        suite.expect(claim(105), "\(name): a build above it is")
+        suite.expect(!SettingsBackupSupport.exportKeys().contains("lusko.update.notifiedBuilds"),
+                     "\(name): machine state, not backed up")
+
+        func text(prerelease: Bool, _ language: AppLanguage) -> String {
+            var feed = LuskoUpdateSupport.Feed(version: "3.5.0", build: "abc", buildNumber: 101, sha256: "", size: 1,
+                                               url: URL(string: "https://github.com/a.zip")!, released: nil)
+            feed.isPrerelease = prerelease
+            let words = LuskoUpdateSupport.noticeText(feed, language: language)
+            return words.title + " | " + words.body
+        }
+        suite.expect(text(prerelease: false, .enUS) == "Lusko 3.5.0 (build 101) is available | Click to update.",
+                     "\(name): names the version and build")
+        suite.expect(text(prerelease: false, .de) == "Lusko 3.5.0 (build 101) ist verfügbar | Zum Aktualisieren klicken.",
+                     "\(name): German")
+        suite.expect(text(prerelease: true, .enUS).hasSuffix("| Pre-release build. Click to update.")
+                     && text(prerelease: true, .de).hasSuffix("| Vorabversion. Zum Aktualisieren klicken."),
+                     "\(name): a pre-release says so")
+    }
+
     private static func cadence(_ suite: TestSuite) {
         let name = "LuskoUpdateTests.testCadence"
         let now = Date(timeIntervalSince1970: 2_000_000_000)
@@ -362,10 +404,10 @@ enum LuskoUpdateTests {
                      "\(name): switched off never checks")
         suite.expect(!LuskoUpdateSupport.shouldAutoCheck(enabled: false, lastCheck: hours(100), now: now),
                      "\(name): switched off never checks even when stale")
-        suite.expect(!LuskoUpdateSupport.shouldAutoCheck(enabled: true, lastCheck: hours(23), now: now),
-                     "\(name): 23 hours ago is not yet due")
-        suite.expect(LuskoUpdateSupport.shouldAutoCheck(enabled: true, lastCheck: hours(24), now: now),
-                     "\(name): exactly 24 hours is due")
+        suite.expect(!LuskoUpdateSupport.shouldAutoCheck(enabled: true, lastCheck: hours(5), now: now),
+                     "\(name): 5 hours ago is not yet due")
+        suite.expect(LuskoUpdateSupport.shouldAutoCheck(enabled: true, lastCheck: hours(6), now: now),
+                     "\(name): exactly 6 hours is due")
         suite.expect(LuskoUpdateSupport.shouldAutoCheck(enabled: true, lastCheck: hours(30), now: now),
                      "\(name): 30 hours is due")
         suite.expect(LuskoUpdateSupport.shouldAutoCheck(enabled: true, lastCheck: hours(-5), now: now),

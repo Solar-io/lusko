@@ -39,6 +39,17 @@ enum Notifier {
         post(title: title, body: body, categoryIdentifier: nil, userInfo: [noticedKey: true])
     }
 
+    // LUSKO: a new version. Marked so a click can open the updater. Asks for permission if macOS never has (a
+    // denial is silent), and only then calls `claim`, so a build is not spent on a notification nobody could see.
+    static let updateKey = "cloud.noet.lusko.update"
+
+    static func postUpdate(title: String, body: String, claim: @escaping () -> Bool) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted, claim() else { return }
+            post(title: title, body: body, categoryIdentifier: nil, userInfo: [updateKey: true])
+        }
+    }
+
     static func postWhatsAppOrganization(title: String,
                                          body: String,
                                          undoTitle: String,

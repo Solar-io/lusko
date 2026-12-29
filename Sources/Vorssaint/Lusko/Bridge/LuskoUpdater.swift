@@ -8,8 +8,9 @@
 //
 // What it does: GET the GitHub Releases of the configured repo (the slug lives in
 // LuskoUpdateSupport.Config) at launch and every
-// 24 hours (switchable, default on), says "Update available: <ver> (build N)"
-// when the manifest's build_number is higher than the running CFBundleVersion, and
+// 6 hours (switchable, default on), says "Update available: <ver> (build N)"
+// when the manifest's build_number is higher than the running CFBundleVersion
+// (an automatic check also notifies, once per build), and
 // on the user's click downloads the zip, verifies it, then offers to install it.
 //
 // INSTALL: "Install and relaunch" starts the helper (LuskoSwapHelper) and quits.
@@ -139,12 +140,31 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
                 lastChecked = Date()
                 if LuskoUpdateSupport.isUpdateAvailable(feedBuild: feed.buildNumber, runningBuild: runningBuild) {
                     if LuskoUpdateSupport.offers(feedBuild: feed.buildNumber, manual: manual,
-                                                 leftBuild: LuskoUpdateSupport.leftBuild()) { state = .available(feed) }
+                                                 leftBuild: LuskoUpdateSupport.leftBuild()) {
+                        state = .available(feed)
+                        if !manual { notify(feed) }
+                    }
                 } else {
                     state = .upToDate(build: runningBuild)
                 }
             }
         }
+    }
+
+    private func notify(_ feed: LuskoUpdateSupport.Feed) {
+        let text = LuskoUpdateSupport.noticeText(feed, language: L10n.shared.language)
+        let running = runningBuild
+        Notifier.postUpdate(title: text.title, body: text.body) {
+            LuskoUpdateSupport.claimNotice(feedBuild: feed.buildNumber, runningBuild: running, manual: false)
+        }
+    }
+
+    /// The notification was clicked: show Settings, About, Updates. The check puts the Download button there even
+    /// after a relaunch; nothing is downloaded or installed by this click.
+    func showUpdates() {
+        SettingsRouter.shared.request(FeatureSettingsDestination(.about))
+        (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
+        check(manual: true)
     }
 
     private func fetchFeed() async -> Result<LuskoUpdateSupport.Feed, Error> {
@@ -237,7 +257,7 @@ final class LuskoUpdateService: NSObject, ObservableObject, URLSessionTaskDelega
     /// The panel's Update button: check, and if a newer build exists download,
     /// verify (same gates as the Settings path) and install and relaunch with no
     /// second click. Up to date or an unreachable feed gets an alert. Only this
-    /// click auto-installs; the daily check still just offers.
+    /// click auto-installs; the automatic check still just offers.
     func updateNow() {
         #if LUSKO_NO_RCLONE
         return

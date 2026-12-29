@@ -2745,6 +2745,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         if response.notification.request.content.userInfo[Notifier.noticedKey] != nil {  // LUSKO: Lusko noticed
             DispatchQueue.main.async { _ = MainActor.assumeIsolated { LuskoNavRoute.openPage(forItemID: LuskoNoticedFeature.id) } }
         }
+        if response.notification.request.content.userInfo[Notifier.updateKey] != nil {  // LUSKO: a new version
+            DispatchQueue.main.async { MainActor.assumeIsolated { LuskoUpdateService.shared.showUpdates() } }
+        }
         if let transactionID = Notifier.whatsAppOrganizerTransactionID(from: response) {
             DispatchQueue.main.async {
                 WhatsAppDownloadOrganizer.shared.undoLastRun(transactionID: transactionID)

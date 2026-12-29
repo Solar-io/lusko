@@ -148,7 +148,7 @@ With **Look through my files** turned on (on the Cleaner's first screen and in i
 - **Keep awake**, with a note when a keep awake timer finishes.
 - **Battery**, with the battery protection alerts.
 - **Monitor**, with optional alerts for the conditions you turn on.
-- **Updates**, with a one time note when a new version shows up, and only while automatic update checks are on.
+- **Updates**, with a one time note when a new version shows up, and only while automatic update checks are on. If macOS has never asked, it asks when the first one is due.
 - **App updates**, with a note when other apps on the Mac have a newer version, and only while the background check is on.
 - **Filer and Flash**, when you turn on their notifications.
 

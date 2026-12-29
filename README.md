@@ -188,7 +188,7 @@ Most of these do a job people otherwise buy a separate app for. They are specifi
 
 Download the latest build from the [GitHub Releases](https://github.com/Solar-io/lusko/releases) page and drag Lusko into Applications. Builds are signed with a Developer ID and notarized.
 
-Lusko checks the GitHub Releases of `Solar-io/lusko` for updates at launch and every 24 hours (Settings, About, "Check for updates automatically"; on by default). The check only tells you an update exists. The **Update** button in the panel, or **Download update** in Settings, downloads it from that release, verifies the size, checksum and signature, then installs and relaunches. Pre-release builds are off unless you turn on **Include pre-release builds**.
+Lusko checks the GitHub Releases of `Solar-io/lusko` for updates at launch and every 6 hours (Settings, About, "Check for updates automatically"; on by default). The check only tells you an update exists, with a macOS notification once per new version (click it to open Updates). The **Update** button in the panel, or **Download update** in Settings, downloads it from that release, verifies the size, checksum and signature, then installs and relaunches. Pre-release builds are off unless you turn on **Include pre-release builds**.
 
 If you used this app under its earlier name, Mixer, Lusko copies its settings, data and saved keychain items on first launch and leaves the old data untouched. `mixer://` links still work alongside `lusko://`.
 

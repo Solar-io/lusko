@@ -180,7 +180,7 @@ enum LuskoUpdateSupport {
     /// A Lusko zip is tens of MB. A feed claiming more than this is refused
     /// before a single byte is downloaded.
     static let maxZipBytes: Int64 = 2 * 1024 * 1024 * 1024
-    static let checkInterval: TimeInterval = 24 * 60 * 60
+    static let checkInterval: TimeInterval = 6 * 60 * 60
 
     // MARK: - Settings keys (registered defaults, so they travel in SettingsBackup)
 
@@ -481,9 +481,36 @@ enum LuskoUpdateSupport {
         return value
     }
 
+    // MARK: - Notification
+
+    /// Builds already announced by a notification. Machine state, not registered and not in a settings export.
+    static let notifiedBuildsKey = "lusko.update.notifiedBuilds"
+
+    /// Whether to post the notification for `feedBuild` now, recording it when the answer is yes: only for an
+    /// automatic check, with the switch on, for a build that check offers, once per build number.
+    static func claimNotice(feedBuild: Int, runningBuild: Int?, manual: Bool,
+                            defaults: UserDefaults = .standard) -> Bool {
+        let notified = defaults.array(forKey: notifiedBuildsKey) as? [Int] ?? []
+        guard !manual, autoCheckEnabled(defaults: defaults),
+              isUpdateAvailable(feedBuild: feedBuild, runningBuild: runningBuild),
+              offers(feedBuild: feedBuild, manual: manual, leftBuild: leftBuild(defaults: defaults)),
+              !notified.contains(feedBuild) else { return false }
+        defaults.set(notified + [feedBuild], forKey: notifiedBuildsKey)
+        return true
+    }
+
+    static func noticeText(_ feed: Feed, language: AppLanguage) -> (title: String, body: String) {
+        let name = "Lusko \(feed.version) (build \(feed.buildNumber))"
+        if language == .de {
+            return ("\(name) ist verfügbar",
+                    feed.isPrerelease ? "Vorabversion. Zum Aktualisieren klicken." : "Zum Aktualisieren klicken.")
+        }
+        return ("\(name) is available", feed.isPrerelease ? "Pre-release build. Click to update." : "Click to update.")
+    }
+
     // MARK: - Cadence
 
-    /// At launch and then every 24 hours, only if the user has not turned it off.
+    /// At launch and then every 6 hours, only if the user has not turned it off.
     static func shouldAutoCheck(enabled: Bool, lastCheck: Date?, now: Date) -> Bool {
         guard enabled else { return false }
         guard let lastCheck else { return true }
