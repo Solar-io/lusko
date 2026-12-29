@@ -66,6 +66,15 @@ final class CommandBarScriptRunner {
     private var answerHandlers: [String: (Result) -> Void] = [:]
     private var pendingWorkItem: DispatchWorkItem?
     private var generation = 0
+    /// LUSKO: one per process still going, kept past `reset()`: closing the bar lets a script finish, a quit does not.
+    private var running: [BoundedProcessCancellation] = []
+
+    /// LUSKO: the time limit lives in this process, so a script left behind by a quit would never be stopped.
+    func stopRunningScripts() {
+        running.forEach { $0.stopProcessGroup() }
+        running.removeAll()
+        reset()
+    }
 
     /// A result only belongs to the current opening of the bar. Clearing the
     /// session also prevents delayed work from a closed bar from publishing a
@@ -139,15 +148,19 @@ final class CommandBarScriptRunner {
         publishRunning()
         let timeLimit = timeLimit
         let environment = Self.scriptEnvironment(baseEnvironment)  // LUSKO
+        let stop = BoundedProcessCancellation()  // LUSKO
+        running.append(stop)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let run = BoundedProcessRunner.run(path, [argument], timeout: timeLimit,
-                                               maxOutputBytes: 64 * 1024, environment: environment)
+                                               maxOutputBytes: 64 * 1024, environment: environment,
+                                               cancellation: stop, stopsProcessGroup: true)
             let printed = CommandBarLinks.resultText(String(decoding: run.output, as: UTF8.self))
             // The hop back happens whatever the script printed: a run that
             // ends with nothing to show still has to stop counting as one in
             // flight, or that key would never be runnable again.
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                self.running.removeAll { $0 === stop }
                 guard self.generation == runGeneration else { return }
                 self.inFlight.remove(cacheKey)
                 self.publishRunning()

@@ -36,7 +36,7 @@ enum LuskoLocaleTests {
                              "Folder to read", "Drop a folder here, or choose another", "Counting…", "First Run"]),
         ("Filer settings", ["AI", "Use AI", "Open Filer", "Library", "Setting up", "Set Up Again", "Notifications", "Reading",
                             "Note sync", "Sync server", "Sign Out", "Sign in with GitHub", "Check Connection", "Save Prompt",
-                            "Use the Original", "Save Words", "More", "Default folder", "Model: none chosen",
+                            "Use the Original", "Save Words", "More", "Default folder", "Model: none chosen", "Light", "Deep", "Full", "Speech, minutes", "1 to 8.",
                             "Change model", "Add a model"]),
         ("Flash window", ["Write image", "Back up", "Restore", "Copy", "Image", "Drive", "Write", "Choose image…", "Choose a drive",
                           "Refresh", "Flash!", "Cancel", "Erase this drive?", "Erase and write", "Validate after writing",
@@ -1312,6 +1312,13 @@ enum LuskoLocaleTests {
         }
         L10n.shared.language = .de
         let german = words()
+        // The template Lusko made is named in the sentence that refuses to read a folder, so it takes its German too.
+        var config = FilerConfig()
+        config.templates = [FilerTemplate(id: "t1", name: "Default prompt", prompt: FilerTemplate.PromptRef(id: "p_main"), rules: nil)]
+        var refusal = ""
+        let prompts = FilerPromptStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("lusko-locale-unused"))
+        if case .failure(let problem) = FilerFolderRun.setup(folder: FilerFolder(id: "f1", path: "/x"), config: config, prompts: prompts) { refusal = problem.words }
+        suite.expect(refusal == "Standard-Prompt hat keinen Ort für Dateien. Füge unter Vorlagen einen hinzu.", "assembled: a folder refusal names the default template in German (got \(refusal))")
         L10n.shared.language = .enUS
         let english = words()
         suite.expect(german[0].contains("Dezember") && english[0].contains("December"), "assembled: a date is written in the app's language (\(german[0]) / \(english[0]))")

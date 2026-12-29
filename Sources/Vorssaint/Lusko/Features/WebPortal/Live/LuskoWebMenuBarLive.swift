@@ -277,6 +277,7 @@ enum LuskoWebPanels {
     static func show(_ recordID: String, anchor: CGRect? = nil, activate: Bool = true) {
         guard let session = LuskoWebPortalService.shared.session(for: recordID) else { return }
         if activate { NSApp.activate(ignoringOtherApps: true) }
+        (session.controller as? LuskoWebViewController)?.retryIfUnreachable()
         if let existing = panels[recordID] {
             existing.panel.makeKeyAndOrderFront(nil)
             return

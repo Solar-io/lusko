@@ -24,6 +24,7 @@
 // eventually eats somebody's config.
 
 import Foundation
+import OSLog
 
 // MARK: - The fake web surface
 
@@ -927,6 +928,7 @@ enum LuskoWebPortalTests {
         Task { @MainActor in
             await sessionChecks(suite)
             await siteChecks(suite)
+            await retryChecks(suite)
             completed = true
         }
         let deadline = Date().addingTimeInterval(20)
@@ -936,6 +938,31 @@ enum LuskoWebPortalTests {
         // Not decoration: without it, a hang or an early return would leave
         // every assertion below unrun and the suite would report success.
         suite.expect(completed, "the session lifecycle checks ran to completion")
+    }
+
+    /// A first load that fails leaves WebKit with no page, so its own reload does nothing.
+    @MainActor
+    private static func retryChecks(_ suite: TestSuite) async {
+        // A closed port on this Mac: refused at once, with no network. WebKit blocks low ports with a different error.
+        let environment = LuskoWebEnvironment(id: "home", name: "Home", url: URL(string: "http://127.0.0.1:59999/")!)
+        let controller = LuskoWebViewController(record: twoEnvironmentRecord(), environment: environment,
+                                                log: Logger(subsystem: "tests", category: "web"), onExternalOpen: { _ in })
+        defer { controller.teardown() }
+        func failed() async -> Bool {
+            for _ in 0..<600 {
+                if case .failed = controller.state { return true }
+                try? await Task.sleep(nanoseconds: 5_000_000)
+            }
+            return false
+        }
+        func loading() -> Bool { if case .loading = controller.state { return true }; return false }
+        controller.ensureWebView(restoringURL: nil, restoringScroll: nil)
+        guard await failed() else { suite.expect(false, "an unreachable site shows the failure screen"); return }
+        controller.reload(fromOrigin: true)
+        suite.expect(loading(), "Retry loads the address again after a first load that failed")
+        _ = await failed()
+        controller.retryIfUnreachable()
+        suite.expect(loading(), "opening the panel again retries an unreachable site")
     }
 
     /// A record with TWO environments whose declared default is the SECOND one,

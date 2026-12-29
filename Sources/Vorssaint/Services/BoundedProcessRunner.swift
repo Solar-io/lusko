@@ -49,6 +49,20 @@ final class BoundedProcessCancellation: @unchecked Sendable {
         }
     }
 
+    // LUSKO: for a quit. The child and whatever it started are gone when this returns, not some time after.
+    func stopProcessGroup() {
+        lock.lock()
+        cancelled = true
+        let child = process
+        lock.unlock()
+        guard let child, child.isRunning, child.processIdentifier > 0 else { return }
+        let group = -child.processIdentifier
+        kill(group, SIGTERM)
+        let deadline = Date().addingTimeInterval(0.2)
+        while kill(group, 0) == 0 && Date() < deadline { usleep(10_000) }
+        kill(group, SIGKILL)
+    }
+
     func launch(_ child: Process) throws {
         lock.lock()
         defer { lock.unlock() }
@@ -89,7 +103,8 @@ enum BoundedProcessRunner {
                     timeout: TimeInterval,
                     maxOutputBytes: Int,
                     environment: [String: String]? = nil,
-                    cancellation: BoundedProcessCancellation? = nil) -> Result {
+                    cancellation: BoundedProcessCancellation? = nil,
+                    stopsProcessGroup: Bool = false) -> Result {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
@@ -100,7 +115,7 @@ enum BoundedProcessRunner {
         process.standardError = pipe
 
         defer { cancellation?.release(process) }
-        return collect(from: pipe, timeout: timeout, maxOutputBytes: maxOutputBytes) { finished in
+        let result = collect(from: pipe, timeout: timeout, maxOutputBytes: maxOutputBytes) { finished in
             // The child is watched through its termination handler. A blocking
             // `waitUntilExit()` has to be parked on a thread of its own, and the
             // timeout below makes `run` walk away from it while it still holds one
@@ -117,6 +132,12 @@ enum BoundedProcessRunner {
                                 terminate: { process.terminate() },
                                 status: { process.terminationStatus })
         }
+        // LUSKO: `Process` makes the child the leader of a group of its own, and `terminate` asks all of it
+        // to go. What ignores that would run on, so the group is killed.
+        if stopsProcessGroup, result.timedOut, process.processIdentifier > 0 {
+            kill(-process.processIdentifier, SIGKILL)
+        }
+        return result
     }
 
     /// Runs the child as the leader of a session of its own, with no

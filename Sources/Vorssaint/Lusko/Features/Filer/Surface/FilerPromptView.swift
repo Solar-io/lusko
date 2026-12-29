@@ -218,7 +218,7 @@ private struct FilerPromptVersionsPane: View {
             Text(service.statusLine)
                 .font(.system(size: 11))
                 .foregroundStyle(FilerTheme.t3)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)   // German takes a third line; it is not cut off
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)

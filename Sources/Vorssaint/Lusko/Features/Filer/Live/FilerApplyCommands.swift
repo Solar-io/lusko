@@ -288,7 +288,7 @@ extension FilerService {
         let version = template.flatMap { t in t.prompt.version ?? ((try? prompts.latest(id: t.prompt.id)) ?? nil)?.n }
         var refusal: String?
         if let template {
-            if template.places.isEmpty { refusal = String(format: LuskoToolWords.text("%@ has no place to put files. Add one on Templates first."), "\(template.name)") } else { refusal = FilerTemplatePolicy.autoRefusal(folder: folder, template: template) }
+            if template.places.isEmpty { refusal = String(format: LuskoToolWords.text("%@ has no place to put files. Add one on Templates first."), LuskoToolWords.shownName(template.name)) } else { refusal = FilerTemplatePolicy.autoRefusal(folder: folder, template: template) }
         } else { refusal = LuskoToolWords.text("There is no template yet.") }
         return FilerAutoSummary(folderName: FilerFolderPolicy.displayName(for: folder.path), templateName: template?.name ?? "", promptVersion: version,
                                 placeNames: (template?.places ?? []).map { FilerFolderPolicy.displayName(for: $0.path) }, perHour: template?.organize.autoPerHour ?? 100,

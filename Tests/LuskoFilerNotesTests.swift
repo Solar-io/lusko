@@ -520,13 +520,13 @@ enum LuskoFilerNotesTests {
         let first = blocking { await applier.apply([draft], grant: grant(), title: "t", source: "s") }.first
         suite.expect(first?.kind == .madeIncomplete && first?.attached == 2 && first?.notAttached.count == 4, "\(name): The sync server stops after two pictures: the note exists, and four are reported")
         suite.expect(first?.words.contains("did not go in") == true && first?.exists == true, "\(name): the status line says the note is incomplete")
-        suite.expect(sync.made.count == 1 && sync.made[0].attachments == Array(photos.prefix(2)), "\(name): The sync server has one note with two pictures")
+        suite.expect(sync.made.count == 1 && sync.made.first?.attachments == Array(photos.prefix(2)), "\(name): The sync server has one note with two pictures")
         let row = e.store.runFiles(runID: e.store.runs().first?.id ?? 0).first
         suite.expect(row?.state == "done" && row?.note.contains("did not go in") == true, "\(name): History has it as made, with the missing files in its note")
         sync.downAfterAttachments = nil
         let second = blocking { await applier.apply([draft], grant: grant(), title: "t", source: "s") }.first
         suite.expect(second?.kind == .made && second?.attached == 6 && sync.count("create_note") == 1 && sync.made.count == 1, "\(name): the retry finishes the same note and makes no second one")
-        suite.expect(sync.made[0].attachments == photos, "\(name): each picture is in it once, in order")
+        suite.expect(sync.made.first?.attachments == photos, "\(name): each picture is in it once, in order")
         let third = blocking { await applier.apply([draft], grant: grant(), title: "t", source: "s") }.first
         suite.expect(third?.kind == .made && sync.count("add_attachment") == 7 && sync.count("create_note") == 1, "\(name): doing it again adds nothing (3 tries before the sync server stopped, 4 after, none now)")
     }

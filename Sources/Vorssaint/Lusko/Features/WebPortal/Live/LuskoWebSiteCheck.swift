@@ -34,7 +34,7 @@ enum LuskoWebSiteCheck {
             "User-Agent": LuskoUserAgentChoice.safari.stringValue ?? "",
             "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
         ]
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration, delegate: LuskoWebRedirectGuard(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
 
         // The page: the first megabyte is plenty, the rest is cut off rather than refused.
@@ -43,7 +43,7 @@ enum LuskoWebSiteCheck {
         let html = String(decoding: data, as: UTF8.self)
         let page = LuskoWebSiteMetadata.parsePage(html, baseURL: base)
         var manifest: LuskoWebSiteMetadata.Manifest?
-        if let manifestURL = page.manifestURL,
+        if let manifestURL = page.manifestURL, LuskoWebSiteMetadata.mayRedirect(from: base, to: manifestURL),
            let (manifestData, _) = await fetch(manifestURL, in: session, limit: manifestLimit, truncate: false) {
             manifest = LuskoWebSiteMetadata.parseManifest(manifestData, baseURL: manifestURL)
         }
@@ -51,7 +51,7 @@ enum LuskoWebSiteCheck {
         let name = LuskoWebSiteMetadata.name(manifest: manifest, page: page, host: host)
 
         var logo: Data?
-        for candidate in LuskoWebSiteMetadata.iconCandidates(page: page, manifest: manifest, siteURL: base).prefix(5) {
+        for candidate in LuskoWebSiteMetadata.iconsToFetch(page: page, manifest: manifest, siteURL: base) {
             guard let (iconData, iconResponse) = await fetch(candidate, in: session, limit: iconLimit, truncate: false),
                   (iconResponse as? HTTPURLResponse).map({ $0.statusCode < 400 }) ?? true,
                   let scaled = scaledPNG(iconData) else { continue }

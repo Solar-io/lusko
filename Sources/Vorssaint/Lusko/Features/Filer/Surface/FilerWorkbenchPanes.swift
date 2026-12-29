@@ -196,7 +196,7 @@ struct FilerBenchSetupPane: View {
 
     private var depthControl: some View {
         HStack(spacing: 6) {
-            FilerSegmented(items: FilerDeepReadSettings.presetNames.map { .init(value: $0, label: $0.prefix(1).uppercased() + $0.dropFirst(), identifier: FilerIdentifiers.benchDepth + ".\($0)") },
+            FilerSegmented(items: FilerDeepReadSettings.presetNames.map { .init(value: $0, label: LuskoToolWords.text($0.prefix(1).uppercased() + $0.dropFirst()), identifier: FilerIdentifiers.benchDepth + ".\($0)") },
                            selected: bench.setup.read.presetName, label: LuskoToolWords.text("Reading depth"), pad: 9) { bench.applyDepth($0) }
             if bench.setup.read.presetName == FilerDeepReadSettings.customPreset { FilerStatusTag(text: LuskoToolWords.text("CUSTOM")) }
         }

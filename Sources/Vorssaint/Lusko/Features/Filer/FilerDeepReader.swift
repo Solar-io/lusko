@@ -218,7 +218,9 @@ final class FilerDeepReader: @unchecked Sendable {
                 budget -= take
                 return copy
             }
-            let request = FilerDeepReadPrompt.request(items: items, readingPrompt: readingPrompt, settings: settings, runID: runID, account: account, home: home)
+            var sent = settings
+            sent.webTools = settings.webTools && provider.info.kind.hasWebTools
+            let request = FilerDeepReadPrompt.request(items: items, readingPrompt: readingPrompt, settings: sent, runID: runID, account: account, home: home)
             let started = Date()
             lock.lock(); tally.requests += 1; lock.unlock()
             let response: LuskoAIResponse

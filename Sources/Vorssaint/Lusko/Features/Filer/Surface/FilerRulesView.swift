@@ -407,7 +407,7 @@ struct FilerRuleSheet: View {
                     if on { kinds.remove(kind.id) } else { kinds.insert(kind.id) }
                 }
                 Text(kind.title).font(.system(size: 13, weight: .medium))
-                Text(kind.note).font(.system(size: 12)).foregroundStyle(FilerTheme.t3).lineLimit(1)
+                Text(kind.note).font(.system(size: 12)).foregroundStyle(FilerTheme.t3).fixedSize(horizontal: false, vertical: true)
             }
             if on {
                 ForEach(kind.ruleFields, id: \.key) { field in fieldRow(kind, field) }

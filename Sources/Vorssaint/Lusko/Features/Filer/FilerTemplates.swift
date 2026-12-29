@@ -48,7 +48,7 @@ enum FilerFolderRun {
     /// `version` is a prompt version that overrides the template's: an Auto folder runs the version its switch was turned on with, whatever the template follows now.
     static func setup(folder: FilerFolder, config: FilerConfig, prompts: FilerPromptStore, home: String = NSHomeDirectory(), appSupport: String? = nil, version pinned: Int? = nil) -> Result<FilerWorkbenchSetup, FilerFolderRunProblem> {
         guard let template = FilerTemplatePolicy.template(for: folder, in: config) else { return .failure(FilerFolderRunProblem(words: LuskoToolWords.text("There is no template yet. Save one in Workbench or on Templates."))) }
-        guard !template.places.isEmpty else { return .failure(FilerFolderRunProblem(words: String(format: LuskoToolWords.text("%@ has no place to put files. Add one on Templates."), "\(template.name)"))) }
+        guard !template.places.isEmpty else { return .failure(FilerFolderRunProblem(words: String(format: LuskoToolWords.text("%@ has no place to put files. Add one on Templates."), LuskoToolWords.shownName(template.name)))) }
         for place in template.places {
             if let why = FilerTemplatePolicy.placeRefusal(path: place.path, home: home, appSupport: appSupport) {
                 return .failure(FilerFolderRunProblem(words: String(format: LuskoToolWords.text("Filer will not use %@: %@."), "\(FilerFolderPolicy.displayName(for: place.path))", "\(why)")))
@@ -56,7 +56,7 @@ enum FilerFolderRun {
         }
         let version: FilerPromptVersion?
         if let pinned = pinned ?? template.prompt.version { version = try? prompts.version(id: template.prompt.id, pinned) } else { version = (try? prompts.latest(id: template.prompt.id)) ?? nil }
-        guard let version else { return .failure(FilerFolderRunProblem(words: String(format: LuskoToolWords.text("%@ names a prompt version that is not there. Choose another on Templates."), "\(template.name)"))) }
+        guard let version else { return .failure(FilerFolderRunProblem(words: String(format: LuskoToolWords.text("%@ names a prompt version that is not there. Choose another on Templates."), LuskoToolWords.shownName(template.name)))) }
         var setup = FilerWorkbenchSetup()
         setup.folder = folder.path
         setup.folderID = folder.id

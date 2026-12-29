@@ -14,6 +14,9 @@ enum LuskoAIProviderKind: String, Codable, Sendable, CaseIterable {
     case openAICompatible, anthropic, gemini, claudeCLI
     /// Strike's own on-device model (Writer's bundled llama helper). No address, key or model name: the engine is Writer's.
     case strike
+
+    /// Only Claude Code can search and fetch; no other provider is given a web tool.
+    var hasWebTools: Bool { self == .claudeCLI }
 }
 
 struct LuskoAIPrivacy: Codable, Equatable, Sendable {

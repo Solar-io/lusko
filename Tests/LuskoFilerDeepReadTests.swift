@@ -680,7 +680,7 @@ enum LuskoFilerDeepReadTests {
         suite.expect(provider.count == 5 && provider.requests.allSatisfy { ReadProvider.ids(in: $0).count == 1 }, "one request per file, each holding one FILE block")
         suite.expect(provider.peak == 2, "two at a time (peak \(provider.peak))")
         suite.expect(result.tokensIn == 500 && result.tokensOut == 50, "tokens are totalled: \(result.tokensIn)/\(result.tokensOut)")
-        suite.expect(provider.requests.allSatisfy { $0.webTools && $0.trace.stage == "read" && $0.trace.fileIDs.count == 1 }, "each request asks for web tools and says which stage and file it is")
+        suite.expect(provider.requests.allSatisfy { !$0.webTools && !$0.messages[0].text.contains("web search") && $0.trace.stage == "read" && $0.trace.fileIDs.count == 1 }, "no request offers a local model web tools, and each says which stage and file it is")
         guard let e2 = env("perfile2") else { return }
         defer { cleanup(e2) }
         let rows2 = (1...5).compactMap { file(e2, "g\($0).txt", "content number \($0)") }

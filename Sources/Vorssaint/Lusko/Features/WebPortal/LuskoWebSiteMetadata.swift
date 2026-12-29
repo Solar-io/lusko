@@ -237,11 +237,51 @@ enum LuskoWebSiteMetadata {
         return final
     }
 
+    /// Whether one redirect hop is followed: http(s) only, and never from a public host onto this Mac or its local network.
+    /// A host is local when it, or any address it resolves to, is; from a public host, a name that resolves to nothing is
+    /// refused too. No DNS-rebinding protection: the fetch resolves the name again, so one that answers differently the
+    /// second time gets through.
+    static func mayRedirect(from: URL?, to: URL?, resolve: (String) -> [String] = resolvedAddresses) -> Bool {
+        guard let from, let to, isFetchable(to) else { return false }
+        func isLocal(_ url: URL) -> Bool {
+            let host = url.host() ?? ""
+            return isLocalNetworkHost(host) || resolve(host).contains(where: isLocalNetworkHost)
+        }
+        if isLocal(from) { return true }
+        let host = to.host() ?? ""
+        let addresses = resolve(host)
+        return !isLocalNetworkHost(host) && !addresses.isEmpty && !addresses.contains(where: isLocalNetworkHost)
+    }
+
+    /// Every address the system resolver gives for `host`, as numbers. Empty when it gives none. Blocks while it asks.
+    static func resolvedAddresses(_ host: String) -> [String] {
+        var hints = addrinfo()
+        hints.ai_socktype = SOCK_STREAM
+        var list: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), nil, &hints, &list) == 0 else { return [] }
+        defer { freeaddrinfo(list) }
+        return sequence(first: list, next: { $0?.pointee.ai_next }).compactMap { entry in
+            guard let info = entry?.pointee else { return nil }
+            var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(info.ai_addr, info.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0 else { return nil }
+            return String(cString: name)
+        }
+    }
+
     /// For a URL the PAGE supplied (manifest and icon links), not the address the user typed: http(s), and not a
-    /// host on this Mac or its local network, so a page cannot aim the check at the router or a local service.
-    /// Literal hosts only; no DNS lookup (the result only ever becomes a name and a small icon).
+    /// literal host on this Mac or its local network, so a page cannot aim the check at the router or a local service.
+    /// No lookup here, a page may hold any number of links: names are resolved only for what is fetched (`mayRedirect`).
     static func isFetchableFromPage(_ url: URL) -> Bool {
         isFetchable(url) && !isLocalNetworkHost(url.host() ?? "")
+    }
+
+    /// Most icon candidates one check tries.
+    static let maxIconFetches = 5
+
+    /// The icons to try, in order: the first few candidates, less any a public page may not reach (`mayRedirect`).
+    static func iconsToFetch(page: Page?, manifest: Manifest?, siteURL: URL, resolve: (String) -> [String] = resolvedAddresses) -> [URL] {
+        iconCandidates(page: page, manifest: manifest, siteURL: siteURL).prefix(maxIconFetches)
+            .filter { mayRedirect(from: siteURL, to: $0, resolve: resolve) }
     }
 
     /// `localhost`, `*.localhost`, `*.local`, and IP literals in loopback, link-local, private, CGNAT/tailnet
@@ -310,5 +350,20 @@ enum LuskoWebSiteMetadata {
     /// The menu bar and the row draw bitmaps; an SVG or a mask icon is skipped.
     private static func isVector(_ url: URL) -> Bool {
         url.path.lowercased().hasSuffix(".svg")
+    }
+}
+
+/// Refuses a redirect before it is requested, so the check never reaches a local host a public site pointed it at.
+/// The refused 3xx is then the answer.
+final class LuskoWebRedirectGuard: NSObject, URLSessionTaskDelegate {
+    private let resolve: @Sendable (String) -> [String]
+
+    init(resolve: @escaping @Sendable (String) -> [String] = { LuskoWebSiteMetadata.resolvedAddresses($0) }) {
+        self.resolve = resolve
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(LuskoWebSiteMetadata.mayRedirect(from: response.url, to: request.url, resolve: resolve) ? request : nil)
     }
 }

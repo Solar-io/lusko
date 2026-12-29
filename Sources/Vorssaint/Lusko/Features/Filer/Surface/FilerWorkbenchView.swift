@@ -612,7 +612,7 @@ private struct FilerBenchConfirm: View {
             VStack(alignment: .leading, spacing: 5) {
                 line(String(format: LuskoToolWords.text("Provider: %@."), "\(providerWords)"))
                 line(setup.read.namesOnly ? LuskoToolWords.text("Names and dates only: no file is opened, and no file content leaves this Mac.") : pictureWords)
-                line(setup.read.webTools || setup.organize.webTools ? LuskoToolWords.text("Web search and fetch are on.") : LuskoToolWords.text("Web search and fetch are off."))
+                line(FilerWorkbenchCopy.web(setup, provider: service.effectiveConfig.ai.provider(id: setup.providerID)?.kind))
                 line(String(format: LuskoToolWords.text("Nothing moves. Exact requests and replies are kept for the last %@ runs."), "\(FilerWorkbench.keptRuns)"))
             }
             HStack {

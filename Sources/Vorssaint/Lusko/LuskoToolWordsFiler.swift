@@ -807,6 +807,8 @@ extension LuskoToolWords {
         "its usage limit was reached": "sein Nutzungslimit ist erreicht",
         "it did not answer in time": "er hat nicht rechtzeitig geantwortet",
         "its answer could not be used": "seine Antwort konnte nicht verwendet werden",
+        "its reply ran into the model's context window before it finished": "seine Antwort hat das Kontextfenster des Modells gefüllt, bevor sie fertig war",
+        "its reply was cut off at its output limit": "seine Antwort wurde an ihrer Ausgabegrenze abgeschnitten",
         "the request was cancelled": "die Anfrage wurde abgebrochen",
         "Choose an AI provider and Filer will read these files.": "Wähle einen KI-Anbieter, und Filer liest diese Dateien.",
         "The provider gave no description for this file.": "Der Anbieter hat keine Beschreibung zu dieser Datei geliefert.",

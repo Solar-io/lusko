@@ -274,7 +274,7 @@ extension FilerPlanRunner {
                 n = max(1, n)
                 let chunk = Array(digests[start..<(start + n)])
                 start += n
-                var request = FilerOrganizePrompt.request(items: chunk, promptText: rendered, rules: on, places: trees, chosenSoFar: lines, settings: settings, runID: runID, today: now(),
+                var request = FilerOrganizePrompt.request(items: chunk, promptText: rendered, rules: on, places: trees, chosenSoFar: lines, settings: sentSettings, runID: runID, today: now(),
                                                           account: account, home: home, registry: registry, enabledActions: enabledActions, stage: "design", frame: .design,
                                                           maxOutputTokens: FilerRequestBudget.designOutputTokens(settings: settings), contextTokens: window)
                 request.schema = FilerStageParse.designSchema()
@@ -313,7 +313,7 @@ extension FilerPlanRunner {
                 }
                 let chunk = Array(round[start..<(start + n)])
                 start += n
-                let request = FilerOrganizePrompt.request(items: chunk, promptText: rendered, rules: on, places: trees, chosenSoFar: chosen, settings: settings, runID: runID, today: now(),
+                let request = FilerOrganizePrompt.request(items: chunk, promptText: rendered, rules: on, places: trees, chosenSoFar: chosen, settings: sentSettings, runID: runID, today: now(),
                                                           account: account, home: home, registry: registry, enabledActions: enabledActions, stage: "assign",
                                                           maxOutputTokens: FilerRequestBudget.outputTokens(files: chunk.count, settings: settings), contextTokens: window)
                 let response: LuskoAIResponse
@@ -349,7 +349,7 @@ extension FilerPlanRunner {
         let planned: [(place: FilerPlace, folders: [FilerPlaceFolder])] = places.map { place in
             (place, entries.filter { $0.place == place.key }.map { FilerPlaceFolder(relative: $0.folder, files: $0.files) })
         }
-        var request = FilerOrganizePrompt.request(items: [], promptText: rendered, rules: [], places: planned, settings: settings, runID: runID, today: now(), account: account, home: home,
+        var request = FilerOrganizePrompt.request(items: [], promptText: rendered, rules: [], places: planned, settings: sentSettings, runID: runID, today: now(), account: account, home: home,
                                                   registry: registry, enabledActions: enabledActions, stage: "tidy", frame: .tidy, heading: "The folders above are the ones this plan uses. Merge the ones that are the same thing.",
                                                   maxOutputTokens: FilerRequestBudget.outputTokens(files: entries.count, settings: settings), contextTokens: window)
         request.schema = FilerStageParse.tidySchema()

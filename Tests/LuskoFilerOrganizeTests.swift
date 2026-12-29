@@ -215,10 +215,12 @@ enum LuskoFilerOrganizeTests {
         guard case .failure(.badOutput(let why)) = full else { suite.expect(false, "\(n): a cut-off reply fails as badOutput: \(full)"); return }
         let words = FilerPlanReason.words(for: .badOutput(why), stage: "organize")
         suite.expect(words.contains("context window") && !words.contains("output limit"), "\(n): a reply that filled the window is named so: \(words)")
+        suite.expect(FilerReadStatus.plainReason(for: .badOutput(why)).contains("context window"), "\(n): a read reply that filled the window says so")
         let short = completed(CutOffProvider(input: 100, output: 4_000), request())
         if case .failure(.badOutput(let shortWhy)) = short {
             let shortWords = FilerPlanReason.words(for: .badOutput(shortWhy), stage: "organize")
             suite.expect(shortWords.contains("output limit") && !shortWords.contains("context window"), "\(n): a reply cut off short of the window keeps the output-limit words: \(shortWords)")
+            suite.expect(FilerReadStatus.plainReason(for: .badOutput(shortWhy)).contains("cut off at its output limit"), "\(n): a truncated read reply says it was cut off")
         } else { suite.expect(false, "\(n): a short cut-off reply fails as badOutput: \(short)") }
     }
 
@@ -333,6 +335,9 @@ enum LuskoFilerOrganizeTests {
             ], notes: ["summary": "Six files in four folders.", "attention": .array([.string("Page 2 is missing from the form.")])])
         }
         let r = runner(e, provider, rules: [rule])
+        provider.info.kind = .claudeCLI
+        suite.expect(r.sentSettings.webTools, "Claude Code is still offered web tools")
+        provider.info.kind = .openAICompatible
         let result = plan(r, rows)
         guard case .planned(let runID, let planned, let notes) = result else { suite.expect(false, "a plan was made: \(result)"); return }
         suite.expect(provider.count == 1, "the whole set is ONE request (got \(provider.count))")
@@ -358,7 +363,7 @@ enum LuskoFilerOrganizeTests {
                                     FilerPlanTreeEntry(place: "o1", folder: "Home-Improvement/Roof-Replacement-2026", files: 1), FilerPlanTreeEntry(place: "o1", folder: "Manuals/Appliances/Dishwasher", files: 1),
                                     FilerPlanTreeEntry(place: "o1", folder: "Trips/2026-Lincoln-Memorial", files: 1)], "and the tree with counts: \(String(describing: info?.tree))")
         suite.expect(e.store.planRows(runID: runID) == planned, "the stored rows read back as they were made")
-        suite.expect(provider.requests[0].webTools && provider.requests[0].trace == LuskoAITrace(stage: "organize", runID: runID, fileIDs: rows.map { String($0.id) }, isRepair: false), "the request asks for web tools and carries its stage and run")
+        suite.expect(!provider.requests[0].webTools && !provider.requests[0].messages[0].text.contains("web search") && provider.requests[0].trace == LuskoAITrace(stage: "organize", runID: runID, fileIDs: rows.map { String($0.id) }, isRepair: false), "a local model is not told it has web tools, and the request carries its stage and run")
         suite.expect(provider.requests[0].maxOutputTokens == 6_000 && provider.requests[0].timeout == 900, "the reply limit is 3,000 plus 500 for each of the six files, and the timeout is the setting: \(provider.requests[0].maxOutputTokens)")
     }
 

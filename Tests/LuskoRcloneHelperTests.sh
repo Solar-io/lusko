@@ -142,7 +142,7 @@ if [ -x "$built" ]; then
   want="$(source "$ROOT/Vendor/rclone/PIN"; printf '%s\n' $BACKENDS | sort)"
   got="$("$built" help backends | sed -n 's/^  \([a-z0-9]*\)  .*/\1/p' | sort)"
   [ -n "$got" ] && [ "$got" = "$want" ] && ok || fail "AC2 help backends != PIN BACKENDS"$'\n'"want: $(echo $want)"$'\n'"got:  $(echo $got)"
-  "$built" serve --help 2>&1 | grep -q '^  nfs ' && ok || fail "AC2 serve nfs not linked"
+  grep -q '^  nfs ' <<<"$("$built" serve --help 2>&1)" && ok || fail "AC2 serve nfs not linked"
 else
   skip "AC2: Vendor/build-rclone not built (run Tools/lusko-build-rclone.sh)"
 fi
@@ -155,7 +155,7 @@ pinned="$(source "$ROOT/Vendor/rclone/PIN"; printf '%s\n' $BACKENDS)"
 providers="$(sed -n 's/.*rcloneType: "\([a-z0-9]*\)".*/\1/p' "$ROOT/Sources/Vorssaint/Lusko/Features/CloudMount/LuskoCloudProviders.swift")"
 [ "$(printf '%s\n' "$providers" | grep -c .)" -eq 11 ] && ok || fail "H7 provider table: expected 11 rcloneType names (ten backends plus MEGA, which reuses webdav)"
 for backend in $providers crypt; do
-  printf '%s\n' "$pinned" | grep -qx "$backend" && ok || fail "H7 backend '$backend' is not in the PIN BACKENDS list"
+  grep -qx "$backend" <<<"$pinned" && ok || fail "H7 backend '$backend' is not in the PIN BACKENDS list"
 done
 
 echo "lusko-rclone-helper tests: $checks checks, $skipped skipped, $failed failed"

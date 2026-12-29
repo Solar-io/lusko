@@ -233,6 +233,11 @@ struct FilerWorkbenchResult: Sendable {
 }
 
 enum FilerWorkbenchCopy {
+    /// What the run confirmation says about the web: on only when the setup asks for it and the provider has the tools.
+    static func web(_ setup: FilerWorkbenchSetup?, provider: LuskoAIProviderKind?) -> String {
+        let on = provider?.hasWebTools == true && (setup?.read.webTools == true || setup?.organize.webTools == true)
+        return on ? LuskoToolWords.text("Web search and fetch are on.") : LuskoToolWords.text("Web search and fetch are off.")
+    }
     static var chosenFiles: String { LuskoToolWords.text("Chosen files") }
     static var droppedOnFiler: String { LuskoToolWords.text("Dropped on Filer") }
     static var noSource: String { LuskoToolWords.text("Choose a folder or some files first.") }

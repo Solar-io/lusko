@@ -96,6 +96,8 @@ final class LuskoWebViewController: NSObject, LuskoWebSurface {
 
     private var webView: WKWebView?
     private var navigationStart: Date?
+    /// The address behind the failure screen. A page that never loaded has nothing for WebKit to reload.
+    private var failedURL: URL?
     /// Applied once, on the next successful load. A scroll offset that is
     /// stored but never applied is a feature that is written, shipped and dead.
     private var pendingScrollRestore: Double?
@@ -230,6 +232,10 @@ final class LuskoWebViewController: NSObject, LuskoWebSurface {
 
     func reload(fromOrigin: Bool = false) {
         guard let webView else { return }
+        if case .failed = state {
+            load(failedURL ?? currentURL ?? environment.url)
+            return
+        }
         navigationStart = Date()
         if fromOrigin {
             // The one that actually helps when an internal app has shipped new
@@ -237,6 +243,16 @@ final class LuskoWebViewController: NSObject, LuskoWebSurface {
             webView.reloadFromOrigin()
         } else {
             webView.reload()
+        }
+    }
+
+    /// Opening the panel again tries once more when the site could not be reached, so an error from a Mac
+    /// that was asleep or offline does not stay on screen.
+    func retryIfUnreachable() {
+        guard case .failed(let failure) = state else { return }
+        switch failure {
+        case .hostUnreachable, .tailnetUnreachable, .timedOut: reload()
+        case .tlsUntrusted, .httpError, .other: break
         }
     }
 
@@ -352,6 +368,7 @@ extension LuskoWebViewController: WKNavigationDelegate {
                                                      host: response.url?.host())
         else { return .allow }
 
+        failedURL = response.url
         state = .failed(failure)
         return .cancel
     }
@@ -407,7 +424,9 @@ extension LuskoWebViewController: WKNavigationDelegate {
             return
         }
 
-        let host = (nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.host()
+        failedURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
+
+        let host = failedURL?.host()
             ?? currentURL?.host()
             ?? environment.url.host()
 

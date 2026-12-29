@@ -490,8 +490,9 @@ enum LuskoFilerSyncDirectTests {
         let attachments = RawRow.attachments(row)
         suite.expect(html.components(separatedBy: "data-thunk-att=\"").count - 1 == 2 && attachments.count == 2, "\(name): the row holds both data-thunk-att images and both attachment entries")
         suite.expect(attachments.allSatisfy { $0["inline"]?.boolValue == true && ($0["type"]?.stringValue ?? "").hasPrefix("image/") } && attachments.map { $0["size"]?.intValue } == [3_008, 2_004], "\(name): they are inline pictures with their sizes")
-        for (index, bytes) in [png, jpg].enumerated() {
-            let id = attachments[index]["id"]?.stringValue ?? "", fileName = attachments[index]["name"]?.stringValue ?? ""
+        // Zipped: a service that answered badly leaves fewer than two, which the count above has already failed.
+        for (index, (attachment, bytes)) in zip(attachments, [png, jpg]).enumerated() {
+            let id = attachment["id"]?.stringValue ?? "", fileName = attachment["name"]?.stringValue ?? ""
             let got = raw("GET", svc.address + "/att?id=\(FilerSyncClient.encoded(id))&name=\(FilerSyncClient.encoded(fileName))", token: SyncServiceHarness.tokenA)
             suite.expect(got.status == 200 && got.data == bytes && sha(got.data) == sha(bytes), "\(name): GET /att returns picture \(index + 1) byte for byte")
             suite.expect(html.contains("data-thunk-att=\"\(id)\""), "\(name): picture \(index + 1) is placed in the note")

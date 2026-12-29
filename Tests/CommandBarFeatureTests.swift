@@ -837,7 +837,10 @@ enum CommandBarFeatureTests {
             func held(printing output: String) -> CommandBarLink {
                 let link = script("Copy Path", printing: output)
                 let body = ["#!/bin/sh", "echo run >> \"$0.runs\"",
-                            "while [ ! -f \"$0.go\" ]; do sleep 0.02; done",
+                            // It also gives up when its folder is deleted, or after a minute, so that no
+                            // shell is left polling for a file a finished run will never write.
+                            "i=0",
+                            "while [ -f \"$0\" ] && [ ! -f \"$0.go\" ] && [ $i -lt 3000 ]; do sleep 0.02; i=$((i+1)); done",
                             output.isEmpty ? "" : "echo '\(output)'"].joined(separator: "\n") + "\n"
                 try? Data(body.utf8).write(to: URL(fileURLWithPath: link.destination))
                 return link
@@ -903,6 +906,42 @@ enum CommandBarFeatureTests {
             suite.expect(bar.subtitle(for: row(abandoned)) == "hint",
                    "closing the bar while a script runs leaves no row saying Running")
             release(abandoned)
+
+            // What a script started is stopped with it, at the time limit and when the app quits.
+            func forking() -> CommandBarLink {
+                let link = script("Fork", printing: "")
+                // It ignores the polite request to stop, as a server or a `trap` in a script may.
+                let body = "#!/bin/sh\n(trap '' TERM; exec sleep 20) &\necho $! > \"$0.pid\"\nwait\n"
+                try? Data(body.utf8).write(to: URL(fileURLWithPath: link.destination))
+                return link
+            }
+            func child(_ link: CommandBarLink) -> pid_t? {
+                (try? String(contentsOfFile: link.destination + ".pid", encoding: .utf8))
+                    .flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            }
+            func gone(_ pid: pid_t?) -> Bool {
+                guard let pid else { return false }
+                wait(5) { kill(pid, 0) != 0 }
+                return kill(pid, 0) != 0
+            }
+            let timedOut = forking()
+            let limited = ScriptRunHost.CommandBarScriptRunner(timeLimit: 2)
+            limited.runNow(link: timedOut, argument: "")
+            wait(35) { !limited.isAwaiting }
+            suite.expect(gone(child(timedOut)),
+                   "a script stopped at the limit takes what it started with it")
+            let quitting = forking()
+            let runner = ScriptRunHost.CommandBarScriptRunner()
+            var answered = false
+            runner.runNow(link: quitting, argument: "") { _ in answered = true }
+            wait(15) { child(quitting) != nil }
+            // Closing the bar leaves it running; the quit that follows still finds it.
+            runner.reset()
+            let pid = child(quitting)
+            let wentOn = pid.map { kill($0, 0) == 0 } ?? false
+            runner.stopRunningScripts()
+            suite.expect(wentOn && gone(pid) && !answered,
+                   "quitting stops a script still running, also after the bar closed, and copies nothing")
         }
         for (x, expected, beeps) in [(50.0, [CGDirectDisplayID(2)], 0), (150.0, [], 1)] {
             BrightnessHost.Event.mouseLocation = NSPoint(x: x, y: 50)

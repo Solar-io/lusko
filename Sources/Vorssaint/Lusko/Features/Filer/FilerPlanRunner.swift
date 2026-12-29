@@ -78,6 +78,12 @@ final class FilerPlanRunner: @unchecked Sendable {
     let providerID: String
     let model: String
     let settings: FilerOrganizeSettings
+    /// The settings a request is built with: web tools are offered only to a provider that has them.
+    var sentSettings: FilerOrganizeSettings {
+        var sent = settings
+        sent.webTools = settings.webTools && provider.info.kind.hasWebTools
+        return sent
+    }
     let places: [FilerPlace]
     let promptText: String
     let promptID: String
@@ -211,7 +217,7 @@ final class FilerPlanRunner: @unchecked Sendable {
                 attempt += 1
                 let chosen = Self.chosenFolders(settled)
                 let request = FilerOrganizePrompt.request(items: waiting, promptText: rendered, rules: rules.filter(\.on), places: trees, chosenSoFar: attempt > 1 ? chosen : [],
-                                                          settings: settings, runID: runID, today: now(), account: account, home: home, registry: registry, enabledActions: enabledActions,
+                                                          settings: sentSettings, runID: runID, today: now(), account: account, home: home, registry: registry, enabledActions: enabledActions,
                                                           stage: stage, frame: frame, maxOutputTokens: FilerRequestBudget.outputTokens(files: waiting.count, settings: settings), contextTokens: window)
                 let response: LuskoAIResponse
                 do { response = try await provider.complete(request) } catch let error as LuskoAIError {

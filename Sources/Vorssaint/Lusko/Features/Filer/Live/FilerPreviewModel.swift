@@ -244,7 +244,7 @@ final class FilerPreviewModel: ObservableObject {
         return pending.providers.picturesAllowed ? LuskoToolWords.text("Pictures, page images and video frames go to the provider.") : LuskoToolWords.text("Pictures are not sent. Their text, read on this Mac, is.")
     }
 
-    var confirmWeb: String { (pending?.setup.read.webTools ?? false) || (pending?.setup.organize.webTools ?? false) ? LuskoToolWords.text("Web search and fetch are on.") : LuskoToolWords.text("Web search and fetch are off.") }
+    var confirmWeb: String { FilerWorkbenchCopy.web(pending?.setup, provider: config().ai.provider(id: pending?.setup.providerID)?.kind) }
 
     func confirmRun() {
         confirming = false

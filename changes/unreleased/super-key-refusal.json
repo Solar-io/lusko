@@ -1,1 +1,0 @@
-{"type": "fix", "text": "When macOS refuses the Super key's keyboard access, Lusko now says whether Input Monitoring is off or the Accessibility permission needs to be added again."}

@@ -318,6 +318,47 @@ extension LuskoWebPortalTests {
         suite.expect(M.checkBase(typed: lan, final: URL(string: "http://10.0.0.5/app")!).absoluteString
                         == "http://10.0.0.5/app", "a typed local address may redirect within the local network")
 
+        // Each redirect hop is judged before it is requested, not only where the chain ended.
+        func followed(_ from: String, _ to: String) -> Bool {
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.invalidateAndCancel() }
+            let hop = HTTPURLResponse(url: URL(string: from)!, statusCode: 302, httpVersion: nil, headerFields: nil)!
+            final class Box: @unchecked Sendable { var request: URLRequest? }
+            let box = Box()
+            // Stands in for DNS: two names point inside the network, every other name is somewhere public.
+            let guardian = LuskoWebRedirectGuard { $0 == "nowhere.example" ? [] : ["inside.example", "nas.example"].contains($0) ? ["203.0.113.7", "192.168.1.9"] : ["203.0.113.7"] }
+            guardian.urlSession(session, task: session.dataTask(with: hop.url!), willPerformHTTPRedirection: hop,
+                                               newRequest: URLRequest(url: URL(string: to)!)) { box.request = $0 }
+            return box.request != nil
+        }
+        suite.expect(!followed("https://abc.com/", "http://192.168.1.1/login"), "a public site cannot redirect the fetch onto the local network")
+        suite.expect(followed("https://abc.com/", "https://www.abc.com/home"), "a public redirect is followed")
+        suite.expect(followed("http://10.0.0.5/", "http://10.0.0.5/app"), "a local address may redirect within the local network")
+
+        suite.expect(!followed("https://abc.com/", "https://inside.example/"), "a public name that resolves onto the local network is refused")
+        suite.expect(!followed("https://abc.com/", "https://nowhere.example/"), "a public site cannot redirect to a name that resolves to nothing")
+        suite.expect(followed("http://nas.example/", "https://nas.example/"), "a name on the local network may redirect within it")
+        suite.expect(M.resolvedAddresses("localhost").contains { $0 == "127.0.0.1" || $0 == "::1" }, "the system resolver gives numbers")
+
+        func kept(on page: String) -> [String] {
+            let url = URL(string: page)!
+            let dns: (String) -> [String] = { ["inside.example", "nas.example"].contains($0) ? ["192.168.1.9"] : ["203.0.113.7"] }
+            let linked = M.parsePage(#"<link rel="icon" href="https://inside.example/i.png">"#, baseURL: url)
+            return M.iconsToFetch(page: linked, manifest: nil, siteURL: url, resolve: dns).map(\.lastPathComponent)
+        }
+        suite.expect(kept(on: "https://abc.com/") == ["favicon.ico"], "a public page's link to a name that resolves locally is dropped: \(kept(on: "https://abc.com/"))")
+        suite.expect(kept(on: "https://nas.example/") == ["i.png", "favicon.ico"], "a page on the local network keeps it: \(kept(on: "https://nas.example/"))")
+
+        // A page may name any number of hosts; only the few that are fetched are looked up.
+        var lookups = 0
+        let many = (0..<400).map { #"<link rel="icon" href="https://h\#($0).example/i.png">"# }.joined()
+        let crowded = M.parsePage(many, baseURL: URL(string: "https://abc.com/")!)
+        let tried = M.iconsToFetch(page: crowded, manifest: nil, siteURL: URL(string: "https://abc.com/")!) { _ in
+            lookups += 1
+            return ["203.0.113.7"]
+        }
+        suite.expect(tried.count == 5 && lookups <= 10, "400 links, \(tried.count) tried, \(lookups) lookups")
+
         var plain = LuskoWebAppRecord(id: "web.abc", displayName: "ABC",
                                       environments: [LuskoWebEnvironment(id: "default", name: "Default",
                                                                          url: URL(string: "https://abc.com")!)])

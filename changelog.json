@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "5061",
+      "date": "2026-12-28",
+      "features": [],
+      "fixes": [
+        "Quitting Lusko now stops command bar scripts that are still running, and the 30 second limit also stops anything a script started that ignores the request to quit.",
+        "Filer's run time estimate now uses the measured time per file, so a small test run no longer makes a large run look far shorter than it is.",
+        "Filer no longer tells models without web access that they can search the web, and a reply cut short while reading files now says so.",
+        "The Filer run confirmation no longer says web search is on when the chosen provider has none.",
+        "In German, the Filer's reading depth choices, the speech length setting and the default template's name are no longer English, and the status line on the Prompt page is no longer cut off.",
+        "In the Filer's rule sheet, the action descriptions are no longer cut off.",
+        "When macOS refuses the Super key's keyboard access, Lusko now says whether Input Monitoring is off or the Accessibility permission needs to be added again.",
+        "Adding a website no longer lets a public site point the name and logo fetch at your Mac or local network, by redirect or by link, including names that cannot be looked up.",
+        "In a website panel, Retry and Reload now work when the page never loaded, and reopening the panel tries again if the site could not be reached."
+      ]
+    },
+    {
       "version": "5036",
       "date": "2026-12-27",
       "features": [

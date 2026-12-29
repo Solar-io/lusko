@@ -148,7 +148,10 @@ enum FilerReadStatus: Equatable, Sendable {
         case .rateLimited(let after): return LuskoToolWords.text("it is limiting requests") + (after.map { String(format: LuskoToolWords.text(", try again in %@ seconds"), "\(Int($0))") } ?? "")
         case .usageLimit: return LuskoToolWords.text("its usage limit was reached")
         case .timedOut: return LuskoToolWords.text("it did not answer in time")
-        case .badOutput: return LuskoToolWords.text("its answer could not be used")
+        case .badOutput(let detail):
+            if detail.contains("filled the model's context window") { return LuskoToolWords.text("its reply ran into the model's context window before it finished") }
+            if detail.contains("was cut off at its output limit") { return LuskoToolWords.text("its reply was cut off at its output limit") }
+            return LuskoToolWords.text("its answer could not be used")
         case .cancelled: return LuskoToolWords.text("the request was cancelled")
         case .notEnabled, .missingKey, .notFound, .notLoggedIn, .unsupported, .policyBlocked: return LuskoAIStrings.message(for: error)
         }

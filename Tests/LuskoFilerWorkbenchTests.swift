@@ -480,12 +480,12 @@ enum LuskoFilerWorkbenchTests {
         made.read.concurrent = 2
         made.read.imageSide = 1_000                              // 1,000 tokens a picture
         let files = [fact("a.txt", 2_000, "txt"), fact("b.txt", 40_000, "txt"), fact("c.jpg", 5_000_000, "jpg"), fact("d.pdf", 800, "pdf")]
-        let fresh = FilerWorkbenchEstimate.make(files: files, setup: made, picturesAllowed: true, pace: .init(secondsPerRead: 10, secondsPerOrganizeRequest: 45), hasRecord: { $0.name == "d.pdf" })
+        let fresh = FilerWorkbenchEstimate.make(files: files, setup: made, picturesAllowed: true, pace: .init(secondsPerRead: 10, secondsPerOrganizeFile: 45), hasRecord: { $0.name == "d.pdf" })
         suite.expect(fresh.files == 4 && fresh.reused == 1 && fresh.toRead == 3 && fresh.readRequests == 3 && fresh.organizeRequests == 1, "one file reused, three to read: \(fresh)")
         // Reading: (310 + 500) + (310 + 1000) + (310 + 1000). Organizing: 400 + 4 × (1000 + 60), at the record setting of 4,000 characters.
         suite.expect(fresh.tokensIn == 3_430 + 4_640, "input is the two passes added (got \(fresh.tokensIn))")
         // Three reads at 10 s, two at once; then one organize request of 45 s, timed on an earlier run. Not a per-file figure.
-        suite.expect(fresh.seconds == 3 * 10 / 2 + 45, "time is measured reads shared between two, plus the measured organize request (got \(String(describing: fresh.seconds)))")
+        suite.expect(fresh.seconds == 3 * 10 / 2 + 4 * 45, "time is measured reads shared between two, plus the measured organize time of each file (got \(String(describing: fresh.seconds)))")
         let unmeasured = FilerWorkbenchEstimate.make(files: files, setup: made, picturesAllowed: true, hasRecord: { $0.name == "d.pdf" })
         suite.expect(unmeasured.seconds == nil && unmeasured.line.contains("time not measured yet"), "with no timed run the time is not guessed: \(unmeasured.line)")
         let noPictures = FilerWorkbenchEstimate.make(files: files, setup: made, picturesAllowed: false, hasRecord: { _ in false })
@@ -498,6 +498,22 @@ enum LuskoFilerWorkbenchTests {
         suite.expect(reread.line.contains("All read already.") && reread.line.contains("1 request,"), "the line says it: \(reread.line)")
         suite.expect(FilerWorkbenchEstimate.make(files: [], setup: made, picturesAllowed: false, hasRecord: { _ in false }).line == "No files yet.", "an empty set says so")
         suite.expect(FilerWorkbenchEstimate.time(30) == "under a minute" && FilerWorkbenchEstimate.time(70) == "about a minute" && FilerWorkbenchEstimate.time(200) == "about 3 minutes", "time is spoken")
+
+        var web = made
+        web.read.webTools = true
+        web.organize.webTools = true
+        suite.expect(FilerWorkbenchCopy.web(web, provider: .openAICompatible) == "Web search and fetch are off.", "the confirmation does not claim web tools a provider lacks")
+        suite.expect(FilerWorkbenchCopy.web(web, provider: .claudeCLI) == "Web search and fetch are on.", "Claude Code has them")
+
+        // Two files took 60 s to organize, design and assign together: 30 s a file, however many requests a later run is split into.
+        func call(_ stage: String, _ ids: [String], _ elapsed: Double) -> FilerCallRow {
+            FilerCallRow(id: 0, runID: 1, stage: stage, fileIDs: ids, provider: "p", model: "m", request: "", pictures: [], reply: "", tools: "[]",
+                         tokensIn: nil, tokensOut: nil, tokensCached: nil, elapsed: elapsed, outcome: "ok", error: "", at: 0)
+        }
+        let pace = FilerWorkbenchEstimate.Pace(calls: [call("design", ["1", "2"], 20), call("assign", ["1", "2"], 40)])
+        let hundred = (0..<100).map { fact("m\($0).txt", 100, "txt") }
+        let scaled = FilerWorkbenchEstimate.make(files: hundred, setup: made, picturesAllowed: false, pace: pace, hasRecord: { _ in true })
+        suite.expect(scaled.seconds == 3_000, "100 files at the measured 30 s each (got \(String(describing: scaled.seconds)))")
 
         // A 1,250-file set. The estimate must not promise a time no run has measured (it said "about 52 minutes" for a run that took 45 seconds),
         // and a set too large for one request is staged, not counted as one request.

@@ -306,22 +306,24 @@ enum FilerBenchLook {
 
 /// What the Confirm says and the setup pane keeps in view. Estimates, and named as estimates: nothing limits a run by them.
 struct FilerWorkbenchEstimate: Equatable, Sendable {
-    /// How long one request took, as a past run of this provider measured it. nil until a run has timed it: the estimate then says so
+    /// How long reading one request and organizing one file took, as a past run of this provider measured it. Organizing is timed per
+    /// file because a request's length follows its files, and a run may split them into more requests than counted here. nil until a run has timed it: the estimate then says so
     /// rather than guess (a guessed per-file figure gave "about 52 minutes" for a run that took 45 seconds, 2026-11-25).
     struct Pace: Equatable, Sendable {
         var secondsPerRead: Double?
-        var secondsPerOrganizeRequest: Double?
+        var secondsPerOrganizeFile: Double?
 
-        init(secondsPerRead: Double? = nil, secondsPerOrganizeRequest: Double? = nil) {
+        init(secondsPerRead: Double? = nil, secondsPerOrganizeFile: Double? = nil) {
             self.secondsPerRead = secondsPerRead
-            self.secondsPerOrganizeRequest = secondsPerOrganizeRequest
+            self.secondsPerOrganizeFile = secondsPerOrganizeFile
         }
 
         init(calls: [FilerCallRow]) {
             let reads = calls.filter { $0.stage == "read" }
             if !reads.isEmpty { secondsPerRead = max(0.1, reads.reduce(0) { $0 + $1.elapsed } / Double(reads.count)) }
             let organize = calls.filter { ["organize", "design", "assign", "tidy"].contains($0.stage) }
-            if !organize.isEmpty { secondsPerOrganizeRequest = max(0.1, organize.reduce(0) { $0 + $1.elapsed } / Double(organize.count)) }
+            let sent = Set(organize.flatMap(\.fileIDs)).count
+            if sent > 0 { secondsPerOrganizeFile = organize.reduce(0) { $0 + $1.elapsed } / Double(sent) }
         }
     }
 
@@ -353,7 +355,7 @@ struct FilerWorkbenchEstimate: Equatable, Sendable {
             out.namesOnly = true
             out.reused = files.count
             out.tokensIn = frame + FilerPromptText.estimatedTokens(setup.organizing) + files.count * 90
-            out.seconds = pace.secondsPerOrganizeRequest
+            out.seconds = pace.secondsPerOrganizeFile.map { Double(files.count) * $0 }
             return out
         }
         let pictureTokens = read.imageSide * read.imageSide / 1_000
@@ -386,7 +388,7 @@ struct FilerWorkbenchEstimate: Equatable, Sendable {
         }
         // Time is shown only when every pass the run makes has been timed before; a partial sum would be a guess too.
         let readPart: Double? = out.readRequests == 0 ? 0 : pace.secondsPerRead.map { Double(out.readRequests) * $0 / Double(max(1, read.concurrent)) }
-        let organizePart = pace.secondsPerOrganizeRequest.map { Double(out.organizeRequests) * $0 }
+        let organizePart = pace.secondsPerOrganizeFile.map { Double(files.count) * $0 }
         if let readPart, let organizePart { out.seconds = readPart + organizePart }
         return out
     }
@@ -462,13 +464,13 @@ struct FilerBenchNumber: Identifiable {
             int("pageImages", LuskoToolWords.text("Page images"), LuskoToolWords.text("Pages of a PDF sent as pictures when they hold little text."), .reading, 0...100, step: 1, \.read.pageImages),
             int("imageSide", LuskoToolWords.text("Longest picture side"), LuskoToolWords.text("Pixels, for pictures, page images and video frames."), .reading, 256...4_096, step: 128, \.read.imageSide),
             int("videoFrames", LuskoToolWords.text("Video frames"), LuskoToolWords.text("Half where the picture changes, the rest spread evenly. Ceiling 1,000."), .reading, 0...1_000, step: 1, \.read.videoFrames),
-            int("speechMinutes", "Speech, minutes", LuskoToolWords.text("How much of a recording is turned into words. 0 is all of it."), .reading, 0...100_000, step: 5, \.read.speechMinutes),
+            int("speechMinutes", LuskoToolWords.text("Speech, minutes"), LuskoToolWords.text("How much of a recording is turned into words. 0 is all of it."), .reading, 0...100_000, step: 5, \.read.speechMinutes),
             int("sceneProbes", LuskoToolWords.text("Moments compared"), LuskoToolWords.text("Moments of a video compared to find where the picture changes."), .readingMore, 2...5_000, step: 20, \.read.sceneProbes),
             seconds("speechTimeout", LuskoToolWords.text("Speech timeout, s"), LuskoToolWords.text("A recording still being read after this is left to its pictures and properties."), .readingMore, 10...86_400, step: 300, \.read.speechTimeout),
             int("recordCharacters", LuskoToolWords.text("Record length"), LuskoToolWords.text("Characters kept of what the model says about a file. Ceiling 16,000."), .reading, 200...16_000, step: 500, \.read.recordCharacters),
             int("fieldCharacters", LuskoToolWords.text("Field length"), LuskoToolWords.text("Characters kept of each other thing the model writes about a file: an item worth attention, a field, where a date came from."), .readingMore, 100...16_000, step: 500, \.read.fieldCharacters),
             int("filesPerRequest", LuskoToolWords.text("Files per request"), LuskoToolWords.text("1 keeps every file in its own request. Above 1, a hostile file can reach the others in its request."), .reading, 1...50, step: 1, \.read.filesPerRequest),
-            int("concurrent", LuskoToolWords.text("Requests at once"), "1 to 8.", .reading, 1...8, step: 1, \.read.concurrent),
+            int("concurrent", LuskoToolWords.text("Requests at once"), LuskoToolWords.text("1 to 8."), .reading, 1...8, step: 1, \.read.concurrent),
             int("picturesPerRequest", LuskoToolWords.text("Pictures per request"), LuskoToolWords.text("The provider sets the real limit."), .readingMore, 0...100, step: 1, \.read.picturesPerRequest),
             int("thinPage", LuskoToolWords.text("Thin page, characters"), LuskoToolWords.text("A PDF page with less text than this is sent as a picture."), .readingMore, 0...2_000, step: 10, \.read.thinPageCharacters),
             int("headerBytes", LuskoToolWords.text("Header bytes"), LuskoToolWords.text("Read from the front of a file nothing else can read, for its printable text."), .readingMore, 0...262_144, step: 1_024, \.read.headerBytes),
